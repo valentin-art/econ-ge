@@ -67,20 +67,20 @@ Phases before EP-73 ran without this plan; their history is in `git log` and the
 - **Done when:** the Q-4 answer is applied, `docs/harmonization_cleaning_plan.md` matches the
   code, and `tests/unit` is green.
 
+## Phase EP-76. Provenance and data quality
+
+- **Goal:** the methodology hash describes the run, and null `YEAR` follows one policy.
+- **Scope:** `Pipeline.compute_hash()` over the step list, covering `FunctionStep` module
+  files, sets `pipeline_hash` for every pipeline (D-18); null-`YEAR` rows in `TopcodeAdjuster`
+  and `DeflatorMergeStep` raise, changed together (D-19).
+- **Decisions:** D-5, D-6, D-18, D-19.
+- **Done when:** changing a `FunctionStep`'s function or a directly built pipeline's steps
+  changes the hash, and both steps treat null `YEAR` by the chosen policy, pinned by tests.
+
 ---
 
 Drafts, in the order agreed with the user on 2026-12-23; each is one PR under the
 `run-phase.env` limits.
-
-## Phase draft: Provenance and data quality
-
-- **Goal:** the methodology hash describes the run, and null `YEAR` follows one policy.
-- **Scope:** `compute_hash()` covers `FunctionStep` bodies and a `pipeline_hash` for a directly
-  built `Pipeline` (Q-2); null-`YEAR` rows in `TopcodeAdjuster` and `DeflatorMergeStep`,
-  changed together (Q-3).
-- **Decisions:** D-5, D-6; needs Q-2, Q-3.
-- **Done when:** changing a `FunctionStep`'s function or a directly built pipeline's steps
-  changes the hash, and both steps treat null `YEAR` by the chosen policy, pinned by tests.
 
 ## Phase draft: CPS silver end to end
 

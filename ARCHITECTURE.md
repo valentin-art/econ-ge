@@ -17,7 +17,7 @@ hold the long-form detail and are linked from each section.
    decision (D-3, D-6).
 4. **Provenance is an output.** Every cleaning decision leaves a trace: `_prov_*` columns
    for row-level decisions, `StepReport`/`RunReport` for aggregate ones, and
-   `CleaningContext.compute_hash()` for the methodology used.
+   `CleaningContext.compute_hash()` plus `RunReport.pipeline_hash` for the methodology used.
 5. **Validate at construction, not at use.** Bad config fails in
    `CleaningContext.from_config()` / `Pipeline.from_config()`, before millions of rows run.
 6. **Rule of two.** Abstract only after the second real case shows the pattern.
@@ -101,9 +101,14 @@ Full spec: `docs/instructions/cleaning_architecture.md`.
   columns it produces, their values and meaning. The silver schema accepts them.
 - **Statistical fits from the DataFrame itself** are allowed when the switch is a
   structural fact about the source, not a tunable policy (e.g. `bridge_weeks_pre_1976`).
-- **Known gaps:** `QUESTIONS.md` (provenance hash holes,
-  null-`YEAR` topcode policy, CPS sample filter, topcode multiplier for IPUMS `INCWAGE`,
-  pre-1976 weeks bridge, legacy porting source: Q-2, Q-3, Q-6..Q-9).
+- **Pipeline hash (D-18).** `Pipeline.compute_hash()` hashes each step's class, name and
+  parameters in order, however the pipeline was built; a `FunctionStep` adds the sha256 of
+  its function's module file and raises `ValueError` without one. Step `apply()` code and
+  modules a function imports are outside the hash.
+- **Null `YEAR` (D-19)** is an input fault: `TopcodeAdjuster` and `DeflatorMergeStep` raise
+  `ValueError` whatever `uncovered_years` says.
+- **Known gaps:** `QUESTIONS.md` (CPS sample filter, topcode multiplier for IPUMS `INCWAGE`,
+  pre-1976 weeks bridge, legacy porting source: Q-6..Q-9).
 
 ## BEA features
 

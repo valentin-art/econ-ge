@@ -10,26 +10,6 @@ Seeded on 2026-12-23 from `docs/cleaning_known_issues.md` and
 `docs/harmonization_cleaning_plan.md`. A phase that touches one of these moves it under
 its own heading.
 
-### Q-2. What should the provenance hashes cover?
-
-`pipeline_hash` is `None` for a directly built `Pipeline`, and neither hash covers
-`FunctionStep` bodies in `custom_functions.py`.
-- A: per-function source hash (`inspect.getsource`; brittle under decorators).
-- B: hash of the `custom_functions.py` module file (any edit invalidates every run).
-- C: record the resolved dotted path plus the package version.
-
-Recommendation: C, folded into `compute_hash()`, plus computing `pipeline_hash` from the
-step list for directly built pipelines.
-
-### Q-3. Is a null `YEAR` a coverage problem or a data-quality problem?
-
-`TopcodeAdjuster` and `DeflatorMergeStep` both pass null-`YEAR` rows through with a warning,
-even under `uncovered_years: "error"`. Any change must touch both steps together.
-- A: coverage — `uncovered_years` governs it, so `error` raises.
-- B: data quality — a separate validation step rejects null `YEAR` before these steps.
-
-Recommendation: B; the current warning messages already read it that way.
-
 ### Q-5. Where does the OCC → task-quadrant crosswalk come from?
 
 Occupation mapping is blocked: the legacy `occ1990dd-recode.csv` (AA2011) is not in the
