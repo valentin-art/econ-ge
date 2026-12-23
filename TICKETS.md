@@ -51,7 +51,7 @@ The `stash@{0}` IPUMS edits are ported (75.5), then the stash and the local bran
       (`clean7678km.do:334`) was added to its Appendix B. No new rule, so no hand mutation.
       Pylance's "possibly unbound" errors at `cps_tables.py:289` (`del` of loop variables)
       predate the ticket.
-- [ ] **75.2** *(S)* State `CleaningContext` immutability as a convention (D-16).
+- [x] **75.2** *(S)* State `CleaningContext` immutability as a convention (D-16).
       Files: `src/cleaning/context.py` (docstrings).
       Rules:
       - the docstrings say the model is pydantic-frozen and accessors return read-only
@@ -60,6 +60,15 @@ The `stash@{0}` IPUMS edits are ported (75.5), then the stash and the local bran
         called; deep-freezing broke `pickle` and `model_dump(mode="json")`.
       Tests: `tests/unit/cleaning/test_context.py` green.
       Methodology: unchanged.
+      **Done (2026-12-23):** docstrings state D-16. The changed file exposed a pre-existing
+      ruff C901 in `from_config` (13 > 10); on the user's yes it was split into
+      `_load_source_profile` and `_load_yaml_models` (topcode and deflator loops), with the
+      same checks, order and messages. New tests pin the paths the split touched with no
+      test before: `test_from_config_raises_when_deflator_malformed`,
+      `test_from_config_overrides_are_merged_into_source_profile`,
+      `test_from_config_raises_when_override_kind_mismatches_source`. Hand mutations: the
+      file name dropped from the `_load_yaml_models` error, and `_deep_merge(raw, overrides)`
+      skipped; each made its tests fail.
 - [x] **75.3** *(S)* Take the tracked `dbt/profiles.yml` out of `.gitignore`.
       Files: `.gitignore`.
       Rules:

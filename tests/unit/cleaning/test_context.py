@@ -272,6 +272,31 @@ def test_from_config_raises_when_optional_subcontext_malformed(tmp_path: Path) -
         )
 
 
+def test_from_config_raises_when_deflator_malformed(tmp_path: Path) -> None:
+    (tmp_path / "source_profile.yaml").write_text(
+        yaml.safe_dump({"kind": "ipums_cps_asec"})
+    )
+    deflator_dir = tmp_path / "deflators"
+    deflator_dir.mkdir()
+    (deflator_dir / "cpi.yaml").write_text(
+        yaml.safe_dump({"values": {}, "uncovered_years": "error"})
+    )
+
+    with pytest.raises(ValueError, match=r"cpi\.yaml.*DeflatorTableConfig"):
+        CleaningContext.from_config(
+            config_dir=tmp_path, source="ipums_cps_asec", crosswalks_dir=tmp_path
+        )
+
+
+def test_from_config_overrides_are_merged_into_source_profile() -> None:
+    assert _context(notes="overridden").source_profile.notes == "overridden"
+
+
+def test_from_config_raises_when_override_kind_mismatches_source() -> None:
+    with pytest.raises(ValueError, match="psid"):
+        _context(kind="psid")
+
+
 def test_empty_thresholds_is_rejected() -> None:
     with pytest.raises(ValueError, match="thresholds"):
         TopcodeConfig(uncovered_years="warning", thresholds=[])
