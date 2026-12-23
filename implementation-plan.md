@@ -122,7 +122,7 @@ Drafts, in the order agreed with the user on 2026-12-23; each is one PR under th
 - **Done when:** the steps run from `pipeline.yaml` on synthetic data, each rule is pinned by a
   test with hand-worked values, and `RunReport` shows the per-year branches taken.
 
-## Phase draft: CPS education bridge
+## Phase EP-80. CPS education bridge
 
 - **Layer:** silver; produces `educ4` (D-28).
 - **Goal:** one 4-level education variable across the pre/post-1992 `EDUC` coding.
