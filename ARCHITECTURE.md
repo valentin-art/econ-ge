@@ -147,7 +147,8 @@ Full spec: `docs/instructions/cleaning_architecture.md`.
 - **CPS education (D-45, D-46).** `CrosswalkMap` step `education_bridge` maps `EDUC` to
   `educ4` (`Int8` 1..4) through `config/cleaning/crosswalks/cps_educ_educ4.csv`, rows ranged
   by survey year (pre-1992 grade completed, 1992+ attainment); 1/999/null and unmapped codes
-  give null with `_prov_education_bridge_missing` (unmapped also warn). Only `EDUC` is read.
+  give null with `_prov_education_bridge_missing` (unmapped also warn). Only `EDUC` is read;
+  pre-1992 rows also list the group codes 10, 20, 30, 70 (D-47).
 - **Provenance columns:** `_prov_{step_name}_{aspect}`; each step's docstring documents the
   columns it produces, their values and meaning. The silver schema accepts them.
 - **Statistical fits from the DataFrame itself** are allowed when the switch is a

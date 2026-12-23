@@ -406,3 +406,9 @@ one generic step (the occupation mapping reuses it): unmapped code → null outp
 an `unmapped` branch and a warning listing (year, code) pairs. No `EducationBridgeConfig`;
 `QEDUC` gets no flag this phase (BACKLOG). Rejected: a dedicated `EducationBridge` step;
 YAML crosswalks; raising on an unmapped code.
+
+## D-47. Pre-1992 `EDUC` also lists the group codes
+
+2026-12-23 (EP-80 review). The 1962–1991 crosswalk rows add 70 (Grade 12) → 2 and 10, 20,
+30 → 1, so a group code that occurs in a grade-completed year maps instead of going
+unmapped. Rejected: adding codes only after the user's real-data check of observed codes.
