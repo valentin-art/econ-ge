@@ -248,3 +248,7 @@ plans/
 
 # The local codegraph index (database and daemon files)
 .codegraph/
+
+# Personal working files, not tracked (D-15)
+*.code-workspace
+notebooks/

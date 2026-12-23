@@ -9,7 +9,7 @@ from collections.abc import Sequence
 
 import structlog
 
-from extractors.ipums.ipums_api import IPUMSExtractor
+from src.extractors.ipums.ipums_api import IPUMSExtractor
 from src.config import sources
 from src.extractors.base import ExtractionRecord
 
@@ -26,10 +26,10 @@ def extract_ipums_extracts(
     """Download every IPUMS extract request via the IPUMS API.
 
     Saves each request's raw .dat.gz + DDI .xml codebook as-is to
-    data/external/ipums/{collection}/ (via extractors.ipums_api.IPUMSExtractor)
+    data/external/ipums/{collection}/ (via src.extractors.ipums.ipums_api.IPUMSExtractor)
     and appends a record to that directory's _MANIFEST.yaml. Each request is
     compared against its collection's existing coverage
-    (extractors.ipums_api.IPUMSExtractor.extract_incremental) and only the
+    (src.extractors.ipums.ipums_api.IPUMSExtractor.extract_incremental) and only the
     missing samples/variables are actually submitted - unlike BEA, which
     always re-downloads, every IPUMS submission counts against the user's
     account extract-request quota, and a request can be partially covered by
@@ -57,7 +57,7 @@ def extract_ipums_extracts(
             decide, which is itself the extractor's rectangular-on-P default
             unless the request says otherwise - the same None-sentinel shape
             as `data_quality_flags`. It is a cache dimension in
-            extractors.ipums_api.find_matching_extract, so changing it makes
+            src.extractors.ipums.ipums_api.find_matching_extract, so changing it makes
             prior extracts of the same samples/variables non-matching.
 
     Returns:

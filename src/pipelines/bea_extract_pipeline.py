@@ -10,7 +10,7 @@ rather than re-implementing the per-table extraction loop.
 
 import structlog
 
-from extractors.bea.bea_api import BEAExtractor
+from src.extractors.bea.bea_api import BEAExtractor
 from src.config import sources
 from src.extractors.base import ExtractionRecord
 
@@ -23,7 +23,7 @@ def extract_bea_tables(
     """Download every (dataset, table) pair via the BEA API.
 
     Saves each table's raw JSON response as-is to data/external/bea/{dataset}/
-    {table}.json (via extractors.bea_api.BEAExtractor) and appends a record to
+    {table}.json (via src.extractors.bea.bea_api.BEAExtractor) and appends a record to
     that directory's _MANIFEST.yaml. Always re-downloads (BEA revises
     published tables between vintages), never skips on a cache hit.
 

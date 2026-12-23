@@ -6,7 +6,7 @@ from pathlib import Path
 import pandas as pd
 import structlog
 
-from extractors.cps.cps import CPSBasicExtractor, CPSExtractor, CPSMWExtractor
+from src.extractors.cps.cps import CPSBasicExtractor, CPSExtractor, CPSMWExtractor
 from src.config import sources
 from src.config.settings import settings
 from src.config.sources import CPSSource

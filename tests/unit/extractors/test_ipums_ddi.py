@@ -1,4 +1,4 @@
-"""Tests for extractors.ipums_ddi.
+"""Tests for src.extractors.ipums.ipums_ddi.
 
 The load-bearing property here is that flags are recognised by their DDI label
 and never by their name: IPUMS flag names are irregular (QACTNLFL truncated,
@@ -13,7 +13,7 @@ import pytest
 import structlog.testing
 from ipumspy import readers
 
-from extractors.ipums.ipums_ddi import (
+from src.extractors.ipums.ipums_ddi import (
     FLAG_PARSER_VERSION,
     collection_flag_registry,
     flag_columns_for,

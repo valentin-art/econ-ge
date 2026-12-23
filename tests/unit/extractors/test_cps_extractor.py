@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from extractors.cps.cps import CPSMWExtractor
+from src.extractors.cps.cps import CPSMWExtractor
 from src.extractors.manifest import read_manifest
 
 
@@ -181,7 +181,7 @@ def test_download_raises_after_exhausting_retries(
 
 
 def test_cps_basic_extractor_requires_month(tmp_path: Path) -> None:
-    from extractors.cps.cps import CPSBasicExtractor
+    from src.extractors.cps.cps import CPSBasicExtractor
 
     extractor = CPSBasicExtractor(
         base_url="https://data.nber.org/cps-basic3/dat/",
@@ -196,7 +196,7 @@ def test_cps_basic_extractor_requires_month(tmp_path: Path) -> None:
 def test_cps_basic_extractor_writes_zip_and_sps(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from extractors.cps.cps import CPSBasicExtractor
+    from src.extractors.cps.cps import CPSBasicExtractor
 
     requested_urls = []
 

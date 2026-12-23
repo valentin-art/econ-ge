@@ -9,8 +9,8 @@ from pathlib import Path
 
 import structlog
 
-from extractors.ipums.ipums_coverage import parse_sample_year
-from extractors.ipums.ipums_ddi import (
+from src.extractors.ipums.ipums_coverage import parse_sample_year
+from src.extractors.ipums.ipums_ddi import (
     merge_column_names,
     summary_from_metadata,
     try_summarize_ddi,

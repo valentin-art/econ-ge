@@ -1,7 +1,7 @@
 """Bronze-layer parsing of raw CPS Basic / CPS Mare-Winship extractor files
 into a tidy DataFrame, persisted as bronze parquet.
 
-Reads the as-saved zip (fixed-width data file) from extractors.cps plus its
+Reads the as-saved zip (fixed-width data file) from src.extractors.cps.cps plus its
 covering SPS dictionary, and produces one row per person-record with one
 typed column per SPS variable. Kept separate from extraction so it's
 testable on small in-memory fixed-width strings without hitting the network.
