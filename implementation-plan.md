@@ -1,0 +1,59 @@
+# Implementation plan
+
+The order of work. The model is in `ARCHITECTURE.md`, decisions in `DECISIONS.md`, open
+questions in `QUESTIONS.md`, ideas outside phases in `BACKLOG.md`. Tickets of open phases
+are in `TICKETS.md`; a closed phase's tickets move to `docs/tickets/EP-n.md` and its report
+is `docs/reports/EP-n.md`.
+
+Each phase has a goal, scope, the decisions it rests on and a "Done when". A phase is one
+branch `EP-n-<slug>` and one PR (D-10). A draft gets its EP number when it starts: the next
+number after the highest `EP-` in `git log --all`.
+
+Rules for every phase:
+- one phase at a time; the next starts only when the previous one's tests are green;
+- a rule goes into `src/cleaning/` (or `features/`) with its tests first, then the
+  pipeline/job, then dbt;
+- a methodology change (`config/cleaning/**`, `config/parsing/**`, `src/config/sources.py`)
+  is named in its ticket and backed by a `DECISIONS.md` entry.
+
+Phases before EP-73 ran without this plan; their history is in `git log` and the PRs.
+
+---
+
+## Phase EP-73. Agent workflow and project documents
+
+- **Goal:** the document structure and agent workflow of meal-planner/ha-wallet, adapted to econ-ge.
+- **Scope:** `ARCHITECTURE.md`, `DECISIONS.md`, `QUESTIONS.md`, `TICKETS.md`,
+  `BACKLOG.md`, `audit-plan.md`, this file; `CLAUDE.md`; `.claude/agents`, `.claude/skills`
+  (`run-phase`, `run-audit`), `.claude/scripts` with tests; settings; the GitHub review prompt.
+- **Decisions:** D-10 … D-13.
+- **Done when:** `tests/unit/agent_tools` is green, `gate.sh` gives a correct verdict on a
+  scratch change, and the user approves the setup.
+
+## Phase draft: CPS cleaning, remaining steps
+
+- **Goal:** the CPS silver pipeline covers the AKK wage sample end to end
+  (`docs/instructions/cleaning_architecture.md` §8, stages C–E).
+- **Scope:** allocation filter (`QINCWAGE` and friends, extract-dependent availability),
+  education bridge (pre/post-1992, 4 levels), full-time full-year normalisation,
+  experience, the wage-sample filter; each step with its YAML config and `_prov_` columns.
+  Porting source: `aa_clean/` (`docs/aa_clean_cleaning_procedures.md`) and the methodological
+  requirements in `docs/harmonization_cleaning_plan.md`.
+- **Decisions:** D-2, D-5, D-6; needs Q-3, Q-6.
+- **Done when:** `config/cleaning/cps/pipeline.yaml` runs every listed step on synthetic data
+  in tests, and each step's rule is pinned by a test with hand-worked expected values.
+
+## Phase draft: Occupation mapping
+
+- **Goal:** OCC → task-quadrant mapping as a cleaning step with a crosswalk in `config/`.
+- **Scope:** crosswalk loading in `CleaningContext`, an `OccMapping` step, tests.
+- **Decisions:** blocked on Q-5.
+- **Done when:** every sample year maps to a quadrant with documented coverage gaps.
+
+## Phase draft: DuckDB warehouse
+
+- **Goal:** finish D-7: dbt on DuckDB over external Parquet sources.
+- **Scope:** merge or redo EP-68 (adapter swap), `src/input_output/sqldb.py`, docker-compose,
+  README.
+- **Decisions:** D-7.
+- **Done when:** `dbt run` builds the marts from Parquet without Postgres.

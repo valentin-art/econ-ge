@@ -37,7 +37,12 @@ Microeconoic resources:
 - Reporting: LateX, Quardo.
 
 ## Project setup
- - Passwords required
- - docker compose up -d (runs postgres, dbt, dagster and R server in containers)
+ - Secrets: decrypt `secrets.enc.env` with sops/age via direnv (see `CLAUDE.md`, «Setup»)
+ - `docker compose up -d` runs the Postgres warehouse only; dbt and Dagster run from their
+   own virtual environments (`dbt/`, `orchestration/`)
  - VS code preparation (useful plugins)
- - Help files in each section to understand details of the setup
+
+## Documentation
+ - `ARCHITECTURE.md` — how the system is built; `DECISIONS.md` — why
+ - `implementation-plan.md`, `TICKETS.md` — the order of work; `QUESTIONS.md` — open questions
+ - `docs/` — topic docs (extraction, parsing, BEA derivations, legacy `aa_clean/`)

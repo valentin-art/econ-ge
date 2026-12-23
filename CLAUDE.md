@@ -1,0 +1,200 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Project
+
+A macroeconomic general-equilibrium model of occupational choice under technological
+progress, calibrated from microdata (CPS ASEC, IPUMS, US Census) and macro series (BEA,
+CPI). Data flows one direction: external -> bronze (parsed, schema-validated) -> silver
+(cleaned/harmonized) -> Postgres -> dbt marts -> model input, with model outputs stored
+back for analysis. `src/` subpackages map onto those stages.
+
+## Setup
+
+**IMPORTANT: nothing runs without decrypting secrets first.** `.env` is committed empty
+(0 bytes), so `load_dotenv()` in `src/config/settings.py` supplies nothing — every
+credential comes from `.envrc`, which runs:
+
+```bash
+export SOPS_AGE_KEY_FILE="$HOME/.config/sops/age/keys.txt"
+eval "$(sops -d --output-type dotenv secrets.enc.env | sed 's/^/export /')"
+```
+
+So you need `direnv`, `sops`, and an age private key at that path whose public key
+matches `.sops.yaml`. `secrets.enc.env` (tracked, encrypted) holds `POSTGRES_*`,
+`BEA_API_KEY`, `IPUMS_API_KEY`. Skip this and the failures are indirect, not obvious:
+`docker compose up -d` interpolates empty `${POSTGRES_USER}`/`${POSTGRES_PASSWORD}`,
+dbt fails on `env_var(...)`, and the BEA/IPUMS extractors get empty-string API keys
+because `Settings` defaults them to `""` rather than raising.
+
+The `.envrc` files (root, `dbt/`, `orchestration/` — the latter two use `source_up`)
+are all gitignored, so this is the only durable record of the setup.
+
+## Environments
+
+Three independent Python environments — not interchangeable:
+
+| | Python | Purpose |
+|---|---|---|
+| root `.venv` | 3.14 | all `src/` code and tests; package name is `econ-model`, import root is `src` |
+| `orchestration/` | 3.14 | Dagster; imports root code via an editable path dep on `..` |
+| `dbt/` | 3.10 | dbt only — pinned back because dbt-core's mashumaro pin won't import on 3.14 |
+
+Root `pyproject.toml` says `requires-python = ">=3.12"` but the venv is actually 3.14;
+don't assume 3.12 semantics. Run root commands with `uv run ...` from the repo root;
+run the other two from their own directories via their `.venv/bin/`.
+
+## Commands
+
+```bash
+# Tests (root env)
+uv run pytest                                   # full suite
+uv run pytest tests/unit/<module> -q            # one module
+uv run pytest path/to/test.py::test_name        # single test
+
+# Lint / format / type-check — via pre-commit, which supplies its own isolated
+# ruff/mypy/sqlfluff. `uv run ruff` works (ruff is a main dependency); `uv run mypy`
+# FAILS: the `dev` extra that declares mypy is not installed in .venv.
+uv run pre-commit run --all-files
+uv run pre-commit run --files <paths>       # only the changed files
+uv run pre-commit run ruff --all-files      # a single hook
+
+# Objective checks of the uncommitted change (pre-commit on changed files + pytest + size)
+.claude/scripts/gate.sh
+
+# dbt / Dagster (their own venvs)
+cd dbt && .venv/bin/dbt run
+cd orchestration && .venv/bin/dagster dev
+
+# Infra — the Postgres warehouse only
+docker compose up -d
+
+# Dependency graph update
+uv run codegraph index
+```
+
+The only tool configuration in `pyproject.toml` is `[tool.ruff.lint]` (adds the mccabe
+rule `C901`, max complexity 10). pytest and mypy run on defaults: there is no
+`[tool.pytest.ini_options]`, `[tool.mypy]`, `pytest.ini` or `mypy.ini`.
+`.pre-commit-config.yaml` narrows scope (mypy to `^src/`, sqlfluff to `^dbt/models/`,
+nbstripout to `^notebooks/`), so it is effectively the lint configuration. No pytest
+markers are registered or used, so `-m <marker>` selects nothing.
+
+No need to run full suite of tests and restrict to tests which are **necessary** to test
+code changes.
+
+Dependency graph is consumed by `mcp__codegraph__codegraph_explore`. Use codegraph_explore
+whenever it is necessary to explore or find relationships between different code chunks,
+or to find regression side effects of code changes.
+
+## Configuration — keep these separate
+
+- **`Settings`** (`src/config/settings.py`, pydantic-settings, env-driven): infrastructure
+  — paths, API keys, DB connection. Changes freely, never affects scientific results.
+- **`CleaningContext`** (`src/cleaning/context.py`, frozen once built): methodology —
+  per-year tables, crosswalks, source profile, from versioned YAML under
+  `config/cleaning/<source>/`. Every change is a methodological decision.
+- **`src/config/sources.py`**: plain constants (table names, sample window, reference
+  year) — fixed source parameters, neither env-driven nor per-run methodology.
+
+`Settings` and `CleaningContext` must never import or reference each other. They meet
+only in a `pipelines/`/`jobs/` caller or a Dagster asset, which reads paths from
+`Settings` and passes them explicitly into `CleaningContext.from_config(...)`. Keep
+`cleaning/` and `harmonization/` free of paths, Postgres, Dagster, and `Settings`
+entirely, so the same code runs unchanged in notebooks, tests, CLI jobs, and assets.
+
+## Conventions
+
+- **Polars for new cleaning-layer code; the existing BEA/parser/schema code is pandas**
+  and stays that way. Do not rewrite working pandas to Polars as a drive-by — it's the
+  larger half of the codebase.
+- `structlog` for logging (`structlog.get_logger(__name__)`), not stdlib `logging`
+  (which appears only in `src/utils/logging.py`, the configuration entry point).
+- Resolve all filesystem paths via `Settings.paths`, never hardcoded. `data/` is
+  gitignored at every depth — never commit anything under it, and note that a doc placed
+  under a nested `data/` directory would be silently ignored too.
+- `src/input_output/` is the IO boundary (csv/parquet/Postgres); `src/jobs/` are thin
+  `click` CLI wrappers (`uv run python -m src.jobs.<name>`) over `src/pipelines/`.
+- Solutions/suggestions should be reasonably simple, try to not over-engineer when possible.
+
+## Naming — deliberately inconsistent, do not "fix"
+
+The installed distribution is **`econ-model`** (`pyproject.toml`), the import root is
+**`src`**, the directory is **`econ-ge`**, and the dbt project *and* profile are both
+**`econ_ge`**. These are load-bearing: `dbt_project.yml`'s `profile:` key must keep
+matching `profiles.yml`, so renaming toward consistency breaks dbt silently. Use
+`econ-model` for any `uv`/packaging operation.
+
+## Workflow
+
+Documents, each with one job:
+
+| File | Holds |
+|---|---|
+| `ARCHITECTURE.md` | how the system is built, and its rules |
+| `DECISIONS.md` | why (`D-n`, append-only) |
+| `QUESTIONS.md` | open questions for the user (`Q-n`) |
+| `implementation-plan.md` | phases: goal, scope, "Done when" |
+| `TICKETS.md` | tickets of open phases; closed ones in `docs/tickets/EP-n.md` |
+| `BACKLOG.md` | ideas outside phases |
+| `audit-plan.md` | audit blocks; reports in `docs/audit/` |
+| `docs/reports/EP-n.md` | phase reports |
+| `docs/*.md` | topic docs (extraction, parsing, BEA derivations, `aa_clean/`), linked from `ARCHITECTURE.md` |
+
+- **Decisions belong to the user.** Do not pick an option silently: ask, with a
+  recommendation. An answer becomes a `D-n` entry, its rule goes into `ARCHITECTURE.md`,
+  and the `Q-n` is removed.
+- **A phase is one EP branch** (D-10): `## Phase EP-n` in `implementation-plan.md`, branch
+  `EP-n-<slug>`, tickets `n.M`, one PR. The next EP number follows the highest `EP-` in
+  `git log --all`.
+- **Commits:** subject `EP-n: <Past-tense summary>`, up to about 60 characters, no full stop;
+  body one unwrapped paragraph that starts with `Ticket n.M.` (outside phases, a short
+  description). Docs are committed with the work they describe (D-12).
+- Outside the autonomous mode the user commits: at the end of a task, suggest the message
+  and the files to `git add`.
+- Review reports go to `reviews/` (gitignored), in Russian; they are not committed.
+
+Closed phases with this workflow: none yet.
+
+## Autonomous mode
+
+- `/run-phase <EP-n> [ticket=n.M] [review=n.M]` (`.claude/skills/run-phase/SKILL.md`) runs
+  a phase with agents. The orchestrator is the main session; it talks to the user in
+  Russian, commits to the phase branch with the `Co-Authored-By` line, and never merges.
+  It pushes and opens the PR only after the user's explicit yes.
+- Roles (`.claude/agents/`): `architect` (checks the spec, slices tickets, read-only),
+  `developer` (the only one writing application code), `test-writer` (only `tests/`),
+  `code-reviewer`, `docs-keeper` (keeps `CLAUDE.md`/`ARCHITECTURE.md` true at phase close),
+  `commit-block-planner` (splits a large diff into PR-sized blocks). Agents get no `Agent`
+  tool; they search with `codegraph_explore` themselves.
+- `TESTS=user|agent` in `.claude/run-phase.env` (D-11). With `user`, `developer` returns a
+  test brief and the orchestrator waits for the user's tests.
+- `.claude/scripts/gate.sh` — checks without an LLM: pre-commit on the changed files (its
+  fixers run first, then a checking run), `pytest tests/unit` without the deliberate
+  failures in `KNOWN_FAILING`, `dbt parse` when `dbt/` changed, and `diff_check.py`. Protected files (docs,
+  `.claude/`, dependencies, secrets, dbt project config, `aa_clean/`) make it red for an agent
+  change; methodology and schema files (`config/**`, `src/config/sources.py`,
+  `src/schemas/**`) are listed as `watched`: their diff is read and must be named by the ticket.
+- `.claude/scripts/guard.py` — a PreToolUse hook per role: `developer` cannot touch git state,
+  dependencies, secrets (`sops`), `docker`, `dbt run|build|seed`, `dagster` or the network
+  jobs (`src.jobs.*`). A broken guard blocks the call.
+- Scripts in `.claude/scripts/` run on the system `python3`, not the project venv; their
+  tests are `tests/unit/agent_tools/`.
+- No mutation testing yet (D-13): `developer` breaks each new rule by hand and reports it.
+- A change to `.claude/agents/` or `.claude/skills/` is checked with
+  `anthropic-skills:skill-creator`: one task before and after, comparing tokens, time and result.
+
+## Audit
+
+- `/run-audit [<block>] [review|fix|pr|close]` (`.claude/skills/run-audit/SKILL.md`) runs one
+  block of `audit-plan.md`: branch `audit/<block>`, one PR, one report in `docs/audit/`
+  (English, committed). The user decides what to fix and approves push and PR; the
+  orchestrator never merges.
+
+## Further reading
+
+- `.claude/review_code.prompt.md` — the single review rubric, used by
+  `.claude/agents/code-reviewer.md` and by the (inactive) `claude-pr-review` job in
+  `.github/workflows/claude.yml`.
+- `docs/instructions/cleaning_architecture.md` — the full cleaning-layer spec.

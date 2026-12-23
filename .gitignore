@@ -217,8 +217,9 @@ __marimo__/
 data/
 src/parsers/dictionaries/
 
-.claude/
-CLAUDE.md
+# Claude Code: the shared setup is tracked (D-12); only machine-local files are not
+.claude/settings.local.json
+.claude/worktrees/
 
 .dagster_home/
 dbt/dbt_packages/
@@ -240,3 +241,10 @@ dbt/logs/
 aa_clean/
 cps_clean/
 graphify-out/
+
+# Local working artifacts of the agents: review reports (Russian) and commit plans (D-12)
+reviews/
+plans/
+
+# The local codegraph index (database and daemon files)
+.codegraph/

@@ -1,0 +1,29 @@
+# Backlog
+
+Ideas outside phases. They become a phase or a ticket when they are needed.
+
+## Testing and provenance
+
+- **Golden data fixtures.** Small frozen bronze → silver samples per source, with expected
+  outputs worked out by hand from the rule (or from `aa_clean/`). Add them to `WATCHED` in
+  `.claude/scripts/diff_check.py`. The strongest protection for cleaning results.
+- **Mutation testing** (D-13). Port meal-planner's `mutate.sh`, `mutant_noise.py` and the
+  mutmut setup; add the mutation step back into `/run-phase` and `test-writer`. Best after
+  the golden fixtures.
+- **Methodology hash in phase reports.** Record `CleaningContext.compute_hash()` before and
+  after a phase in `docs/reports/EP-n.md`, so methodology drift is visible. Depends on Q-2.
+
+## Agent workflow
+
+- **`/run-ticket` light mode** for a one-off fix outside a phase: developer → gate → reviewer,
+  on its own EP branch.
+- **Economist reviewer.** An optional second reviewer (opus) for phases that change
+  estimation or calibration; it checks the economics against `DECISIONS.md`, not the code.
+- **Measure the setup.** Run one real ticket through `/run-phase` and compare tokens and time
+  with `anthropic-skills:skill-creator` before and after a change to the agents.
+
+## Code
+
+- **Notebook → `src/` extraction** for logic that still lives only in `notebooks/`.
+- **Module-level `assert`s** in `src/harmonization/cps_tables.py` vanish under `python -O`;
+  covered by tests, low priority (see Q-4 for the module's future).

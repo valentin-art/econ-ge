@@ -1,0 +1,106 @@
+# Decisions
+
+Why econ-ge is built the way `ARCHITECTURE.md` describes, and what was rejected. The user
+takes decisions; the rule lives in `ARCHITECTURE.md` or `CLAUDE.md`. Entries are only
+appended and numbers are never reused. A reversed decision gets a new entry that says
+"Supersedes D-k"; the old entry changes only its "Superseded by" line.
+
+D-1 … D-9 were made before this file existed and were recorded on 2026-12-23 from the
+sources each entry names.
+
+## D-1. Flat `src/` package
+
+Recorded 2026-12-23 (decided during the BEA notebook refactor). `src/` itself is the one
+package; there is no `src/econ_model/` wrapper. Why: one package root needs no extra
+directory level. Rejected: the literal `src/econ_model/...` example of the original
+architecture note.
+
+## D-2. Polars for new cleaning code, pandas stays where it is
+
+Recorded 2026-12-23 (cleaning layer, EP-42/43). New cleaning-layer code is Polars; the
+BEA, parser and schema code stays pandas. Why: the cleaning layer handles the large CPS
+microdata; the pandas half works and is the larger half. Rejected: rewriting working
+pandas to Polars as a drive-by.
+
+## D-3. `Settings` and `CleaningContext` never meet
+
+Recorded 2026-12-23 (`docs/instructions/cleaning_architecture.md` §1). Infrastructure
+(`Settings`, env-driven) and methodology (`CleaningContext`, frozen, from versioned YAML)
+are separate objects that never import each other; they meet only in a `pipelines/`/`jobs/`
+caller or a Dagster asset. `cleaning/` and `harmonization/` hold no paths, warehouse,
+Dagster or `Settings`. Why: an infrastructure change must never change a scientific result,
+and the same cleaning code must run unchanged in notebooks, tests, jobs and assets.
+
+## D-4. Three Python environments
+
+Recorded 2026-12-23. Root `.venv` (3.14) for `src/` and tests, `orchestration/` (3.14,
+Dagster, editable dep on the root), `dbt/` (3.10). Why: dbt-core's mashumaro pin does not
+import on 3.14.
+
+## D-5. Hybrid cleaning architecture with a YAML step registry
+
+Recorded 2026-12-23 (`docs/instructions/cleaning_architecture.md` §2, §6.4). Methodological
+steps are classes; inside them, plain Polars expressions. Steps are assembled from
+`pipeline.yaml` through an explicit whitelist `STEP_BUILDERS`; one-off logic uses
+`FunctionStep` with a dotted import path. The registry was built at about 8 steps instead
+of the planned 15, so that a non-advanced user can reconfigure a pipeline by editing YAML.
+Rejected: a generic Filter/Map/Drop atomic layer (dilutes provenance), sklearn-style
+interfaces, a YAML expression DSL, anonymous `Step.from_function(fn)`.
+
+## D-6. Methodology is config, with one narrow exception
+
+Recorded 2026-12-23 (`docs/instructions/cleaning_architecture.md` §1, principle 4).
+Per-year and per-source behaviour is YAML under `config/cleaning/<source>/`, and every
+change there is a methodological decision. Exception: a step may fit a statistic from the
+DataFrame it receives when the switch is a structural fact about the source, not a policy
+(e.g. `bridge_weeks_pre_1976`: `WKSWORK1` does not exist before 1976). A fit from data
+outside the DataFrame goes back to config.
+
+## D-7. Parquet bronze/silver, DuckDB as the warehouse
+
+Recorded 2026-12-23 (`docs/instructions/postgres_vs_duckdb.md`, EP-53, EP-68). Bronze and
+silver stay Parquet partitioned by year; gold moves from Postgres to native DuckDB through
+dbt; model-input features are exported to Parquet. Why: a solo project on WSL2 with limited
+RAM and no concurrent users; DuckDB reads partitioned Parquet directly and streams.
+Status: the dbt adapter swap (EP-68) is not merged; Postgres is the live warehouse until it is.
+
+## D-8. Deliberately inconsistent naming
+
+Recorded 2026-12-23. Distribution `econ-model`, import root `src`, directory `econ-ge`,
+dbt project and profile `econ_ge`. Why: `dbt_project.yml`'s `profile:` must match
+`profiles.yml`; renaming toward consistency breaks dbt silently.
+
+## D-9. No `git_commit` in `RunReport`
+
+Recorded 2026-12-23 (`docs/instructions/cleaning_architecture.md` §4.3). `context_hash`
+identifies a run's methodology; code and config versioning belongs to future MLflow work.
+Accepted gap: `pipeline.yaml` and `FunctionStep` bodies are covered by no hash (Q-2).
+
+## D-10. A phase is one EP branch
+
+2026-12-23. Work runs in phases. Phase `EP-n` is the branch `EP-n-<slug>` with tickets
+`n.1`, `n.2`, …, commits `EP-n: <past-tense summary>` whose body starts with `Ticket n.M.`,
+and one PR at the end. `/run-phase` drives it with agents (`CLAUDE.md`, «Autonomous mode»).
+Why: phase, branch, commits and PR share one id, as the existing EP history does.
+Rejected: a local `phase/N` branch (meal-planner style); one PR per ticket.
+
+## D-11. Who writes the tests is a setting
+
+2026-12-23. `TESTS=user|agent` in `.claude/run-phase.env`, default `user`. In `user` mode
+`developer` returns a test brief (rule, cases with expected values and arithmetic, nearest
+sibling test) and the orchestrator waits for the user's tests. Why: the user is learning to
+write tests and wants to draft them. `test-writer` runs only with `TESTS=agent` or in audits.
+
+## D-12. Docs are committed with the work; review reports stay local
+
+2026-12-23. Supersedes the earlier practice of keeping `docs/*.md` out of code PRs. Ticket
+checkboxes, decisions, questions and phase reports are committed on the phase branch as they
+happen. Review reports are written in Russian to `reviews/` (gitignored) and are not
+committed; the English summary goes into `docs/reports/EP-n.md`. Committed docs are in
+English. Why: the work should be transparent, and reviews should read without ambiguity.
+
+## D-13. Hand mutations now, mutation testing later
+
+2026-12-23. `developer` proves each new rule's test by breaking the rule by hand (at most
+five per ticket). Porting mutmut and `mutate.sh` is in `BACKLOG.md`. Why: the port is the
+largest part of the agent setup and needs golden data fixtures to pay off.
