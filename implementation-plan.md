@@ -67,7 +67,7 @@ Phases before EP-73 ran without this plan; their history is in `git log` and the
 - **Done when:** the Q-4 answer is applied, `docs/harmonization_cleaning_plan.md` matches the
   code, and `tests/unit` is green.
 
-## Phase EP-76. Provenance and data quality
+## Phase EP-76. Provenance and data quality (closed)
 
 - **Goal:** the methodology hash describes the run, and null `YEAR` follows one policy.
 - **Scope:** `Pipeline.compute_hash()` over the step list, covering `FunctionStep` module
