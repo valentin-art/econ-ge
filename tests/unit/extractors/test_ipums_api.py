@@ -17,12 +17,12 @@ import structlog.testing
 import yaml
 from ipumspy.api.exceptions import BadIpumsApiRequest
 
-from extractors.ipums.ipums_api import (
+from src.extractors.ipums.ipums_api import (
     IPUMSExtractor,
     _default_data_structure,
     find_matching_extract,
 )
-from extractors.ipums.ipums_ddi import FLAG_PARSER_VERSION, summary_from_metadata
+from src.extractors.ipums.ipums_ddi import FLAG_PARSER_VERSION, summary_from_metadata
 from src.extractors.manifest import read_manifest
 
 _FAKE_API_KEY = "fake-key"  # pragma: allowlist secret

@@ -13,14 +13,14 @@ import structlog
 from ipumspy import IpumsApiClient, MicrodataExtract
 from ipumspy.api.exceptions import BadIpumsApiRequest
 
-from extractors.ipums.ipums_coverage import (
+from src.extractors.ipums.ipums_coverage import (
     RequestKind,
     build_coverage,
     plan_delta_requests,
     plan_force_requests,
     save_coverage,
 )
-from extractors.ipums.ipums_ddi import (
+from src.extractors.ipums.ipums_ddi import (
     FLAG_PARSER_VERSION,
     collection_flag_registry,
     try_summarize_ddi,
@@ -115,7 +115,7 @@ def _validate_requested_variables(
     a requested variable, the function aims to avoid sending API requests which
     would be rejected with HTTP 400: ("Invalid mnemonic: ..."). The function
     rejects a name if any codebook on the disk labels it a flag
-    (extractors.ipums_ddi.collection_flag_registry).
+    (src.extractors.ipums.ipums_ddi.collection_flag_registry).
 
     Args:
         collection_dir (Path):
@@ -601,7 +601,7 @@ class IPUMSExtractor(Extractor):
         collection already has on disk per _MANIFEST.yaml.
 
         Compares the request against the collection's coverage
-        (extractors.ipums_coverage.build_coverage) and submits 0, 1, or 2
+        (src.extractors.ipums.ipums_coverage.build_coverage) and submits 0, 1, or 2
         extracts depending on what's missing:
           - nothing missing -> returns [] without contacting the IPUMS API
           - only new samples -> one "new_samples" extract (full variable list)

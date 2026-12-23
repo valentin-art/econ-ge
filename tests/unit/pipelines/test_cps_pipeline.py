@@ -52,7 +52,7 @@ def test_run_cpsmw_pipeline_extracts_parses_and_concatenates(
             metadata={"sps_path": str(sps_path)},
         )
 
-    monkeypatch.setattr("src.extractors.cps.CPSMWExtractor.extract", fake_extract)
+    monkeypatch.setattr("src.extractors.cps.cps.CPSMWExtractor.extract", fake_extract)
 
     result = run_cpsmw_pipeline(years=[1964])
 
@@ -87,7 +87,7 @@ def test_run_cpsmw_pipeline_concatenates_multiple_years(
             metadata={"sps_path": str(sps_path)},
         )
 
-    monkeypatch.setattr("src.extractors.cps.CPSMWExtractor.extract", fake_extract)
+    monkeypatch.setattr("src.extractors.cps.cps.CPSMWExtractor.extract", fake_extract)
 
     result = run_cpsmw_pipeline(years=[1964, 1965])
 
@@ -118,7 +118,9 @@ def test_run_cps_basic_pipeline_extracts_parses_and_concatenates(
             metadata={"sps_path": str(sps_path)},
         )
 
-    monkeypatch.setattr("src.extractors.cps.CPSBasicExtractor.extract", fake_extract)
+    monkeypatch.setattr(
+        "src.extractors.cps.cps.CPSBasicExtractor.extract", fake_extract
+    )
 
     result = run_cps_basic_pipeline(periods=[(1991, 2)])
 

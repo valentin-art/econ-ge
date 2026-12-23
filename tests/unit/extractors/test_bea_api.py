@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from extractors.bea.bea_api import BEAExtractor
+from src.extractors.bea.bea_api import BEAExtractor
 from src.extractors.manifest import read_manifest
 
 

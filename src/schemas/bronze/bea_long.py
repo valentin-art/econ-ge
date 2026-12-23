@@ -1,4 +1,4 @@
-"""Schema for the tidy long DataFrame returned by extractors.bea_api.
+"""Schema for the tidy long DataFrame returned by src.extractors.bea.bea_api.
 
 Columns: LineNumber, LineDescription, Year, DataValue — the shape every BEA
 FixedAssets/NIPA pull is normalized to before anything downstream touches it.
@@ -15,7 +15,7 @@ class BeaLongRow(pt.Model):
     LineDescription: str
     Year: int = pt.Field(ge=1900, le=2100)
     # BEA occasionally reports a blank cell (suppressed/not applicable) —
-    # extractors.bea_api coerces those to NaN, so DataValue must stay nullable.
+    # src.extractors.bea.bea_api coerces those to NaN, so DataValue must stay nullable.
     DataValue: Optional[float] = pt.Field(default=None)
 
 

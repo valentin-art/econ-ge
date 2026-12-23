@@ -409,8 +409,8 @@ def test_malformed_manifest_entry_is_skipped_not_raised(
     tmp_path: Path, bad_entry: dict, reason: str
 ) -> None:
     # A hand-edited/truncated manifest can carry an entry with `metadata:`
-    # missing or scalar - extractors.ipums_ddi.collection_flag_registry and
-    # extractors.ipums_coverage.build_coverage already warn-and-skip this
+    # missing or scalar - src.extractors.ipums.ipums_ddi.collection_flag_registry and
+    # src.extractors.ipums.ipums_coverage.build_coverage already warn-and-skip this
     # rather than raise; _collection_manifest_entries must do the same
     # instead of aborting the whole pipeline run over one bad entry.
     data_root = tmp_path / "data"

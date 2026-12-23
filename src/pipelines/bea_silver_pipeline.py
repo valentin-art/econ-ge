@@ -90,7 +90,7 @@ def run_bea_silver_pipeline(bronze_dir: Path) -> pd.DataFrame:
     )
 
     # T11600 and FAAt201 are both UNIT_MULT=6 (millions USD) in all current BEA
-    # vintages (verified live via extractors.bea_api.verify_unit_scale in
+    # vintages (verified live via src.extractors.bea.bea_api.verify_unit_scale in
     # pipelines.bea_pipeline). This pipeline is bronze-only / offline, so that
     # network check is not repeated here — units are assumed aligned.
     nos_t = (

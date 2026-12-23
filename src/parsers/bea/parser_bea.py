@@ -1,7 +1,7 @@
 """Bronze-layer parsing of raw BEA extractor JSON into a tidy long DataFrame,
 persisted source-by-source as bronze parquet.
 
- - Reads the as-saved JSON from extractors.bea_api.BEAExtractor (still has BEA's
+ - Reads the as-saved JSON from src.extractors.bea.bea_api.BEAExtractor (still has BEA's
 original TimePeriod/DataValue formatting)
  - Produces the (LineNumber, LineDescription, Year, DataValue) shape that
  the rest of the pipeline uses.
@@ -15,7 +15,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from extractors.bea.bea_json import read_bea_results
+from src.extractors.bea.bea_json import read_bea_results
 from src.input_output.parquet import write_parquet
 from src.schemas.bronze.bea_long import validate_bea_long
 

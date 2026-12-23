@@ -4,7 +4,7 @@ import pytest
 import structlog.testing
 import yaml
 
-from extractors.ipums.ipums_coverage import (
+from src.extractors.ipums.ipums_coverage import (
     CollectionCoverage,
     SampleCoverage,
     build_coverage,

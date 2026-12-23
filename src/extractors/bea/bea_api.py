@@ -15,7 +15,7 @@ import beaapi
 import pandas as pd
 import structlog
 
-from extractors.bea.bea_json import read_bea_results
+from src.extractors.bea.bea_json import read_bea_results
 from src.config.settings import settings
 from src.extractors.base import (
     ExtractionRecord,
