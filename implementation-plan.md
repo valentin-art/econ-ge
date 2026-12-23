@@ -53,7 +53,7 @@ Phases before EP-73 ran without this plan; their history is in `git log` and the
 - **Done when:** `dbt parse` and `dbt run` build the marts from Parquet with no Postgres,
   `tests/unit` is green, and no code, config or document still needs Postgres.
 
-## Phase EP-75. Housekeeping before new cleaning work (closed)
+## Phase EP-75. Housekeeping before new cleaning work (closed, PR #23)
 
 - **Goal:** no dead code or stale leftovers in the way of the CPS cleaning phases.
 - **Scope:** the pandas `src/harmonization/` modules (Q-4); the immutability of
