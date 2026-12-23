@@ -227,7 +227,7 @@ GRDATN_EDUC = {
     45: (124,),
     46: (125,),
 }
-# Cell order of the tuples: (sex, race3) with sex 1 = female 0, race3 = _race.
+# Cell order of the tuples: (sex, race3) with sex 1/2 = female 0/1, race3 = _race.
 POST92_CELLS = ((1, 1), (1, 2), (1, 3), (2, 1), (2, 2), (2, 3))
 
 
@@ -244,15 +244,16 @@ def test_post_1992_educ_years_match_the_do_file() -> None:
         for e, s, r, v in cw.select("EDUC", "sex", "race3", "educ_years").rows()
     }
 
-    assert got.keys() == expected.keys()
-    assert all(got[k] == pytest.approx(expected[k]) for k in expected)
+    assert set(cw["end_year"].to_list()) == {2025}
+    assert got == pytest.approx(expected)
 
 
 def test_every_educ4_code_has_all_six_cells_in_both_eras() -> None:
     crosswalks = _context().crosswalks
     cells = {(s, r) for s in (1, 2) for r in (1, 2, 3)}
-    for era, table in ((1962, BEFORE_1992), (1992, FROM_1992)):
+    for era, end, table in ((1962, 1991, BEFORE_1992), (1992, 2025, FROM_1992)):
         cw = crosswalks["cps_educ_years"].filter(pl.col("start_year") == era)
+        assert set(cw["end_year"].to_list()) == {end}
         for code in table:
             got = set(cw.filter(pl.col("EDUC") == code).select("sex", "race3").rows())
             assert got == cells, (era, code)
