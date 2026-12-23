@@ -114,3 +114,96 @@ def test_production_pipeline_is_consistent_with_the_crosswalk() -> None:
 
     assert pipeline.validate_compatibility() == []
     assert pipeline.validate_against_context(_context()) == []
+
+
+# D-51 educ_years: the schooling_years step, keyed EDUC x sex x race3.
+YEARS_FLAG = "_prov_schooling_years_missing"
+
+
+def _years(year: int, educ: int, sex: int | None, race3: int | None):
+    df = pl.DataFrame(
+        {"YEAR": [year], "EDUC": [educ], "sex": [sex], "race3": [race3]},
+        schema_overrides={
+            "EDUC": pl.Int64,
+            "sex": pl.Int8,
+            "race3": pl.Int8,
+        },
+    )
+    pipeline = Pipeline.from_config(CPS / "pipeline.yaml", STEP_BUILDERS)
+    step = next(s for s in pipeline.steps if s.name == "schooling_years")
+    return step.apply(df, _context())
+
+
+@pytest.mark.parametrize(
+    "sex, race3, value",
+    [(1, 1, 16.17), (2, 2, 16.04), (2, 1, 16.15), (1, 3, 16.15)],
+)
+def test_2000_bachelors_cells_follow_the_do_file(
+    sex: int, race3: int, value: float
+) -> None:
+    # aa_clean/cps_exper_post92.do:18, 34, 50, 66, 82, 98 (grdatn 43).
+    out, report = _years(2000, 111, sex, race3)
+
+    assert out["educ_years"].to_list() == [value]
+    assert out["educ_years"].dtype == pl.Float64
+    assert out[YEARS_FLAG].to_list() == [False]
+
+
+def test_2000_doctorate_black_female_is_18() -> None:
+    # aa_clean/cps_exper_post92.do:69 (grdatn 46, _race 2, female 1).
+    out, _ = _years(2000, 125, 2, 2)
+
+    assert out["educ_years"].to_list() == [18.0]
+
+
+def test_2000_professional_white_female_is_17() -> None:
+    # aa_clean/cps_exper_post92.do:36 (grdatn 45, _race 1, female 1).
+    out, _ = _years(2000, 124, 2, 1)
+
+    assert out["educ_years"].to_list() == [17.0]
+
+
+@pytest.mark.parametrize("sex, race3", [(s, r) for s in (1, 2) for r in (1, 2, 3)])
+def test_1985_four_years_of_college_is_16_in_every_cell(sex: int, race3: int) -> None:
+    out, _ = _years(1985, 110, sex, race3)
+
+    assert out["educ_years"].to_list() == [16.0]
+
+
+def test_pre_1992_group_codes_are_midpoints() -> None:
+    values = [_years(1970, c, 1, 1)[0]["educ_years"][0] for c in (10, 20, 30)]
+
+    assert values == [2.5, 5.5, 7.5]
+
+
+def test_null_race3_gives_null_and_flag() -> None:
+    out, report = _years(2000, 111, 1, None)
+
+    assert out["educ_years"].to_list() == [None]
+    assert out[YEARS_FLAG].to_list() == [True]
+    assert report.branches_taken["key_missing"] == 1
+
+
+def test_educ_1_and_999_are_missing() -> None:
+    out, report = _years(2000, 999, 1, 1)
+
+    assert out["educ_years"].to_list() == [None]
+    assert report.branches_taken["missing_code"] == 1
+
+
+def test_every_educ4_code_has_all_six_cells_in_both_eras() -> None:
+    crosswalks = _context().crosswalks
+    cells = {(s, r) for s in (1, 2) for r in (1, 2, 3)}
+    for era, table in ((1962, BEFORE_1992), (1992, FROM_1992)):
+        cw = crosswalks["cps_educ_years"].filter(pl.col("start_year") == era)
+        for code in table:
+            got = set(cw.filter(pl.col("EDUC") == code).select("sex", "race3").rows())
+            assert got == cells, (era, code)
+        assert set(cw["EDUC"].to_list()) == set(table)
+
+
+def test_educ_years_crosswalk_validates() -> None:
+    pipeline = Pipeline.from_config(CPS / "pipeline.yaml", STEP_BUILDERS)
+    step = next(s for s in pipeline.steps if s.name == "schooling_years")
+
+    assert step.validate_context(_context()) == []

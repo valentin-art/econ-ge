@@ -51,6 +51,12 @@ class CpsSilverRow(pt.Model):
         le=3,
         description="Race: 1 = white, 2 = black, 3 = other (RACE, D-51); null if unknown",
     )
+    educ_years: float | None = pt.Field(
+        dtype=pl.Float64,
+        ge=0,
+        le=18,
+        description="Years of schooling (EDUC x sex x race3, D-51); null if unknown",
+    )
     usual_hours: float | None = pt.Field(
         dtype=pl.Float64,
         ge=1,

@@ -124,6 +124,8 @@ models:
           - accepted_values:
               arguments:
                 values: [1, 2, 3]
+      - name: educ_years
+        description: "Years of schooling from EDUC x sex x race3 (D-51): grade completed before 1992, aa_clean cell means from 1992; null if unknown."
       - name: usual_hours
         description: "Usual weekly hours last year, topcoded at 98; null if missing, out of bounds or before 1976."
       - name: weeks_worked
@@ -138,6 +140,8 @@ models:
         description: "True where educ4 is null (null, missing or unmapped EDUC)."
       - name: _prov_race_bridge_missing
         description: "True where race3 is null (null, missing or unmapped RACE)."
+      - name: _prov_schooling_years_missing
+        description: "True where educ_years is null (null, missing or unmapped EDUC, sex or race3)."
       - name: _prov_usual_hours_missing
         description: "True where UHRSWORKLY is null or 999; null for years outside the band."
       - name: _prov_usual_hours_out_of_bounds

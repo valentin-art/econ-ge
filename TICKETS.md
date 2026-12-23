@@ -47,7 +47,7 @@ Commit prefix: `EP-81`. Decisions: D-48..D-52, D-54 (D-53 for EP-82). Shared fil
       Methodology: updated: `config/cleaning/crosswalks/cps_race_race3.csv`, `pipeline.yaml`, `cps_silver.py` (D-51).
       **Done (2026-12-23):** race3 via CrosswalkMap `race_bridge` and `config/cleaning/crosswalks/cps_race_race3.csv` (28 IPUMS RACE codes from the codebook: 100→1, 200→2, others→3); 999 is missing per D-55 (provisional, Q-9), null race3 with the missing flag; dbt accepted_values [1, 2, 3]. Mutations: CSV 651→2, deleted 830 row, output_dtype Int64, schema le=9, removed missing_values [999] — each failed a test.
 
-- [ ] **81.4** *(M)* Multi-key `CrosswalkMap` and the full `educ_years` table.
+- [x] **81.4** *(M)* Multi-key `CrosswalkMap` and the full `educ_years` table.
       Files: `src/cleaning/steps/crosswalk_map.py`, `config/cleaning/crosswalks/cps_educ_years.csv` (new), `pipeline.yaml`, `cps_silver.py`, dbt staging + yml, `tests/unit/cleaning/steps/test_crosswalk_map.py`, `tests/unit/cleaning/test_education_crosswalk.py`.
       Rules:
       - Optional `key_columns: list[str] = []` on `CrosswalkMap` (D-31): match on `code_column` + `key_columns` within the year range; `missing_values` apply to `code_column` only; a null key → null output, flag True, branch `key_missing`, no warning; overlap check per (code, keys); with no `key_columns` behaviour unchanged.
@@ -55,6 +55,7 @@ Commit prefix: `EP-81`. Decisions: D-48..D-52, D-54 (D-53 for EP-82). Shared fil
       - Step `schooling_years` (`code_column: EDUC`, `key_columns: [sex, race3]`, `output_column: educ_years`, `missing_values: [1, 999]`, Float64) → `_prov_schooling_years_missing`. `educ4` unchanged.
       Tests: 2000 EDUC 111 sex 1/race3 1 → 16.17 and the do-file's value for sex 2/race3 2; EDUC 125 one more cell from the do-file; 1985 EDUC 110 → 16.0 in every cell; null `race3` → null + flag; completeness: every EDUC code with an `educ4` value has all 6 cells in both eras; existing `CrosswalkMap` tests unchanged.
       Methodology: updated: `config/cleaning/crosswalks/cps_educ_years.csv`, `pipeline.yaml`, `cps_silver.py` (D-51).
+      **Done (2026-12-23):** CrosswalkMap gained optional key_columns (null key → null, flag True, branch key_missing, no warning; overlap per (code, keys)); `cps_educ_years.csv` has 252 rows, all 6 sex × race3 cells in both eras; post-92 values checked against `cps_exper_post92.do`; codes sharing a grdatn line (0/2, 20/30, 91/92) use it; step `schooling_years` after `race_bridge`; silver `educ_years` Float64 0–18. Mutations: join on code only, key_missing branch removed, overlap by code only, CSV 111/2/2 16.04→16.14 — each failed a test.
 
 - [ ] **81.5** *(S)* Potential experience `pexp`.
       Files: `src/cleaning/custom_functions.py`, `pipeline.yaml`, `cps_silver.py`, dbt staging + yml, `tests/unit/cleaning/test_custom_functions.py`, `test_cps_silver_pipeline.py`.

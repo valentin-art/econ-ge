@@ -163,6 +163,7 @@ def test_production_universe_filters_at_every_boundary() -> None:
         "_prov_education_bridge_missing",
         "_prov_hours_allocation_allocated",
         "_prov_race_bridge_missing",
+        "_prov_schooling_years_missing",
         "_prov_usual_hours_missing",
         "_prov_usual_hours_out_of_bounds",
         "_prov_wage_allocation_allocated",

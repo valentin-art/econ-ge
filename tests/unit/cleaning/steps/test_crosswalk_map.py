@@ -210,3 +210,87 @@ def test_validate_missing_value_that_is_a_crosswalk_code() -> None:
 
     assert len(issues) == 1
     assert "[20]" in issues[0]
+
+
+def _keyed_context() -> CleaningContext:
+    # Code 10 maps to 1 for sex 1 and 2 for sex 2, in 1962-2025.
+    cw = pl.DataFrame(
+        {
+            "start_year": [1962, 1962],
+            "end_year": [2025, 2025],
+            "EDUC": [10, 10],
+            "sex": [1, 2],
+            "educ4": [1, 2],
+        }
+    )
+    return _context(cw)
+
+
+def test_key_columns_select_the_matching_cell() -> None:
+    df = pl.DataFrame({"YEAR": [2000, 2000], "EDUC": [10, 10], "sex": [2, 1]})
+    out, report = _step(key_columns=["sex"]).apply(df, _keyed_context())
+
+    assert out["educ4"].to_list() == [2, 1]
+    assert out[FLAG].to_list() == [False, False]
+    assert report.branches_taken["mapped"] == 2
+
+
+def test_null_key_gives_null_flag_and_key_missing_without_warning() -> None:
+    df = pl.DataFrame(
+        {"YEAR": [2000, 2000], "EDUC": [10, 10], "sex": [None, 1]},
+        schema_overrides={"sex": pl.Int64},
+    )
+    out, report = _step(key_columns=["sex"]).apply(df, _keyed_context())
+
+    assert out["educ4"].to_list() == [None, 1]
+    assert out[FLAG].to_list() == [True, False]
+    assert report.branches_taken["key_missing"] == 1
+    assert report.branches_taken["unmapped"] == 0
+    assert report.branches_taken["mapped"] == 1
+    assert report.warnings == []
+
+
+def test_missing_values_apply_to_the_code_not_the_keys() -> None:
+    df = pl.DataFrame({"YEAR": [2000, 2000], "EDUC": [999, 10], "sex": [999, 999]})
+    out, report = _step(key_columns=["sex"]).apply(df, _keyed_context())
+
+    assert report.branches_taken["missing_code"] == 1
+    assert report.branches_taken["unmapped"] == 1  # sex 999 is a value, not a code
+    assert out[FLAG].to_list() == [True, True]
+
+
+def test_no_key_columns_has_no_key_missing_branch() -> None:
+    df = pl.DataFrame({"YEAR": [1970], "EDUC": [20]})
+    _, report = _step().apply(df, _context())
+
+    assert "key_missing" not in report.branches_taken
+
+
+def test_validate_overlap_is_per_code_and_keys() -> None:
+    # Same code and years for sex 1 and 2 is fine; sex 1 twice overlaps.
+    ok = _keyed_context()
+    assert _step(key_columns=["sex"]).validate_context(ok) == []
+
+    cw = pl.DataFrame(
+        {
+            "start_year": [1962, 1990],
+            "end_year": [1991, 2025],
+            "EDUC": [10, 10],
+            "sex": [1, 1],
+            "educ4": [1, 1],
+        }
+    )
+    issues = _step(key_columns=["sex"]).validate_context(_context(cw))
+
+    assert len(issues) == 1
+    assert "overlapping" in issues[0]
+
+
+def test_validate_missing_key_column_in_crosswalk() -> None:
+    issues = _step(key_columns=["sex"]).validate_context(_context())
+
+    assert issues == ["crosswalk 'xw' has no column 'sex'"]
+
+
+def test_key_columns_are_required_columns() -> None:
+    assert "sex" in _step(key_columns=["sex"]).required_columns

@@ -73,6 +73,9 @@ def test_one_file_per_year_with_universe_and_columns(
     assert df["race3"].to_list() == [1, 2, 3]
     assert df["race3"].dtype == pl.Int8
     assert df["_prov_race_bridge_missing"].to_list() == [False] * 3
+    # EDUC 73 (male, white), 111 (female, black), 10 (male, other): cps_exper_post92.do.
+    assert df["educ_years"].to_list() == [11.99, 16.04, 3.24]
+    assert df["_prov_schooling_years_missing"].to_list() == [False] * 3
 
 
 def test_hours_and_weeks_are_range_checked_not_filtered(
