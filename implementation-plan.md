@@ -30,7 +30,7 @@ Phases before EP-73 ran without this plan; their history is in `git log` and the
 - **Done when:** `tests/unit/agent_tools` is green, `gate.sh` gives a correct verdict on a
   scratch change, and the user approves the setup.
 
-## Phase EP-74. One import root after the EP-72 move
+## Phase EP-74. One import root after the EP-72 move (closed, PR #21)
 
 - **Goal:** EP-72 (extractors moved to `src/extractors/{bea,cps,ipums}/`, merged with PR #20)
   imports them as `extractors.*`, which works only with `src/` on `PYTHONPATH`; make every
