@@ -103,7 +103,7 @@ def repair(collection: str, years: tuple[int, ...], dry_run: bool) -> None:
     configure_logging()
 
     bronze_dir = settings.paths.bronze / "ipums"
-    external_dir = settings.paths.external / "ipums"
+    raw_dir = settings.paths.raw / "ipums"
     expected = _expected_columns(collection)
 
     targets = (
@@ -128,13 +128,13 @@ def repair(collection: str, years: tuple[int, ...], dry_run: bool) -> None:
 
     if dry_run:
         click.echo(
-            f"{collection}: would rebuild {targets} from {external_dir} "
+            f"{collection}: would rebuild {targets} from {raw_dir} "
             f"against {_describe_columns(expected)}."
         )
         return
     try:
         bronze_paths = repair_bronze_years(
-            external_dir,
+            raw_dir,
             bronze_dir,
             collection,
             years=targets,

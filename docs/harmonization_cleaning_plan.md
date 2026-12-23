@@ -66,7 +66,7 @@ Code today: `pipeline.yaml` keeps wage, self-employed and government workers
 3. **CPI/deflator series** (`cpi_old` in the legacy `.do` files) is not in
    this repo. Real-wage construction (dividing by CPI) is **out of scope**
    for `src/harmonization/` — that's silver/feature-layer work analogous to
-   `src/features/bea/deflators.py`, and will need a CPI-U or PCE series
+   `src/transforms/bea/deflators.py`, and will need a CPI-U or PCE series
    wired in separately later. Code today: `config/cleaning/cps/deflators/{cpi,gdp_pce}.yaml`
    and `DeflatorMergeStep` (step `deflator_merge`) exist and merge the deflator
    columns; nothing divides by them yet.
@@ -160,7 +160,7 @@ function of `WKSWORK1`/`WKSWORK2`.
 - `src/cleaning/` and `config/cleaning/cps/`: the pipeline, steps and YAML.
 - `src/harmonization/cps_tables.py`: transcribed constants.
 - `docs/instructions/cleaning_architecture.md`: the step and config spec.
-- `src/features/bea/deflators.py`: style precedent for deflator code.
+- `src/transforms/bea/deflators.py`: style precedent for deflator code.
 
 ## Verification
 

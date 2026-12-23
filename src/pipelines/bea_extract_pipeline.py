@@ -1,6 +1,6 @@
-"""External stage: BEA API -> raw JSON on disk (data/external/bea/).
+"""Raw stage: BEA API -> raw JSON on disk (data/raw/bea/).
 
-Companion to `pipelines.bea_parse_pipeline` (external -> bronze) and
+Companion to `pipelines.bea_parse_pipeline` (raw -> bronze) and
 `pipelines.bea_silver_pipeline` (bronze -> silver) — the three stages
 `jobs/extract_bea.py`, `jobs/parse_bea_bronze.py`, and
 `jobs/transform_bea_silver.py` each thinly wrap. `pipelines.bea_pipeline`
@@ -22,7 +22,7 @@ def extract_bea_tables(
 ) -> list[ExtractionRecord]:
     """Download every (dataset, table) pair via the BEA API.
 
-    Saves each table's raw JSON response as-is to data/external/bea/{dataset}/
+    Saves each table's raw JSON response as-is to data/raw/bea/{dataset}/
     {table}.json (via src.extractors.bea.bea_api.BEAExtractor) and appends a record to
     that directory's _MANIFEST.yaml. Always re-downloads (BEA revises
     published tables between vintages), never skips on a cache hit.

@@ -6,9 +6,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 A macroeconomic general-equilibrium model of occupational choice under technological
 progress, calibrated from microdata (CPS ASEC, IPUMS, US Census) and macro series (BEA,
-CPI). Data flows one direction: external -> bronze (parsed, schema-validated) -> silver
-(cleaned/harmonized) -> DuckDB (dbt reads silver Parquet in place) -> dbt marts -> model
-input, with model outputs stored back for analysis. `src/` subpackages map onto those stages.
+CPI). Data flows one direction: raw -> bronze (parsed, schema-validated) -> silver
+(cleaned/harmonized) -> gold (DuckDB, dbt reads silver Parquet in place; staging -> intermediate -> marts) ->
+model input (`data/model_input/`), with model outputs stored back for analysis. `src/` subpackages map onto those stages.
 
 ## Setup
 
@@ -158,7 +158,7 @@ Documents, each with one job:
   and the files to `git add`.
 - Review reports go to `reviews/` (gitignored), in Russian; they are not committed.
 
-Closed phases with this workflow: EP-68, EP-73, EP-74, EP-75, EP-76 (`docs/tickets/EP-n.md`).
+Closed phases with this workflow: EP-68, EP-73, EP-74, EP-75, EP-76, EP-77 (`docs/tickets/EP-n.md`).
 
 ## Autonomous mode
 

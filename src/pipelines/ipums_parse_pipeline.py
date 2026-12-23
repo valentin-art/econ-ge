@@ -16,7 +16,7 @@ from src.extractors.ipums.ipums_ddi import (
     try_summarize_ddi,
 )
 from src.config.settings import settings
-from src.extractors.manifest import read_manifest
+from src.extractors.manifest import read_manifest, resolve_manifest_path
 from src.parsers.ipums.parser_ipums import (
     bronze_columns_by_year,
     build_and_save_variable_dictionary,
@@ -32,7 +32,9 @@ _REQUIRED_METADATA = frozenset({"samples", "variables", "ddi_path", "extract_id"
 _REQUIRED_ENTRY = frozenset({"file_path"})
 
 
-def _collection_manifest_entries(external_dir: Path, collection: str) -> list[dict]:
+def _collection_manifest_entries(
+    raw_dir: Path, collection: str
+) -> list[tuple[dict, Path, Path]]:
     """Manifest entries for `collection` whose data file and DDI codebook still
     exist on disk.
 
@@ -46,16 +48,16 @@ def _collection_manifest_entries(external_dir: Path, collection: str) -> list[di
     than raised, so one bad entry does not abort parsing for the whole collection.
 
     Args:
-        external_dir (Path):
+        raw_dir (Path):
             A path containing raw data.
         collection (str):
             A collection name.
 
     Returns:
-        list[dict]:
-            A list of manifest entries corresponding to raw data for given collection.
+        list[tuple[dict, Path, Path]]:
+            (entry, data_path, ddi_path) for each usable entry of the collection.
     """
-    collection_dir = external_dir / collection
+    collection_dir = raw_dir / collection
     entries = []
     for entry in read_manifest(collection_dir):
         metadata = entry.get("metadata") if isinstance(entry, dict) else None
@@ -75,12 +77,19 @@ def _collection_manifest_entries(external_dir: Path, collection: str) -> list[di
                 collection=collection,
             )
             continue
-        data_path = Path(entry["file_path"])
-        ddi_path = Path(metadata["ddi_path"])
-        if data_path.exists() and ddi_path.exists():
-            entries.append(entry)
+        data_path = resolve_manifest_path(collection_dir, entry["file_path"])
+        ddi_path = resolve_manifest_path(collection_dir, metadata["ddi_path"])
+        if (
+            data_path is not None
+            and ddi_path is not None
+            and data_path.exists()
+            and ddi_path.exists()
+        ):
+            entries.append((entry, data_path, ddi_path))
     entries.sort(
-        key=lambda e: e["metadata"].get("request_kind", "new_samples") != "new_samples"
+        key=lambda e: (
+            e[0]["metadata"].get("request_kind", "new_samples") != "new_samples"
+        )
     )
     return entries
 
@@ -217,7 +226,7 @@ def _resolve_expected(
 
 
 def parse_ipums_extracts(  # noqa: C901
-    external_dir: Path,
+    raw_dir: Path,
     bronze_dir: Path,
     collection: str,
     dictionaries_dir: Path | None = None,
@@ -231,7 +240,7 @@ def parse_ipums_extracts(  # noqa: C901
     Walks every manifest entry for `collection` still backed by files on disk.
 
     Args:
-        external_dir (Path):
+        raw_dir (Path):
             The path to raw data that needs to be parsed.
         bronze_dir (Path):
             The path to bronze data that has already been parsed before.
@@ -268,11 +277,11 @@ def parse_ipums_extracts(  # noqa: C901
         dictionaries_dir = settings.paths.ipums_clean_dictionaries_dir(collection)
 
     bronze_paths: list[Path] = []
-    entries = _collection_manifest_entries(external_dir, collection)
+    entries = _collection_manifest_entries(raw_dir, collection)
     if not entries:
         raise RuntimeError(
             f"No downloaded IPUMS extract found for collection "
-            f"{collection!r} in {external_dir / collection} - run "
+            f"{collection!r} in {raw_dir / collection} - run "
             f"extract_ipums_extracts first"
         )
     # Read from the parquet files rather than the dictionaries: a dictionary
@@ -288,10 +297,8 @@ def parse_ipums_extracts(  # noqa: C901
 
     years_filter = set(years) if years is not None else None
 
-    for entry in entries:
+    for entry, data_path, ddi_path in entries:
         metadata = entry["metadata"]
-        data_path = Path(entry["file_path"])
-        ddi_path = Path(metadata["ddi_path"])
         extract_id = metadata["extract_id"]
         request_kind = metadata.get("request_kind", "new_samples")
         requested = list(metadata["variables"])
@@ -487,7 +494,7 @@ def check_bronze_columns(
 
 
 def repair_bronze_years(
-    external_dir: Path,
+    raw_dir: Path,
     bronze_dir: Path,
     collection: str,
     years: Collection[int] | None = None,
@@ -508,7 +515,7 @@ def repair_bronze_years(
     check below catches that.
 
     Args:
-        external_dir (Path):
+        raw_dir (Path):
             The path to the raw extracts.
         bronze_dir (Path):
             The bronze root; the collection directory is appended.
@@ -569,7 +576,7 @@ def repair_bronze_years(
         expected_source="declared" if expected_columns is not None else "modal",
     )
     bronze_paths = parse_ipums_extracts(
-        external_dir,
+        raw_dir,
         bronze_dir,
         collection,
         dictionaries_dir=dictionaries_dir,

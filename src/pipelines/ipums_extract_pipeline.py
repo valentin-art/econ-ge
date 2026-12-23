@@ -1,6 +1,6 @@
-"""External stage: IPUMS API -> raw .dat.gz + DDI .xml on disk (data/external/ipums/).
+"""Raw stage: IPUMS API -> raw .dat.gz + DDI .xml on disk (data/raw/ipums/).
 
-Companion to `pipelines.ipums_parse_pipeline` (external -> bronze). Mirrors
+Companion to `pipelines.ipums_parse_pipeline` (raw -> bronze). Mirrors
 `pipelines.bea_extract_pipeline`'s per-item extraction loop over a source list
 in `config.sources`.
 """
@@ -26,7 +26,7 @@ def extract_ipums_extracts(
     """Download every IPUMS extract request via the IPUMS API.
 
     Saves each request's raw .dat.gz + DDI .xml codebook as-is to
-    data/external/ipums/{collection}/ (via src.extractors.ipums.ipums_api.IPUMSExtractor)
+    data/raw/ipums/{collection}/ (via src.extractors.ipums.ipums_api.IPUMSExtractor)
     and appends a record to that directory's _MANIFEST.yaml. Each request is
     compared against its collection's existing coverage
     (src.extractors.ipums.ipums_api.IPUMSExtractor.extract_incremental) and only the

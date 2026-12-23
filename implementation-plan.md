@@ -11,7 +11,7 @@ number after the highest `EP-` in `git log --all`.
 
 Rules for every phase:
 - one phase at a time; the next starts only when the previous one's tests are green;
-- a rule goes into `src/cleaning/` (or `features/`) with its tests first, then the
+- a rule goes into `src/cleaning/` (or `transforms/`) with its tests first, then the
   pipeline/job, then dbt;
 - a methodology change (`config/cleaning/**`, `config/parsing/**`, `src/config/sources.py`)
   is named in its ticket and backed by a `DECISIONS.md` entry.
@@ -77,6 +77,21 @@ Phases before EP-73 ran without this plan; their history is in `git log` and the
 - **Done when:** changing a `FunctionStep`'s function or a directly built pipeline's steps
   changes the hash, and both steps treat null `YEAR` by the chosen policy, pinned by tests.
 
+## Phase EP-77. Data layer contract
+
+- **Goal:** one written contract for the data layers (raw, bronze, silver, gold, model input,
+  outputs), shared by BEA, CPS (IPUMS), PSID and the models (Acemoglu–Autor style first, an
+  own GE model later), fixed before CPS silver is built.
+- **Scope:** `DECISIONS.md` entries for the layer answers agreed on 2026-12-23;
+  `ARCHITECTURE.md` «Data flow» rewritten as a layer table (what each layer may and may not
+  do, its grain, its code); D-7's «features from Gold/Silver» superseded; the drafts below
+  updated to name the layer their work lands in; `Settings.paths.external` → `raw` and
+  `features` → `model_input` renamed in code, tests and docs, with the Dagster asset and
+  `src/features/bea/` → `src/transforms/bea/` (D-23); raw manifests store relative paths (D-29).
+- **Decisions:** D-7, D-20…D-29.
+- **Done when:** `ARCHITECTURE.md` states the contract, every draft phase names its layer, and
+  the rename passes gate; moving the existing `data/` folders is a manual step for the user.
+
 ---
 
 Drafts, in the order agreed with the user on 2026-12-23; each is one PR under the
@@ -84,6 +99,7 @@ Drafts, in the order agreed with the user on 2026-12-23; each is one PR under th
 
 ## Phase draft: CPS silver end to end
 
+- **Layer:** silver (CPS person × survey year) and gold staging. Asks Q-10 (the universe) first; then `survey_year`/`income_year` (D-27), the core columns (D-28), renaming the UPPERCASE derived columns, and keeping `INCWAGE`/`AGE` beside topcoded values with a row-level topcode flag.
 - **Goal:** CPS reaches the warehouse the way BEA does, with today's `pipeline.yaml`; the
   later cleaning phases then add steps to a working path.
 - **Scope:** a `src/jobs/` job and `src/pipelines/` pipeline: bronze → cleaning pipeline →
@@ -96,6 +112,7 @@ Drafts, in the order agreed with the user on 2026-12-23; each is one PR under th
 
 ## Phase draft: CPS wage sample
 
+- **Layer:** silver; the sample is boolean flags, not dropped rows (D-20). Asks Q-6 and the flag naming.
 - **Goal:** the wage sample of `cleaning_architecture.md` stages C–D.
 - **Scope:** `AllocatedEarningsFilter` on `QINCWAGE`, whose presence depends on the extract
   (absent → a provenance flag, not an error; gap #2 of `docs/harmonization_cleaning_plan.md`);
@@ -107,6 +124,7 @@ Drafts, in the order agreed with the user on 2026-12-23; each is one PR under th
 
 ## Phase draft: CPS education bridge
 
+- **Layer:** silver; produces `educ4` (D-28).
 - **Goal:** one 4-level education variable across the pre/post-1992 `EDUC` coding.
 - **Scope:** the bridge step and its crosswalk, the first one loaded through
   `CleaningContext` (`cleaning_architecture.md` §6.2), which the occupation mapping reuses.
@@ -116,6 +134,7 @@ Drafts, in the order agreed with the user on 2026-12-23; each is one PR under th
 
 ## Phase draft: CPS hours, full-time full-year and experience
 
+- **Layer:** silver flags and `pexp`; real wages are row-level silver (D-26). Asks where real wages land and the deflator base year (2008 vs `REF_YEAR` 1990).
 - **Goal:** `cleaning_architecture.md` stage E.
 - **Scope:** the `UHRSWORKLY` filter with per-year bounds in YAML, `FTFYNormalizer`
   (`_prov_ftfy_years`), potential experience (needs the education bridge).
@@ -125,6 +144,7 @@ Drafts, in the order agreed with the user on 2026-12-23; each is one PR under th
 
 ## Phase draft: CPS wage marts
 
+- **Layer:** gold: intermediate models apply the silver flags, marts aggregate with the source weights (D-20, D-27).
 - **Goal:** the model's wage inputs as dbt marts.
 - **Scope:** real weekly and hourly wages; weighted cell means by year × sex × education ×
   experience.
@@ -134,6 +154,7 @@ Drafts, in the order agreed with the user on 2026-12-23; each is one PR under th
 
 ## Phase draft: Occupation mapping
 
+- **Layer:** silver; produces `occ_quadrant` (D-28), the crosswalk is a side input under `config/`.
 - **Goal:** OCC → task-quadrant mapping as a cleaning step with a crosswalk in `config/`.
 - **Scope:** crosswalk loading in `CleaningContext`, an `OccMapping` step, tests.
 - **Decisions:** blocked on Q-5.
@@ -141,6 +162,7 @@ Drafts, in the order agreed with the user on 2026-12-23; each is one PR under th
 
 ## Phase draft: Model specification
 
+- **Layer:** model input: a frozen Parquet snapshot of gold marts with a manifest (D-22); revisits the BEA silver exception (D-24).
 - **Goal:** a written spec of the GE model from which the model-code phases are sliced.
 - **Scope:** documents only: equations, parameters, calibration targets, and the marts the
   model needs as input.

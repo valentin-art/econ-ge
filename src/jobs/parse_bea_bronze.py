@@ -1,4 +1,4 @@
-"""CLI entry point: parse extracted BEA JSON (external) into bronze parquet.
+"""CLI entry point: parse extracted BEA JSON (raw) into bronze parquet.
 
 No network — operates on JSON already downloaded by jobs/extract_bea.py.
 Standalone, no orchestrator dependency:
@@ -14,11 +14,11 @@ from src.utils.logging import configure_logging
 
 @click.command()
 def main() -> None:
-    """Parse every BEA table in sources.BEA_TABLES from external JSON to bronze parquet."""
+    """Parse every BEA table in sources.BEA_TABLES from raw JSON to bronze parquet."""
     configure_logging()
 
     bronze_dir = settings.paths.bronze / "bea"
-    paths = parse_bea_tables(settings.paths.external / "bea", bronze_dir)
+    paths = parse_bea_tables(settings.paths.raw / "bea", bronze_dir)
 
     click.echo(f"Parsed {len(paths)} BEA tables to {bronze_dir}")
 

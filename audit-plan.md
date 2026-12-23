@@ -6,7 +6,7 @@ features. The model is `ARCHITECTURE.md`, decisions are `DECISIONS.md`; this fil
 the order of the audit. `/run-audit` runs it (`.claude/skills/run-audit/SKILL.md`).
 
 Size on 2026-12-23 (lines of Python/SQL/YAML): `src/extractors` 2.2k, `src/cleaning` 1.6k,
-`src/parsers` 1.3k, `src/pipelines` 1.2k, `src/features` 0.6k, `src/harmonization` 0.6k,
+`src/parsers` 1.3k, `src/pipelines` 1.2k, `src/transforms` 0.6k, `src/harmonization` 0.6k,
 `src/config` 0.5k, `src/jobs` 0.3k, `src/schemas` 0.3k, `src/input_output` 0.2k,
 `dbt/models` 0.4k, `orchestration` 0.1k; tests 9.6k.
 
@@ -159,7 +159,7 @@ layer (Q-4).
 
 ## Phase A4. BEA features
 
-- **A4.1 BEA features:** `src/features/bea/`, `src/schemas/silver/` (≈0.8k).
+- **A4.1 BEA features:** `src/transforms/bea/`, `src/schemas/silver/` (≈0.8k).
 
 Special attention: chain indices and reference year, Tornqvist weights, depreciation and
 rental price formulas against `docs/bea_silver_derivations.md`, edge years of the window.

@@ -1,4 +1,4 @@
-"""IPUMS API extractor: external -> raw .dat.gz + DDI .xml codebook on disk.
+"""IPUMS API extractor: external API -> raw .dat.gz + DDI .xml codebook on disk.
 
 Submits a microdata extract request, waits for it to complete, and downloads
 the data file and its DDI codebook as-is.
@@ -36,6 +36,7 @@ from src.extractors.manifest import (
     as_name_list,
     iter_valid_entries,
     read_manifest,
+    resolve_manifest_path,
 )
 
 log = structlog.get_logger(__name__)
@@ -257,10 +258,15 @@ def find_matching_extract(
         if metadata.get("data_quality_flags", True) != data_quality_flags:
             continue
 
-        data_path = Path(entry["file_path"])
-        ddi_path = Path(metadata["ddi_path"])
+        data_path = resolve_manifest_path(collection_dir, entry["file_path"])
+        ddi_path = resolve_manifest_path(collection_dir, metadata["ddi_path"])
 
-        if not data_path.exists() or not ddi_path.exists():
+        if (
+            data_path is None
+            or ddi_path is None
+            or not data_path.exists()
+            or not ddi_path.exists()
+        ):
             continue
 
         try:
@@ -322,9 +328,7 @@ class IPUMSExtractor(Extractor):
             )
 
         self.storage_dir = (
-            storage_dir
-            if storage_dir is not None
-            else settings.paths.external / "ipums"
+            storage_dir if storage_dir is not None else settings.paths.raw / "ipums"
         )
         self.client = (
             client if client is not None else IpumsApiClient(api_key=self.api_key)

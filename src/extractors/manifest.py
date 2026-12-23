@@ -12,6 +12,7 @@ from src.extractors.base import ExtractionRecord
 log = structlog.get_logger(__name__)
 
 MANIFEST_FILENAME = "_MANIFEST.yaml"
+MANIFEST_PATH_KEYS = ("ddi_path", "sps_path")
 
 
 def as_name_list(value: object) -> list[str] | None:
@@ -69,19 +70,50 @@ def iter_valid_entries(
             yield entry, metadata
 
 
+def resolve_manifest_path(source_dir: Path, value: object) -> Path | None:
+    """Resolve a manifest path against the directory holding the manifest (D-29).
+
+    A missing absolute path (the data was moved) is looked up by file name in
+    `source_dir`. None if the value is not a non-empty string.
+    """
+    if not isinstance(value, str) or not value:
+        return None
+    path = Path(value)
+    if not path.is_absolute():
+        return source_dir / path
+    if path.exists():
+        return path
+    by_name = source_dir / path.name
+    return by_name if by_name.exists() else path
+
+
+def _relative_to_dir(source_dir: Path, value: object) -> str:
+    path = Path(str(value))
+    if path.is_relative_to(source_dir):
+        return path.relative_to(source_dir).as_posix()
+    return str(value)
+
+
 def append_to_manifest(source_dir: Path, record: ExtractionRecord) -> Path:
-    """Append one ExtractionRecord to source_dir/_MANIFEST.yaml, creating it if needed."""
+    """Append one ExtractionRecord to source_dir/_MANIFEST.yaml, creating it if needed.
+
+    Paths are written relative to `source_dir` (D-29); `record` is not changed.
+    """
     manifest_path = source_dir / MANIFEST_FILENAME
     entries = read_manifest(source_dir)
+    metadata = dict(record.metadata)
+    for key in MANIFEST_PATH_KEYS:
+        if key in metadata:
+            metadata[key] = _relative_to_dir(source_dir, metadata[key])
     entries.append(
         {
             "extraction_id": record.extraction_id,
             "source": record.source,
             "extracted_at": record.extracted_at.isoformat(),
-            "file_path": str(record.file_path),
+            "file_path": _relative_to_dir(source_dir, record.file_path),
             "size_bytes": record.size_bytes,
             "sha256": record.sha256,
-            "metadata": record.metadata,
+            "metadata": metadata,
         }
     )
     manifest_path.parent.mkdir(parents=True, exist_ok=True)

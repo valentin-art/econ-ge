@@ -30,7 +30,9 @@ These principles were established through prior design discussion. Do not violat
 
 5. **Immutability of context.** `CleaningContext` is frozen after construction. Steps read it but cannot write to it. Inter-step communication happens through the DataFrame (flag columns) or step reports, never through the context.
 
-6. **Validate configuration at construction, not at use.** Errors in per-year tables, crosswalks, or missing keys must fail when `CleaningContext.from_config()` is called — before running the pipeline on millions of rows.
+6. **Silver drops rows only where the layer contract allows it (D-20).** A step may drop invalid or technical records and records outside the project-wide universe (Q-10), each counted in its `StepReport`. An analysis sample (wage sample, FTFY, hours bounds) is a step that adds a boolean flag; gold applies it. "Filter" steps below are flag producers unless they drop such records. Model input is a frozen Parquet snapshot of gold marts, never built from silver (D-22); `ARCHITECTURE.md` «Data flow» holds the full layer contract.
+
+7. **Validate configuration at construction, not at use.** Errors in per-year tables, crosswalks, or missing keys must fail when `CleaningContext.from_config()` is called — before running the pipeline on millions of rows.
 
 ---
 
@@ -48,7 +50,7 @@ The chosen architecture is **hybrid**:
 
 **Registry/factory-from-YAML: built ahead of the original schedule.** This document originally deferred a step registry until "15+ steps and demonstrated need." An explicit, later decision pulled it forward at ~8 steps, after the trade-off was shown and chosen deliberately - the goal became letting a non-advanced user reconfigure a pipeline's step list/order/params by editing YAML alone, not just per-year tables inside an existing step. Implemented as:
 - `src/cleaning/steps/registry.py`: `STEP_BUILDERS: dict[str, Callable[..., Step]]`, an **explicit whitelist dict** (every standard `Step` class is already callable as `StepClass(name=..., **kwargs)`), not `globals()`/dynamic class-name lookup - a fixed, greppable mapping, auditable in one file.
-- `Pipeline.from_config(config_path, registry)` (`src/cleaning/base.py`): builds a `Pipeline` from a `steps:` list of `{name, type, ...kwargs}` blocks. `registry` is passed in, not imported, so `base.py` keeps zero dependency on `steps/*` (every step imports *from* `base.py`, never the reverse). Unknown `type`, or kwargs that don't match the target step's constructor, raise `ValueError` naming the file/step/type at call time (principle 6) - not mid-`apply()`.
+- `Pipeline.from_config(config_path, registry)` (`src/cleaning/base.py`): builds a `Pipeline` from a `steps:` list of `{name, type, ...kwargs}` blocks. `registry` is passed in, not imported, so `base.py` keeps zero dependency on `steps/*` (every step imports *from* `base.py`, never the reverse). Unknown `type`, or kwargs that don't match the target step's constructor, raise `ValueError` naming the file/step/type at call time (principle 7) - not mid-`apply()`.
 - See §6.4 for the YAML shape and the `FunctionStep`/`function:` escape hatch this unlocked for custom, one-off logic.
 
 This does **not** reopen the door on the other rejected patterns below - the registry is a fixed dict of real `Step` classes/builders, not a name→arbitrary-behavior DSL.

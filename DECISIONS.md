@@ -63,6 +63,7 @@ silver stay Parquet partitioned by year; gold moves from Postgres to native Duck
 dbt; model-input features are exported to Parquet. Why: a solo project on WSL2 with limited
 RAM and no concurrent users; DuckDB reads partitioned Parquet directly and streams.
 Status: done in EP-68 (2026-12-23): dbt reads silver Parquet in place, Postgres removed.
+Superseded in part by D-22 (model input).
 
 ## D-8. Deliberately inconsistent naming
 
@@ -160,3 +161,99 @@ module helpers and constants); dotted path plus package version.
 not cover, not rows whose year is unknown, and passing them through let unadjusted rows into
 silver. Rejected: letting `uncovered_years` govern it; a separate `NotNullCheck` step, which
 has one use so far (rule of two).
+
+## D-20. Rows and columns are dropped only where the layer allows it
+
+2026-12-23 (EP-77). raw is never changed. bronze parses and types only: source names and
+codes, missing codes included, no row dropped (splitting a file by record type is allowed),
+columns as the extract defines them. silver drops only invalid or technical records
+(duplicates, corrupt and non-person records) and records outside the project-wide universe,
+which is fixed once in its own entry; the counts go to `StepReport`. Analysis samples (wage
+sample, full-time full-year, class of worker, outliers) are boolean flags in silver, applied
+in gold intermediate models. silver's columns are its contract; source codes behind a
+harmonized variable stay beside it. gold filters samples, aggregates and narrows columns
+freely; model input holds no row logic. Why: one universe serves several samples (labour
+supply is counted over all workers and wages over full-time full-year workers, as in
+Autor-Katz-Kearney 2008 and Acemoglu-Autor 2011), weighted shares need the whole
+denominator, and most sample criteria depend on cleaned values. Rejected: filtering silver to
+the analysis sample, as `config/cleaning/cps/pipeline.yaml` does today; no drops in silver at
+all, the universe included.
+
+## D-21. Harmonization across sources is a silver contract, not a layer
+
+2026-12-23 (EP-77). Harmonization within a source over time (`EDUC` before and after 1992,
+PSID variable names by wave) and across sources both happen in each source's silver, which
+follows the core column contract in `ARCHITECTURE.md` plus columns of its own. Sources are
+combined only in gold. PSID code waits for PSID (rule of two); the contract names are fixed
+now. Rejected: a separate `harmonized` layer between silver and gold.
+
+## D-22. Model input is a frozen Parquet snapshot of gold marts
+
+2026-12-23 (EP-77). Supersedes D-7 in part (model input). Each model version reads a Parquet
+export of the marts it needs, with a manifest of the upstream hashes; the export selects and
+copies, it holds no logic. Model code does not read the DuckDB file. Why: a run can be
+repeated from its snapshot, and the single-writer warehouse is not held open by a model.
+Rejected: model code reading gold read-only; model input built from silver, as
+`docs/instructions/postgres_vs_duckdb.md` allowed.
+
+## D-23. Layer names: raw, bronze, silver, gold, model input, outputs
+
+2026-12-23 (EP-77). `Settings.paths.external` becomes `raw` and `features` becomes
+`model_input`; the Dagster asset `bea_external` becomes `bea_raw` in group `raw`;
+`src/features/bea/` becomes `src/transforms/bea/` (the user accepted the phase going over
+`MAX_FILES`). "Mart" is not a layer: gold is the dbt models (staging views one-to-one over
+silver, intermediate models, marts), and the DuckDB file is its storage. `reference/` and
+`config/` are side inputs to steps, not layers. dbt's `external_location` keyword keeps its
+name. Why: one vocabulary in documents, code and Dagster; "features" named both a layer and
+the BEA silver package. Rejected: keeping the names and documenting the mapping.
+
+## D-24. BEA is an exception to the layer rules until the model specification
+
+2026-12-23 (EP-77). The BEA silver panel aggregates asset lines into IT and non-IT buckets, a
+change of grain that D-20 places in gold, and the BEA bronze parser drops years outside
+`YEAR_START`…`YEAR_END`, renames `TimePeriod` to `Year` and keeps four columns, which D-20
+forbids in bronze. Both stay as they are and are documented as the exception; the
+model-specification phase, which decides the capital concepts, revisits them (`BACKLOG.md`).
+Rejected: moving them now; a phase of its own to bring BEA to the contract.
+
+## D-25. NBER CPS bronze is for validation only
+
+2026-12-23 (EP-77). CPS silver is built from IPUMS CPS; the NBER CPS bronze does not feed it
+and serves to check IPUMS against the original files. The form and order of that check are
+decided separately (`BACKLOG.md`). Rejected: retiring the NBER branch; a second CPS silver.
+
+## D-26. Real wages and potential experience are row-level silver variables
+
+2026-12-23 (EP-77). Nominal values stay beside real ones, and the deflator base year goes
+into the silver metadata. Which draft computes them, and the base year (the CPS deflator
+tables use 2008, `REF_YEAR` is 1990), are asked at that draft. Rejected: computing them in
+gold.
+
+## D-27. Survey year, weights, missing codes and the provenance chain in silver
+
+2026-12-23 (EP-77). `survey_year` and `income_year` are separate columns, since ASEC and PSID
+report the previous year's income; partitions follow the survey year, analysis the income
+year. Source weights are carried unnormalized, and aggregated only in gold. Missing codes
+become null plus a flag; topcode, allocation and imputation flags are never dropped. The
+provenance chain runs from the raw sha256 in `_MANIFEST.yaml` through bronze, silver's
+`context_hash` and `pipeline_hash` and dbt's `manifest.json` to the model-input manifest. The
+CPS silver phase implements them.
+
+## D-28. Lowercase columns are harmonized, UPPERCASE columns are source codes
+
+2026-12-23 (EP-77). A lowercase column is a project variable with one meaning in every
+source; an UPPERCASE column is a source code as delivered (`INCWAGE`, `CLASSWLY`). The names
+of the core contract are fixed in `ARCHITECTURE.md`; types, units and codes go into
+`src/schemas/silver/` in the CPS silver phase, which also asks whether the derived UPPERCASE
+columns of today (`CPI_DEFLATOR`, `WGT_WKS`, `WGT_HRS`, `WGT_HRS_FT`) are renamed. Rejected:
+a topic doc of its own (it drifts from the code); fixing the whole contract at CPS silver.
+
+## D-29. Raw manifests store paths relative to their directory
+
+2026-12-23 (EP-77), left to the orchestrator by the user ("as is most natural for the
+project"). `_MANIFEST.yaml` records file paths relative to the directory that holds it, and
+readers resolve them against that directory; an old absolute path that no longer exists is
+resolved by file name in the same directory. Why: the IPUMS cache, coverage and parse look
+files up through the manifest, so moving `data/external` to `data/raw` (D-23), or moving
+`DATA_ROOT`, must not break them. Rejected: a one-off `sed` over the manifests, which breaks
+again on the next move; a fallback without relative paths.

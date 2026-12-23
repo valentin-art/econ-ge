@@ -1,4 +1,4 @@
-"""BEA API extractor: external -> raw JSON file on disk.
+"""BEA API extractor: external API -> raw JSON file on disk.
 
 Downloads a FixedAssets/NIPA table and saves BEA's raw JSON response as-is.
 Every extract() re-downloads and re-saves rather than skipping on a
@@ -73,7 +73,7 @@ class BEAExtractor(Extractor):
     ) -> None:
         self.api_key = api_key if api_key is not None else settings.bea_api_key
         self.storage_dir = (
-            storage_dir if storage_dir is not None else settings.paths.external / "bea"
+            storage_dir if storage_dir is not None else settings.paths.raw / "bea"
         )
 
     def extract(self, dataset: str, table: str) -> ExtractionRecord:

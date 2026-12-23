@@ -1,10 +1,10 @@
-"""Bronze stage: raw BEA JSON (external) -> tidy bronze parquet (data/bronze/bea/).
+"""Bronze stage: raw BEA JSON (raw) -> tidy bronze parquet (data/bronze/bea/).
 
-Companion to `pipelines.bea_extract_pipeline` (BEA API -> external) and
+Companion to `pipelines.bea_extract_pipeline` (BEA API -> raw) and
 `pipelines.bea_silver_pipeline` (bronze -> silver) — the three stages
 `jobs/extract_bea.py`, `jobs/parse_bea_bronze.py`, and
 `jobs/transform_bea_silver.py` each thinly wrap. Pure function of
-already-downloaded external JSON — no network. `pipelines.bea_pipeline` (the
+already-downloaded raw JSON — no network. `pipelines.bea_pipeline` (the
 fused full-ETL pipeline) also calls `parse_bea_tables` directly rather than
 re-implementing the per-table parsing loop.
 """
@@ -20,17 +20,17 @@ log = structlog.get_logger(__name__)
 
 
 def parse_bea_tables(
-    external_dir: Path,
+    raw_dir: Path,
     bronze_dir: Path,
     tables: list[tuple[str, str]] | None = None,
     year_start: int = sources.YEAR_START,
     year_end: int = sources.YEAR_END,
 ) -> list[Path]:
-    """Parse every (dataset, table)'s already-downloaded external JSON into bronze parquet.
+    """Parse every (dataset, table)'s already-downloaded raw JSON into bronze parquet.
 
     Parameters
     ----------
-    external_dir : the `bea` external root, e.g. settings.paths.external / "bea"
+    raw_dir : the `bea` raw root, e.g. settings.paths.raw / "bea"
                    (containing {dataset}/{table}.json files written by
                    extract_bea_tables/BEAExtractor)
     bronze_dir    : the `bea` bronze root, e.g. settings.paths.bronze / "bea"
@@ -42,7 +42,7 @@ def parse_bea_tables(
     log.info("bea_parse_pipeline_start", n_tables=len(tables))
     bronze_paths = [
         parse_to_bronze(
-            external_dir / dataset / f"{table}.json",
+            raw_dir / dataset / f"{table}.json",
             dataset,
             table,
             bronze_dir,

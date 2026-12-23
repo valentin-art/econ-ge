@@ -6,8 +6,9 @@ hold the long-form detail and are linked from each section.
 
 ## Principles
 
-1. **One-directional data flow.** external → bronze → silver → warehouse → dbt marts →
-   model input; model outputs come back for analysis. A stage reads only the stage before it.
+1. **One-directional data flow.** raw → bronze → silver → gold → model input; model outputs
+   come back for analysis. A layer reads only the layer before it; `reference/` and `config/`
+   are side inputs to steps, not layers (D-23).
 2. **Business logic is infrastructure-agnostic.** `src/cleaning/` and `src/harmonization/`
    take DataFrames and configuration objects. They know nothing about paths, the
    warehouse, Dagster or `Settings`, so the same code runs in notebooks, tests, CLI jobs
@@ -25,24 +26,50 @@ hold the long-form detail and are linked from each section.
 ## Data flow
 
 ```
- BEA API ─┐                          ┌─ features/bea ─ silver BEA panel (parquet)
- IPUMS API┼─ extractors ─ external ─ parsers ─ bronze (parquet, by year) ─┤
- CPS files┘   (manifest,            (schema-                               └─ cleaning ─ silver CPS (parquet)
-               cache, coverage)      validated)                                  │
-                                                                                 ▼
-                                    DuckDB warehouse (dbt reads silver in place, D-7)
-                                                                                 │
-                                                       dbt staging → marts ─ model input
+ BEA API ─┐                                        ┌─ transforms/bea ─ silver BEA panel (parquet)
+ IPUMS API┼─ extractors ─ raw ─ parsers ─ bronze ──┤
+ CPS files┘  (manifest,         (schema-  (parquet,└─ cleaning ─ silver CPS (parquet)
+              sha256)            checked)  by year)                     │
+                                                                        ▼
+                     gold: DuckDB, dbt staging → intermediate → marts (reads silver in place, D-7)
+                                                                        │
+                                          model input (frozen Parquet snapshot, D-22) ─ models
+                                                                        │
+                                                         outputs ─ back to gold for analysis
 ```
 
-| Stage | Code | Format / location |
-|---|---|---|
-| external | `src/extractors/{bea,cps,ipums}/`, `src/extractors/manifest.py` | raw downloads under `Settings.paths.external`, with a JSON manifest per collection |
-| bronze | `src/parsers/{bea,cps,ipums}/`, `src/schemas/bronze/` | Parquet by year; patito models (BEA) or shape checks (IPUMS, whose columns vary by extract) |
-| silver | `src/cleaning/` (CPS, Polars), `src/features/bea/` (pandas), `src/schemas/silver/` | Parquet |
-| warehouse | `dbt/models/sources.yml` (`read_parquet` on silver), `Settings.paths.duckdb_path` | DuckDB file `data/warehouse/econ_ge.duckdb`; no load step |
-| marts | `dbt/models/{staging,marts}/` | dbt models (own venv, Python 3.10) |
-| orchestration | `orchestration/` (Dagster, own venv) | assets wrap pipelines |
+Layers (D-20, D-23). Each layer drops only what its row allows.
+
+| Layer | Holds | May | May not | Grain | Code, location |
+|---|---|---|---|---|---|
+| raw | downloads as delivered, `_MANIFEST.yaml` with sha256 | — | change or drop anything | file | `src/extractors/`; `Settings.paths.raw` (`data/raw/`, D-23); manifest paths relative to their directory (D-29) |
+| bronze | parsed, typed raw | split a file by record type | rename, recode, drop rows or columns; missing codes stay | source × extract × year | `src/parsers/`, `src/schemas/bronze/`; Parquet by year |
+| silver | one source, cleaned and harmonized to the core contract | drop invalid/technical records and records outside the project-wide universe (counted in `StepReport`); row-level methodology (missing codes, topcodes, allocation, deflation, bridges, experience, crosswalks) with `_prov_*` flags; analysis samples as boolean flags | change grain, combine sources, apply an analysis sample | source record (CPS person × survey year, PSID person × wave) | `src/cleaning/` (CPS), `src/transforms/bea/` (BEA, D-24), `src/schemas/silver/`; Parquet |
+| gold | model concepts | dbt staging (views one-to-one over silver: rename, cast), intermediate (apply sample flags, assign cells, union sources), marts (cell × year and year series) | — | cell × year, year | `dbt/models/{staging,intermediate,marts}/`; DuckDB file `data/warehouse/econ_ge.duckdb`, no load step |
+| model input | the marts one model version reads, with a manifest of upstream hashes | select and export | hold any logic | as the mart | `Settings.paths.model_input` (`data/model_input/`, D-23); Parquet |
+| outputs | model results | — | — | — | `Settings.paths.outputs`; read back by dbt as a source |
+
+"Mart" names gold's dbt models, not a layer. `orchestration/` (Dagster, own venv) wraps the
+pipelines as assets.
+
+**Silver rules (D-21, D-26, D-27).** Harmonization within a source over time and across
+sources both happen in silver; sources are combined only in gold. `survey_year` and
+`income_year` are separate columns; partitions follow the survey year, analysis the income
+year. Source weights are carried unnormalized. Missing codes become null plus a flag, and
+topcode, allocation and imputation flags are never dropped. Real wages (nominal kept beside
+them) and potential experience are row-level silver variables. The NBER CPS bronze only
+validates IPUMS CPS; it does not feed silver (D-25).
+
+**Core column contract (D-28).** Lowercase columns are harmonized project variables with one
+meaning in every source; UPPERCASE columns are source codes as delivered (`INCWAGE`,
+`CLASSWLY`), and the codes behind a harmonized variable stay beside it. Every source's silver
+carries: `survey_year`, `income_year`, `sex`, `age`, `educ4`, `pexp` (potential experience),
+`wage_real_wk`, `wage_real_hr`, `weight` (the source's cross-section person weight, e.g.
+`ASECWT`), `occ_quadrant`. Types, units and codes go into `src/schemas/silver/` with the CPS
+silver phase.
+
+**Provenance chain (D-27).** raw sha256 in `_MANIFEST.yaml` → bronze → silver
+`context_hash` and `pipeline_hash` → dbt `manifest.json` → model-input manifest.
 
 Detail: extraction — `docs/ipums_cps_extraction.md`, `docs/ep67_extraction_refactoring_pr.md`;
 parsing — `docs/ipums_cps_parsing.md`, `docs/ipums_bronze_cli.md`; BEA silver —
@@ -58,7 +85,7 @@ parsing — `docs/ipums_cps_parsing.md`, `docs/ipums_bronze_cli.md`; BEA silver 
 | `src/schemas/` | bronze and silver column contracts |
 | `src/cleaning/` | CPS cleaning layer: `base.py` (`Step`, `Pipeline`, reports), `context.py` (`CleaningContext`), `steps/`, `custom_functions.py` |
 | `src/harmonization/` | `cps_tables.py` only: transcribed constants, the transcription source for `config/cleaning/cps/*.yaml`; no cleaning logic (D-17) |
-| `src/features/bea/` | BEA capital services, rental prices, deflators, diagnostics |
+| `src/transforms/bea/` | BEA capital services, rental prices, deflators, diagnostics |
 | `src/input_output/` | the IO boundary: csv, parquet |
 | `src/pipelines/` | stage orchestration in plain Python |
 | `src/jobs/` | thin `click` CLIs over pipelines (`uv run python -m src.jobs.<name>`) |
@@ -96,7 +123,9 @@ Full spec: `docs/instructions/cleaning_architecture.md`.
   `type: FunctionStep` with a dotted `function:` path into `custom_functions.py` — an import
   path, not a DSL.
 - **Current steps:** `BandFilter`, `MembershipFilter`, `TopcodeCapStep`, `TopcodeAdjuster`,
-  `DeflatorMergeStep`, `DerivedWeightsStep`, `FunctionStep`.
+  `DeflatorMergeStep`, `DerivedWeightsStep`, `FunctionStep`. The two filters in
+  `pipeline.yaml` drop rows today; under D-20 they become the universe filter (Q-10) or
+  sample flags (Q-6).
 - **Provenance columns:** `_prov_{step_name}_{aspect}`; each step's docstring documents the
   columns it produces, their values and meaning. The silver schema accepts them.
 - **Statistical fits from the DataFrame itself** are allowed when the switch is a
@@ -109,15 +138,20 @@ Full spec: `docs/instructions/cleaning_architecture.md`.
   hash.
 - **Null `YEAR` (D-19)** is an input fault: `TopcodeAdjuster` and `DeflatorMergeStep` raise
   `ValueError` whatever `uncovered_years` says.
-- **Known gaps:** `QUESTIONS.md` (CPS sample filter, topcode multiplier for IPUMS `INCWAGE`,
-  pre-1976 weeks bridge, legacy porting source: Q-6..Q-9).
+- **Known gaps:** `QUESTIONS.md` (wage-sample flag, topcode multiplier for IPUMS `INCWAGE`,
+  pre-1976 weeks bridge, legacy porting source, CPS universe: Q-6..Q-10).
 
-## BEA features
+## BEA silver
 
-`src/features/bea/` builds the yearly BEA silver panel in pandas: asset dimension and wide
+`src/transforms/bea/` builds the yearly BEA silver panel in pandas: asset dimension and wide
 matrices, investment deflators, real net stock, internal rate of return, rental prices,
 Tornqvist capital services, output value; `diagnostics.run_sanity_checks` logs consistency
 checks. Derivations: `docs/bea_silver_derivations.md`.
+
+**Exception to the layer rules (D-24).** The panel aggregates asset lines into IT and non-IT
+buckets (a change of grain), and the BEA bronze parser drops years outside
+`YEAR_START`…`YEAR_END`, renames `TimePeriod` to `Year` and keeps four columns. Both stay
+until the model-specification phase decides the capital concepts.
 
 ## Conventions
 

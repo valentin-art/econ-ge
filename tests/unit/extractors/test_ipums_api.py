@@ -165,6 +165,61 @@ def test_extract_reuses_matching_manifest_entry_without_hitting_api(
     assert manifest_entries[0]["metadata"]["extract_id"] == 1
 
 
+@pytest.mark.parametrize("old_style", [False, True], ids=["relative", "absolute"])
+def test_extract_hits_the_cache_after_the_directory_is_moved(
+    tmp_path: Path, old_style: bool
+) -> None:
+    """D-29: data/external -> data/raw must not break the cache, including for
+    manifests written with absolute paths.
+    """
+    old_root = tmp_path / "external"
+    extractor = IPUMSExtractor(
+        api_key=_FAKE_API_KEY,
+        storage_dir=old_root,
+        client=_SequentialFakeClient(start_id=1),
+    )
+    _seed_manifest_entry(extractor, "cps", ["cps2006_09s"], ["AGE", "SEX"])
+    if old_style:
+        manifest_path = old_root / "cps" / "_MANIFEST.yaml"
+        entries = yaml.safe_load(manifest_path.read_text())
+        entries[0]["file_path"] = str(old_root / "cps" / entries[0]["file_path"])
+        meta = entries[0]["metadata"]
+        meta["ddi_path"] = str(old_root / "cps" / meta["ddi_path"])
+        manifest_path.write_text(yaml.safe_dump(entries, sort_keys=False))
+    new_root = old_root.rename(tmp_path / "raw")
+
+    moved = IPUMSExtractor(
+        api_key=_FAKE_API_KEY, storage_dir=new_root, client=_ClientMustNotBeCalled()
+    )
+    record = moved.extract(
+        collection="cps", samples=["cps2006_09s"], variables=["AGE", "SEX"]
+    )
+
+    assert record.metadata["cached"] is True
+    assert record.metadata["extract_id"] == 1
+
+
+def test_find_matching_extract_skips_an_empty_file_path(tmp_path: Path) -> None:
+    """Path("") is the directory, which exists - it must not count as the file."""
+    extractor = IPUMSExtractor(
+        api_key=_FAKE_API_KEY,
+        storage_dir=tmp_path,
+        client=_SequentialFakeClient(start_id=1),
+    )
+    _seed_manifest_entry(extractor, "cps", ["cps2006_09s"], ["AGE"])
+    _corrupt_manifest_checksum(tmp_path / "cps", file_path="")
+
+    found = find_matching_extract(
+        tmp_path / "cps",
+        samples=["cps2006_09s"],
+        variables=["AGE"],
+        data_structure=_default_data_structure(),
+        data_quality_flags=True,
+    )
+
+    assert found is None
+
+
 def _corrupt_manifest_checksum(collection_dir: Path, **fields: object) -> None:
     """Rewrite the sole manifest entry's size/checksum fields in place."""
     manifest_path = collection_dir / "_MANIFEST.yaml"

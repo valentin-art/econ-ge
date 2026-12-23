@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from src.features.bea.capital_services import (
+from src.transforms.bea.capital_services import (
     dual_price_normalized,
     effective_depreciation,
     tornqvist_index,
