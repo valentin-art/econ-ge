@@ -936,7 +936,7 @@ def test_find_matching_extract_skips_entry_with_mismatched_size(
     assert match is None
 
 
-def test_find_matching_extract_never_returns_a_size_without_its_checksum(
+def test_find_matching_extract_never_returns_a_checksum_without_its_size(
     tmp_path: Path, make_ddi_xml
 ) -> None:
     """A checksum with no size beside it is not evidence: nothing was compared

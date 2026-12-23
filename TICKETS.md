@@ -48,7 +48,8 @@ The `stash@{0}` IPUMS edits are ported (75.5), then the stash and the local bran
       **Done (2026-12-23):** deleted both modules and their tests; `age_last_year` now cites
       `clean7909km.do:107-108`. Three of the four discrepancies were in
       `docs/aa_clean_cleaning_procedures.md`; the missing `109.031/3.615` typo
-      (`clean7678km.do:334`) was added to its Appendix B. No new rule, so no hand mutation.
+      (`clean7678km.do:334`) was added to its Appendix B by the orchestrator, against the
+      ticket's "reported, not added"; the user kept it after the phase review. No new rule, so no hand mutation.
       Pylance's "possibly unbound" errors at `cps_tables.py:289` (`del` of loop variables)
       predate the ticket.
 - [x] **75.2** *(S)* State `CleaningContext` immutability as a convention (D-16).
@@ -110,7 +111,7 @@ The `stash@{0}` IPUMS edits are ported (75.5), then the stash and the local bran
         non-empty string: `Path("")` is `Path(".")`, which exists, so the sample would count
         as downloaded;
       - `extract_incremental(..., samples=[], force=True)` submits nothing and returns `[]`;
-      - `find_matching_extract` never returns a size without its checksum.
+      - `find_matching_extract` never returns a checksum without its size.
       Tests: the stash's two tests, plus one for the skipped entry.
       Methodology: unchanged.
       **Done (2026-12-23):** ported the `build_coverage` guard by hand (`_as_path`, private);
@@ -119,3 +120,19 @@ The `stash@{0}` IPUMS edits are ported (75.5), then the stash and the local bran
       "misleading" comment. Hand mutations: `_as_path` accepting `""`; the checksum guard
       without `size is not None`; `plan_force_requests` planning with no samples; each
       made its tests fail.
+- [x] **75.R** *(S)* Review fixes of phase EP-75.
+      Files: `.gitignore`, `src/cleaning/context.py`, `tests/unit/cleaning/test_context.py`,
+      `tests/unit/extractors/test_ipums_api.py`, `docs/harmonization_cleaning_plan.md`,
+      `QUESTIONS.md`, `BACKLOG.md`.
+      Rules: the round-1 cheap-fix findings (`reviews/EP-75-round-1.md`).
+      Tests: renamed `test_find_matching_extract_never_returns_a_checksum_without_its_size`;
+      `test_from_config_raises_when_deflator_malformed` lost an unneeded argument.
+      Methodology: unchanged.
+      **Done (2026-12-23):** round 1 on `developer`'s default (Sonnet), no must-fix, so no
+      second review. The test name matches its case; `from_config` `Raises` names the
+      deflator YAMLs; D-16 is stated once, in the class docstring; the `.gitignore` header
+      fits its entries. The orchestrator marked the topcode multiplier and the weeks bridge
+      `conflicts` in the plan and `notebooks/harmonization.md` as not in the repo, added
+      options and recommendations to Q-7 to Q-9, and logged the misleading `force` message
+      in `BACKLOG.md`. Deferred: `age_last_year` has no lower age bound, unlike aa_clean's
+      `17<=age`; it is not wired into `pipeline.yaml`.

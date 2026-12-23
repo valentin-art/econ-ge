@@ -51,13 +51,29 @@ filter is 16–64, while the `age_band_filter` step has no upper bound.
 treating IPUMS-adjusted top codes twice, while `config/cleaning/cps/topcode/wage.yaml` applies
 1.5 (aa_clean bands). Which one holds for the IPUMS extract?
 
+- A: off for IPUMS `INCWAGE`, as gap #1 says.
+- B: 1.5 on, as aa_clean does for the original CPS files.
+
+No recommendation before IPUMS's `INCWAGE` top-code documentation is checked year by year.
+
 ### Q-8. Which method bridges pre-1976 interval weeks worked?
 
 The doc's rule assigns interval midpoints (7/20/33/43.5/48.5/51); the code
 (`custom_functions.py:bridge_weeks_pre_1976`) fits cell means from 1976–78 (aa_clean
 `clean7678km.do`, `clean6275km.do`). Which method is the project's?
 
+- A: interval midpoints, the doc's rule.
+- B: cell means fit from 1976–78, as aa_clean and the code do.
+
+Recommendation: B (ported from aa_clean and tested; a fit from the data is allowed for a
+structural fact about the source).
+
 ### Q-9. Which legacy code is the porting source: `cps_clean/` or `aa_clean/`?
 
 The doc cites `cps_clean/` line references, but `cps_clean/` is not in the repo; the cleaning
 steps are ported from `aa_clean/`. Is `cps_clean/` obsolete, or should it be restored?
+
+- A: `cps_clean/` is obsolete; `aa_clean/` is the only porting source.
+- B: restore `cps_clean/` and keep its line references.
+
+Recommendation: A (every ported step cites `aa_clean/`).

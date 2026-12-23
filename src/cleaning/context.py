@@ -1,10 +1,6 @@
 """Define context CleaningContext: the versioned methodology
 configuration for one cleaning-pipeline run.
 
-Immutable by convention (D-16): the models are pydantic-frozen and accessors
-return read-only views, but the inner dicts, thresholds and crosswalk
-DataFrames are not deep-frozen. Never mutate a context after `from_config`.
-
 Classes:
     SourceProfile:
         Identifies which source is used to load a context.
@@ -325,8 +321,8 @@ class CleaningContext(BaseModel):
         Raises:
             ValueError if `config_dir/source_profile.yaml` is missing or
                 doesn't parse into a valid SourceProfile matching `source`,
-                or if any `config_dir/topcode/*.yaml` fails to validate as
-                a TopcodeConfig.
+                or if any `config_dir/{topcode,deflators}/*.yaml` fails to
+                validate as its model.
         """
         source_profile = _load_source_profile(config_dir, source, overrides)
         topcode = _load_yaml_models(config_dir / "topcode", TopcodeConfig)

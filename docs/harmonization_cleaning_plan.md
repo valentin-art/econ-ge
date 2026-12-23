@@ -12,7 +12,7 @@ what treatment, and why), with the per-item status and the target `Step`.
 
 ## Context
 
-`notebooks/harmonization.md` records a Q&A that classifies every ASEC/CPS
+`notebooks/harmonization.md` (a personal working file, not in the repo, D-15) records a Q&A that classifies every ASEC/CPS
 variable AKK (Autor-Katz-Kearney) touches into three blocks relative to
 IPUMS's own harmonization: (1) AKK applies safely as-is, (2) AKK composes
 with IPUMS in ways that require a *switchable* stage (risk of
@@ -127,10 +127,10 @@ Tests: `tests/unit/cleaning/`.
 
 | Item | Status | Target |
 |---|---|---|
-| `apply_topcode_multiplier` (switchable AKK 1.5x; years missing from the per-year table stay untouched) | built | `steps/topcode_adjuster.py:TopcodeAdjuster` + `config/cleaning/cps/topcode/wage.yaml`; uncovered years follow its `uncovered_years` policy. Code today: Q-7 |
+| `apply_topcode_multiplier` (switchable AKK 1.5x; years missing from the per-year table stay untouched) | conflicts | `steps/topcode_adjuster.py:TopcodeAdjuster` + `config/cleaning/cps/topcode/wage.yaml`; uncovered years follow its `uncovered_years` policy. Code today: Q-7 |
 | `allocation_exclusion` on `QINCWAGE` | not built | `AllocatedEarningsFilter` + `AllocationConfig` (per-year flag availability); missing flag logs `allocation_exclusion_unavailable`, no filter |
 | `allocation_exclusion` on `QWKSWORK1`/`QWKSWORK2`/`QUHRSWORKLY` | not built | same `AllocatedEarningsFilter`, one `AllocationConfig` entry per flag |
-| `bridge_weeks_worked` (`WKSWORK1`/`WKSWORK2`) | built, not wired | `FunctionStep` `bridge_weeks_pre_1976` (`custom_functions.py`). Code today: cell means from 1976-78, doc midpoints 7/20/33/43.5/48.5/51 (Q-8) |
+| `bridge_weeks_worked` (`WKSWORK1`/`WKSWORK2`) | conflicts, not wired | `FunctionStep` `bridge_weeks_pre_1976` (`custom_functions.py`). Code today: cell means from 1976-78, doc midpoints 7/20/33/43.5/48.5/51 (Q-8) |
 | `uhrsworkly_filter` (per-year bounds, `impossible_value` flag) | not built | `FunctionStep` or `BandFilter` with per-year bounds in `config/cleaning/cps/*.yaml` |
 | `bridge_educ_to_4level` | not built | `EducationBridge` + `EducationBridgeConfig` (pre/post-1992 tables in YAML); `cps_tables.EDUCOMP_LOOKUP` is still only a pandas-era constant |
 | `top_decile_wage_by_year` | out of the cleaning layer | diagnostic only: a notebook or a dbt check |
@@ -149,7 +149,7 @@ function of `WKSWORK1`/`WKSWORK2`.
 
 ## Critical files referenced
 
-- `notebooks/harmonization.md`: block classification and rationale.
+- `notebooks/harmonization.md` (not in the repo, D-15): block classification and rationale.
 - `aa_clean/` (`clean6275km.do`, `clean7678km.do`, `clean7909km.do`, `cpi.do`,
   `gdpmar.do`) and `docs/aa_clean_cleaning_procedures.md`: the porting source
   actually used. `cps_clean/cps_clean_for_wages_upd.do` (topcode lines

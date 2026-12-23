@@ -283,9 +283,7 @@ def test_from_config_raises_when_deflator_malformed(tmp_path: Path) -> None:
     )
 
     with pytest.raises(ValueError, match=r"cpi\.yaml.*DeflatorTableConfig"):
-        CleaningContext.from_config(
-            config_dir=tmp_path, source="ipums_cps_asec", crosswalks_dir=tmp_path
-        )
+        CleaningContext.from_config(config_dir=tmp_path, source="ipums_cps_asec")
 
 
 def test_from_config_overrides_are_merged_into_source_profile() -> None:

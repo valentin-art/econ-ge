@@ -235,7 +235,7 @@ dbt/target/
 dbt/logs/
 logs/
 
-# dagster
+# Local legacy sources and tool output
 aa_clean/
 cps_clean/
 graphify-out/
