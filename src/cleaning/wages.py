@@ -152,3 +152,32 @@ def wage_rate_topcode(
         nominal.alias("wage_nom_hr"),
         (nominal * pl.col(deflator_column)).alias("wage_real_hr"),
     )
+
+
+def wage_bottom_code(
+    df: pl.DataFrame,
+    context: CleaningContext,
+    *,
+    deflator_key: str,
+    dollar_year: int,
+    weekly: float,
+    hourly: float,
+    suffix: str = "",
+) -> pl.DataFrame:
+    """Bottom-code flags (aa_clean §12.3, `clean7909km.do:588-604`; D-62).
+
+    `wage_low_wk{suffix}` = wage_nom_wk x gdp_pce_deflator < `weekly` x the
+    `dollar_year` deflator of `deflator_key`, strict; `wage_low_hr{suffix}` the
+    same with the uncapped hourly wage wage_nom_wk / usual_hours and `hourly`.
+    The thresholds are the same in every survey year. Null where the rate,
+    usual_hours or the deflator is null.
+    """
+    base = context.deflators[deflator_key].values[dollar_year]
+    real_wk = pl.col("wage_nom_wk") * pl.col("gdp_pce_deflator")
+    real_hr = pl.when(pl.col("usual_hours") > 0).then(
+        pl.col("wage_nom_wk") / pl.col("usual_hours")
+    ).otherwise(None) * pl.col("gdp_pce_deflator")
+    return df.with_columns(
+        (real_wk < weekly * base).alias(f"wage_low_wk{suffix}"),
+        (real_hr < hourly * base).alias(f"wage_low_hr{suffix}"),
+    )

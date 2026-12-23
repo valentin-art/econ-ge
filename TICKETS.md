@@ -93,7 +93,7 @@ backfill (83.1), per-year multiplier on/off lists and thresholds (83.2, 83.3), c
       Methodology: updated: config/cleaning/cps/pipeline.yaml, src/schemas/silver/cps_silver.py (D-61, D-62).
       **Done (2026-12-23):** FunctionStep `wage_rate_topcode` writes `_prov_wage_rate_topcode_wk/_hr` and caps `wage_nom_hr` at T·m/1400 with `wage_real_hr` recomputed, in every survey year. Assumptions: m is the covering band's own multiplier, else the default; a year no key covers gives null flags, no cap and a warning (an `error` policy raises) — that is 2010+ until the user's thresholds; a year covered by only some keys uses those keys alone, with no partial-coverage check; a `deflator_column` kwarg defaults to `gdp_pce_deflator`. Mutations: weekly `>` → `>=`, real hourly not recomputed, multiplier-disagreement check off, uncovered default 1e12 — each failed a test; the hourly `>`, the error policy and the year boundaries were not mutated.
 
-- [ ] **83.7** *(S)* Bottom-code flags (aa_clean §12.3).
+- [x] **83.7** *(S)* Bottom-code flags (aa_clean §12.3).
       Files: src/cleaning/wages.py, config/cleaning/cps/pipeline.yaml, src/schemas/silver/cps_silver.py
       Rules:
       - FunctionStep `wage_bottom_code` as two steps: `wage_low` `{deflator_key: gdp_pce, dollar_year: 1982, weekly: 40, hourly: 1.0, suffix: ""}` and `wage_low_km` `{..., weekly: 67, hourly: 1.675, suffix: _km}`.
@@ -101,6 +101,7 @@ backfill (83.1), per-year multiplier on/off lists and thresholds (83.2, 83.3), c
       - New Boolean columns `wage_low_wk`, `wage_low_hr`, `wage_low_wk_km`, `wage_low_hr_km`.
       Tests: above, below and at the threshold; a survey-1977 row; null inputs.
       Methodology: updated: config/cleaning/cps/pipeline.yaml, src/schemas/silver/cps_silver.py (D-61, D-62).
+      **Done (2026-12-23):** FunctionStep `wage_bottom_code` as steps `wage_low` and `wage_low_km` after `wage_rate_topcode`; Boolean nullable columns `wage_low_wk`, `wage_low_hr`, `wage_low_wk_km`, `wage_low_hr_km`. Assumptions: the step reads `gdp_pce_deflator` directly; strict `<` on base-year dollars (`clean7909km.do:588-604`); the hourly flag is null when hours are null or ≤ 0. Mutations: weekly `<` → `<=`, hourly from the capped `wage_nom_hr`, threshold without the 1982 deflator — each failed tests.
 
 - [ ] **83.8** *(S)* dbt staging and a synthetic run of the full window.
       Files: dbt/models/staging/stg_cps_asec.sql, dbt/models/staging/_stg__models.yml, dbt/models/sources.yml

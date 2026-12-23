@@ -7,6 +7,7 @@ import pytest
 from src.cleaning.context import CleaningContext, TopcodeConfig
 from src.cleaning.custom_functions import (
     wage_annual_from_components,
+    wage_bottom_code,
     wage_rate_topcode,
     wage_rates,
 )
@@ -357,3 +358,105 @@ def test_uncovered_year_with_error_policy_raises() -> None:
     )
     with pytest.raises(ValueError, match="1991"):
         wage_rate_topcode(df, context, topcode_keys=["a"])  # type: ignore[arg-type]
+
+
+D1982 = 2.033591345705493  # gdp_pce values[1982], base 2008
+
+
+def _low(rows: list[tuple], **params) -> pl.DataFrame:
+    """Rows are (wage_nom_wk, usual_hours, deflator), run as step `wage_low`."""
+    wk, hours, defl = zip(*rows, strict=True)
+    df = pl.DataFrame(
+        {"wage_nom_wk": wk, "usual_hours": hours, "gdp_pce_deflator": defl},
+        schema={
+            "wage_nom_wk": pl.Float64,
+            "usual_hours": pl.Float64,
+            "gdp_pce_deflator": pl.Float64,
+        },
+    )
+    args = {
+        "deflator_key": "gdp_pce",
+        "dollar_year": 1982,
+        "weekly": 40,
+        "hourly": 1.0,
+        "suffix": "",
+    } | params
+    return wage_bottom_code(df, _production_context(), **args)
+
+
+def test_weekly_flag_above_below_and_at_the_threshold() -> None:
+    # threshold 40 x D1982 = 81.3436; real wage = wk x deflator
+    # 81.0 x 1 below; 81.5 x 1 above; 40 x D1982 x 1 equal (strict, not flagged);
+    # 40 x 2 = 80 < 81.34 flagged; 45 x 2 = 90 not
+    out = _low(
+        [
+            (81.0, 40.0, 1.0),
+            (81.5, 40.0, 1.0),
+            (40 * D1982, 40.0, 1.0),
+            (40.0, 40.0, 2.0),
+            (45.0, 40.0, 2.0),
+        ]
+    )
+    assert out["wage_low_wk"].to_list() == [True, False, False, True, False]
+
+
+def test_hourly_flag_uses_wk_over_hours_and_is_strict_at_the_threshold() -> None:
+    # threshold 1.0 x D1982 = 2.0336; hourly = wk / hours x deflator
+    # 80 / 40 = 2.0 below; 82 / 40 = 2.05 above; wk = D1982, 1 hour: equal, not flagged
+    out = _low([(80.0, 40.0, 1.0), (82.0, 40.0, 1.0), (D1982, 1.0, 1.0)])
+    assert out["wage_low_hr"].to_list() == [True, False, False]
+
+
+def test_hourly_flag_is_not_the_capped_hourly_wage() -> None:
+    # The flag is built from wage_nom_wk; a capped wage_nom_hr column is ignored.
+    df = pl.DataFrame(
+        {
+            "wage_nom_wk": [80.0],
+            "usual_hours": [40.0],
+            "gdp_pce_deflator": [1.0],
+            "wage_nom_hr": [1000.0],
+        }
+    )
+    out = wage_bottom_code(
+        df,
+        _production_context(),
+        deflator_key="gdp_pce",
+        dollar_year=1982,
+        weekly=40,
+        hourly=1.0,
+    )
+    assert out["wage_low_hr"].to_list() == [True]  # 80 / 40 = 2.0 < 2.0336
+
+
+def test_same_threshold_in_survey_1977() -> None:
+    # aa_clean's 3.615 typo (for 53.615) would give 1.0 x 109.031 / 3.615 = 30.2
+    # per hour in 1976-78; corrected, 100 / 40 = 2.5 > 2.0336 is not low, weekly 100 > 81.34.
+    out = _low([(100.0, 40.0, 1.0)])
+    assert out["wage_low_wk"].to_list() == [False]
+    assert out["wage_low_hr"].to_list() == [False]
+
+
+def test_null_rate_deflator_or_hours_give_null() -> None:
+    out = _low(
+        [
+            (None, 40.0, 1.0),  # no weekly wage
+            (50.0, 40.0, None),  # no deflator
+            (50.0, None, 1.0),  # no hours: weekly defined, hourly null
+            (50.0, 0.0, 1.0),  # hours 0: hourly null
+        ]
+    )
+    assert out["wage_low_wk"].to_list() == [None, None, True, True]  # 50 < 81.34
+    assert out["wage_low_hr"].to_list() == [None, None, None, None]
+
+
+def test_km_variant_uses_67_and_1_675_and_the_suffix() -> None:
+    # km thresholds: 67 x D1982 = 136.25, 1.675 x D1982 = 3.4062
+    # wk 120, 40 h: 120 < 136.25 and 3.0 < 3.406 -> flagged; non-km: 120 > 81.34, 3.0 > 2.03
+    rows = [(120.0, 40.0, 1.0)]
+    km = _low(rows, weekly=67, hourly=1.675, suffix="_km")
+    assert km["wage_low_wk_km"].to_list() == [True]
+    assert km["wage_low_hr_km"].to_list() == [True]
+    assert "wage_low_wk" not in km.columns
+    plain = _low(rows)
+    assert plain["wage_low_wk"].to_list() == [False]
+    assert plain["wage_low_hr"].to_list() == [False]

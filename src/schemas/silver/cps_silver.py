@@ -152,6 +152,22 @@ class CpsSilverRow(pt.Model):
         gt=0,
         description="Hourly wage, real USD (PCE deflator, base year 2008), from the capped wage_nom_hr (D-62); null if the nominal wage or the deflator is null",
     )
+    wage_low_wk: bool | None = pt.Field(
+        dtype=pl.Boolean,
+        description="Weekly wage below $40 in 1982 dollars (PCE deflator; D-62); null if wage_nom_wk or the deflator is null",
+    )
+    wage_low_hr: bool | None = pt.Field(
+        dtype=pl.Boolean,
+        description="Hourly wage (wage_nom_wk / usual_hours, uncapped) below $1 in 1982 dollars (PCE deflator; D-62); null if the rate or the deflator is null",
+    )
+    wage_low_wk_km: bool | None = pt.Field(
+        dtype=pl.Boolean,
+        description="Weekly wage below $67 in 1982 dollars, Katz-Murphy (PCE deflator; D-62); null if wage_nom_wk or the deflator is null",
+    )
+    wage_low_hr_km: bool | None = pt.Field(
+        dtype=pl.Boolean,
+        description="Hourly wage (wage_nom_wk / usual_hours, uncapped) below $1.675 in 1982 dollars, Katz-Murphy (PCE deflator; D-62); null if the rate or the deflator is null",
+    )
 
 
 def validate_cps_silver(df: pl.DataFrame) -> pl.DataFrame:

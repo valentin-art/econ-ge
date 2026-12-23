@@ -41,6 +41,10 @@ def _valid_df() -> pl.DataFrame:
             "wage_nom_hr": [12.5, None],
             "wage_real_wk": [None, None],
             "wage_real_hr": [None, None],
+            "wage_low_wk": [False, None],
+            "wage_low_hr": [False, None],
+            "wage_low_wk_km": [False, None],
+            "wage_low_hr_km": [False, None],
         },
         schema_overrides={
             "wgt_wks": pl.Float64,
@@ -68,6 +72,10 @@ def _valid_df() -> pl.DataFrame:
             "wage_nom_hr": pl.Float64,
             "wage_real_wk": pl.Float64,
             "wage_real_hr": pl.Float64,
+            "wage_low_wk": pl.Boolean,
+            "wage_low_hr": pl.Boolean,
+            "wage_low_wk_km": pl.Boolean,
+            "wage_low_hr_km": pl.Boolean,
         },
     )
 
