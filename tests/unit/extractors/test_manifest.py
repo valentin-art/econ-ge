@@ -2,6 +2,7 @@ from pathlib import Path
 
 import pytest
 import structlog.testing
+import yaml
 
 from src.extractors.base import build_extraction_record
 from src.extractors.manifest import (
@@ -147,6 +148,30 @@ def test_append_keeps_a_path_outside_the_directory_absolute(tmp_path: Path) -> N
     entry = _written_entry(d, outside, {})
 
     assert entry["file_path"] == str(outside)
+
+
+def test_append_never_rewrites_existing_entries(tmp_path: Path) -> None:
+    d = tmp_path / "cps"
+    d.mkdir()
+    old = {
+        "extraction_id": "old",
+        "file_path": str(d / "x.dat.gz"),
+        "metadata": {"ddi_path": str(d / "x.xml")},
+    }
+    (d / "_MANIFEST.yaml").write_text(yaml.safe_dump([old], sort_keys=False))
+    new = d / "y.dat.gz"
+    new.write_bytes(b"raw data")
+
+    append_to_manifest(
+        d,
+        build_extraction_record(
+            source="x", extraction_id="e2", file_path=new, metadata={}
+        ),
+    )
+
+    entries = read_manifest(d)
+    assert entries[0] == old
+    assert entries[1]["file_path"] == "y.dat.gz"
 
 
 def test_append_leaves_the_record_unchanged(tmp_path: Path) -> None:

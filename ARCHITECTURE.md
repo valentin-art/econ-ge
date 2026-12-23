@@ -26,7 +26,7 @@ hold the long-form detail and are linked from each section.
 ## Data flow
 
 ```
- BEA API ─┐                                        ┌─ transforms/bea silver BEA panel (parquet)
+ BEA API ─┐                                        ┌─ transforms/bea ─ silver BEA panel (parquet)
  IPUMS API┼─ extractors ─ raw ─ parsers ─ bronze ──┤
  CPS files┘  (manifest,         (schema-  (parquet,└─ cleaning ─ silver CPS (parquet)
               sha256)            checked)  by year)                     │

@@ -32,7 +32,9 @@ _REQUIRED_METADATA = frozenset({"samples", "variables", "ddi_path", "extract_id"
 _REQUIRED_ENTRY = frozenset({"file_path"})
 
 
-def _collection_manifest_entries(raw_dir: Path, collection: str) -> list[dict]:
+def _collection_manifest_entries(
+    raw_dir: Path, collection: str
+) -> list[tuple[dict, Path, Path]]:
     """Manifest entries for `collection` whose data file and DDI codebook still
     exist on disk.
 
@@ -52,8 +54,8 @@ def _collection_manifest_entries(raw_dir: Path, collection: str) -> list[dict]:
             A collection name.
 
     Returns:
-        list[dict]:
-            A list of manifest entries corresponding to raw data for given collection.
+        list[tuple[dict, Path, Path]]:
+            (entry, data_path, ddi_path) for each usable entry of the collection.
     """
     collection_dir = raw_dir / collection
     entries = []
@@ -83,9 +85,11 @@ def _collection_manifest_entries(raw_dir: Path, collection: str) -> list[dict]:
             and data_path.exists()
             and ddi_path.exists()
         ):
-            entries.append(entry)
+            entries.append((entry, data_path, ddi_path))
     entries.sort(
-        key=lambda e: e["metadata"].get("request_kind", "new_samples") != "new_samples"
+        key=lambda e: (
+            e[0]["metadata"].get("request_kind", "new_samples") != "new_samples"
+        )
     )
     return entries
 
@@ -293,12 +297,8 @@ def parse_ipums_extracts(  # noqa: C901
 
     years_filter = set(years) if years is not None else None
 
-    for entry in entries:
+    for entry, data_path, ddi_path in entries:
         metadata = entry["metadata"]
-        # Entries passed _collection_manifest_entries, so both resolve to a path.
-        data_path = resolve_manifest_path(raw_dir / collection, entry["file_path"])
-        ddi_path = resolve_manifest_path(raw_dir / collection, metadata["ddi_path"])
-        assert data_path is not None and ddi_path is not None
         extract_id = metadata["extract_id"]
         request_kind = metadata.get("request_kind", "new_samples")
         requested = list(metadata["variables"])

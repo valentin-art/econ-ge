@@ -77,3 +77,6 @@ Order: 77.1 → 77.2 → the user moves `data/external` → `data/raw` by hand �
       Tests: none (docs).
       Methodology: unchanged
       **Done (2026-12-23):** added principle 6 (D-20, D-22) to `cleaning_architecture.md`, a D-22 note and a neutral `gold.<mart>` in `postgres_vs_duckdb.md`, two BACKLOG items (D-24, D-25).
+
+- [x] **77.R** *(S)* Review fixes of phase EP-77 (round 1, developer default).
+      **Done (2026-12-23):** must-fix: `test_append_never_rewrites_existing_entries` pins that `append_to_manifest` leaves existing entries as written (seeded under the manifest dir, so a normalizing mutation is visible; mutation → the test failed). cheap-fix: `_collection_manifest_entries` returns `(entry, data_path, ddi_path)` so the parse loop resolves once and the mypy `assert` is gone; marts description says "Python transforms"; `cleaning_architecture.md` cross-reference now "principle 7"; ARCHITECTURE diagram separator restored. Updated tests: `tests/unit/extractors/test_manifest.py`. Deferred: no test of the Dagster `bea_full_refresh` selection (orchestration venv has no test setup).
