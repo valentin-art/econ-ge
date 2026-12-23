@@ -89,7 +89,14 @@ class AllocationFlag(Step):
                     step_name=self.name,
                     n_in=n_in,
                     n_out=n_in,
-                    branches_taken={"flag_column_absent": n_in},
+                    branches_taken={
+                        "allocated": 0,
+                        "not_allocated": 0,
+                        "flag_null": 0,
+                        "unknown_code": 0,
+                        "no_band_for_year": 0,
+                        "flag_column_absent": n_in,
+                    },
                     warnings=warnings,
                 )
             )

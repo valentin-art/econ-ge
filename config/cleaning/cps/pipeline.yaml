@@ -41,10 +41,13 @@ steps:
   # D-39: class-of-worker flags; 99 and null give null, 0 and 29 give False; no rows
   # dropped (D-20, D-30). Source: aa_clean/ §9.1 (wageworker/selfemp,
   # docs/aa_clean_cleaning_procedures.md), src/harmonization/cps_tables.py:305-306.
+  # D-44: false_values are the codes known to be False; any other code (IPUMS also
+  # has 21/23/26) is False with a warning and the `unexpected` branch.
   - name: wage_worker
     type: MembershipFlag
     column: CLASSWLY
     true_values: [20, 22, 24, 25, 27, 28]
+    false_values: [0, 10, 13, 14, 29]
     missing_values: [99]
     output_column: wage_worker
 
@@ -52,6 +55,7 @@ steps:
     type: MembershipFlag
     column: CLASSWLY
     true_values: [10, 13, 14]
+    false_values: [0, 20, 22, 24, 25, 27, 28, 29]
     missing_values: [99]
     output_column: self_employed
 
@@ -60,6 +64,7 @@ steps:
     type: MembershipFlag
     column: CLASSWLY
     true_values: [24, 25, 27, 28]
+    false_values: [0, 10, 13, 14, 22, 29]
     missing_values: [20, 99]
     output_column: government_worker
 

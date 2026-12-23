@@ -1,6 +1,8 @@
 import polars as pl
 import pytest
 
+from pathlib import Path
+
 from src.cleaning.context import (
     AllocationBand,
     AllocationConfig,
@@ -110,7 +112,14 @@ def test_absent_flag_column_gives_null_flag_and_warning_not_error() -> None:
     flag = out["_prov_wage_allocation_allocated"]
     assert flag.dtype == pl.Boolean and flag.null_count() == 3
     assert report.n_out == 3
-    assert report.branches_taken["flag_column_absent"] == 3
+    assert report.branches_taken == {
+        "allocated": 0,
+        "not_allocated": 0,
+        "flag_null": 0,
+        "unknown_code": 0,
+        "no_band_for_year": 0,
+        "flag_column_absent": 3,
+    }
     assert "QINCWAGE" in report.warnings[0] and "[1975, 1985]" in report.warnings[0]
 
 
@@ -128,3 +137,26 @@ def test_validate_context_flags_missing_allocation_key() -> None:
 
 def test_produced_columns_name() -> None:
     assert _step().produced_columns == frozenset({"_prov_wage_allocation_allocated"})
+
+
+def test_production_config_flags_codes_and_rejects_year_beyond_band() -> None:
+    production = Path(__file__).parents[4] / "config" / "cleaning" / "cps"
+    context = CleaningContext.from_config(
+        config_dir=production, source="ipums_cps_asec"
+    )
+    df = pl.DataFrame(
+        {"YEAR": [1975] * 6, "QINCWAGE": [0, 1, 2, 3, None, 7]},
+        schema_overrides={"QINCWAGE": pl.Int64},
+    )
+    out, report = _step().apply(df, context)
+
+    assert out["_prov_wage_allocation_allocated"].to_list() == [
+        False, True, True, True, None, None
+    ]  # fmt: skip
+    assert report.branches_taken["not_allocated"] == 1
+    assert report.branches_taken["allocated"] == 3
+    assert report.branches_taken["flag_null"] == 1
+    assert report.branches_taken["unknown_code"] == 1
+
+    with pytest.raises(ValueError, match="2026"):
+        _step().apply(pl.DataFrame({"YEAR": [2026], "QINCWAGE": [1]}), context)

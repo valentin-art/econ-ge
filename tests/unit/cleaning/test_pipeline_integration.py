@@ -186,27 +186,38 @@ def test_production_pipeline_emits_core_columns_and_suffixed_source_codes() -> N
 
 
 def test_production_class_of_worker_flags_run_from_pipeline_yaml() -> None:
-    # D-39: 29 and 0 are False for all three; 20 is null for government only.
+    # D-39/D-44: every CLASSWLY code through the production pipeline.yaml;
+    # 29 and 0 are False for all three; 20 is null for government only.
     context = CleaningContext.from_config(
         config_dir=PRODUCTION, source="ipums_cps_asec"
     )
     pipeline = Pipeline.from_config(PRODUCTION / "pipeline.yaml", STEP_BUILDERS)
+    codes = [0, 10, 13, 14, 20, 22, 24, 25, 27, 28, 29, 99, None]
+    n = len(codes)
     df = pl.DataFrame(
         {
-            "AGE": [40] * 6,
-            "SEX": [1] * 6,
-            "CLASSWLY": [13, 20, 25, 29, 0, 99],
-            "POPSTAT": [1] * 6,
-            "ASECWT": [1.0] * 6,
-            "YEAR": [2001] * 6,
-            "INCWAGE": [1000.0] * 6,
-        }
+            "AGE": [40] * n,
+            "SEX": [1] * n,
+            "CLASSWLY": codes,
+            "POPSTAT": [1] * n,
+            "ASECWT": [1.0] * n,
+            "YEAR": [2001] * n,
+            "INCWAGE": [1000.0] * n,
+        },
+        schema_overrides={"CLASSWLY": pl.Int64},
     )
 
     result, _ = pipeline.apply(df, context)
 
-    assert result["wage_worker"].to_list() == [False, True, True, False, False, None]
-    assert result["self_employed"].to_list() == [True, False, False, False, False, None]
+    assert result["wage_worker"].to_list() == [
+        False, False, False, False, True, True, True, True, True, True,
+        False, None, None,
+    ]  # fmt: skip
+    assert result["self_employed"].to_list() == [
+        False, True, True, True, False, False, False, False, False, False,
+        False, None, None,
+    ]  # fmt: skip
     assert result["government_worker"].to_list() == [
-        False, None, True, False, False, None
+        False, False, False, False, None, False, True, True, True, True,
+        False, None, None,
     ]  # fmt: skip

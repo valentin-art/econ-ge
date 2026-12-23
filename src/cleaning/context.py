@@ -292,7 +292,7 @@ class CleaningContext(BaseModel):
     """Versioned methodology configuration for one cleaning run.
 
     Immutable by convention (D-16): frozen model, read-only accessors
-    (`topcode`, `deflators`, `crosswalks`, `DeflatorTableConfig.values`), but
+    (`topcode`, `deflators`, `allocation`, `crosswalks`,`DeflatorTableConfig.values`), but
     nested dicts, thresholds and DataFrames are not deep-frozen (that broke
     `pickle` and `model_dump(mode="json")`). Never mutate after `from_config`;
     `compute_hash()` describes the context as it is when called.
@@ -378,7 +378,7 @@ class CleaningContext(BaseModel):
         Raises:
             ValueError if `config_dir/source_profile.yaml` is missing or
                 doesn't parse into a valid SourceProfile matching `source`,
-                or if any `config_dir/{topcode,deflators}/*.yaml` fails to
+                or if any `config_dir/{topcode,deflators,allocation}/*.yaml` fails to
                 validate as its model.
         """
         source_profile = _load_source_profile(config_dir, source, overrides)

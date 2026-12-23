@@ -28,7 +28,7 @@ class CpsSilverRow(pt.Model):
     )
     wage_worker: bool | None = pt.Field(
         dtype=pl.Boolean,
-        description="Private wage and salary worker (CLASSWLY); null if unknown",
+        description="Wage and salary worker, private or government (CLASSWLY); null if unknown",
     )
     self_employed: bool | None = pt.Field(
         dtype=pl.Boolean,

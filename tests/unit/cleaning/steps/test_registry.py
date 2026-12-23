@@ -2,6 +2,7 @@ import polars as pl
 import pytest
 
 from src.cleaning.context import CleaningContext, SourceProfile
+from src.cleaning.steps.allocation_flag import AllocationFlag
 from src.cleaning.steps.band_filter import BandFilter
 from src.cleaning.steps.membership_flag import MembershipFlag
 from src.cleaning.steps.function_step import FunctionStep, _resolve_function_step
@@ -22,6 +23,7 @@ def test_registry_contains_expected_standard_types() -> None:
     assert STEP_BUILDERS["BandFilter"] is BandFilter
     assert STEP_BUILDERS["TopcodeAdjuster"] is TopcodeAdjuster
     assert STEP_BUILDERS["MembershipFlag"] is MembershipFlag
+    assert STEP_BUILDERS["AllocationFlag"] is AllocationFlag
     assert STEP_BUILDERS["FunctionStep"] is _build_function_step
 
 

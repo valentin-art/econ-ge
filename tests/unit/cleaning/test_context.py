@@ -576,11 +576,12 @@ def test_allocation_file_error_names_path(tmp_path: Path) -> None:
 def test_allocation_enters_hash() -> None:
     profile = SourceProfile(kind="ipums_cps_asec")
 
-    def build(end: int) -> CleaningContext:
+    def build(end: int, codes: tuple[int, ...] = (1, 2, 3)) -> CleaningContext:
         return CleaningContext(
             source_profile=profile,
-            allocation={"wage": _allocation_config((_band(1962, end),))},
+            allocation={"wage": _allocation_config((_band(1962, end, codes),))},
         )
 
     assert build(2025).compute_hash() == build(2025).compute_hash()
     assert build(2025).compute_hash() != build(2024).compute_hash()
+    assert build(2025).compute_hash() != build(2025, (1, 2)).compute_hash()
