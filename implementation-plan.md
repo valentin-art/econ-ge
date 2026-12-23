@@ -189,3 +189,19 @@ Drafts, in the order agreed with the user on 2026-12-23; each is one PR under th
   model needs as input.
 - **Decisions:** the user's research choices.
 - **Done when:** the user approves the spec and the first model-code phase is drafted from it.
+
+## Phase draft: Configurable silver contract
+
+- **Layer:** silver schema, cleaning pipeline, dbt staging.
+- **Goal:** give the user full freedom over which variables to extract, which steps to run
+  and which method each step uses, with no hard links between the schema and one method.
+- **Scope:** today a column's method is described in three places (`cps_silver.py`
+  `description=`, dbt `_stg__models.yml`, the `pipeline.yaml` comment), and the schema
+  requires every column. A step swapped for another option or skipped leaves a wrong
+  description, and a missing column fails validation. Candidates: the schema keeps name,
+  type, range and a method-neutral meaning; the step describes its method from its params;
+  `_columns.json` is written from the steps that ran; columns of optional steps are optional.
+  Covers every silver column, closed phases included.
+- **Decisions:** Q-10.
+- **Done when:** a step can be replaced or dropped in `pipeline.yaml` without code edits, and
+  every column description matches the method that produced it.
