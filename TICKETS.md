@@ -59,7 +59,7 @@ size limits).
       `known_input_columns`; the fixture pipeline is untouched (it tests the machinery, not production).
       Mutations: age min 17→16, weight min 0→1, POPSTAT [1]→[1, 2]: each failed the boundary test.
 
-- [ ] **78.3** *(M)* Topcode steps keep the source column and flag the row (D-33).
+- [x] **78.3** *(M)* Topcode steps keep the source column and flag the row (D-33).
       Files: `src/cleaning/steps/topcode_adjuster.py`, `src/cleaning/steps/topcode_cap.py`,
       `config/cleaning/cps/pipeline.yaml`, their step tests, `test_pipeline_integration.py`.
       Rules:
@@ -75,6 +75,9 @@ size limits).
       survey year 2015 → null flag, value unchanged; `INCWAGE` identical before/after; `AGE` 95 →
       `age` 90 True, 90 → False, null → null; in-place default unchanged.
       Methodology: updated: `config/cleaning/cps/pipeline.yaml` (D-33, D-35).
+      **Done (2026-12-23):** `output_column` on both topcode steps, no registry change; production
+      bands match the ticket's values; no later step deflates the wage. Mutations: cap flag `>`→`>=`,
+      adjuster uncovered-year flag null→False: each failed its test.
 
 - [ ] **78.4** *(M)* Core columns `survey_year`, `income_year`, `sex`, `weight` (D-27, D-32).
       Files: `src/cleaning/custom_functions.py`, `config/cleaning/cps/pipeline.yaml`,

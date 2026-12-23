@@ -20,8 +20,13 @@ class TopcodeAdjuster(Step):
     """Adjusts topcodes given the context.
 
     Threshold bands are matched on the survey `YEAR`; a null `YEAR` raises
-    ValueError whatever `uncovered_years` says (D-19). Column is always returned
-    as Float64.
+    ValueError whatever `uncovered_years` says (D-19). The result is always
+    Float64.
+
+    With `output_column` (D-33) `column` stays unchanged and the adjusted value
+    goes to `output_column`, plus Boolean `_prov_{name}_hit`: True when the band
+    rule hit, False when checked and not hit, null when the income is null or no
+    band covers the year. Without it the column is adjusted in place, no flag.
 
     Attributes:
         name (str):
@@ -32,6 +37,8 @@ class TopcodeAdjuster(Step):
             A key that determines a sub-context for the adjuster.
         required_columns (set):
             A set of columns required to apply the step.
+        output_column (str | None):
+            Column receiving the adjusted value; None adjusts `column` in place.
         produced_columns (set):
             A set of columns produced by the step.
 
@@ -44,13 +51,22 @@ class TopcodeAdjuster(Step):
     """
 
     def __init__(
-        self, name: str, column: str = "INCWAGE", topcode_key: str = "wage"
+        self,
+        name: str,
+        column: str = "INCWAGE",
+        topcode_key: str = "wage",
+        output_column: str | None = None,
     ) -> None:
         super().__init__(name)
         self.column = column
         self.topcode_key = topcode_key
+        self.output_column = output_column
         self.required_columns = frozenset({column, "YEAR"})
-        self.produced_columns = frozenset({column})
+        self.produced_columns = (
+            frozenset({column})
+            if output_column is None
+            else frozenset({output_column, f"_prov_{name}_hit"})
+        )
 
     def validate_context(self, context: CleaningContext) -> list[str]:
         """A simple name validation for now. Need deeper context validation."""
@@ -139,12 +155,24 @@ class TopcodeAdjuster(Step):
             warnings.append(message)
 
         # Apply multiplier
-        result = df.with_columns(
+        adjusted = (
             pl.when(pl.col("_topcode_hit"))
             .then(income.cast(pl.Float64) * cfg.multiplier)
             .otherwise(income.cast(pl.Float64))
-            .alias(self.column)
-        ).drop(list(self._RESERVED_COLUMNS))
+        )
+        if self.output_column is None:
+            result = df.with_columns(adjusted.alias(self.column))
+        else:
+            flag = (
+                pl.when(pl.col("_topcode_mode").is_null())
+                .then(None)
+                .otherwise(pl.col("_topcode_hit"))
+            )
+            result = df.with_columns(
+                adjusted.alias(self.output_column),
+                flag.alias(f"_prov_{self.name}_hit"),
+            )
+        result = result.drop(list(self._RESERVED_COLUMNS))
 
         return result, StepReport(
             step_name=self.name,

@@ -138,4 +138,8 @@ def test_production_universe_filters_at_every_boundary() -> None:
         "below_min": 1,
         "missing": 1,
     }
-    assert not [c for c in result.columns if c.startswith("_prov_")]
+    # D-33: the topcode steps write age / wage_annual_nom and their hit flags.
+    assert sorted(c for c in result.columns if c.startswith("_prov_")) == [
+        "_prov_age_topcode_hit",
+        "_prov_wage_topcode_hit",
+    ]
