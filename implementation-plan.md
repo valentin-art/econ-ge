@@ -110,7 +110,7 @@ Drafts, in the order agreed with the user on 2026-12-23; each is one PR under th
 - **Done when:** the job is tested on synthetic bronze, `dbt parse` passes with the new
   source, both Dagster code locations import, and the user materialises it once on real data.
 
-## Phase EP-79. CPS wage sample
+## Phase EP-79. CPS wage sample (closed)
 
 - **Layer:** silver; the sample is boolean flags, not dropped rows (D-20). Asks Q-6 and the flag naming.
 - **Goal:** the wage sample of `cleaning_architecture.md` stages C–D.
