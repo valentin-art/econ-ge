@@ -57,6 +57,12 @@ class CpsSilverRow(pt.Model):
         le=18,
         description="Years of schooling (EDUC x sex x race3, D-51); null if unknown",
     )
+    pexp: float | None = pt.Field(
+        dtype=pl.Float64,
+        ge=0,
+        description="Potential experience, max(min(age - educ_years - 7, age - 17), 0) "
+        "on topcoded survey age (D-51); null if educ_years is null",
+    )
     usual_hours: float | None = pt.Field(
         dtype=pl.Float64,
         ge=1,

@@ -16,6 +16,7 @@ select
     educ4,
     race3,
     educ_years,
+    pexp,
     usual_hours,
     weeks_worked,
     cpi_deflator,

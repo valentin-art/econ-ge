@@ -57,11 +57,12 @@ Commit prefix: `EP-81`. Decisions: D-48..D-52, D-54 (D-53 for EP-82). Shared fil
       Methodology: updated: `config/cleaning/crosswalks/cps_educ_years.csv`, `pipeline.yaml`, `cps_silver.py` (D-51).
       **Done (2026-12-23):** CrosswalkMap gained optional key_columns (null key → null, flag True, branch key_missing, no warning; overlap per (code, keys)); `cps_educ_years.csv` has 252 rows, all 6 sex × race3 cells in both eras; post-92 values checked against `cps_exper_post92.do`; codes sharing a grdatn line (0/2, 20/30, 91/92) use it; step `schooling_years` after `race_bridge`; silver `educ_years` Float64 0–18. Mutations: join on code only, key_missing branch removed, overlap by code only, CSV 111/2/2 16.04→16.14 — each failed a test.
 
-- [ ] **81.5** *(S)* Potential experience `pexp`.
+- [x] **81.5** *(S)* Potential experience `pexp`.
       Files: `src/cleaning/custom_functions.py`, `pipeline.yaml`, `cps_silver.py`, dbt staging + yml, `tests/unit/cleaning/test_custom_functions.py`, `test_cps_silver_pipeline.py`.
       Rules: `potential_experience(df, ctx, school_offset=7, earliest_work_age=17)`: `pexp = max(min(age − educ_years − school_offset, age − earliest_work_age), 0)` (`aa_clean/clean7909km.do:103`, `cps_exper_post92.do:104`); `age` after `age_topcode`; null `educ_years` → null; no rounding; `FunctionStep` `potential_experience`, `required_columns: [age, educ_years]`, `produced_columns: [pexp]`, after `age_topcode` and `schooling_years`.
       Tests: (30, 16) → 7; (18, 0) → 1; (17, 12) → 0; (25, 11.99) → 6.01; (90, 17.83) → 65.17; null → null.
       Methodology: updated: `pipeline.yaml`, `cps_silver.py` (D-51).
+      **Done (2026-12-23):** FunctionStep `potential_experience` after `age_topcode` and `schooling_years`; a null educ_years is restored explicitly because min_horizontal skips nulls; silver `pexp` Float64, nullable, ge=0, no upper bound. Mutations: offset 7→6, min with age−17 removed, floor lowered to −100, null → 0.0 — each failed a test.
 
 - [ ] **81.6** *(M)* FTFY flags `full_year`, `full_time`, `full_time_self`.
       Files: `src/cleaning/steps/band_flag.py` (new), `src/cleaning/steps/membership_flag.py`, registry, `pipeline.yaml`, `cps_silver.py`, dbt staging + yml, `tests/unit/cleaning/steps/test_band_flag.py` (new), `test_membership_flag.py`, `test_registry.py`, `test_cps_silver_pipeline.py`, `test_cps_silver.py`.

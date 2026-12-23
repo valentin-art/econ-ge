@@ -5,6 +5,7 @@ from src.cleaning.context import CleaningContext, SourceProfile
 from src.cleaning.custom_functions import (
     asec_core_columns,
     bridge_weeks_pre_1976,
+    potential_experience,
     suffix_colliding_source_codes,
     survey_and_income_year,
 )
@@ -181,3 +182,21 @@ def test_suffix_colliding_source_codes_raises_when_target_exists() -> None:
 
     with pytest.raises(ValueError, match="AGE_SRC"):
         suffix_colliding_source_codes(df, _context(), columns=["AGE"])
+
+
+def test_potential_experience_follows_the_d51_rule() -> None:
+    # max(min(age - educ_years - 7, age - 17), 0); null educ_years gives null.
+    # (30,16): min(7, 13)=7; (18,0): min(11, 1)=1; (17,12): min(-2, 0)=0 floored;
+    # (25,11.99): min(6.01, 8)=6.01; (90,17.83): min(65.17, 73)=65.17.
+    df = pl.DataFrame(
+        {
+            "age": [30, 18, 17, 25, 90, 40],
+            "educ_years": [16.0, 0.0, 12.0, 11.99, 17.83, None],
+        }
+    )
+
+    result = potential_experience(df, _context())
+
+    assert result["pexp"].dtype == pl.Float64
+    assert result["pexp"].to_list()[:5] == pytest.approx([7, 1, 0, 6.01, 65.17])
+    assert result["pexp"][5] is None

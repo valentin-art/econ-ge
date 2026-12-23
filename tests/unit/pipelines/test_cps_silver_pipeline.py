@@ -76,6 +76,10 @@ def test_one_file_per_year_with_universe_and_columns(
     # EDUC 73 (male, white), 111 (female, black), 10 (male, other): cps_exper_post92.do.
     assert df["educ_years"].to_list() == [11.99, 16.04, 3.24]
     assert df["_prov_schooling_years_missing"].to_list() == [False] * 3
+    # Ages 25, 90 (topcoded from 95), 60: min(age - educ_years - 7, age - 17).
+    # 25-11.99-7=6.01 (<8); 90-16.04-7=66.96 (<73); 60-3.24-7=49.76 but 60-17=43 binds.
+    assert df["pexp"].dtype == pl.Float64
+    assert df["pexp"].to_list() == pytest.approx([6.01, 66.96, 43.0])
 
 
 def test_hours_and_weeks_are_range_checked_not_filtered(

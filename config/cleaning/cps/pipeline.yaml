@@ -107,6 +107,15 @@ steps:
     ceiling: 90
     output_column: age
 
+  # D-51: potential experience on survey age after the topcode, max(min(age - educ_years - 7,
+  # age - 17), 0); aa_clean/clean7909km.do:103, cps_exper_post92.do:104.
+  - name: potential_experience
+    type: FunctionStep
+    function: src.cleaning.custom_functions.potential_experience
+    required_columns: [age, educ_years]
+    produced_columns: [pexp]
+    params: {school_offset: 7, earliest_work_age: 17}
+
   - name: wage_topcode
     type: TopcodeAdjuster
     column: INCWAGE

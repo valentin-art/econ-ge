@@ -126,6 +126,8 @@ models:
                 values: [1, 2, 3]
       - name: educ_years
         description: "Years of schooling from EDUC x sex x race3 (D-51): grade completed before 1992, aa_clean cell means from 1992; null if unknown."
+      - name: pexp
+        description: "Potential experience (D-51): max(min(age - educ_years - 7, age - 17), 0) on topcoded survey age; null if educ_years is null."
       - name: usual_hours
         description: "Usual weekly hours last year, topcoded at 98; null if missing, out of bounds or before 1976."
       - name: weeks_worked
