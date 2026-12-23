@@ -177,15 +177,16 @@ def test_wage_allocation_branches_differ_by_year_and_absent_column_is_null(
 
 
 @pytest.mark.parametrize(
-    ("column", "flag"),
+    ("column", "step_name"),
     [
-        ("QWKSWORK", "_prov_weeks_allocation_allocated"),
-        ("QUHRSWORKLY", "_prov_hours_allocation_allocated"),
+        ("QWKSWORK", "weeks_allocation"),
+        ("QUHRSWORKLY", "hours_allocation"),
     ],
 )
 def test_weeks_and_hours_allocation_flags_from_real_config(
-    bronze_dir: Path, tmp_path: Path, column: str, flag: str
+    bronze_dir: Path, tmp_path: Path, column: str, step_name: str
 ) -> None:
+    flag = f"_prov_{step_name}_allocated"
     # D-50: 1 allocated, 0 not, 7 in neither list -> null with a warning.
     # Kept 2005 rows (ages 25, 95, 60) carry codes 1, 0, 7; 2000 has no column.
     _bronze(2005, [25, 95, 60], [1, 1, 1]).with_columns(
@@ -198,7 +199,7 @@ def test_weeks_and_hours_allocation_flags_from_real_config(
     assert df[flag].to_list() == [False, True, None]
     assert pl.read_parquet(out / "2000.parquet")[flag].null_count() == 2
     steps = json.loads((out / "_RUN_REPORT.json").read_text())["years"]["2005"]["steps"]
-    step = next(s for s in steps if s["step_name"] == flag.split("_prov_")[1][:-10])
+    step = next(s for s in steps if s["step_name"] == step_name)
     assert step["branches_taken"]["unknown_code"] == 1
     assert any(column in w for w in step["warnings"])
 

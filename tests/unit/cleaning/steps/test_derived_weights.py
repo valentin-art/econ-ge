@@ -12,7 +12,7 @@ def test_derives_all_three_weighted_products() -> None:
     df = pl.DataFrame({"ASECWT": [100.0], "WKSWORK1": [50.0], "UHRSWORKLY": [40.0]})
 
     result, report = DerivedWeightsStep(
-        "derived_weights", weeks_column="WKSWORK1"
+        "derived_weights", weeks_column="WKSWORK1", hours_column="UHRSWORKLY"
     ).apply(df, _context())
 
     assert result["wgt_wks"].to_list() == [5000.0]
@@ -31,7 +31,7 @@ def test_default_weeks_column_reads_the_bridged_column_not_wkswork1() -> None:
             "ASECWT": [100.0],
             "WKSWORK1": [None],
             "weeks_worked": [45.0],
-            "UHRSWORKLY": [40.0],
+            "usual_hours": [40.0],
         }
     )
 
@@ -64,8 +64,8 @@ def test_hours_column_replaces_uhrsworkly() -> None:
     ]
 
 
-def test_default_hours_column_is_uhrsworkly() -> None:
+def test_default_hours_column_is_usual_hours() -> None:
     step = DerivedWeightsStep("derived_weights")
 
-    assert step.hours_column == "UHRSWORKLY"
-    assert step.required_columns == frozenset({"ASECWT", "weeks_worked", "UHRSWORKLY"})
+    assert step.hours_column == "usual_hours"
+    assert step.required_columns == frozenset({"ASECWT", "weeks_worked", "usual_hours"})

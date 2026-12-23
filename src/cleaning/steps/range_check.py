@@ -69,6 +69,8 @@ class RangeCheck(Step):
             return [*issues, f"bands need exactly the keys {sorted(_BAND_KEYS)}"]
         if any(b["start_year"] > b["end_year"] for b in self.bands):
             issues.append("a band has start_year > end_year")
+        if any(b["min_value"] > b["max_value"] for b in self.bands):
+            issues.append("a band has min_value > max_value")
         ranges = sorted((b["start_year"], b["end_year"]) for b in self.bands)
         if any(b[0] <= a[1] for a, b in zip(ranges, ranges[1:])):
             issues.append("bands have overlapping year ranges")

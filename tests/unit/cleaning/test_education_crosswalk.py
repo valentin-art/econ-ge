@@ -184,11 +184,68 @@ def test_null_race3_gives_null_and_flag() -> None:
     assert report.branches_taken["key_missing"] == 1
 
 
-def test_educ_1_and_999_are_missing() -> None:
-    out, report = _years(2000, 999, 1, 1)
+@pytest.mark.parametrize("code", [1, 999])
+def test_educ_1_and_999_are_missing(code: int) -> None:
+    out, report = _years(2000, code, 1, 1)
 
     assert out["educ_years"].to_list() == [None]
     assert report.branches_taken["missing_code"] == 1
+
+
+# aa_clean/cps_exper_post92.do:8-101, by grdatn: (WM, BM, OM, WF, BF, OF), where
+# W/B/O = _race 1/2/3 and M/F = female 0/1.
+POST92_GRDATN = {
+    31: (0.32, 0.92, 0.62, 0.62, 0.00, 0.31),  # also grdatn 00
+    32: (3.19, 3.28, 3.24, 3.15, 2.90, 3.03),
+    33: (7.24, 7.04, 7.14, 7.23, 7.03, 7.13),  # also grdatn 34
+    35: (8.97, 9.02, 9.00, 8.99, 9.05, 9.02),
+    36: (9.92, 9.91, 9.92, 9.95, 9.99, 9.97),
+    37: (10.86, 10.90, 10.88, 10.87, 10.85, 10.86),
+    38: (11.58, 11.41, 11.50, 11.73, 11.64, 11.69),
+    39: (11.99, 11.98, 11.99, 12.00, 12.00, 12.00),
+    40: (13.48, 13.57, 13.53, 13.35, 13.43, 13.47),
+    41: (14.23, 14.33, 14.28, 14.22, 14.33, 14.28),  # also grdatn 42
+    43: (16.17, 16.13, 16.15, 16.15, 16.04, 16.10),
+    44: (17.68, 17.51, 17.60, 17.64, 17.69, 17.67),
+    45: (17.71, 17.83, 17.77, 17.00, 17.40, 17.20),
+    46: (17.83, 18.00, 17.92, 17.76, 18.00, 17.88),
+}
+# EDUC codes (D-45) of each grdatn row above.
+GRDATN_EDUC = {
+    31: (0, 2),
+    32: (10,),
+    33: (20, 30),
+    35: (40,),
+    36: (50,),
+    37: (60,),
+    38: (71,),
+    39: (73,),
+    40: (81,),
+    41: (91, 92),
+    43: (111,),
+    44: (123,),
+    45: (124,),
+    46: (125,),
+}
+# Cell order of the tuples: (sex, race3) with sex 1 = female 0, race3 = _race.
+POST92_CELLS = ((1, 1), (1, 2), (1, 3), (2, 1), (2, 2), (2, 3))
+
+
+def test_post_1992_educ_years_match_the_do_file() -> None:
+    expected = {
+        (educ, sex, race3): value
+        for grdatn, values in POST92_GRDATN.items()
+        for educ in GRDATN_EDUC[grdatn]
+        for (sex, race3), value in zip(POST92_CELLS, values)
+    }
+    cw = _context().crosswalks["cps_educ_years"].filter(pl.col("start_year") == 1992)
+    got = {
+        (e, s, r): v
+        for e, s, r, v in cw.select("EDUC", "sex", "race3", "educ_years").rows()
+    }
+
+    assert got.keys() == expected.keys()
+    assert all(got[k] == pytest.approx(expected[k]) for k in expected)
 
 
 def test_every_educ4_code_has_all_six_cells_in_both_eras() -> None:

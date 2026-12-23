@@ -118,11 +118,34 @@ def test_each_year_uses_its_own_band() -> None:
     [
         ([{**BAND, "start_year": 2000, "end_year": 1990}], "start_year > end_year"),
         ([BAND, {**BAND, "start_year": 2025, "end_year": 2030}], "overlapping"),
+        ([{**BAND, "min_value": 99, "max_value": 1}], "min_value > max_value"),
     ],
 )
 def test_validate_context_rejects_bad_bands(bands: list[dict], text: str) -> None:
     issues = _hours(bands=bands).validate_context(_ctx())
     assert any(text in i for i in issues)
+
+
+def test_validate_context_rejects_bad_uncovered_years_policy() -> None:
+    issues = _hours(uncovered_years="ignore").validate_context(_ctx())
+    assert any("uncovered_years must be" in i for i in issues)
+
+
+def test_validate_context_rejects_non_polars_output_dtype() -> None:
+    issues = _hours(output_dtype="Banana").validate_context(_ctx())
+    assert any("not a Polars dtype" in i for i in issues)
+
+
+@pytest.mark.parametrize(
+    "band",
+    [
+        {"start_year": 1976, "end_year": 2025, "min_value": 1},
+        {"start_year": 1976, "end_year": 2025, "min_value": 1, "max_valu": 99},
+    ],
+)
+def test_validate_context_rejects_wrong_band_keys(band: dict) -> None:
+    issues = _hours(bands=[band]).validate_context(_ctx())
+    assert any("exactly the keys" in i for i in issues)
 
 
 def test_validate_context_accepts_adjacent_bands() -> None:

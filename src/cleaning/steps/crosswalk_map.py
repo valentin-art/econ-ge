@@ -40,7 +40,7 @@ class CrosswalkMap(Step):
         output_column: str,
         missing_values: Collection[object] = (),
         output_dtype: str | None = None,
-        key_columns: list[str] = [],
+        key_columns: Collection[str] = (),
     ) -> None:
         super().__init__(name)
         self.crosswalk_key = crosswalk_key

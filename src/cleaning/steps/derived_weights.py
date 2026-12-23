@@ -7,20 +7,16 @@ from src.cleaning.context import CleaningContext
 
 
 class DerivedWeightsStep(Step):
-    """Derives three ASECWT-scaled weight columns: `wgt_wks = ASECWT *
-    weeks_column`, `wgt_hrs = ASECWT * weeks_column * UHRSWORKLY`, and
-    `wgt_hrs_ft = ASECWT * UHRSWORKLY` (no weeks term); `hours_column`
-    replaces UHRSWORKLY (D-52: the cleaned `usual_hours`, so 999 cannot
-    leak). `weeks_column` defaults to `weeks_worked` (the output of `bridge_weeks_pre_1976`, not
-    the raw `WKSWORK1`) so pre-1976 rows get a weight instead of a silent
-    null; pass `weeks_column="WKSWORK1"` to skip the bridge deliberately.
+    """`wgt_wks = ASECWT * weeks`, `wgt_hrs = ASECWT * weeks * hours`,
+    `wgt_hrs_ft = ASECWT * hours` (D-32); a null input gives a null weight and
+    a warning (D-52).
     """
 
     def __init__(
         self,
         name: str,
         weeks_column: str = "weeks_worked",
-        hours_column: str = "UHRSWORKLY",
+        hours_column: str = "usual_hours",
     ) -> None:
         super().__init__(name)
         self.weeks_column = weeks_column
