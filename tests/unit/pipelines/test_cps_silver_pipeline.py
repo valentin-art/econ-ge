@@ -27,6 +27,10 @@ def _bronze(year: int, ages: list[int], popstat: list[int]) -> pl.DataFrame:
             "SEX": [1, 2, 1, 2][:n],
             "CLASSWLY": [22, 14, 25, 0][:n],
             "EDUC": [73, 111, 10, 81][:n],
+            "RACE": [100, 200, 651, 100][:n],
+            "UHRSWORKLY": [40, 999, 99, 0][:n],
+            "WKSWORK1": [52, 0, 53, 10][:n],
+            "WKSWORK2": [6, 3, 9, 4][:n],
         }
     )
 
@@ -66,6 +70,55 @@ def test_one_file_per_year_with_universe_and_columns(
     assert df["educ4"].to_list() == [2, 4, 1]
     assert df["educ4"].dtype == pl.Int8
     assert df["_prov_education_bridge_missing"].to_list() == [False] * 3
+    # RACE 100, 200, 651 in 2005 -> white, black, other.
+    assert df["race3"].to_list() == [1, 2, 3]
+    assert df["race3"].dtype == pl.Int8
+    assert df["_prov_race_bridge_missing"].to_list() == [False] * 3
+    # EDUC 73 (male, white), 111 (female, black), 10 (male, other): cps_exper_post92.do.
+    assert df["educ_years"].to_list() == [11.99, 16.04, 3.24]
+    assert df["_prov_schooling_years_missing"].to_list() == [False] * 3
+    # Ages 25, 90 (topcoded from 95), 60: min(age - educ_years - 7, age - 17).
+    # 25-11.99-7=6.01 (<8); 90-16.04-7=66.96 (<73); 60-3.24-7=49.76 but 60-17=43 binds.
+    assert df["pexp"].dtype == pl.Float64
+    assert df["pexp"].to_list() == pytest.approx([6.01, 66.96, 43.0])
+
+
+def test_hours_and_weeks_are_range_checked_not_filtered(
+    bronze_dir: Path, tmp_path: Path
+) -> None:
+    out = tmp_path / "silver"
+    run_cps_silver_pipeline(bronze_dir, CONFIG_DIR, out, crosswalks_dir=CROSSWALKS)
+
+    # 2005 rows (ages 25, 95, 60): hours 40, 999 (NIU), 99 (topcoded to 98);
+    # weeks 52, 0 (a value), 53 (out of bounds).
+    df = pl.read_parquet(out / "2005.parquet").sort("UHRSWORKLY")
+    assert df["usual_hours"].to_list() == [40.0, 98.0, None]
+    assert df["usual_hours"].dtype == pl.Float64
+    assert df["_prov_usual_hours_missing"].to_list() == [False, False, True]
+    assert df["_prov_usual_hours_out_of_bounds"].to_list() == [False, False, False]
+    assert df["UHRSWORKLY"].to_list() == [40, 99, 999]
+    df = df.sort("WKSWORK1")
+    assert df["weeks_worked"].to_list() == [0.0, 52.0, None]
+    assert df["_prov_weeks_worked_out_of_bounds"].to_list() == [False, False, True]
+    assert df["_prov_weeks_worked_missing"].to_list() == [False, False, False]
+
+
+def test_ftfy_flags_from_real_config(bronze_dir: Path, tmp_path: Path) -> None:
+    # D-49. 2005 rows (ages 25, 95, 60): WKSWORK2 6, 3, 9 -> True, False, null;
+    # hours 40, 999 (null), 99 (topcoded to 98) -> True, null, True; FULLPART absent.
+    out = tmp_path / "silver"
+    run_cps_silver_pipeline(bronze_dir, CONFIG_DIR, out, crosswalks_dir=CROSSWALKS)
+
+    df = pl.read_parquet(out / "2005.parquet").sort("WKSWORK2", descending=True)
+    assert df["full_year"].to_list() == [None, True, False]
+    assert df["full_time"].to_list() == [True, True, None]
+    assert df["full_time_self"].to_list() == [None] * 3
+    for col in ("full_year", "full_time", "full_time_self"):
+        assert df[col].dtype == pl.Boolean
+    steps = json.loads((out / "_RUN_REPORT.json").read_text())["years"]["2005"]["steps"]
+    step = next(s for s in steps if s["step_name"] == "full_time_self")
+    assert step["branches_taken"]["column_absent"] == 3
+    assert any("FULLPART" in w for w in step["warnings"])
 
 
 def test_sidecar_counts_drops_and_hashes(bronze_dir: Path, tmp_path: Path) -> None:
@@ -121,6 +174,34 @@ def test_wage_allocation_branches_differ_by_year_and_absent_column_is_null(
         True,
     ]
     assert pl.read_parquet(out / "2005.parquet")[flag].null_count() == 3
+
+
+@pytest.mark.parametrize(
+    ("column", "step_name"),
+    [
+        ("QWKSWORK", "weeks_allocation"),
+        ("QUHRSWORKLY", "hours_allocation"),
+    ],
+)
+def test_weeks_and_hours_allocation_flags_from_real_config(
+    bronze_dir: Path, tmp_path: Path, column: str, step_name: str
+) -> None:
+    flag = f"_prov_{step_name}_allocated"
+    # D-50: 1 allocated, 0 not, 7 in neither list -> null with a warning.
+    # Kept 2005 rows (ages 25, 95, 60) carry codes 1, 0, 7; 2000 has no column.
+    _bronze(2005, [25, 95, 60], [1, 1, 1]).with_columns(
+        pl.Series(column, [1, 0, 7])
+    ).write_parquet(bronze_dir / "2005.parquet")
+    out = tmp_path / "silver"
+    run_cps_silver_pipeline(bronze_dir, CONFIG_DIR, out, crosswalks_dir=CROSSWALKS)
+
+    df = pl.read_parquet(out / "2005.parquet").sort(column)
+    assert df[flag].to_list() == [False, True, None]
+    assert pl.read_parquet(out / "2000.parquet")[flag].null_count() == 2
+    steps = json.loads((out / "_RUN_REPORT.json").read_text())["years"]["2005"]["steps"]
+    step = next(s for s in steps if s["step_name"] == step_name)
+    assert step["branches_taken"]["unknown_code"] == 1
+    assert any(column in w for w in step["warnings"])
 
 
 def test_report_keeps_per_year_hashes_across_runs(

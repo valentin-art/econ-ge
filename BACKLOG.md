@@ -37,3 +37,8 @@ Ideas outside phases. They become a phase or a ticket when they are needed.
 
 - **`HIGRADE` for pre-1992 education.** Pull `HIGRADE` so "12 completed, 13th attended" goes to some college as in `aa_clean` (D-45).
 - **`QEDUC` allocation flag.** An `AllocationFlag` for allocated education (D-46).
+
+## Labour supply
+
+- **Null-weight warning as a report branch.** `DerivedWeightsStep` warns "N rows have null `wgt_hrs`" every year: about a quarter of the rows did not work (`UHRSWORKLY` 999 → null `usual_hours`). Move the count to `branches_taken` and keep the warning for unexpected nulls only (EP-81 review).
+- **Interval midpoints for pre-1976 weeks.** An option for `WKSWORK2` intervals at the midpoints 7/20/33/43.5/48.5/51, next to aa_clean's 1976–78 cell means (EP-81 planning; EP-82 builds the cell means).

@@ -45,6 +45,68 @@ class CpsSilverRow(pt.Model):
         description="Education: 1 = less than high school, 2 = high school, "
         "3 = some college, 4 = bachelor's or more; null if unknown",
     )
+    race3: int | None = pt.Field(
+        dtype=pl.Int8,
+        ge=1,
+        le=3,
+        description="Race: 1 = white, 2 = black, 3 = other (RACE, D-51); null if unknown",
+    )
+    educ_years: float | None = pt.Field(
+        dtype=pl.Float64,
+        ge=0,
+        le=18,
+        description="Years of schooling (EDUC x sex x race3, D-51); null if unknown",
+    )
+    pexp: float | None = pt.Field(
+        dtype=pl.Float64,
+        ge=0,
+        description="Potential experience, max(min(age - educ_years - 7, age - 17), 0) "
+        "on topcoded survey age (D-51); null if educ_years is null",
+    )
+    usual_hours: float | None = pt.Field(
+        dtype=pl.Float64,
+        ge=1,
+        le=98,
+        description="Usual hours worked per week last year (UHRSWORKLY), "
+        "topcoded at 98; null if missing, out of bounds or before 1976 (D-48)",
+    )
+    weeks_worked: float | None = pt.Field(
+        dtype=pl.Float64,
+        ge=0,
+        le=52,
+        description="Weeks worked last year (WKSWORK1), 0 is a value; "
+        "null if missing, out of bounds or before 1976 (D-48)",
+    )
+    full_year: bool | None = pt.Field(
+        dtype=pl.Boolean,
+        description="Full year: WKSWORK2 in 4-6, i.e. 40+ weeks (D-49); null if unknown",
+    )
+    full_time: bool | None = pt.Field(
+        dtype=pl.Boolean,
+        description="Full time: usual_hours >= 35 (D-49); null if usual_hours is null",
+    )
+    full_time_self: bool | None = pt.Field(
+        dtype=pl.Boolean,
+        description="Self-reported full time: FULLPART == 1 (D-49); "
+        "null if unknown or FULLPART is not extracted",
+    )
+    wgt_wks: float | None = pt.Field(
+        dtype=pl.Float64,
+        ge=0,
+        description="Weeks-weighted person weight, weight * weeks_worked (D-52); "
+        "null if weeks_worked is null",
+    )
+    wgt_hrs: float | None = pt.Field(
+        dtype=pl.Float64,
+        ge=0,
+        description="Hours-weighted person weight, weight * weeks_worked * usual_hours "
+        "(D-52); null if either is null",
+    )
+    wgt_hrs_ft: float | None = pt.Field(
+        dtype=pl.Float64,
+        ge=0,
+        description="Weight * usual_hours, no weeks term (D-52); null if usual_hours is null",
+    )
     cpi_deflator: float | None = pt.Field(
         gt=0, description="CPI deflator, base year 2008; null after 2008"
     )

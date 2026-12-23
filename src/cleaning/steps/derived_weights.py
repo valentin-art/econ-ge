@@ -7,18 +7,21 @@ from src.cleaning.context import CleaningContext
 
 
 class DerivedWeightsStep(Step):
-    """Derives three ASECWT-scaled weight columns: `wgt_wks = ASECWT *
-    weeks_column`, `wgt_hrs = ASECWT * weeks_column * UHRSWORKLY`, and
-    `wgt_hrs_ft = ASECWT * UHRSWORKLY` (no weeks term). `weeks_column`
-    defaults to `weeks_worked` (the output of `bridge_weeks_pre_1976`, not
-    the raw `WKSWORK1`) so pre-1976 rows get a weight instead of a silent
-    null; pass `weeks_column="WKSWORK1"` to skip the bridge deliberately.
+    """`wgt_wks = ASECWT * weeks`, `wgt_hrs = ASECWT * weeks * hours`,
+    `wgt_hrs_ft = ASECWT * hours` (D-32); a null input gives a null weight and
+    a warning (D-52).
     """
 
-    def __init__(self, name: str, weeks_column: str = "weeks_worked") -> None:
+    def __init__(
+        self,
+        name: str,
+        weeks_column: str = "weeks_worked",
+        hours_column: str = "usual_hours",
+    ) -> None:
         super().__init__(name)
         self.weeks_column = weeks_column
-        self.required_columns = frozenset({"ASECWT", weeks_column, "UHRSWORKLY"})
+        self.hours_column = hours_column
+        self.required_columns = frozenset({"ASECWT", weeks_column, hours_column})
         self.produced_columns = frozenset({"wgt_wks", "wgt_hrs", "wgt_hrs_ft"})
 
     def apply(
@@ -26,10 +29,11 @@ class DerivedWeightsStep(Step):
     ) -> tuple[pl.DataFrame, StepReport]:
         n_in = len(df)
         weeks = pl.col(self.weeks_column)
+        hours = pl.col(self.hours_column)
         result = df.with_columns(
             (pl.col("ASECWT") * weeks).alias("wgt_wks"),
-            (pl.col("ASECWT") * weeks * pl.col("UHRSWORKLY")).alias("wgt_hrs"),
-            (pl.col("ASECWT") * pl.col("UHRSWORKLY")).alias("wgt_hrs_ft"),
+            (pl.col("ASECWT") * weeks * hours).alias("wgt_hrs"),
+            (pl.col("ASECWT") * hours).alias("wgt_hrs_ft"),
         )
 
         warnings = [

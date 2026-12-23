@@ -1,5 +1,6 @@
 name: cps_universe_and_topcode
-known_input_columns: [AGE, POPSTAT, ASECWT, YEAR, INCWAGE, SEX, CLASSWLY, EDUC]
+known_input_columns:
+  [AGE, POPSTAT, ASECWT, YEAR, INCWAGE, SEX, CLASSWLY, EDUC, RACE, UHRSWORKLY, WKSWORK1, WKSWORK2, FULLPART]
 validate_between_steps: true
 
 # Run-level strictness (separate from  `uncovered_years` methodology policy).
@@ -48,6 +49,28 @@ steps:
     missing_values: [1, 999]
     output_dtype: Int8
 
+  # D-51: RACE 100 white, 200 black, every other code 3; HISPAN not read.
+  # D-55: 999 (Blank) is missing, provisional (Q-9).
+  - name: race_bridge
+    type: CrosswalkMap
+    crosswalk_key: cps_race_race3
+    code_column: RACE
+    output_column: race3
+    missing_values: [999]
+    output_dtype: Int8
+
+  # D-51: years of schooling by EDUC x sex x race3. Before 1992 the grade completed
+  # (group codes at midpoints); from 1992 the six-cell constants of
+  # aa_clean/cps_exper_post92.do:8-101. 1, 999 and null give null.
+  - name: schooling_years
+    type: CrosswalkMap
+    crosswalk_key: cps_educ_years
+    code_column: EDUC
+    key_columns: [sex, race3]
+    output_column: educ_years
+    missing_values: [1, 999]
+    output_dtype: Float64
+
   # D-39: class-of-worker flags; 99 and null give null, 0 and 29 give False; no rows
   # dropped (D-20, D-30). Source: aa_clean/ §9.1 (wageworker/selfemp,
   # docs/aa_clean_cleaning_procedures.md), src/harmonization/cps_tables.py:305-306.
@@ -84,6 +107,15 @@ steps:
     ceiling: 90
     output_column: age
 
+  # D-51: potential experience on survey age after the topcode, max(min(age - educ_years - 7,
+  # age - 17), 0); aa_clean/clean7909km.do:103, cps_exper_post92.do:104.
+  - name: potential_experience
+    type: FunctionStep
+    function: src.cleaning.custom_functions.potential_experience
+    required_columns: [age, educ_years]
+    produced_columns: [pexp]
+    params: {school_offset: 7, earliest_work_age: 17}
+
   - name: wage_topcode
     type: TopcodeAdjuster
     column: INCWAGE
@@ -95,6 +127,79 @@ steps:
     type: AllocationFlag
     flag_column: QINCWAGE
     allocation_key: wage
+
+  # D-50: weeks and hours allocation flags, same contract as the wage flag.
+  - name: weeks_allocation
+    type: AllocationFlag
+    flag_column: QWKSWORK
+    allocation_key: weeks
+
+  - name: hours_allocation
+    type: AllocationFlag
+    flag_column: QUHRSWORKLY
+    allocation_key: hours
+
+  # D-48: hours and weeks are range-checked values, not a filter. Outside the band is
+  # null with _out_of_bounds; 999 is NIU (_missing); no rows dropped (D-20).
+  - name: usual_hours
+    type: RangeCheck
+    column: UHRSWORKLY
+    output_column: usual_hours
+    bands:
+      - {start_year: 1976, end_year: 2025, min_value: 1, max_value: 99}
+    missing_values: [999]
+    uncovered_years: warning
+    output_dtype: Float64
+
+  - name: weeks_worked
+    type: RangeCheck
+    column: WKSWORK1
+    output_column: weeks_worked
+    bands:
+      - {start_year: 1976, end_year: 2025, min_value: 0, max_value: 52}
+    uncovered_years: warning
+    output_dtype: Float64
+
+  # aa_clean/clean7909km.do:60: hours topcoded at 98, in place.
+  - name: hours_topcode
+    type: TopcodeCapStep
+    column: usual_hours
+    ceiling: 98
+
+  # D-49: silver carries the flags and weights only; gold computes the FTFY-equivalent
+  # as sum(wgt_hrs) / 2080 per cell. No ftfy column here.
+  # full_year: WKSWORK2 4-6 (40+ weeks), aa_clean/clean7909km.do:124.
+  - name: full_year
+    type: MembershipFlag
+    column: WKSWORK2
+    true_values: [4, 5, 6]
+    false_values: [0, 1, 2, 3]
+    missing_values: [9]
+    output_column: full_year
+
+  # full_time: usual hours >= 35 (AKK 2008); null before 1976, where usual_hours is null.
+  - name: full_time
+    type: BandFlag
+    column: usual_hours
+    min_value: 35
+    output_column: full_time
+
+  # Self-reported full time; FULLPART is not in bronze yet (re-extract pending), so the
+  # flag is null with a warning until it is.
+  - name: full_time_self
+    type: MembershipFlag
+    column: FULLPART
+    true_values: [1]
+    false_values: [0, 2]
+    missing_values: [9]
+    output_column: full_time_self
+    absent_column: "null"
+
+  # D-52: weights on the cleaned weeks_worked / usual_hours; EP-82 bridges go before this.
+  - name: labor_supply_weights
+    type: DerivedWeightsStep
+    weeks_column: weeks_worked
+    hours_column: usual_hours
 
   - name: deflator_merge
     type: DeflatorMergeStep

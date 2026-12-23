@@ -25,6 +25,11 @@ class CrosswalkMap(Step):
     when the code is null, in `missing_values`, or has no crosswalk row for that
     year (`unmapped`, warned with the (YEAR, code) pairs); False when mapped. A
     null `YEAR` raises ValueError (D-19). `code_column` and `YEAR` are unchanged.
+
+    With `key_columns` (D-31) a row matches on the code and every key; the
+    `missing_values` apply to the code only. A null key on a row with a usable
+    code gives a null output, a True flag and the `key_missing` branch, without
+    a warning.
     """
 
     def __init__(
@@ -35,6 +40,7 @@ class CrosswalkMap(Step):
         output_column: str,
         missing_values: Collection[object] = (),
         output_dtype: str | None = None,
+        key_columns: Collection[str] = (),
     ) -> None:
         super().__init__(name)
         self.crosswalk_key = crosswalk_key
@@ -42,7 +48,8 @@ class CrosswalkMap(Step):
         self.output_column = output_column
         self.missing_values = list(missing_values)
         self.output_dtype = output_dtype
-        self.required_columns = frozenset({"YEAR", code_column})
+        self.key_columns = list(key_columns)
+        self.required_columns = frozenset({"YEAR", code_column, *self.key_columns})
         self.produced_columns = frozenset({output_column, f"_prov_{name}_missing"})
 
     def fingerprint(self) -> dict:
@@ -57,7 +64,12 @@ class CrosswalkMap(Step):
                 f"no crosswalk named {self.crosswalk_key!r} in context.crosswalks "
                 f"(available: {sorted(context.crosswalks)})"
             ]
-        needed = (*_RANGE_COLUMNS, self.code_column, self.output_column)
+        needed = (
+            *_RANGE_COLUMNS,
+            self.code_column,
+            *self.key_columns,
+            self.output_column,
+        )
         issues = [
             f"crosswalk {self.crosswalk_key!r} has no column {col!r}"
             for col in needed
@@ -76,11 +88,15 @@ class CrosswalkMap(Step):
             issues.append(
                 f"crosswalk {self.crosswalk_key!r} has a row with start_year > end_year"
             )
-        overlapping = set()
-        for code in {code for code, _, _ in rows}:
-            ranges = sorted((s, e) for c, s, e in rows if c == code)
-            if any(b[0] <= a[1] for a, b in zip(ranges, ranges[1:])):
-                overlapping.add(code)
+        id_columns = [self.code_column, *self.key_columns]
+        by_id: dict[tuple, list[tuple]] = {}
+        for *parts, start, end in cw.select(*id_columns, *_RANGE_COLUMNS).rows():
+            by_id.setdefault(tuple(parts), []).append((start, end))
+        overlapping = []
+        for ident, spans in by_id.items():
+            spans.sort()
+            if any(b[0] <= a[1] for a, b in zip(spans, spans[1:])):
+                overlapping.append(ident if self.key_columns else ident[0])
         if overlapping:
             issues.append(
                 f"crosswalk {self.crosswalk_key!r} has overlapping year ranges "
@@ -110,8 +126,13 @@ class CrosswalkMap(Step):
         code = pl.col(self.code_column)
         out_dtype = getattr(pl, self.output_dtype) if self.output_dtype else None
 
+        id_columns = [self.code_column, *self.key_columns]
+        right_ids = [f"_id{i}" for i in range(len(id_columns))]
         table = cw.select(
-            code.cast(df.schema[self.code_column]).alias("_code"),
+            *(
+                pl.col(c).cast(df.schema[c]).alias(r)
+                for c, r in zip(id_columns, right_ids)
+            ),
             pl.col("start_year").alias("_start"),
             pl.col("end_year").alias("_end"),
             pl.col(out_col).cast(out_dtype or cw.schema[out_col]).alias("_value"),
@@ -119,25 +140,34 @@ class CrosswalkMap(Step):
         )
         indexed = df.with_row_index("_row")
         matched = (
-            indexed.select("_row", "YEAR", self.code_column)
-            .join(table, left_on=self.code_column, right_on="_code")
+            indexed.select("_row", "YEAR", *id_columns)
+            .join(table, left_on=id_columns, right_on=right_ids)
             .filter(pl.col("YEAR").is_between(pl.col("_start"), pl.col("_end")))
             .select("_row", "_value", "_hit")
         )
         is_null = code.is_null()
         is_missing = code.is_in(self.missing_values) & ~is_null
+        key_null = pl.any_horizontal(
+            *(pl.col(k).is_null() for k in self.key_columns), pl.lit(False)
+        )
+        is_key_missing = key_null & ~is_null & ~is_missing
         joined = indexed.join(matched, on="_row", how="left", maintain_order="left")
         result = joined.with_columns(
-            pl.when(is_null | is_missing)
+            pl.when(is_null | is_missing | key_null)
             .then(None)
             .otherwise(pl.col("_value"))
             .alias(out_col),
-            (is_null | is_missing | pl.col("_hit").is_null()).alias(flag_col),
+            (is_null | is_missing | key_null | pl.col("_hit").is_null()).alias(
+                flag_col
+            ),
         ).drop("_row", "_value", "_hit")
 
-        unmapped = joined.filter(pl.col("_hit").is_null() & ~is_null & ~is_missing)
+        unmapped = joined.filter(
+            pl.col("_hit").is_null() & ~is_null & ~is_missing & ~key_null
+        )
         n_null = df.filter(is_null).height
         n_missing = df.filter(is_missing).height
+        n_key_missing = df.filter(is_key_missing).height
         warnings: list[str] = []
         if unmapped.height:
             pairs = sorted(unmapped.select("YEAR", self.code_column).unique().rows())
@@ -146,15 +176,18 @@ class CrosswalkMap(Step):
                 f"{self.code_column}) {pairs}; {out_col} is null for "
                 f"{unmapped.height} rows"
             )
+        branches = {
+            "mapped": n_in - n_null - n_missing - n_key_missing - unmapped.height,
+            "missing_code": n_missing,
+            "null_code": n_null,
+            "unmapped": unmapped.height,
+        }
+        if self.key_columns:
+            branches["key_missing"] = n_key_missing
         return result, StepReport(
             step_name=self.name,
             n_in=n_in,
             n_out=len(result),
-            branches_taken={
-                "mapped": n_in - n_null - n_missing - unmapped.height,
-                "missing_code": n_missing,
-                "null_code": n_null,
-                "unmapped": unmapped.height,
-            },
+            branches_taken=branches,
             warnings=warnings,
         )

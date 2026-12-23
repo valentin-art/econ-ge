@@ -132,15 +132,36 @@ Drafts, in the order agreed with the user on 2026-12-23; each is one PR under th
 - **Done when:** every sample year maps, unmapped codes are counted in the `StepReport`, and
   the mapping is pinned by tests.
 
-## Phase draft: CPS hours, full-time full-year and experience
+## Phase EP-81. CPS hours, full-time full-year and experience
 
-- **Layer:** silver flags and `pexp`; real wages are row-level silver (D-26). Asks where real wages land and the deflator base year (2008 vs `REF_YEAR` 1990).
-- **Goal:** `cleaning_architecture.md` stage E.
-- **Scope:** the `UHRSWORKLY` filter with per-year bounds in YAML, `FTFYNormalizer`
-  (`_prov_ftfy_years`), potential experience (needs the education bridge).
-- **Decisions:** D-5, D-6; needs the FTFY thresholds (asked at the start).
+- **Layer:** silver values and flags (D-20); one methodological block with EP-82, planned together.
+- **Goal:** `cleaning_architecture.md` stage E for survey years 1976+, plus `race3`,
+  `educ_years`, `pexp` for all years.
+- **Scope:** `RangeCheck` (`usual_hours`, `weeks_worked`), hours topcode 98, weeks/hours
+  allocation flags, `race3`, multi-key `CrosswalkMap` and `educ_years`, `pexp`, `full_year`,
+  `full_time`, `full_time_self`, labour-supply weights.
+- **Decisions:** D-48..D-52, D-54.
 - **Done when:** the steps run from `pipeline.yaml` on synthetic data and each rule is pinned
   by a test with hand-worked values.
+
+## Phase EP-82. CPS pre-1976 bridges
+
+- **Layer:** silver; weeks and hours for survey years 1962–75 from 1976–78 donors.
+- **Goal:** aa_clean's pre-1976 weeks bridge and hours imputation under D-34.
+- **Scope:** `CleaningContext.donors` and the runner's year order, stale-donor error and
+  `--with-donors`; `nilf`; `bridge_weeks_aa_cell_means`; `impute_hours_aa_regression`
+  (default) and `impute_hours_cell_means`; `full_time` option (`BandFlag.null_where`);
+  `_PRE1976_FITS.json`.
+- **Decisions:** D-53.
+- **Done when:** a synthetic pre-1976 year comes out of `pipeline.yaml` with bridged weeks
+  and hours. Manual (user): a re-extract with `AHRSWORKT`/`FULLPART`, bronze, silver, a count
+  of `AHRSWORKT` by year.
+
+## Phase draft: CPS real wages
+
+- **Layer:** silver real wages (D-26, D-54).
+- **Scope:** the deflator past income year 2008, base year (1990 `REF_YEAR` vs 2008), PCE vs
+  CPI, Q-7, aa_clean §12.2–12.4 wage flags, `INCWAGE` vs `incer1+incwg1`.
 
 ## Phase draft: CPS wage marts
 
@@ -148,7 +169,7 @@ Drafts, in the order agreed with the user on 2026-12-23; each is one PR under th
 - **Goal:** the model's wage inputs as dbt marts.
 - **Scope:** real weekly and hourly wages; weighted cell means by year × sex × education ×
   experience.
-- **Decisions:** D-7; needs the cell definition (asked at the start).
+- **Decisions:** D-7; needs the cell definition (asked at the start); whether gold drops `nilf` (D-53).
 - **Done when:** `dbt parse` passes, the marts have schema tests, and the user runs them once
   on real data.
 
@@ -168,3 +189,19 @@ Drafts, in the order agreed with the user on 2026-12-23; each is one PR under th
   model needs as input.
 - **Decisions:** the user's research choices.
 - **Done when:** the user approves the spec and the first model-code phase is drafted from it.
+
+## Phase draft: Configurable silver contract
+
+- **Layer:** silver schema, cleaning pipeline, dbt staging.
+- **Goal:** give the user full freedom over which variables to extract, which steps to run
+  and which method each step uses, with no hard links between the schema and one method.
+- **Scope:** today a column's method is described in three places (`cps_silver.py`
+  `description=`, dbt `_stg__models.yml`, the `pipeline.yaml` comment), and the schema
+  requires every column. A step swapped for another option or skipped leaves a wrong
+  description, and a missing column fails validation. Candidates: the schema keeps name,
+  type, range and a method-neutral meaning; the step describes its method from its params;
+  `_columns.json` is written from the steps that ran; columns of optional steps are optional.
+  Covers every silver column, closed phases included.
+- **Decisions:** Q-10.
+- **Done when:** a step can be replaced or dropped in `pipeline.yaml` without code edits, and
+  every column description matches the method that produced it.

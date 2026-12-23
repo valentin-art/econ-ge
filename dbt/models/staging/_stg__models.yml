@@ -118,6 +118,32 @@ models:
           - accepted_values:
               arguments:
                 values: [1, 2, 3, 4]
+      - name: race3
+        description: "Race from RACE: 1 = white, 2 = black, 3 = other; null if unknown."
+        tests:
+          - accepted_values:
+              arguments:
+                values: [1, 2, 3]
+      - name: educ_years
+        description: "Years of schooling from EDUC x sex x race3 (D-51): grade completed before 1992, aa_clean cell means from 1992; null if unknown."
+      - name: pexp
+        description: "Potential experience (D-51): max(min(age - educ_years - 7, age - 17), 0) on topcoded survey age; null if educ_years is null."
+      - name: usual_hours
+        description: "Usual weekly hours last year, topcoded at 98; null if missing, out of bounds or before 1976."
+      - name: weeks_worked
+        description: "Weeks worked last year (0-52); null if missing, out of bounds or before 1976."
+      - name: full_year
+        description: "Full year (D-49): True where WKSWORK2 is 4-6 (40+ weeks), False for 0-3; null if WKSWORK2 is missing."
+      - name: full_time
+        description: "Full time (D-49): True where usual_hours >= 35; null if usual_hours is null (incl. before 1976)."
+      - name: full_time_self
+        description: "Self-reported full time (D-49): True where FULLPART is 1, False for 0 and 2; null if FULLPART is missing or not extracted."
+      - name: wgt_wks
+        description: "Weight * weeks_worked (D-52); null if weeks_worked is null."
+      - name: wgt_hrs
+        description: "Weight * weeks_worked * usual_hours (D-52); null if either is null."
+      - name: wgt_hrs_ft
+        description: "Weight * usual_hours, no weeks term (D-52); null if usual_hours is null."
       - name: cpi_deflator
         description: "CPI deflator."
       - name: gdp_pce_deflator
@@ -126,12 +152,28 @@ models:
         description: "True where the source sex code was outside 1/2."
       - name: _prov_education_bridge_missing
         description: "True where educ4 is null (null, missing or unmapped EDUC)."
+      - name: _prov_race_bridge_missing
+        description: "True where race3 is null (null, missing or unmapped RACE)."
+      - name: _prov_schooling_years_missing
+        description: "True where educ_years is null (null, missing or unmapped EDUC, sex or race3)."
+      - name: _prov_usual_hours_missing
+        description: "True where UHRSWORKLY is null or 999; null for years outside the band."
+      - name: _prov_usual_hours_out_of_bounds
+        description: "True where UHRSWORKLY is a value outside 1-99; null for years outside the band."
+      - name: _prov_weeks_worked_missing
+        description: "True where WKSWORK1 is null; null for years outside the band."
+      - name: _prov_weeks_worked_out_of_bounds
+        description: "True where WKSWORK1 is a value outside 0-52; null for years outside the band."
       - name: _prov_age_topcode_hit
         description: "True where the age topcode was applied."
       - name: _prov_wage_topcode_hit
         description: "True where the wage topcode was applied."
       - name: _prov_wage_allocation_allocated
         description: "True where QINCWAGE marks the wage as allocated (1-3), False for 0; null if QINCWAGE is absent, null or another code."
+      - name: _prov_weeks_allocation_allocated
+        description: "True where QWKSWORK marks the weeks as allocated (1), False for 0; null if QWKSWORK is absent, null or another code."
+      - name: _prov_hours_allocation_allocated
+        description: "True where QUHRSWORKLY marks the hours as allocated (1), False for 0; null if QUHRSWORKLY is absent, null or another code."
       - name: incwage
         description: "Source wage and salary income."
       - name: age_src

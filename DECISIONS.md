@@ -54,7 +54,8 @@ Per-year and per-source behaviour is YAML under `config/cleaning/<source>/`, and
 change there is a methodological decision. Exception: a step may fit a statistic from the
 DataFrame it receives when the switch is a structural fact about the source, not a policy
 (e.g. `bridge_weeks_pre_1976`: `WKSWORK1` does not exist before 1976). A fit from data
-outside the DataFrame goes back to config.
+outside the DataFrame goes back to config. Amended by D-53: such a fit uses donors the
+pipeline passes into the context, never committed tables.
 
 ## D-7. Parquet bronze/silver, DuckDB as the warehouse
 
@@ -412,3 +413,86 @@ YAML crosswalks; raising on an unmapped code.
 2026-12-23 (EP-80 review). The 1962–1991 crosswalk rows add 70 (Grade 12) → 2 and 10, 20,
 30 → 1, so a group code that occurs in a grade-completed year maps instead of going
 unmapped. Rejected: adding codes only after the user's real-data check of observed codes.
+
+## D-48. Hours and weeks are range-checked values, not a filter
+
+2026-12-23 (EP-81, Q-C..Q-E). A generic `RangeCheck` step writes `usual_hours` (`UHRSWORKLY`,
+survey years 1976–2025, [1, 99], 999 NIU) and `weeks_worked` (`WKSWORK1`, 1976–2025,
+[0, 52], 0 is a value) as Float64; a value outside its band is null with
+`_prov_{step}_out_of_bounds`, a missing code null with `_prov_{step}_missing`, a year in no
+band null with a warning. Bands are step parameters in `pipeline.yaml`, so an alternative
+range is an edited YAML with a new `pipeline_hash`. Hours are topcoded 99 → 98 by
+`TopcodeCapStep` (`aa_clean/clean7909km.do:60`). No rows dropped (D-20). Rejected: a row
+filter; a `bounds/` sub-context; a `FunctionStep`; one band per topcode period.
+
+## D-49. Full-year and full-time are separate Boolean flags; FTFY is combined in gold
+
+2026-12-23 (EP-81, Q-A, Q-B). `full_year` = `WKSWORK2` ∈ {4,5,6} (40–52 weeks, all years,
+`clean7909km.do:124`); `full_time` = `usual_hours` ≥ 35 (AKK 2008, `clean7909km.do:122`
+comment); `full_time_self` = `FULLPART` == 1 (aa_clean's coded `fulltime`, all years; null
+with a warning while `FULLPART` is absent from bronze). Silver has no combined `ftfy`
+column and no FTFY-equivalent: gold computes the equivalent as Σ`wgt_hrs` / 2080 per cell.
+Rejected: `FTFYNormalizer`/`_prov_ftfy_years`; a continuous `ftfy_equiv` column; `FULLPART`
+as the only full-time rule.
+
+## D-50. Allocation flags for weeks and hours
+
+2026-12-23 (EP-81, Q-F). `AllocationFlag` steps write `_prov_weeks_allocation_allocated`
+(`QWKSWORK`) and `_prov_hours_allocation_allocated` (`QUHRSWORKLY`): 1 True, 0 False, one
+band 1962–2025, `uncovered_years: error`, absent column → null flag (D-42).
+
+## D-51. `race3`, `educ_years` and `pexp` follow aa_clean in full
+
+2026-12-23 (EP-81, Q-G, Q-H). `race3` (`Int8`): `RACE` 100 → 1 white, 200 → 2 black,
+every other code (post-2003 multiracial included) → 3 other; `HISPAN` is not read.
+`educ_years` comes from a crosswalk keyed by `EDUC` × `sex` × `race3`: pre-1992 grade
+completed as years (group codes at midpoints), 1992+ the six-cell constants of
+`aa_clean/cps_exper_post92.do`. `CrosswalkMap` gains optional `key_columns`.
+`pexp = max(min(age − educ_years − 7, age − 17), 0)` on survey age after topcode
+(`clean7909km.do:103`). Rejected: one constant per `educ4`; the white-male row only; Mincer
+`age − S − 6`; age in the income year.
+
+## D-52. Labour-supply weights from the cleaned hours and weeks
+
+2026-12-23 (EP-81, Q-J). `DerivedWeightsStep` gains `hours_column` and runs on
+`weeks_worked`/`usual_hours` → `wgt_wks`, `wgt_hrs`, `wgt_hrs_ft` (D-32 names), placed after
+the pre-1976 bridges. Rejected: products in gold; reading raw `UHRSWORKLY` (999 would leak).
+
+## D-53. Pre-1976 bridges fit on donors passed in by the pipeline
+
+2026-12-23 (EP-81/82, Q-K, Q-8, P-A..P-G, S-1..S-8). Years before 1976 are in scope. A fit
+on data outside the frame uses donors the pipeline passes into the context
+(`CleaningContext.donors`, key `cps_1976_78`: silver 1976–78), never committed tables:
+fitted values depend on the dataset and the study, not the product. The silver runner builds
+1976+ first; the donors' sha256 enters `context_hash`. Each method is one `FunctionStep`
+function that fits and applies in one call, chosen by name in `pipeline.yaml`:
+- weeks: `bridge_weeks_aa_cell_means` (the refactored `bridge_weeks_pre_1976`): unweighted
+  mean `weeks_worked` by `sex` × `race3` × `WKSWORK2` bracket (`clean7678km.do:134-140`);
+  interval midpoints are a later option (BACKLOG).
+- hours: `impute_hours_aa_regression` (default; aa_clean §6.4 weighted OLS per
+  `sex` × `race3`, the NILF-men double constant of `clean7678km.do:201` kept) or
+  `impute_hours_cell_means` (the same design as saturated cell means). Only rows that worked
+  last year (`WKSWORK2` 1–6) are imputed; a term with no variation gets 0 and a warning, as
+  Stata. Hours-last-week brackets are internal; `nilf` (`EMPSTAT` 30–36) is a silver column,
+  its removal is a gold decision.
+- donor sample: aa_clean's (civilians, weeks 1–52, age ≥ 17, valid weight) over silver.
+- `full_time` before 1976 is an option: `aa` (default; null where hours are imputed,
+  `BandFlag.null_where`) or `imputed_threshold`.
+- fitted values go to `silver/cps/_PRE1976_FITS.json` (under `data/`, not committed).
+- missing or stale donors (other `pipeline_hash`) raise, naming each year, its reason and the
+  rebuild command; `clean_cps_silver --with-donors` rebuilds them in the same run.
+This amends D-6 (the exception for fits outside the frame) and D-16 (the context carries a
+side input). Rejected: an offline fit job with stored tables; committing tables to `config/`;
+appending donors to the target frame; a `CellMeanBridge` step class; raising on a collinear
+term.
+
+## D-54. Real wages are a separate phase
+
+2026-12-23 (EP-81, Q-I). Real wages, the deflator past income year 2008, the base year and
+Q-7 go to a phase "CPS real wages" before the wage marts.
+
+## D-55. `RACE` 999 is missing, provisionally
+
+2026-12-23 (EP-81, ticket 81.3). `RACE` 999 ("Blank") gives null `race3` with
+`_prov_race_bridge_missing`, so `educ_years` and `pexp` are null for such rows. Provisional:
+revisited in Q-9. Rejected for now: 999 → 3 (other).

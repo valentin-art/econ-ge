@@ -17,6 +17,18 @@ repo and the `adjust_occ19{60,70,80,90}_occ1990dd.do` bridge files are empty. Op
 Dorn `occ1990dd` crosswalk, a DOT/O*NET task-index table, or another source the user names.
 No recommendation without the user's research choice.
 
+### Q-10. How should silver column descriptions follow the method that produced them?
+
+`cps_silver.py`, dbt yml and `pipeline.yaml` comments fix one method per column (e.g. the
+`pexp` formula), and the schema requires every column, so another option or a skipped step
+gives a wrong description or a failed validation. Phase draft «Configurable silver contract».
+
+### Q-9. Should `RACE` 999 ("Blank") be missing or "other"?
+
+D-55 makes it missing for now (null `race3`, hence null `educ_years` and `pexp`). aa_clean's
+`_race` puts every non-white, non-black code into 3, which would keep these rows. Needs a
+real-data count of 999 by year before deciding.
+
 ### Q-7. Does the topcode multiplier apply to IPUMS `INCWAGE`?
 
 `docs/harmonization_cleaning_plan.md` gap #1 keeps the multiplier off by default, for fear of
@@ -27,15 +39,3 @@ treating IPUMS-adjusted top codes twice, while `config/cleaning/cps/topcode/wage
 - B: 1.5 on, as aa_clean does for the original CPS files.
 
 No recommendation before IPUMS's `INCWAGE` top-code documentation is checked year by year.
-
-### Q-8. Which method bridges pre-1976 interval weeks worked?
-
-The doc's rule assigns interval midpoints (7/20/33/43.5/48.5/51); the code
-(`custom_functions.py:bridge_weeks_pre_1976`) fits cell means from 1976–78 (aa_clean
-`clean7678km.do`, `clean6275km.do`). Which method is the project's?
-
-- A: interval midpoints, the doc's rule.
-- B: cell means fit from 1976–78, as aa_clean and the code do.
-
-Recommendation: B (ported from aa_clean and tested; a fit from the data is allowed for a
-structural fact about the source).

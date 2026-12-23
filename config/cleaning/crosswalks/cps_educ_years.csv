@@ -1,0 +1,253 @@
+start_year,end_year,EDUC,sex,race3,educ_years,label
+1962,1991,0,1,1,0,NIU or no schooling
+1962,1991,0,1,2,0,NIU or no schooling
+1962,1991,0,1,3,0,NIU or no schooling
+1962,1991,0,2,1,0,NIU or no schooling
+1962,1991,0,2,2,0,NIU or no schooling
+1962,1991,0,2,3,0,NIU or no schooling
+1962,1991,2,1,1,0,None or preschool
+1962,1991,2,1,2,0,None or preschool
+1962,1991,2,1,3,0,None or preschool
+1962,1991,2,2,1,0,None or preschool
+1962,1991,2,2,2,0,None or preschool
+1962,1991,2,2,3,0,None or preschool
+1962,1991,10,1,1,2.5,"Grades 1, 2, 3, or 4 (midpoint)"
+1962,1991,10,1,2,2.5,"Grades 1, 2, 3, or 4 (midpoint)"
+1962,1991,10,1,3,2.5,"Grades 1, 2, 3, or 4 (midpoint)"
+1962,1991,10,2,1,2.5,"Grades 1, 2, 3, or 4 (midpoint)"
+1962,1991,10,2,2,2.5,"Grades 1, 2, 3, or 4 (midpoint)"
+1962,1991,10,2,3,2.5,"Grades 1, 2, 3, or 4 (midpoint)"
+1962,1991,11,1,1,1,Grade 1
+1962,1991,11,1,2,1,Grade 1
+1962,1991,11,1,3,1,Grade 1
+1962,1991,11,2,1,1,Grade 1
+1962,1991,11,2,2,1,Grade 1
+1962,1991,11,2,3,1,Grade 1
+1962,1991,12,1,1,2,Grade 2
+1962,1991,12,1,2,2,Grade 2
+1962,1991,12,1,3,2,Grade 2
+1962,1991,12,2,1,2,Grade 2
+1962,1991,12,2,2,2,Grade 2
+1962,1991,12,2,3,2,Grade 2
+1962,1991,13,1,1,3,Grade 3
+1962,1991,13,1,2,3,Grade 3
+1962,1991,13,1,3,3,Grade 3
+1962,1991,13,2,1,3,Grade 3
+1962,1991,13,2,2,3,Grade 3
+1962,1991,13,2,3,3,Grade 3
+1962,1991,14,1,1,4,Grade 4
+1962,1991,14,1,2,4,Grade 4
+1962,1991,14,1,3,4,Grade 4
+1962,1991,14,2,1,4,Grade 4
+1962,1991,14,2,2,4,Grade 4
+1962,1991,14,2,3,4,Grade 4
+1962,1991,20,1,1,5.5,Grades 5 or 6 (midpoint)
+1962,1991,20,1,2,5.5,Grades 5 or 6 (midpoint)
+1962,1991,20,1,3,5.5,Grades 5 or 6 (midpoint)
+1962,1991,20,2,1,5.5,Grades 5 or 6 (midpoint)
+1962,1991,20,2,2,5.5,Grades 5 or 6 (midpoint)
+1962,1991,20,2,3,5.5,Grades 5 or 6 (midpoint)
+1962,1991,21,1,1,5,Grade 5
+1962,1991,21,1,2,5,Grade 5
+1962,1991,21,1,3,5,Grade 5
+1962,1991,21,2,1,5,Grade 5
+1962,1991,21,2,2,5,Grade 5
+1962,1991,21,2,3,5,Grade 5
+1962,1991,22,1,1,6,Grade 6
+1962,1991,22,1,2,6,Grade 6
+1962,1991,22,1,3,6,Grade 6
+1962,1991,22,2,1,6,Grade 6
+1962,1991,22,2,2,6,Grade 6
+1962,1991,22,2,3,6,Grade 6
+1962,1991,30,1,1,7.5,Grades 7 or 8 (midpoint)
+1962,1991,30,1,2,7.5,Grades 7 or 8 (midpoint)
+1962,1991,30,1,3,7.5,Grades 7 or 8 (midpoint)
+1962,1991,30,2,1,7.5,Grades 7 or 8 (midpoint)
+1962,1991,30,2,2,7.5,Grades 7 or 8 (midpoint)
+1962,1991,30,2,3,7.5,Grades 7 or 8 (midpoint)
+1962,1991,31,1,1,7,Grade 7
+1962,1991,31,1,2,7,Grade 7
+1962,1991,31,1,3,7,Grade 7
+1962,1991,31,2,1,7,Grade 7
+1962,1991,31,2,2,7,Grade 7
+1962,1991,31,2,3,7,Grade 7
+1962,1991,32,1,1,8,Grade 8
+1962,1991,32,1,2,8,Grade 8
+1962,1991,32,1,3,8,Grade 8
+1962,1991,32,2,1,8,Grade 8
+1962,1991,32,2,2,8,Grade 8
+1962,1991,32,2,3,8,Grade 8
+1962,1991,40,1,1,9,Grade 9
+1962,1991,40,1,2,9,Grade 9
+1962,1991,40,1,3,9,Grade 9
+1962,1991,40,2,1,9,Grade 9
+1962,1991,40,2,2,9,Grade 9
+1962,1991,40,2,3,9,Grade 9
+1962,1991,50,1,1,10,Grade 10
+1962,1991,50,1,2,10,Grade 10
+1962,1991,50,1,3,10,Grade 10
+1962,1991,50,2,1,10,Grade 10
+1962,1991,50,2,2,10,Grade 10
+1962,1991,50,2,3,10,Grade 10
+1962,1991,60,1,1,11,Grade 11
+1962,1991,60,1,2,11,Grade 11
+1962,1991,60,1,3,11,Grade 11
+1962,1991,60,2,1,11,Grade 11
+1962,1991,60,2,2,11,Grade 11
+1962,1991,60,2,3,11,Grade 11
+1962,1991,70,1,1,12,Grade 12
+1962,1991,70,1,2,12,Grade 12
+1962,1991,70,1,3,12,Grade 12
+1962,1991,70,2,1,12,Grade 12
+1962,1991,70,2,2,12,Grade 12
+1962,1991,70,2,3,12,Grade 12
+1962,1991,72,1,1,12,12th grade no diploma
+1962,1991,72,1,2,12,12th grade no diploma
+1962,1991,72,1,3,12,12th grade no diploma
+1962,1991,72,2,1,12,12th grade no diploma
+1962,1991,72,2,2,12,12th grade no diploma
+1962,1991,72,2,3,12,12th grade no diploma
+1962,1991,80,1,1,13,1 year of college
+1962,1991,80,1,2,13,1 year of college
+1962,1991,80,1,3,13,1 year of college
+1962,1991,80,2,1,13,1 year of college
+1962,1991,80,2,2,13,1 year of college
+1962,1991,80,2,3,13,1 year of college
+1962,1991,90,1,1,14,2 years of college
+1962,1991,90,1,2,14,2 years of college
+1962,1991,90,1,3,14,2 years of college
+1962,1991,90,2,1,14,2 years of college
+1962,1991,90,2,2,14,2 years of college
+1962,1991,90,2,3,14,2 years of college
+1962,1991,100,1,1,15,3 years of college
+1962,1991,100,1,2,15,3 years of college
+1962,1991,100,1,3,15,3 years of college
+1962,1991,100,2,1,15,3 years of college
+1962,1991,100,2,2,15,3 years of college
+1962,1991,100,2,3,15,3 years of college
+1962,1991,110,1,1,16,4 years of college
+1962,1991,110,1,2,16,4 years of college
+1962,1991,110,1,3,16,4 years of college
+1962,1991,110,2,1,16,4 years of college
+1962,1991,110,2,2,16,4 years of college
+1962,1991,110,2,3,16,4 years of college
+1962,1991,120,1,1,17,5 years of college
+1962,1991,120,1,2,17,5 years of college
+1962,1991,120,1,3,17,5 years of college
+1962,1991,120,2,1,17,5 years of college
+1962,1991,120,2,2,17,5 years of college
+1962,1991,120,2,3,17,5 years of college
+1962,1991,121,1,1,17,5th year of college
+1962,1991,121,1,2,17,5th year of college
+1962,1991,121,1,3,17,5th year of college
+1962,1991,121,2,1,17,5th year of college
+1962,1991,121,2,2,17,5th year of college
+1962,1991,121,2,3,17,5th year of college
+1962,1991,122,1,1,18,6+ years of college
+1962,1991,122,1,2,18,6+ years of college
+1962,1991,122,1,3,18,6+ years of college
+1962,1991,122,2,1,18,6+ years of college
+1962,1991,122,2,2,18,6+ years of college
+1962,1991,122,2,3,18,6+ years of college
+1992,2025,0,1,1,0.32,NIU or none
+1992,2025,0,1,2,0.92,NIU or none
+1992,2025,0,1,3,0.62,NIU or none
+1992,2025,0,2,1,0.62,NIU or none
+1992,2025,0,2,2,0,NIU or none
+1992,2025,0,2,3,0.31,NIU or none
+1992,2025,2,1,1,0.32,None or preschool
+1992,2025,2,1,2,0.92,None or preschool
+1992,2025,2,1,3,0.62,None or preschool
+1992,2025,2,2,1,0.62,None or preschool
+1992,2025,2,2,2,0,None or preschool
+1992,2025,2,2,3,0.31,None or preschool
+1992,2025,10,1,1,3.19,Grades 1-4
+1992,2025,10,1,2,3.28,Grades 1-4
+1992,2025,10,1,3,3.24,Grades 1-4
+1992,2025,10,2,1,3.15,Grades 1-4
+1992,2025,10,2,2,2.9,Grades 1-4
+1992,2025,10,2,3,3.03,Grades 1-4
+1992,2025,20,1,1,7.24,Grades 5-6
+1992,2025,20,1,2,7.04,Grades 5-6
+1992,2025,20,1,3,7.14,Grades 5-6
+1992,2025,20,2,1,7.23,Grades 5-6
+1992,2025,20,2,2,7.03,Grades 5-6
+1992,2025,20,2,3,7.13,Grades 5-6
+1992,2025,30,1,1,7.24,Grades 7-8
+1992,2025,30,1,2,7.04,Grades 7-8
+1992,2025,30,1,3,7.14,Grades 7-8
+1992,2025,30,2,1,7.23,Grades 7-8
+1992,2025,30,2,2,7.03,Grades 7-8
+1992,2025,30,2,3,7.13,Grades 7-8
+1992,2025,40,1,1,8.97,Grade 9
+1992,2025,40,1,2,9.02,Grade 9
+1992,2025,40,1,3,9,Grade 9
+1992,2025,40,2,1,8.99,Grade 9
+1992,2025,40,2,2,9.05,Grade 9
+1992,2025,40,2,3,9.02,Grade 9
+1992,2025,50,1,1,9.92,Grade 10
+1992,2025,50,1,2,9.91,Grade 10
+1992,2025,50,1,3,9.92,Grade 10
+1992,2025,50,2,1,9.95,Grade 10
+1992,2025,50,2,2,9.99,Grade 10
+1992,2025,50,2,3,9.97,Grade 10
+1992,2025,60,1,1,10.86,Grade 11
+1992,2025,60,1,2,10.9,Grade 11
+1992,2025,60,1,3,10.88,Grade 11
+1992,2025,60,2,1,10.87,Grade 11
+1992,2025,60,2,2,10.85,Grade 11
+1992,2025,60,2,3,10.86,Grade 11
+1992,2025,71,1,1,11.58,12th grade no diploma
+1992,2025,71,1,2,11.41,12th grade no diploma
+1992,2025,71,1,3,11.5,12th grade no diploma
+1992,2025,71,2,1,11.73,12th grade no diploma
+1992,2025,71,2,2,11.64,12th grade no diploma
+1992,2025,71,2,3,11.69,12th grade no diploma
+1992,2025,73,1,1,11.99,High school diploma
+1992,2025,73,1,2,11.98,High school diploma
+1992,2025,73,1,3,11.99,High school diploma
+1992,2025,73,2,1,12,High school diploma
+1992,2025,73,2,2,12,High school diploma
+1992,2025,73,2,3,12,High school diploma
+1992,2025,81,1,1,13.48,Some college no degree
+1992,2025,81,1,2,13.57,Some college no degree
+1992,2025,81,1,3,13.53,Some college no degree
+1992,2025,81,2,1,13.35,Some college no degree
+1992,2025,81,2,2,13.43,Some college no degree
+1992,2025,81,2,3,13.47,Some college no degree
+1992,2025,91,1,1,14.23,Associate degree occupational
+1992,2025,91,1,2,14.33,Associate degree occupational
+1992,2025,91,1,3,14.28,Associate degree occupational
+1992,2025,91,2,1,14.22,Associate degree occupational
+1992,2025,91,2,2,14.33,Associate degree occupational
+1992,2025,91,2,3,14.28,Associate degree occupational
+1992,2025,92,1,1,14.23,Associate degree academic
+1992,2025,92,1,2,14.33,Associate degree academic
+1992,2025,92,1,3,14.28,Associate degree academic
+1992,2025,92,2,1,14.22,Associate degree academic
+1992,2025,92,2,2,14.33,Associate degree academic
+1992,2025,92,2,3,14.28,Associate degree academic
+1992,2025,111,1,1,16.17,Bachelor's degree
+1992,2025,111,1,2,16.13,Bachelor's degree
+1992,2025,111,1,3,16.15,Bachelor's degree
+1992,2025,111,2,1,16.15,Bachelor's degree
+1992,2025,111,2,2,16.04,Bachelor's degree
+1992,2025,111,2,3,16.1,Bachelor's degree
+1992,2025,123,1,1,17.68,Master's degree
+1992,2025,123,1,2,17.51,Master's degree
+1992,2025,123,1,3,17.6,Master's degree
+1992,2025,123,2,1,17.64,Master's degree
+1992,2025,123,2,2,17.69,Master's degree
+1992,2025,123,2,3,17.67,Master's degree
+1992,2025,124,1,1,17.71,Professional degree
+1992,2025,124,1,2,17.83,Professional degree
+1992,2025,124,1,3,17.77,Professional degree
+1992,2025,124,2,1,17,Professional degree
+1992,2025,124,2,2,17.4,Professional degree
+1992,2025,124,2,3,17.2,Professional degree
+1992,2025,125,1,1,17.83,Doctorate degree
+1992,2025,125,1,2,18,Doctorate degree
+1992,2025,125,1,3,17.92,Doctorate degree
+1992,2025,125,2,1,17.76,Doctorate degree
+1992,2025,125,2,2,18,Doctorate degree
+1992,2025,125,2,3,17.88,Doctorate degree
