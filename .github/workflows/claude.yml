@@ -71,18 +71,16 @@ jobs:
               --max-turns 20
               --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*)"
             prompt: |
-              Review this pull request diff against the conventions in CLAUDE.md.
+              Review this pull request diff. Follow the rubric in
+              .claude/review_code.prompt.md exactly (the same one the local
+              code-reviewer agent uses), with the rules of CLAUDE.md,
+              ARCHITECTURE.md and DECISIONS.md. Write in English, not Russian.
 
-
-              Focus on:
-              - Business logic leaking into Dagster assets or dbt models
-              - Hardcoded paths, hosts, or credentials instead of
-                pydantic-settings / env vars
-              - Missing or weakened patito schema validation at layer
-                boundaries (Bronze -> Silver -> Postgres)
-              - Silent branching / swallowed exceptions instead of explicit
-                assertions and diagnostic blocks
-              - Correctness bugs, not style nits already covered by ruff/mypy
-              Post inline comments on the specific lines with issues. If
-              nothing significant is found, post a short confirmation instead
-              of listing minor style preferences.
+              CI-specific parts:
+              - Do not run tests or linters; review the diff and the code it touches.
+              - Post each must-fix and decision finding as an inline comment on
+                its line, with severity, outcome and the fix.
+              - Post the summary, the cheap-fix and defer findings and the
+                verdict line as one PR comment (gh pr comment).
+              - If nothing significant is found, post a short confirmation
+                instead of listing minor style preferences.
