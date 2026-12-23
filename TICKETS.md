@@ -71,8 +71,11 @@ only).
       locations import, gate green (size 400 counts `orchestration/uv.lock`). Left for the
       user: `dagster definitions validate` and one look at the lineage graph. No hand
       mutation: the translator has no unit test; a test for it is a candidate for review.
-- [ ] **68.5** *(S)* Bring the documents to DuckDB.
+- [x] **68.5** *(S)* Bring the documents to DuckDB.
       Files: `DECISIONS.md` (D-7 status), `ARCHITECTURE.md`, `CLAUDE.md`, `README.md`,
       `docs/instructions/postgres_vs_duckdb.md` if needed.
       Tests: none.
       Methodology: unchanged.
+      **Done (2026-12-23):** CLAUDE.md (data flow, `DATA_ROOT`/`DUCKDB_PATH` in Setup, one-writer
+      note, docker command removed), ARCHITECTURE.md (diagram, warehouse row), README.md,
+      D-7 status. `postgres_vs_duckdb.md` kept as the decision's background.

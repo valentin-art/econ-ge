@@ -27,7 +27,7 @@ Microeconoic resources:
 7. Outcomes of the model are stored for further analytics.
 
 ## Tools required
-- Database: PostgreSQL
+- Warehouse: DuckDB (silver Parquet read in place by dbt)
 - Data transformation: Python/polars
 - Pipeline management: dbt
 - Orchestration: Dagster
@@ -38,8 +38,8 @@ Microeconoic resources:
 
 ## Project setup
  - Secrets: decrypt `secrets.enc.env` with sops/age via direnv (see `CLAUDE.md`, «Setup»)
- - `docker compose up -d` runs the Postgres warehouse only; dbt and Dagster run from their
-   own virtual environments (`dbt/`, `orchestration/`)
+ - No database server: dbt builds the marts in a DuckDB file; dbt and Dagster run from
+   their own virtual environments (`dbt/`, `orchestration/`)
  - VS code preparation (useful plugins)
 
 ## Documentation

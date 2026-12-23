@@ -30,7 +30,7 @@ hold the long-form detail and are linked from each section.
  CPS files┘   (manifest,            (schema-                               └─ cleaning ─ silver CPS (parquet)
                cache, coverage)      validated)                                  │
                                                                                  ▼
-                                    warehouse (Postgres today; DuckDB planned, D-7)
+                                    DuckDB warehouse (dbt reads silver in place, D-7)
                                                                                  │
                                                        dbt staging → marts ─ model input
 ```
@@ -40,7 +40,7 @@ hold the long-form detail and are linked from each section.
 | external | `src/extractors/{bea,cps,ipums}/`, `src/extractors/manifest.py` | raw downloads under `Settings.paths.external`, with a JSON manifest per collection |
 | bronze | `src/parsers/{bea,cps,ipums}/`, `src/schemas/bronze/` | Parquet by year; patito models (BEA) or shape checks (IPUMS, whose columns vary by extract) |
 | silver | `src/cleaning/` (CPS, Polars), `src/features/bea/` (pandas), `src/schemas/silver/` | Parquet |
-| warehouse | `src/input_output/sqldb.py`, `src/pipelines/bea_load_to_db.py` | Postgres (`docker compose up -d`) |
+| warehouse | `dbt/models/sources.yml` (`read_parquet` on silver), `Settings.paths.duckdb_path` | DuckDB file `data/warehouse/econ_ge.duckdb`; no load step |
 | marts | `dbt/models/{staging,marts}/` | dbt models (own venv, Python 3.10) |
 | orchestration | `orchestration/` (Dagster, own venv) | assets wrap pipelines |
 
