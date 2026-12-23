@@ -78,7 +78,7 @@ The `stash@{0}` IPUMS edits are ported (75.5), then the stash and the local bran
       Methodology: unchanged.
       **Done (2026-12-23):** removed `dbt/profiles.yml` and the second `dbt/dbt_packages/` and
       `.dagster_home/` entries; `git check-ignore` prints nothing. No rule, no mutation.
-- [ ] **75.4** *(M)* Bring `docs/harmonization_cleaning_plan.md` in line with the code.
+- [x] **75.4** *(M)* Bring `docs/harmonization_cleaning_plan.md` in line with the code.
       Files: `docs/harmonization_cleaning_plan.md` (written by `docs-keeper`: `docs/` is
       protected for `developer`).
       Rules:
@@ -95,6 +95,12 @@ The `stash@{0}` IPUMS edits are ported (75.5), then the stash and the local bran
       - every path and symbol the doc names exists; `cps_clean/` is marked as not in the repo.
       Tests: none.
       Methodology: unchanged.
+      **Done (2026-12-23):** written by `docs-keeper`, which confirmed every architect finding
+      against the code. The spec has no `FTFYNormalizer`, so FTFY is not named; the hours
+      filter's target ("`FunctionStep` or `BandFilter` with per-year bounds") is a
+      suggestion, not a spec name. The orchestrator restored two rule clauses the rewrite
+      dropped (untouched uncovered topcode years; demographic cells audited, not cleaned).
+      Docs only, no mutation.
 - [x] **75.5** *(S)* Port the IPUMS edits left in `stash@{0}`.
       Files: `src/extractors/ipums/ipums_coverage.py`,
       `tests/unit/extractors/test_ipums_api.py`, `tests/unit/extractors/test_ipums_coverage.py`.
