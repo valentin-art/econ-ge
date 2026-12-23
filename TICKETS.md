@@ -131,7 +131,7 @@ size limits).
       rejected. Mutations: case guard off, `income_year` check always true, age `le=90`→`91`: each
       failed its test.
 
-- [ ] **78.7** *(M)* CPS silver pipeline and job (D-34).
+- [x] **78.7** *(M)* CPS silver pipeline and job (D-34).
       Files: `src/pipelines/cps_silver_pipeline.py` (new), `src/jobs/clean_cps_silver.py` (new),
       `src/input_output/parquet.py`, `src/pipelines/ipums_cleaning_example.py` (deleted), tests.
       Rules:
@@ -148,6 +148,11 @@ size limits).
       universe counts in the sidecar; `INCWAGE` beside `wage_annual_nom`; sidecar hashes equal
       `compute_hash()`; mismatch and missing year raise; job via `CliRunner`.
       Methodology: unchanged.
+      **Done (2026-12-23):** frozen `CpsSilverResult`; all checks (context, pipeline, requested
+      files) run before any year, so a missing year writes nothing; bronze is read eagerly one year at
+      a time (`apply` collects anyway); a null `YEAR` fails the file-name check; the sidecar keeps
+      per-step `n_in`/`n_out`. `cleaning_architecture.md` still names the deleted example (for
+      docs-keeper). Mutations: YEAR/file check off, requested-year check off: each failed its test.
 
 - [ ] **78.8** *(S)* Dagster asset `cps_silver`.
       Files: `orchestration/assets/cps.py` (new), `orchestration/definitions.py`, `orchestration/jobs.py`.

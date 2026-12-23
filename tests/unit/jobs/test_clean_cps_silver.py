@@ -1,0 +1,36 @@
+from pathlib import Path
+
+import polars as pl
+import pytest
+from click.testing import CliRunner
+
+from src.jobs import clean_cps_silver
+
+CONFIG_ROOT = Path(__file__).resolve().parents[3] / "config" / "cleaning"
+
+
+def test_job_writes_requested_year_under_settings_silver(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(clean_cps_silver.settings.paths, "root", tmp_path)
+    monkeypatch.setattr(clean_cps_silver.settings, "cleaning_config_root", CONFIG_ROOT)
+    bronze = clean_cps_silver.settings.paths.ipums_bronze_dir("cps")
+    bronze.mkdir(parents=True)
+    for year in (2000, 2005):
+        pl.DataFrame(
+            {
+                "YEAR": [year],
+                "AGE": [30],
+                "POPSTAT": [1],
+                "ASECWT": [100.0],
+                "INCWAGE": [20000],
+                "SEX": [1],
+            }
+        ).write_parquet(bronze / f"{year}.parquet")
+
+    result = CliRunner().invoke(clean_cps_silver.main, ["--year", "2005"])
+
+    assert result.exit_code == 0, result.output
+    out = tmp_path / "silver" / "cps"
+    assert [p.name for p in out.glob("*.parquet")] == ["2005.parquet"]
+    assert (out / "_RUN_REPORT.json").exists()

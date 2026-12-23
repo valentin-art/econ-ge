@@ -3,6 +3,7 @@
 from pathlib import Path
 
 import pandas as pd
+import polars as pl
 import pyarrow.parquet as pq
 
 
@@ -59,4 +60,11 @@ def write_parquet(df: pd.DataFrame, path: Path) -> Path:
     """Write a DataFrame to Parquet, creating the parent directory if needed."""
     path.parent.mkdir(parents=True, exist_ok=True)
     df.to_parquet(path, index=False)
+    return path
+
+
+def write_polars_parquet(df: pl.DataFrame, path: Path) -> Path:
+    """Write a Polars DataFrame to Parquet, creating the parent directory if needed."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    df.write_parquet(path)
     return path

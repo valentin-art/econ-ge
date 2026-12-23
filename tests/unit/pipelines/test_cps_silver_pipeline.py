@@ -1,0 +1,96 @@
+import json
+from pathlib import Path
+
+import polars as pl
+import pytest
+
+from src.cleaning.base import Pipeline
+from src.cleaning.context import CleaningContext
+from src.cleaning.steps.registry import STEP_BUILDERS
+from src.pipelines.cps_silver_pipeline import run_cps_silver_pipeline
+
+CONFIG_DIR = Path(__file__).resolve().parents[3] / "config" / "cleaning" / "cps"
+
+
+def _bronze(year: int, ages: list[int], popstat: list[int]) -> pl.DataFrame:
+    n = len(ages)
+    return pl.DataFrame(
+        {
+            "YEAR": [year] * n,
+            "AGE": ages,
+            "POPSTAT": popstat,
+            "ASECWT": [100.0] * n,
+            "INCWAGE": [20000 + i for i in range(n)],
+            "SEX": [1, 2, 1, 2][:n],
+        }
+    )
+
+
+@pytest.fixture
+def bronze_dir(tmp_path: Path) -> Path:
+    d = tmp_path / "bronze"
+    d.mkdir()
+    # 2000: age 16 and POPSTAT 2 fall outside the universe -> 2 of 4 kept.
+    _bronze(2000, [30, 16, 40, 50], [1, 1, 2, 1]).write_parquet(d / "2000.parquet")
+    # 2005: all 3 rows kept, age 95 topcoded to 90.
+    _bronze(2005, [25, 95, 60], [1, 1, 1]).write_parquet(d / "2005.parquet")
+    return d
+
+
+def test_one_file_per_year_with_universe_and_columns(
+    bronze_dir: Path, tmp_path: Path
+) -> None:
+    out = tmp_path / "silver"
+    result = run_cps_silver_pipeline(bronze_dir, CONFIG_DIR, out)
+
+    assert sorted(p.name for p in out.glob("*.parquet")) == [
+        "2000.parquet",
+        "2005.parquet",
+    ]
+    assert result.rows == {2000: 2, 2005: 3}
+    df = pl.read_parquet(out / "2005.parquet")
+    assert df["survey_year"].unique().to_list() == [2005]
+    assert "age" in df.columns and "AGE" not in df.columns
+    assert "AGE_SRC" in df.columns
+    assert sorted(df["age"].to_list()) == [25, 60, 90]
+    assert df["INCWAGE"].to_list() == [20000, 20001, 20002]
+    assert "wage_annual_nom" in df.columns
+
+
+def test_sidecar_counts_drops_and_hashes(bronze_dir: Path, tmp_path: Path) -> None:
+    out = tmp_path / "silver"
+    result = run_cps_silver_pipeline(bronze_dir, CONFIG_DIR, out)
+
+    report = json.loads((out / "_RUN_REPORT.json").read_text())
+    context = CleaningContext.from_config(CONFIG_DIR, source="ipums_cps_asec")
+    pipeline = Pipeline.from_config(CONFIG_DIR / "pipeline.yaml", STEP_BUILDERS)
+    assert report["context_hash"] == context.compute_hash() == result.context_hash
+    assert report["pipeline_hash"] == pipeline.compute_hash() == result.pipeline_hash
+    steps = report["years"]["2000"]["steps"]
+    dropped = {s["step_name"]: s["n_in"] - s["n_out"] for s in steps}
+    assert dropped["age_band_filter"] == 1
+    assert dropped["civilian_filter"] == 1
+    assert report["years"]["2000"]["rows_out"] == 2
+    assert len(report["years"]["2005"]["bronze_sha256"]) == 64
+    assert (out / "cps_silver_columns.json").exists()
+
+
+def test_years_selects_only_requested(bronze_dir: Path, tmp_path: Path) -> None:
+    out = tmp_path / "silver"
+    run_cps_silver_pipeline(bronze_dir, CONFIG_DIR, out, years=[2005])
+    assert [p.name for p in out.glob("*.parquet")] == ["2005.parquet"]
+
+
+def test_year_mismatch_with_file_name_raises(bronze_dir: Path, tmp_path: Path) -> None:
+    _bronze(1999, [30], [1]).write_parquet(bronze_dir / "2001.parquet")
+    with pytest.raises(ValueError, match="2001.parquet"):
+        run_cps_silver_pipeline(
+            bronze_dir, CONFIG_DIR, tmp_path / "silver", years=[2001]
+        )
+
+
+def test_missing_requested_year_raises(bronze_dir: Path, tmp_path: Path) -> None:
+    out = tmp_path / "s"
+    with pytest.raises(FileNotFoundError):
+        run_cps_silver_pipeline(bronze_dir, CONFIG_DIR, out, years=[2000, 2003])
+    assert not out.exists()  # raised before any year was processed
