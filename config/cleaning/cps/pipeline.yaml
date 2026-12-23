@@ -50,6 +50,12 @@ steps:
     topcode_key: wage
     output_column: wage_annual_nom
 
+  # D-40..D-42: QINCWAGE absent in a frame gives a null flag, not an error.
+  - name: wage_allocation
+    type: AllocationFlag
+    flag_column: QINCWAGE
+    allocation_key: wage
+
   - name: deflator_merge
     type: DeflatorMergeStep
     cpi_key: cpi

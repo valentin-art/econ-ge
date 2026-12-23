@@ -35,7 +35,7 @@ Commit prefix: `EP-79`. Decisions: D-20, D-27, D-28, D-33, D-39..D-43 (79.0 reco
       Done when: `CleaningContext.from_config(config/cleaning/cps)` exposes `allocation["wage"]` with the agreed band.
       **Done (2026-12-23):** `AllocationBand`/`AllocationConfig` and `CleaningContext.allocation` (loaded via `_load_yaml_models`, hashed with `model_dump(mode="json")` like `topcode`) plus `wage.yaml`. Assumptions: file names come from the loader's ValidationError wrapper; overlap is checked on sorted spans after per-band checks. Tests written by `test-writer` at the user's request (5 tests in `test_context.py`). Hand mutations, each failing a test: codes `[1,2]` in `wage.yaml`; wrong load directory; each of the five validation checks disabled; path dropped from the loader error; `allocation` removed from `compute_hash`.
 
-- [ ] **79.2** *(M)* `AllocationFlag` step `wage_allocation` in `pipeline.yaml`.
+- [x] **79.2** *(M)* `AllocationFlag` step `wage_allocation` in `pipeline.yaml`.
       Files: `src/cleaning/steps/allocation_flag.py`, `src/cleaning/steps/registry.py`, `config/cleaning/cps/pipeline.yaml`
       Rules:
       - `AllocationFlag(name, flag_column="QINCWAGE", allocation_key="wage")`; `required_columns = {"YEAR"}` (the flag column deliberately not required); `produced_columns = {f"_prov_{name}_allocated"}`; `validate_context` reports a missing `allocation_key`; null `YEAR` raises (D-19).
@@ -47,6 +47,7 @@ Commit prefix: `EP-79`. Decisions: D-20, D-27, D-28, D-33, D-39..D-43 (79.0 reco
       Tests: `YEAR=1975`, `QINCWAGE=[0,1,2,3,null,7]` → `[F,T,T,T,null,null]`, branch counts 1/3/1/1; frame without `QINCWAGE` → all null + warning; `YEAR=2026` raises; null `YEAR` raises; `run_cps_silver_pipeline` on two synthetic years, one without `QINCWAGE`, shows different `branches_taken` per year in `_RUN_REPORT.json`.
       Methodology: updated: `config/cleaning/cps/pipeline.yaml` (D-40, D-41, D-42)
       Done when: the step runs from `pipeline.yaml` on synthetic data and `RunReport` shows the per-year branches.
+      **Done (2026-12-23):** `AllocationFlag` in `allocation_flag.py`, registered, wired as `wage_allocation` after `wage_topcode` (before `deflator_merge`, hence before `source_code_suffix`). Mode switched to TESTS=agent by the user: `developer` wrote 9 tests in `test_allocation_flag.py` and a two-year pipeline test (2000 with `QINCWAGE`, 2005 without); `test_production_universe_filters_at_every_boundary` gained the new `_prov_` column. Assumptions: absent column reports only `flag_column_absent`; `no_band_for_year` counts rows and wins over a code's mapping; the flag column is not cast. Hand mutations, each failing a test: `in_band` dropped; fixed codes instead of the band's; flag column required; `error` policy never raising; null-`YEAR` check removed; unknown codes mapped to False.
 
 - [ ] **79.3** *(M)* `MembershipFlag` step and the class-of-worker flags.
       Files: `src/cleaning/steps/membership_flag.py`, `src/cleaning/steps/registry.py`, `config/cleaning/cps/pipeline.yaml`

@@ -10,6 +10,7 @@ STEP_BUILDERS: name -> callable(name=..., **kwargs) -> Step, used by
 from collections.abc import Callable
 
 from src.cleaning.base import Step
+from src.cleaning.steps.allocation_flag import AllocationFlag
 from src.cleaning.steps.band_filter import BandFilter
 from src.cleaning.steps.deflator_merge import DeflatorMergeStep
 from src.cleaning.steps.derived_weights import DerivedWeightsStep
@@ -23,6 +24,7 @@ STEP_BUILDERS: dict[str, Callable[..., Step]] = {
     "MembershipFilter": MembershipFilter,
     "TopcodeCapStep": TopcodeCapStep,
     "TopcodeAdjuster": TopcodeAdjuster,
+    "AllocationFlag": AllocationFlag,
     "DeflatorMergeStep": DeflatorMergeStep,
     "DerivedWeightsStep": DerivedWeightsStep,
     "FunctionStep": _build_function_step,

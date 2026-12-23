@@ -144,6 +144,7 @@ def test_production_universe_filters_at_every_boundary() -> None:
     assert sorted(c for c in result.columns if c.startswith("_prov_")) == [
         "_prov_age_topcode_hit",
         "_prov_core_demographics_sex_missing",
+        "_prov_wage_allocation_allocated",
         "_prov_wage_topcode_hit",
     ]
 
