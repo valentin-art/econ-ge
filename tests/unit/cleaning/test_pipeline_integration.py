@@ -474,7 +474,7 @@ def test_production_pipeline_full_window_passes_silver_schema() -> None:
             "POPSTAT": [1] * n,
             "ASECWT": [1.0] * n,
             "YEAR": FULL_WINDOW,
-            "INCWAGE": [20000.0] * n,
+            "INCWAGE": [30000.0] * n,  # differs from INCLONGJ + OINCWAGE
             "INCLONGJ": [15000.0] * n,
             "OINCWAGE": [5000.0] * n,
             "SRCEARN": [1] * n,
@@ -483,6 +483,14 @@ def test_production_pipeline_full_window_passes_silver_schema() -> None:
 
     result, _ = pipeline.apply(df, context)
     validate_cps_silver(result)
+
+    # D-59: INCWAGE up to 1987, INCLONGJ + OINCWAGE from 1988; WKSWORK2 = 6
+    # (50-52 weeks) bridges to 51 before 1976, WKSWORK1 = 52 after.
+    annual = [30000.0 if y <= 1987 else 20000.0 for y in FULL_WINDOW]
+    assert result["wage_annual_nom"].to_list() == annual
+    assert result["wage_nom_wk"].to_list() == pytest.approx(
+        [a / (51 if y < 1976 else 52) for a, y in zip(annual, FULL_WINDOW, strict=True)]
+    )
 
     assert result["survey_year"].to_list() == FULL_WINDOW
     assert result["wage_annual_nom"].null_count() == 0

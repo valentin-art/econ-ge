@@ -52,7 +52,7 @@ def test_applies_multiplier_across_pre_and_post_1988_eras() -> None:
         75000.0,
         40000.0,
         225000.0,
-        300000.0,
+        225000.0,  # gte hit: threshold 150000 x 1.5, not 200000 x 1.5 (D-63)
         100000.0,
         99999.0,
     ]
@@ -61,7 +61,7 @@ def test_applies_multiplier_across_pre_and_post_1988_eras() -> None:
     # row0 (1970, 50000): in band1 (exact, threshold 50000) -> hit
     # row1 (1970, 40000): in band1 -> not hit (not == 50000)
     # row2 (1996, 150000): in band2 (gte, threshold 150000) -> hit
-    # row3 (1996, 200000): in band2 -> hit
+    # row3 (1996, 200000): in band2 -> hit, replaced by 150000 x 1.5
     # row4 (1996, 100000): in band2 -> not hit (not >= 150000)
     # row5 (1960, 99999): no band covers 1960 -> no_threshold_for_year
     assert report.branches_taken == {
@@ -90,7 +90,7 @@ def test_1988_plus_uses_ge_not_exact_equality() -> None:
 
     result, _ = TopcodeAdjuster("topcode_adjuster").apply(df, _context())
 
-    assert result["INCWAGE"].to_list() == [1499998.5]
+    assert result["INCWAGE"].to_list() == [225000.0]  # 150000 x 1.5
 
 
 def test_only_incwage_and_year_columns_remain_besides_originals() -> None:
@@ -150,7 +150,7 @@ def test_topcode_key_selects_among_multiple_named_instances() -> None:
 
     result, _ = step.apply(df, context)
 
-    assert result["INCTOT"].to_list() == [400000.0]
+    assert result["INCTOT"].to_list() == [200000.0]  # 100000 x 2.0
 
 
 def test_missing_topcode_key_raises_clear_error() -> None:
@@ -371,7 +371,7 @@ def test_missing_code_gives_null_value_null_hit_and_missing_flag(mode: str) -> N
 
     result, report = step.apply(df, ctx)
 
-    expected = [None, None, 90000.0] if mode == "gte" else [None, None, 60000.0]
+    expected = [None, None, 75000.0] if mode == "gte" else [None, None, 60000.0]
     assert result["wage_annual_nom"].to_list() == expected
     assert result["_prov_wage_topcode_hit"].to_list()[:2] == [None, None]
     assert result["_prov_wage_topcode_missing"].to_list() == [True, True, False]

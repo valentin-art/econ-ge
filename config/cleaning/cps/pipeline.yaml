@@ -296,7 +296,9 @@ steps:
     required_columns: [survey_year, wage_nom_wk, wage_nom_hr, gdp_pce_deflator]
     produced_columns:
       [_prov_wage_rate_topcode_wk, _prov_wage_rate_topcode_hr, wage_nom_hr, wage_real_hr]
-    params: {topcode_keys: [wage, wage_longest_job, wage_other]}
+    params:
+      topcode_key_groups: [[wage], [wage_longest_job, wage_other]]
+      deflator_column: gdp_pce_deflator
 
   # D-62: Katz-Murphy bottom-code flags in 1982 dollars via the PCE deflator (aa_clean §12.3);
   # the 1976-78 `3.615` typo for 53.615 is fixed, not replicated.
@@ -305,14 +307,14 @@ steps:
     function: src.cleaning.custom_functions.wage_bottom_code
     required_columns: [wage_nom_wk, usual_hours, gdp_pce_deflator]
     produced_columns: [wage_low_wk, wage_low_hr]
-    params: {deflator_key: gdp_pce, dollar_year: 1982, weekly: 40, hourly: 1.0, suffix: ""}
+    params: {deflator_key: gdp_pce, deflator_column: gdp_pce_deflator, dollar_year: 1982, weekly: 40, hourly: 1.0, suffix: ""}
 
   - name: wage_low_km
     type: FunctionStep
     function: src.cleaning.custom_functions.wage_bottom_code
     required_columns: [wage_nom_wk, usual_hours, gdp_pce_deflator]
     produced_columns: [wage_low_wk_km, wage_low_hr_km]
-    params: {deflator_key: gdp_pce, dollar_year: 1982, weekly: 67, hourly: 1.675, suffix: _km}
+    params: {deflator_key: gdp_pce, deflator_column: gdp_pce_deflator, dollar_year: 1982, weekly: 67, hourly: 1.675, suffix: _km}
 
   # D-36: last, so earlier steps still read AGE/SEX.
   - name: source_code_suffix

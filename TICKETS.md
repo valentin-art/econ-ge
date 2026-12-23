@@ -111,3 +111,10 @@ backfill (83.1), per-year multiplier on/off lists and thresholds (83.2, 83.3), c
       Tests: tests/unit/cleaning/test_pipeline_integration.py; `dbt parse` through gate.sh.
       Methodology: unchanged.
       **Done (2026-12-23):** staged the new wage columns, `_prov_` flags and `inclongj`, `oincwage`, `srcearn` in lowercase with descriptions; updated the `wage_annual_nom`, deflator and source descriptions. `test_production_pipeline_full_window_passes_silver_schema` runs `pipeline.yaml` on survey years 1962, 1963, 1976, 1987, 1988, 1996, 2009, 2010, 2025 and validates silver. Placeholder states are constants to flip when the user's data land: `UNDEFLATED_SURVEY_YEARS = {1963, 2010, 2025}` (no deflator for income year 1962 yet), `LAST_TOPCODE_SURVEY_YEAR = 2009`. No mutations: the test pins data states, not a new rule.
+
+- [x] **83.R** *(M)* Review fixes of phase EP-83.
+      Files: src/cleaning/steps/topcode_adjuster.py, src/cleaning/wages.py, config/cleaning/cps/pipeline.yaml, config/cleaning/cps/deflators/gdp_pce.yaml, tests
+      Rules: round 1 (`reviews/EP-83-round-1.md`, on Sonnet): a `gte` hit becomes threshold × multiplier (D-63); the PCE source is T1.1.4 line 2; `wage_rate_topcode` takes `topcode_key_groups` and raises on a group covering a year only partly; `deflator_column` explicit in `wage_rate_topcode` and `wage_bottom_code`.
+      Tests: updated tests/unit/cleaning/steps/test_topcode_adjuster.py (four `gte` expectations now threshold × m), tests/unit/cleaning/test_wages.py (a 2010 component row, the 2009 side of the boundary, partial coverage, `gte` replacement, the typo test renamed), tests/unit/cleaning/test_pipeline_integration.py (`INCWAGE` differs from the components; 51 weeks for `WKSWORK2` 6 before 1976).
+      Methodology: updated: config/cleaning/cps/pipeline.yaml, config/cleaning/cps/deflators/gdp_pce.yaml (D-63).
+      **Done (2026-12-23):** mutations: `gte` using the value → 5 tests failed; partial-coverage check off → its test failed.

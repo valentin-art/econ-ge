@@ -83,23 +83,34 @@ def wage_rates(
 
 
 def _year_limit(
-    context: CleaningContext, topcode_keys: list[str], year: int
+    context: CleaningContext, key_groups: list[list[str]], year: int
 ) -> tuple[float, float] | None:
-    """(sum of the thresholds covering `year`, their common multiplier), or None."""
+    """(sum of the thresholds covering `year`, their common multiplier), or None.
+
+    A group covers the year when all its keys do; a partly covered group raises.
+    """
     thresholds, multipliers = [], set()
-    for key in topcode_keys:
-        cfg = context.topcode[key]
-        for band in cfg.thresholds:
-            if band.start_year <= year <= band.end_year:
-                thresholds.append(band.threshold)
-                multipliers.add(
-                    cfg.multiplier if band.multiplier is None else band.multiplier
-                )
+    for group in key_groups:
+        covering = []
+        for key in group:
+            cfg = context.topcode[key]
+            for band in cfg.thresholds:
+                if band.start_year <= year <= band.end_year:
+                    covering.append(key)
+                    thresholds.append(band.threshold)
+                    multipliers.add(
+                        cfg.multiplier if band.multiplier is None else band.multiplier
+                    )
+        if covering and len(covering) != len(group):
+            raise ValueError(
+                f"wage_rate_topcode: survey year {year} is covered by {covering} "
+                f"but not by all of {group}"
+            )
     if not thresholds:
         return None
     if len(multipliers) > 1:
         raise ValueError(
-            f"wage_rate_topcode: topcode keys {topcode_keys} disagree on the "
+            f"wage_rate_topcode: topcode keys {key_groups} disagree on the "
             f"multiplier in survey year {year}: {sorted(multipliers)}"
         )
     return sum(thresholds), multipliers.pop()
@@ -109,32 +120,36 @@ def wage_rate_topcode(
     df: pl.DataFrame,
     context: CleaningContext,
     *,
-    topcode_keys: list[str],
-    deflator_column: str = "gdp_pce_deflator",
+    topcode_key_groups: list[list[str]],
+    deflator_column: str,
 ) -> pl.DataFrame:
     """Rate topcode flags and the hourly cap (D-62; aa_clean §12.2, §12.4,
     `clean7909km.do:578-581`). Per survey year, limit = T x m where T is the sum
-    of the thresholds of `topcode_keys` covering that year and m their common
-    multiplier (the annual topcode's own).
+    of the thresholds of the key groups covering that year and m their common
+    multiplier (the annual topcode's own). A group is a set of keys that are
+    summed together, e.g. the two wage components after 1987.
 
     `_prov_wage_rate_topcode_wk` = wage_nom_wk > limit / 40 and
     `_prov_wage_rate_topcode_hr` = wage_nom_hr > limit / 1400, strict, null
     where the rate is null. Where the hourly flag is True, wage_nom_hr is set
     to limit / 1400 and wage_real_hr recomputed; the weekly wage is not capped.
 
-    A year no key covers: flags null, no cap, and a warning, or an error if
+    A year no group covers: flags null, no cap, and a warning, or an error if
     any key's `uncovered_years` is "error".
 
     Raises:
-        ValueError: covering keys disagree on the multiplier in a year.
+        ValueError: covering keys disagree on the multiplier in a year, or a
+            group covers a year only partly.
     """
-    limits: dict[int, tuple[float, float] | None] = {}
-    for year in df["survey_year"].drop_nulls().unique().to_list():
-        limits[year] = _year_limit(context, topcode_keys, year)
+    limits = {
+        year: _year_limit(context, topcode_key_groups, year)
+        for year in df["survey_year"].drop_nulls().unique().to_list()
+    }
     uncovered = sorted(y for y, v in limits.items() if v is None)
     if uncovered:
         message = f"no topcode threshold for survey year(s) {uncovered}"
-        if any(context.topcode[k].uncovered_years == "error" for k in topcode_keys):
+        keys = [k for group in topcode_key_groups for k in group]
+        if any(context.topcode[k].uncovered_years == "error" for k in keys):
             raise ValueError(f"wage_rate_topcode: {message}")
         log.warning("wage_rate_topcode_uncovered_years", years=uncovered)
     limit = pl.col("survey_year").replace_strict(
@@ -159,6 +174,7 @@ def wage_bottom_code(
     context: CleaningContext,
     *,
     deflator_key: str,
+    deflator_column: str,
     dollar_year: int,
     weekly: float,
     hourly: float,
@@ -166,17 +182,17 @@ def wage_bottom_code(
 ) -> pl.DataFrame:
     """Bottom-code flags (aa_clean §12.3, `clean7909km.do:588-604`; D-62).
 
-    `wage_low_wk{suffix}` = wage_nom_wk x gdp_pce_deflator < `weekly` x the
+    `wage_low_wk{suffix}` = wage_nom_wk x `deflator_column` < `weekly` x the
     `dollar_year` deflator of `deflator_key`, strict; `wage_low_hr{suffix}` the
     same with the uncapped hourly wage wage_nom_wk / usual_hours and `hourly`.
     The thresholds are the same in every survey year. Null where the rate,
     usual_hours or the deflator is null.
     """
     base = context.deflators[deflator_key].values[dollar_year]
-    real_wk = pl.col("wage_nom_wk") * pl.col("gdp_pce_deflator")
+    real_wk = pl.col("wage_nom_wk") * pl.col(deflator_column)
     real_hr = pl.when(pl.col("usual_hours") > 0).then(
         pl.col("wage_nom_wk") / pl.col("usual_hours")
-    ).otherwise(None) * pl.col("gdp_pce_deflator")
+    ).otherwise(None) * pl.col(deflator_column)
     return df.with_columns(
         (real_wk < weekly * base).alias(f"wage_low_wk{suffix}"),
         (real_hr < hourly * base).alias(f"wage_low_hr{suffix}"),

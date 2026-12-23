@@ -81,6 +81,23 @@ def test_components_sum_with_each_topcode_and_multiplier() -> None:
     assert result["_prov_wage_topcode_missing"].to_list() == [False] * 3
 
 
+def test_gte_hit_is_replaced_by_threshold_times_multiplier() -> None:
+    # D-63: 1996 MAXER 150000: 300000 >= 150000 -> 150000 x 1.5 = 225000, + 5000 (no hit)
+    result = _run([(1996, 300000.0, 5000.0, 1)])
+
+    assert result["wage_annual_nom"].to_list() == [230000.0]
+    assert result["_prov_wage_topcode_hit"].to_list() == [True]
+
+
+def test_year_without_thresholds_passes_without_multiplier_or_hit() -> None:
+    # 2010: no bands yet; 250000 + 50000 unchanged, hit null, not missing.
+    result = _run([(2010, 250000.0, 50000.0, 1)])
+
+    assert result["wage_annual_nom"].to_list() == [300000.0]
+    assert result["_prov_wage_topcode_hit"].to_list() == [None]
+    assert result["_prov_wage_topcode_missing"].to_list() == [False]
+
+
 def test_no_hit_in_either_component_is_false() -> None:
     result = _run([(1996, 100000.0, 24999.0, 1)])
 
@@ -267,7 +284,8 @@ def _capped(rows: list[tuple], context: CleaningContext | None = None) -> pl.Dat
     return wage_rate_topcode(
         df,
         context or _production_context(),
-        topcode_keys=["wage", "wage_longest_job", "wage_other"],
+        topcode_key_groups=[["wage"], ["wage_longest_job", "wage_other"]],
+        deflator_column="gdp_pce_deflator",
     )
 
 
@@ -288,6 +306,12 @@ def test_rate_flag_boundary_1987_1988_adds_the_component_topcodes() -> None:
     # 1987: 99999 x 1.5 / 40 = 3749.9625; 1988: (99999 + 99999) x 1.5 / 40 = 7499.925
     out = _capped([(1987, 5000.0, 1.0, 1.0), (1988, 5000.0, 1.0, 1.0)])
     assert out["_prov_wage_rate_topcode_wk"].to_list() == [True, False]
+
+
+def test_rate_flag_2009_limit_adds_the_2009_component_topcodes() -> None:
+    # 2009: (200000 + 35000) x 1.5 / 40 = 8812.5; equal is not flagged
+    out = _capped([(2009, 8812.5, 1.0, 1.0), (2009, 8812.6, 1.0, 1.0)])
+    assert out["_prov_wage_rate_topcode_wk"].to_list() == [False, True]
 
 
 def test_rate_equal_to_the_limit_is_not_flagged() -> None:
@@ -348,7 +372,12 @@ def test_keys_disagreeing_on_the_multiplier_raise() -> None:
         {"survey_year": [1990], "wage_nom_wk": [1.0], "wage_nom_hr": [1.0]}
     )
     with pytest.raises(ValueError, match="disagree"):
-        wage_rate_topcode(df, context, topcode_keys=["a", "b"])  # type: ignore[arg-type]
+        wage_rate_topcode(
+            df,
+            context,  # type: ignore[arg-type]
+            topcode_key_groups=[["a", "b"]],
+            deflator_column="d",
+        )
 
 
 def test_uncovered_year_with_error_policy_raises() -> None:
@@ -357,7 +386,31 @@ def test_uncovered_year_with_error_policy_raises() -> None:
         {"survey_year": [1991], "wage_nom_wk": [1.0], "wage_nom_hr": [1.0]}
     )
     with pytest.raises(ValueError, match="1991"):
-        wage_rate_topcode(df, context, topcode_keys=["a"])  # type: ignore[arg-type]
+        wage_rate_topcode(
+            df,
+            context,  # type: ignore[arg-type]
+            topcode_key_groups=[["a"]],
+            deflator_column="d",
+        )
+
+
+def test_group_covering_a_year_only_partly_raises() -> None:
+    other = TopcodeConfig(
+        multiplier=1.5,
+        uncovered_years="warning",
+        bands=[{"start_year": 1995, "end_year": 1995, "threshold": 1000}],
+    )
+    context = SimpleNamespace(topcode={"a": _config(1.5), "b": other})
+    df = pl.DataFrame(
+        {"survey_year": [1990], "wage_nom_wk": [1.0], "wage_nom_hr": [1.0]}
+    )
+    with pytest.raises(ValueError, match=r"1990.*\['a'\].*\['a', 'b'\]"):
+        wage_rate_topcode(
+            df,
+            context,  # type: ignore[arg-type]
+            topcode_key_groups=[["a", "b"]],
+            deflator_column="d",
+        )
 
 
 D1982 = 2.033591345705493  # gdp_pce values[1982], base 2008
@@ -380,6 +433,7 @@ def _low(rows: list[tuple], **params) -> pl.DataFrame:
         "weekly": 40,
         "hourly": 1.0,
         "suffix": "",
+        "deflator_column": "gdp_pce_deflator",
     } | params
     return wage_bottom_code(df, _production_context(), **args)
 
@@ -421,6 +475,7 @@ def test_hourly_flag_is_not_the_capped_hourly_wage() -> None:
         df,
         _production_context(),
         deflator_key="gdp_pce",
+        deflator_column="gdp_pce_deflator",
         dollar_year=1982,
         weekly=40,
         hourly=1.0,
@@ -428,7 +483,7 @@ def test_hourly_flag_is_not_the_capped_hourly_wage() -> None:
     assert out["wage_low_hr"].to_list() == [True]  # 80 / 40 = 2.0 < 2.0336
 
 
-def test_same_threshold_in_survey_1977() -> None:
+def test_threshold_uses_53_615_not_the_3_615_typo() -> None:
     # aa_clean's 3.615 typo (for 53.615) would give 1.0 x 109.031 / 3.615 = 30.2
     # per hour in 1976-78; corrected, 100 / 40 = 2.5 > 2.0336 is not low, weekly 100 > 81.34.
     out = _low([(100.0, 40.0, 1.0)])

@@ -95,6 +95,7 @@ class TopcodeAdjuster(Step):
         "_topcode_hit",
         "_topcode_mode",
         "_topcode_mult",
+        "_topcode_thr",
         "_topcode_out",
         "_topcode_missing",
     )
@@ -127,6 +128,7 @@ class TopcodeAdjuster(Step):
         hit_expr = pl.lit(False)
         mode_expr = pl.lit(None, dtype=pl.Utf8)
         mult_expr = pl.lit(cfg.multiplier, dtype=pl.Float64)
+        thr_expr = pl.lit(None, dtype=pl.Float64)
         out_expr = pl.lit(False)
         if self.year_range is not None:
             out_expr = ~pl.col("YEAR").is_between(
@@ -149,11 +151,17 @@ class TopcodeAdjuster(Step):
             )
             band_mult = cfg.multiplier if band.multiplier is None else band.multiplier
             mult_expr = pl.when(band_match).then(pl.lit(band_mult)).otherwise(mult_expr)
+            thr_expr = (
+                pl.when(band_match)
+                .then(pl.lit(float(band.threshold)))
+                .otherwise(thr_expr)
+            )
 
         df = df.with_columns(
             hit_expr.alias("_topcode_hit"),
             mode_expr.alias("_topcode_mode"),
             mult_expr.alias("_topcode_mult"),
+            thr_expr.alias("_topcode_thr"),
             out_expr.alias("_topcode_out"),
             missing_expr.alias("_topcode_missing"),
         )
@@ -194,10 +202,16 @@ class TopcodeAdjuster(Step):
                 )
             warnings.append(message)
 
-        # Apply multiplier
+        # Apply multiplier: a gte hit becomes threshold x m (aa_clean, D-63), an
+        # exact hit has value == threshold.
+        base = (
+            pl.when(pl.col("_topcode_mode") == "gte")
+            .then(pl.col("_topcode_thr"))
+            .otherwise(income.cast(pl.Float64))
+        )
         adjusted = (
             pl.when(pl.col("_topcode_hit"))
-            .then(income.cast(pl.Float64) * pl.col("_topcode_mult"))
+            .then(base * pl.col("_topcode_mult"))
             .otherwise(income.cast(pl.Float64))
         )
         adjusted = pl.when(skipped).then(None).otherwise(adjusted)
