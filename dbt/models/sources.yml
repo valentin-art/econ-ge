@@ -5,21 +5,20 @@ sources:
     description: "Harmonized data produced by the Python pipeline (src/pipelines/*)."
     schema: silver
 
-    loaded_at_field: loaded_at
-    freshness:
-      warn_after: {count: 14, period: day}
-      error_after: {count: 30, period: day}
-
     tables:
       - name: bea_nipa
+        meta:
+          # Silver stays parquet and is read in place - no load step copies it
+          # into the warehouse (docs/instructions/postgres_vs_duckdb.md §3).
+          external_location: "read_parquet('{{ env_var('DATA_ROOT') }}/silver/bea/bea_silver.parquet')"
         description: >
           Annual BEA-derived capital-services panel (IT / non-IT capital
           buckets, Hall-Jorgenson framework), one row per year. Built by
           src/pipelines/bea_silver_pipeline.py from BEA Fixed Assets and NIPA
           bronze tables; see docs/bea_silver_derivations.md for the full
-          derivation. Loaded via full TRUNCATE + COPY refresh on every run
-          (src/pipelines/bea_load_to_db.py) — no incremental load, no unique
-          key beyond `year`.
+          derivation. Read directly from data/silver/bea/bea_silver.parquet —
+          the full panel is regenerated on every run, no incremental load, no
+          unique key beyond `year`.
         columns:
           - name: year
             description: "Calendar year, EFF_START (1977) through YEAR_END (2024)."
@@ -135,8 +134,4 @@ sources:
             tests: [not_null, dbt_utils.expression_is_true: {arguments: {expression: "> 0"}}]
           - name: pi_output
             description: "Output value inflation, pct change of the deflator."
-            tests: [not_null]
-
-          - name: loaded_at
-            description: "Timestamp this row was (re)loaded into Postgres — DEFAULT now() on every truncate+refresh."
             tests: [not_null]

@@ -34,7 +34,7 @@ only).
       **Done (2026-12-23):** commit 3222d60 of the old branch applied unchanged (no conflicts);
       `dbt/uv.lock` passes `uv lock --check`; `dbt parse` and sqlfluff (duckdb) on all models green.
       No new rule in code, so no hand mutation.
-- [ ] **68.2** *(M)* Read silver Parquet in place from dbt.
+- [x] **68.2** *(M)* Read silver Parquet in place from dbt.
       Files: `dbt/models/sources.yml`, `dbt/models/staging/*`, `dbt/models/marts/*`,
       `dbt/macros/_generate_schema_name.sql`.
       Rules:
@@ -42,6 +42,9 @@ only).
       - `loaded_at` and its freshness check go; no Postgres-only config (indexes).
       Tests: `dbt parse`; `dbt run` and `dbt test` by the user.
       Methodology: unchanged.
+      **Done (2026-12-23):** the six dbt files taken from `stash@{0}` as they were (none changed
+      on main since); no `loaded_at` left; gate green incl. `dbt parse`. Left for the user:
+      `dbt run` and `dbt test` against real silver Parquet. No hand mutation: config only.
 - [ ] **68.3** *(M)* Remove the Postgres load path.
       Files: `src/config/settings.py`, `src/input_output/sqldb.py`,
       `src/pipelines/bea_load_to_db.py`, `src/jobs/load_bea_to_db.py`,

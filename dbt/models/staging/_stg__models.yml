@@ -83,10 +83,7 @@ models:
               arguments:
                 expression: "> 0"
 
-      - name: loaded_at
-        description: "Timestamp this row was (re)loaded into silver.bea_nipa — DEFAULT now() on every truncate+refresh."
       - name: transformed_at
         description: >
           current_timestamp at query time — this is a view, so it reflects
-          when the row was read, not when silver.bea_nipa was loaded (see
-          loaded_at for that).
+          when the row was read, not when the silver parquet was written.
