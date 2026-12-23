@@ -58,3 +58,6 @@ Commit prefix: `EP-80`. Decisions: D-45 (four `educ4` levels from IPUMS `EDUC` a
       Rules: select `educ4` and `_prov_education_bridge_missing` (lowercase, D-37) with descriptions; `accepted_values` [1, 2, 3, 4] on `educ4`.
       Tests: `dbt parse` (gate.sh).
       Methodology: unchanged
+- [x] **80.R** *(S)* Review fixes of phase EP-80.
+      **Done (2026-12-23):** round 1 (Sonnet, must-fix 0, cheap-fix 4, decision 1 → D-47). Pre-1992 CSV rows 10, 20, 30 → 1 and 70 → 2; `maintain_order="left"` on the join; `validate_context` rejects an `output_dtype` that is not a Polars dtype; explicit adjacency test; dbt flag column after the sex flag. Updated tests: test_education_crosswalk.py (BEFORE_1992 table), test_crosswalk_map.py::test_validate_adjacent_ranges_do_not_overlap, ::test_validate_output_dtype_not_a_polars_dtype (new). Hand mutations: 70 → 1 → test_csv_has_exactly_the_written_rows failed; dtype check disabled → test_validate_output_dtype_not_a_polars_dtype failed.
+      Methodology: updated: config/cleaning/crosswalks/cps_educ_educ4.csv (D-47)

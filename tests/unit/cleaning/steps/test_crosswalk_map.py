@@ -186,7 +186,23 @@ def test_validate_overlapping_ranges() -> None:
 
 
 def test_validate_adjacent_ranges_do_not_overlap() -> None:
-    assert _step().validate_context(_context()) == []
+    cw = pl.DataFrame(
+        {
+            "start_year": [1962, 1992],
+            "end_year": [1991, 2025],
+            "EDUC": [10, 10],
+            "educ4": [1, 1],
+        }
+    )
+
+    assert _step().validate_context(_context(cw)) == []
+
+
+def test_validate_output_dtype_not_a_polars_dtype() -> None:
+    issues = _step(output_dtype="Int88").validate_context(_context())
+
+    assert len(issues) == 1
+    assert "'Int88'" in issues[0]
 
 
 def test_validate_missing_value_that_is_a_crosswalk_code() -> None:

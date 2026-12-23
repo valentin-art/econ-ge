@@ -16,8 +16,8 @@ FLAG = "_prov_education_bridge_missing"
 
 # aa_clean/clean7909km.do:69-77 (grade completed, surveys 1962-1991).
 BEFORE_1992 = {
-    **dict.fromkeys([0, 2, 11, 12, 13, 14, 21, 22, 31, 32, 40, 50, 60], 1),
-    72: 2,
+    **dict.fromkeys([0, 2, 10, 11, 12, 13, 14, 20, 21, 22, 30, 31, 32, 40, 50, 60], 1),
+    **dict.fromkeys([70, 72], 2),
     **dict.fromkeys([80, 90, 100], 3),
     **dict.fromkeys([110, 120, 121, 122], 4),
 }

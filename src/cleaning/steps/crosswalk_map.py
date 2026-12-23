@@ -67,6 +67,10 @@ class CrosswalkMap(Step):
             return issues
 
         issues = []
+        if self.output_dtype and not isinstance(
+            getattr(pl, self.output_dtype, None), pl.datatypes.classes.DataTypeClass
+        ):
+            issues.append(f"output_dtype {self.output_dtype!r} is not a Polars dtype")
         rows = cw.select(self.code_column, *_RANGE_COLUMNS).rows()
         if any(start > end for _, start, end in rows):
             issues.append(
@@ -122,7 +126,7 @@ class CrosswalkMap(Step):
         )
         is_null = code.is_null()
         is_missing = code.is_in(self.missing_values) & ~is_null
-        joined = indexed.join(matched, on="_row", how="left")
+        joined = indexed.join(matched, on="_row", how="left", maintain_order="left")
         result = joined.with_columns(
             pl.when(is_null | is_missing)
             .then(None)
