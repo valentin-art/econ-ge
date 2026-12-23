@@ -128,9 +128,9 @@ Tests: `tests/unit/cleaning/`.
 |---|---|---|
 | `apply_topcode_multiplier` (switchable AKK 1.5x; years missing from the per-year table stay untouched) | conflicts | `steps/topcode_adjuster.py:TopcodeAdjuster` + `config/cleaning/cps/topcode/wage.yaml`; uncovered years follow its `uncovered_years` policy. Code today: Q-7 |
 | `allocation_exclusion` on `QINCWAGE` | built (EP-79) | `AllocationFlag` `wage_allocation` + `allocation/wage.yaml`: `_prov_wage_allocation_allocated`, null when `QINCWAGE` is absent (D-41, D-42); no filter |
-| `allocation_exclusion` on `QWKSWORK1`/`QWKSWORK2`/`QUHRSWORKLY` | not built | `AllocationFlag` entries, hours phase |
-| `bridge_weeks_worked` (`WKSWORK1`/`WKSWORK2`) | conflicts, not wired | `FunctionStep` `bridge_weeks_pre_1976` (`custom_functions.py`). Code today: cell means from 1976-78, doc midpoints 7/20/33/43.5/48.5/51 (Q-8) |
-| `uhrsworkly_filter` (per-year bounds, `impossible_value` flag) | not built | `FunctionStep` or `BandFilter` with per-year bounds in `config/cleaning/cps/*.yaml` |
+| `allocation_exclusion` on `QWKSWORK`/`QUHRSWORKLY` | built (EP-81) | `AllocationFlag` `weeks_allocation`, `hours_allocation` + `allocation/weeks.yaml`, `allocation/hours.yaml` (D-50); no filter |
+| `bridge_weeks_worked` (`WKSWORK1`/`WKSWORK2`) | planned (EP-82) | `FunctionStep` `bridge_weeks_aa_cell_means` with donors from 1976-78 in the context (D-53); the existing `bridge_weeks_pre_1976` is refactored there |
+| `uhrsworkly_filter` (per-year bounds, `impossible_value` flag) | built (EP-81) | `RangeCheck` `usual_hours`/`weeks_worked` with year bands in `pipeline.yaml`, `_out_of_bounds` flag, no rows dropped (D-48); hours topcode 98 |
 | `bridge_educ_to_4level` | built (EP-80) | `CrosswalkMap` step `education_bridge` with `config/cleaning/crosswalks/cps_educ_educ4.csv` (D-45..D-47); `cps_tables.EDUCOMP_LOOKUP` is still only a pandas-era constant |
 | `top_decile_wage_by_year` | out of the cleaning layer | diagnostic only: a notebook or a dbt check |
 
