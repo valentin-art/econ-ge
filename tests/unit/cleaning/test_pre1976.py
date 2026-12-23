@@ -263,16 +263,21 @@ def test_ahrsworkt_999_is_hours0_99_is_hours60_and_other_codes_above_99_are_null
             (1, 1, 999, False, False, 5.0, 1.0),  # hours0
             (1, 1, 99, False, False, 60.0, 1.0),  # hours60
             (1, 1, 150, False, False, 99.0, 1.0),  # invalid code: not a donor
+            (1, 1, 150, False, True, 7.0, 1.0),  # nilf: hours 0, stays a donor
         ]
     )
     rows = [(1, 1, 3, a, False, False, 1970) for a in (999, 99, 150)]
+    rows.append((1, 1, 3, 150, False, True, 1970))  # nilf target: imputed
     result = _hours(_targets(rows), donors)
+    # Four donors saturate the four-term design, so the nilf target reproduces 7.0.
     assert result.df["usual_hours"].to_list() == [
         pytest.approx(5.0),
         pytest.approx(60.0),
         None,
+        pytest.approx(7.0),
     ]
-    assert result.fits["cells"][0]["n"] == 3
+    assert result.df["_prov_hours_bridge_imputed"].to_list()[3] is True
+    assert result.fits["cells"][0]["n"] == 4
     assert result.branches["missing_input"] == 1
     assert any("above 99" in w and "2 row" in w for w in result.warnings)
 
@@ -295,13 +300,13 @@ def test_hour_bins_edges() -> None:
 
 def test_nilf_with_null_ahrsworkt_is_imputed_with_zero_hours() -> None:
     # D-58: nilf has 0 hours whatever AHRSWORKT; a nilf, non-fulltime donor cell gives 14.
-    # The extra nilf donor with null AHRSWORKT stays in the fit: (12 + 16 + 14) / 3 = 14.
+    # The extra nilf donor with null AHRSWORKT stays in the fit: (12 + 16 + 20) / 3 = 16.
     donors = pl.concat(
-        [_saturated_donors(), _hours_donors([(1, 1, None, False, True, 14.0, 1.0)])]
+        [_saturated_donors(), _hours_donors([(1, 1, None, False, True, 20.0, 1.0)])]
     )
     rows = [(1, 1, 3, None, False, True, 1970)]
     result = _hours(_targets(rows), donors)
-    assert result.df["usual_hours"].to_list() == pytest.approx([14.0])
+    assert result.df["usual_hours"].to_list() == pytest.approx([16.0])
     assert result.df["_prov_hours_bridge_imputed"].to_list() == [True]
     assert result.branches["missing_input"] == 0
     assert [c["n"] for c in result.fits["cells"]] == [9, 8]

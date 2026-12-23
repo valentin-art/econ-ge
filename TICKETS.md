@@ -107,3 +107,4 @@ D-31, D-34, D-38, D-44, D-48, D-49.
       Methodology: updated: `config/cleaning/cps/pipeline.yaml` (D-58).
       **Done (2026-12-23):** mutations: hours29 edge (15→14), bracket 4 (47→48), nilf branch requiring a non-null `AHRSWORKT` — each failed a test.
       Round 2 (Opus): D-58 donor side pinned (`n` [9, 8]); `test_production_pipeline_without_fullpart_raises`; hours0/base edge (targets 0, 1); stale comment, unused donor FULLPART, FunctionStep docstring; the rebuild command names the requested pre-1976 years. Mutations: donor filter requiring `AHRSWORKT`, `hours0` (0, 1), `absent_column: "null"`, fixed `--year 1976` — each failed a test.
+      Round 3 (Sonnet, cheap-fix only): the NILF null-`AHRSWORKT` donor moves the cell mean (16.0); a NILF row with `AHRSWORKT` 150 is imputed and kept out of the above-99 warning. Mutation: dropping the `~nilf` exclusion in `_invalid_codes` — the test failed.
