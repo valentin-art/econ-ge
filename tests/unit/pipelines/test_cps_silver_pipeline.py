@@ -34,6 +34,7 @@ def _bronze(year: int, ages: list[int], popstat: list[int]) -> pl.DataFrame:
             "WKSWORK2": [6, 3, 9, 4][:n],
             "EMPSTAT": [10, 36, 0, 22][:n],
             "AHRSWORKT": [40, 0, 99, 20][:n],
+            "FULLPART": [1, 2, 9, 0][:n],
         }
     )
 
@@ -108,20 +109,20 @@ def test_hours_and_weeks_are_range_checked_not_filtered(
 
 def test_ftfy_flags_from_real_config(bronze_dir: Path, tmp_path: Path) -> None:
     # D-49. 2005 rows (ages 25, 95, 60): WKSWORK2 6, 3, 9 -> True, False, null;
-    # hours 40, 999 (null), 99 (topcoded to 98) -> True, null, True; FULLPART absent.
+    # hours 40, 999 (null), 99 (topcoded to 98) -> True, null, True;
+    # FULLPART 1, 2, 9 -> True, False, null.
     out = tmp_path / "silver"
     run_cps_silver_pipeline(bronze_dir, CONFIG_DIR, out, crosswalks_dir=CROSSWALKS)
 
     df = pl.read_parquet(out / "2005.parquet").sort("WKSWORK2", descending=True)
     assert df["full_year"].to_list() == [None, True, False]
     assert df["full_time"].to_list() == [True, True, None]
-    assert df["full_time_self"].to_list() == [None] * 3
+    assert df["full_time_self"].to_list() == [None, True, False]
     for col in ("full_year", "full_time", "full_time_self"):
         assert df[col].dtype == pl.Boolean
     steps = json.loads((out / "_RUN_REPORT.json").read_text())["years"]["2005"]["steps"]
     step = next(s for s in steps if s["step_name"] == "full_time_self")
-    assert step["branches_taken"]["column_absent"] == 3
-    assert any("FULLPART" in w for w in step["warnings"])
+    assert step["warnings"] == []
 
 
 def test_nilf_flag_from_empstat(bronze_dir: Path, tmp_path: Path) -> None:
@@ -393,8 +394,8 @@ def test_pre1976_with_missing_donors_raises_naming_each_year(
             crosswalks_dir=CROSSWALKS,
             years=[1970],
         )
-    assert "--year 1977 --with-donors" in str(exc.value)
-    assert "--year 1976" not in str(exc.value)
+    assert str(exc.value).count("--with-donors") == 1
+    assert "1976: " not in str(exc.value)
 
 
 def test_pre1976_without_report_entry_is_missing(

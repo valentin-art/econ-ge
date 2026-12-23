@@ -15,8 +15,11 @@ def _donors() -> pl.DataFrame:
         (1, 1, 2, 14.0),
         (1, 1, 2, 20.0),  # cell (1,1,2): (14 + 14 + 20) / 3 = 16
         (1, 1, 4, 40.0),
-        (1, 1, 4, 44.0),  # cell (1,1,4): 42
-        (2, 2, 2, 30.0),  # 30 is outside 14-26: the one bracket mismatch
+        (1, 1, 4, 44.0),
+        (1, 1, 4, 47.0),  # bracket 4 is 40-47: top edge, not a mismatch
+        (1, 1, 4, 48.0),  # mismatch (above)
+        (1, 1, 4, 39.0),  # mismatch (below); cell (1,1,4): 218 / 5 = 43.6
+        (2, 2, 2, 30.0),  # 30 is outside 14-26: a bracket mismatch
         (2, 2, 2, 20.0),  # cell (2,2,2): (30 + 20) / 2 = 25
         (1, 1, 2, 0.0),
         (1, 1, 2, None),
@@ -67,10 +70,10 @@ def _rows() -> pl.DataFrame:
 def test_pre_1976_rows_get_unweighted_donor_cell_means() -> None:
     result = _bridge(_rows(), _context(_donors()))
 
-    # (1,1,2) -> 16, (1,1,4) -> 42, (2,2,2) -> 25; code 0 -> 0; code 9 and null code
+    # (1,1,2) -> 16, (1,1,4) -> 43.6, (2,2,2) -> 25; code 0 -> 0; code 9 and null code
     # -> null; null sex and the empty cell (2,1,6) -> null; 1976 row unchanged.
     assert result.df["weeks_worked"].to_list() == [
-        16.0, 42.0, 25.0, 0.0, None, None, None, 33.0, None,
+        16.0, 43.6, 25.0, 0.0, None, None, None, 33.0, None,
     ]  # fmt: skip
     # Only the cell means are flagged, not the 0 or the 1976+ row.
     assert result.df["_prov_weeks_bridge_imputed"].to_list() == [
@@ -81,7 +84,7 @@ def test_pre_1976_rows_get_unweighted_donor_cell_means() -> None:
 def test_no_cell_is_counted_and_warned_and_mismatch_counted() -> None:
     result = _bridge(_rows(), _context(_donors()))
 
-    assert result.branches == {"donor_bracket_mismatch": 1, "no_cell": 2}
+    assert result.branches == {"donor_bracket_mismatch": 3, "no_cell": 2}
     assert len(result.warnings) == 1
     assert "2 row(s)" in result.warnings[0]
 
@@ -92,7 +95,7 @@ def test_fits_list_each_cell_with_mean_and_count() -> None:
     assert result.fits == {
         "cells": [
             {"sex": 1, "race3": 1, "WKSWORK2": 2, "mean": 16.0, "n": 3},
-            {"sex": 1, "race3": 1, "WKSWORK2": 4, "mean": 42.0, "n": 2},
+            {"sex": 1, "race3": 1, "WKSWORK2": 4, "mean": 43.6, "n": 5},
             {"sex": 2, "race3": 2, "WKSWORK2": 2, "mean": 25.0, "n": 2},
         ]
     }
@@ -221,6 +224,10 @@ def test_zero_variance_and_collinear_terms_are_omitted_and_warned() -> None:
     result = _hours(_targets(rows), donors)
     assert result.df["usual_hours"].to_list() == pytest.approx([12.0, 33.0])
     fit = result.fits["cells"][0]
+    named = {
+        t for w in result.warnings for t in fit["coefficients"] if f"term {t} " in w
+    }
+    assert named == set(fit["omitted"])
     # hours40 is the only term that raises the rank; fulltime == constant,
     # hours40_fulltime == hours40, the rest are all zero.
     assert fit["omitted"] == [
@@ -268,6 +275,31 @@ def test_ahrsworkt_999_is_hours0_99_is_hours60_and_other_codes_above_99_are_null
     assert result.fits["cells"][0]["n"] == 3
     assert result.branches["missing_input"] == 1
     assert any("above 99" in w and "2 row" in w for w in result.warnings)
+
+
+def test_hour_bins_edges() -> None:
+    # One donor per bin in a saturated design: each prediction is its bin's value.
+    bins = [
+        (5, 10.0), (999, 11.0), (20, 12.0), (32, 13.0), (37, 14.0),
+        (40, 15.0), (45, 16.0), (55, 17.0), (70, 18.0),
+    ]  # fmt: skip
+    donors = _hours_donors([(1, 1, a, False, False, h, 1.0) for a, h in bins])
+    edges = {
+        14: 10.0, 15: 12.0, 29: 12.0, 30: 13.0, 34: 13.0, 35: 14.0, 39: 14.0,
+        40: 15.0, 41: 16.0, 48: 16.0, 49: 17.0, 59: 17.0, 60: 18.0,
+    }  # fmt: skip
+    rows = [(1, 1, 3, a, False, False, 1970) for a in edges]
+    result = _hours(_targets(rows), donors)
+    assert result.df["usual_hours"].to_list() == pytest.approx(list(edges.values()))
+
+
+def test_nilf_with_null_ahrsworkt_is_imputed_with_zero_hours() -> None:
+    # D-58: nilf has 0 hours whatever AHRSWORKT; a nilf, non-fulltime donor cell gives 14.
+    rows = [(1, 1, 3, None, False, True, 1970)]
+    result = _hours(_targets(rows), _saturated_donors())
+    assert result.df["usual_hours"].to_list() == pytest.approx([14.0])
+    assert result.df["_prov_hours_bridge_imputed"].to_list() == [True]
+    assert result.branches["missing_input"] == 0
 
 
 def test_wkswork2_0_and_9_not_imputed_and_null_input_is_missing() -> None:

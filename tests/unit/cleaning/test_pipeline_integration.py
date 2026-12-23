@@ -34,6 +34,7 @@ def test_five_step_pipeline_runs_end_to_end_against_fixture_config() -> None:
             "WKSWORK2": [4, 4, 0, 4],
             "EMPSTAT": [10] * 4,
             "AHRSWORKT": [40] * 4,
+            "FULLPART": [1] * 4,
             "sex": [1, 1, 1, 1],
             "race3": [1, 1, 1, 1],
         }
@@ -105,6 +106,7 @@ def test_production_pipeline_actually_runs_and_deflates_a_known_row() -> None:
             "WKSWORK2": [6, 6, 6],
             "EMPSTAT": [10] * 3,
             "AHRSWORKT": [40] * 3,
+            "FULLPART": [1] * 3,
         }
     )
 
@@ -142,6 +144,7 @@ def test_production_universe_filters_at_every_boundary() -> None:
             "WKSWORK2": [6] * 7,
             "EMPSTAT": [10] * 7,
             "AHRSWORKT": [40] * 7,
+            "FULLPART": [1] * 7,
             "POPSTAT": [1, 1, 2, None, 1, 1, 1],
             "ASECWT": [1.0, 1.0, 1.0, 1.0, -1.0, None, 0.0],
             "YEAR": [2001] * 7,
@@ -208,6 +211,7 @@ def test_production_pipeline_emits_core_columns_and_suffixed_source_codes() -> N
             "WKSWORK2": [6, 6],
             "EMPSTAT": [10] * 2,
             "AHRSWORKT": [40] * 2,
+            "FULLPART": [1] * 2,
         }
     )
 
@@ -251,6 +255,7 @@ def test_production_class_of_worker_flags_run_from_pipeline_yaml() -> None:
             "WKSWORK2": [6] * n,
             "EMPSTAT": [10] * n,
             "AHRSWORKT": [40] * n,
+            "FULLPART": [1] * n,
             "POPSTAT": [1] * n,
             "ASECWT": [1.0] * n,
             "YEAR": [2001] * n,
@@ -294,6 +299,7 @@ def _donor_context() -> CleaningContext:
             "weeks_worked": [50.0, 52.0],
             "usual_hours": [40.0, 40.0],
             "AHRSWORKT": [40, 40],
+            "FULLPART": [1, 1],
             "full_time_self": [True, True],
             "nilf": [False, False],
             "weight": [1.0, 1.0],
@@ -310,7 +316,7 @@ def _donor_context() -> CleaningContext:
 
 def test_production_ftfy_flags_run_from_pipeline_yaml() -> None:
     # D-49: full_year from WKSWORK2 4-6 in every year; full_time needs usual_hours,
-    # null before 1976; full_time_self is null (warning) while FULLPART is absent.
+    # null before 1976; full_time_self from FULLPART 1 (D-58).
     context = _donor_context()
     pipeline = Pipeline.from_config(PRODUCTION / "pipeline.yaml", STEP_BUILDERS)
     df = pl.DataFrame(
@@ -325,6 +331,7 @@ def test_production_ftfy_flags_run_from_pipeline_yaml() -> None:
             "WKSWORK2": [4, 3, 9, 6],
             "EMPSTAT": [10] * 4,
             "AHRSWORKT": [40] * 4,
+            "FULLPART": [1] * 4,
             "POPSTAT": [1] * 4,
             "ASECWT": [1.0] * 4,
             "YEAR": [1975, 2001, 2001, 2001],
@@ -336,10 +343,9 @@ def test_production_ftfy_flags_run_from_pipeline_yaml() -> None:
 
     assert result["full_year"].to_list() == [True, False, None, True]
     assert result["full_time"].to_list() == [None, False, True, True]
-    assert result["full_time_self"].to_list() == [None] * 4
+    assert result["full_time_self"].to_list() == [True] * 4
     step = {s.step_name: s for s in report.steps}["full_time_self"]
-    assert step.branches_taken["column_absent"] == 4
-    assert len(step.warnings) == 1
+    assert step.warnings == []
 
 
 def test_production_labor_supply_weights_use_cleaned_columns() -> None:
@@ -359,6 +365,7 @@ def test_production_labor_supply_weights_use_cleaned_columns() -> None:
             "WKSWORK2": [6] * 3,
             "EMPSTAT": [10] * 3,
             "AHRSWORKT": [40] * 3,
+            "FULLPART": [1] * 3,
             "POPSTAT": [1] * 3,
             "ASECWT": [2.0] * 3,
             "YEAR": [1975, 2001, 2001],
@@ -373,5 +380,10 @@ def test_production_labor_supply_weights_use_cleaned_columns() -> None:
         104.0,
         104.0,
     ]  # 2 * 51 (donor mean), 2 * 52
-    assert result["wgt_hrs"].to_list() == [None, 4160.0, None]  # 2 * 52 * 40
-    assert result["wgt_hrs_ft"].to_list() == [None, 80.0, None]  # 2 * 40
+    # 1975 hours are the donor regression's 40: 2 * 51 * 40; 999 hours give null.
+    assert result["wgt_hrs"].to_list() == [pytest.approx(4080.0), 4160.0, None]
+    assert result["wgt_hrs_ft"].to_list() == [
+        pytest.approx(80.0),
+        80.0,
+        None,
+    ]  # 2 * 40

@@ -99,3 +99,10 @@ D-31, D-34, D-38, D-44, D-48, D-49.
       Tests: `dbt parse` via gate.
       Methodology: unchanged.
       **Done (2026-12-23):** source codes selected under their bronze names (no collision, D-36), unchecked on real data; the bridge flags are documented as False outside imputation, never null. `dbt parse` passes; no hand mutation (no rule in code).
+
+- [x] **82.R** *(M)* Review fixes of phase EP-82.
+      Files: `config/cleaning/cps/pipeline.yaml`, `src/cleaning/pre1976.py`, `src/cleaning/steps/function_step.py`, `src/pipelines/cps_silver_pipeline.py`, tests.
+      Rules: round 1 (Sonnet): NILF rows imputed whatever `AHRSWORKT` (D-58, pinned); hour-bin edges pinned; `donor_bracket_mismatch` boundary donors; `full_time_self` `absent_column: error` (D-58) and comment; three return shapes documented; donors read with all `DONOR_COLUMNS`; dead checks removed; one rebuild command for the list.
+      Tests updated: `test_pre1976.py` (`test_hour_bins_edges`, `test_nilf_with_null_ahrsworkt_is_imputed_with_zero_hours`, weeks donors with boundary rows, omitted-term set), `test_pipeline_integration.py`, `test_cps_silver_pipeline.py`, `test_clean_cps_silver.py` (FULLPART in fixtures; the 1975 labour-supply row now has imputed hours 40).
+      Methodology: updated: `config/cleaning/cps/pipeline.yaml` (D-58).
+      **Done (2026-12-23):** mutations: hours29 edge (15→14), bracket 4 (47→48), nilf branch requiring a non-null `AHRSWORKT` — each failed a test.

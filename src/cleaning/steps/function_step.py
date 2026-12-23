@@ -16,9 +16,8 @@ from src.cleaning.context import CleaningContext
 _ALLOWED_FUNCTION_PREFIX = "src.cleaning.custom_functions."
 
 
-# A wrapped function may return either a bare DataFrame, or (df, warnings) so
-# it can surface a silent-failure risk (e.g. an empty fit population) through
-# the same StepReport.warnings channel every other step uses.
+# A wrapped function returns a bare DataFrame, (df, warnings) to surface a
+# silent-failure risk through StepReport.warnings, or a FunctionResult.
 @dataclass(frozen=True)
 class FunctionResult:
     """Full return shape: `branches` go to `StepReport.branches_taken`,
@@ -35,8 +34,8 @@ FunctionStepResult = pl.DataFrame | tuple[pl.DataFrame, Sequence[str]] | Functio
 
 
 class FunctionStep(Step):
-    """Wraps a plain `(df, context) -> df` (or `-> (df, warnings)`) function
-    as a `Step`, so a one-off transformation doesn't need its own `Step`
+    """Wraps a plain `(df, context)` function returning a DataFrame,
+    `(df, warnings)` or `FunctionResult` as a `Step`, so a one-off transformation doesn't need its own `Step`
     subclass. `dropped_reason_counts`/`warnings` are inferred generically
     from the row-count delta and any warnings the function returns - a
     function that needs a more specific report should still get its own

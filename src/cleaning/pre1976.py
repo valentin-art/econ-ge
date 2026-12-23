@@ -139,7 +139,9 @@ def _terms(df: pl.DataFrame) -> pl.DataFrame:
     """The regressors, null in a row with a missing input.
 
     Hours last week: AHRSWORKT 999 is 0 and 99 falls in 60+ (D-56); a code
-    above 99 is null; NILF people have 0 hours (clean7678km.do:54).
+    above 99 is null; NILF people have 0 hours whatever their AHRSWORKT, a null
+    one included, so they are imputed and their donors stay in the fit
+    (clean7678km.do:54, D-58).
     """
     code = pl.col("AHRSWORKT")
     hours = (

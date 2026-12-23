@@ -33,6 +33,7 @@ def test_job_writes_requested_year_under_settings_silver(
                 "WKSWORK2": [6],
                 "EMPSTAT": [10],
                 "AHRSWORKT": [40],
+                "FULLPART": [1],
             }
         ).write_parquet(bronze / f"{year}.parquet")
 

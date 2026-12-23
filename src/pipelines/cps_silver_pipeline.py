@@ -79,13 +79,9 @@ def _bronze_files(bronze_dir: Path, years: Sequence[int] | None) -> dict[int, Pa
 def _donor_frame(out_dir: Path) -> DonorFrame:
     """The 1976-78 silver files reduced to `DONOR_COLUMNS` (D-53)."""
     paths = [out_dir / f"{year}.parquet" for year in DONOR_YEARS]
-    frames = []
-    for path in paths:
-        names = pl.scan_parquet(path).collect_schema().names()
-        columns = [c for c in DONOR_COLUMNS if c in names]
-        frames.append(pl.read_parquet(path, columns=columns))
+    frames = [pl.read_parquet(path, columns=list(DONOR_COLUMNS)) for path in paths]
     return DonorFrame(
-        frame=pl.concat(frames, how="diagonal"),
+        frame=pl.concat(frames),
         sha256={y: _sha256(p) for y, p in zip(DONOR_YEARS, paths, strict=True)},
     )
 
@@ -112,13 +108,12 @@ def _check_donors(
         if differs:
             problems.append((year, f"stale ({', '.join(differs)} differ)"))
     if problems:
-        lines = [
-            f"  {year}: {reason}; run: uv run python -m src.jobs.clean_cps_silver "
-            f"--year {year} --with-donors"
-            for year, reason in problems
-        ]
+        lines = [f"  {year}: {reason}" for year, reason in problems]
         raise ValueError(
-            "pre-1976 years need current 1976-78 donors:\n" + "\n".join(lines)
+            "pre-1976 years need current 1976-78 donors:\n"
+            + "\n".join(lines)
+            + "\nrun: uv run python -m src.jobs.clean_cps_silver --year 1976 "
+            "--with-donors"
         )
 
 
@@ -217,7 +212,8 @@ def run_cps_silver_pipeline(
         rows[year] = silver.height
         steps = [asdict(step) for step in run_report.steps]
         step_fits = {s["step_name"]: s.pop("fits") for s in steps}
-        if pre1976 and donors is not None:
+        if pre1976:
+            assert donors is not None
             fits_years[str(year)] = {
                 "context_hash": year_hash,
                 "pipeline_hash": pipeline_hash,

@@ -180,8 +180,7 @@ steps:
     missing_values: [0]
     output_column: nilf
 
-  # Self-reported full time; FULLPART is not in bronze yet (re-extract pending), so the
-  # flag is null with a warning until it is.
+  # Self-reported full time (D-49); FULLPART is required (D-58).
   - name: full_time_self
     type: MembershipFlag
     column: FULLPART
@@ -189,7 +188,7 @@ steps:
     false_values: [0, 2]
     missing_values: [9]
     output_column: full_time_self
-    absent_column: "null"
+    absent_column: error
 
   # aa_clean/clean7909km.do:60: hours topcoded at 98, in place.
   - name: hours_topcode
