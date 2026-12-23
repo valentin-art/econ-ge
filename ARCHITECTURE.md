@@ -135,8 +135,7 @@ Full spec: `docs/instructions/cleaning_architecture.md`.
   (`Int8` 1/2, else null + flag), `age`, `weight`; derived columns lowercase; bronze
   UPPERCASE columns pass through unchanged, except those equal to a core name
   case-insensitively, which take `_SRC` (`AGE_SRC`, `SEX_SRC`; DuckDB is case-insensitive,
-  D-36). dbt models name every column in lowercase, source codes included (D-37). Topcode steps write `wage_annual_nom` (provisional
-  while Q-7 is open) and `age` beside the source, with a Boolean `_prov_{step}_hit`.
+  D-36). dbt models name every column in lowercase, source codes included (D-37). Topcode steps write `wage_annual_nom` and `age` beside the source, with a Boolean `_prov_{step}_hit`.
 - **CPS silver run (D-34).** One apply per survey-year bronze file, all years, into
   `silver/cps/{survey_year}.parquet` (`uv run python -m src.jobs.clean_cps_silver [--year N]`,
   Dagster asset `cps_silver`, job `cps_silver_refresh`) with `_RUN_REPORT.json` (hashes, bronze
@@ -147,6 +146,13 @@ Full spec: `docs/instructions/cleaning_architecture.md`.
   ({1,2,3} True, 0 False, all null when the column is absent), with the code sets in
   `config/cleaning/cps/allocation/*.yaml` (`CleaningContext.allocation`, keyed by file stem). No rows dropped; gold builds
   the sample. `aa_clean/` is the only porting source (D-43).
+- **CPS wages (D-59..D-62).** From survey year 1988 `wage_annual_nom` = `INCLONGJ` (wage
+  earners) + `OINCWAGE`, each against aa_clean's MAXER/MAXWG; `INCWAGE` before. The 1.5
+  multiplier only where the file holds the topcode itself, none from 2010; missing codes →
+  null with `_prov_wage_topcode_missing`. Real wages use PCE, base 2008 = 1.0, one rebuilt
+  vintage for income years 1961–2024. Rates for any row with wage and weeks > 0; rate flags and
+  the hourly cap on survey-year bands in every year with the topcode's own multiplier;
+  bottom-code flags null where the rate is null. aa_clean quirks are fixed, not replicated.
 - **CPS education (D-45, D-46).** `CrosswalkMap` step `education_bridge` maps `EDUC` to
   `educ4` (`Int8` 1..4) through `config/cleaning/crosswalks/cps_educ_educ4.csv`, rows ranged
   by survey year (pre-1992 grade completed, 1992+ attainment); 1/999/null and unmapped codes
@@ -186,7 +192,7 @@ Full spec: `docs/instructions/cleaning_architecture.md`.
   hash.
 - **Null `YEAR` (D-19)** is an input fault: `TopcodeAdjuster`, `DeflatorMergeStep`, `AllocationFlag`, `RangeCheck` and `CrosswalkMap` raise
   `ValueError` whatever `uncovered_years` says.
-- **Known gaps:** `QUESTIONS.md` (topcode multiplier for IPUMS `INCWAGE`, Q-7; `RACE` 999 as missing or other, Q-9;
+- **Known gaps:** `QUESTIONS.md` (`RACE` 999 as missing or other, Q-9;
   configurable silver contract, Q-10).
 
 ## BEA silver
