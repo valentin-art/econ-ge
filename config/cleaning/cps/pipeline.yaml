@@ -1,5 +1,5 @@
 name: cps_universe_and_topcode
-known_input_columns: [AGE, POPSTAT, ASECWT, YEAR, INCWAGE]
+known_input_columns: [AGE, POPSTAT, ASECWT, YEAR, INCWAGE, SEX]
 validate_between_steps: true
 
 # Run-level strictness (separate from  `uncovered_years` methodology policy).
@@ -25,6 +25,19 @@ steps:
     column: ASECWT
     min_value: 0
 
+  - name: survey_income_year
+    type: FunctionStep
+    function: src.cleaning.custom_functions.survey_and_income_year
+    required_columns: [YEAR]
+    produced_columns: [survey_year, income_year]
+    params: {income_year_lag: 1}
+
+  - name: core_demographics
+    type: FunctionStep
+    function: src.cleaning.custom_functions.asec_core_columns
+    required_columns: [SEX, ASECWT]
+    produced_columns: [sex, weight, _prov_core_demographics_sex_missing]
+
   - name: age_topcode
     type: TopcodeCapStep
     column: AGE
@@ -41,3 +54,11 @@ steps:
     type: DeflatorMergeStep
     cpi_key: cpi
     gdp_key: gdp_pce
+
+  # D-36: last, so earlier steps still read AGE/SEX.
+  - name: source_code_suffix
+    type: FunctionStep
+    function: src.cleaning.custom_functions.suffix_colliding_source_codes
+    required_columns: [AGE, SEX]
+    produced_columns: [AGE_SRC, SEX_SRC]
+    params: {columns: [AGE, SEX]}

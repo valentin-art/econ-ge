@@ -85,6 +85,7 @@ def test_production_pipeline_actually_runs_and_deflates_a_known_row() -> None:
     df = pl.DataFrame(
         {
             "AGE": [40, 40, 40],
+            "SEX": [1, 2, 1],
             "POPSTAT": [1, 1, 1],
             "ASECWT": [1.0, 1.0, 1.0],
             "YEAR": [1991, 2001, 2005],
@@ -115,6 +116,7 @@ def test_production_universe_filters_at_every_boundary() -> None:
     df = pl.DataFrame(
         {
             "AGE": [16, 17, 40, 40, 40, 40, 40],
+            "SEX": [1] * 7,
             "CLASSWLY": [22, 29, 22, 22, 22, 22, 22],
             "POPSTAT": [1, 1, 2, None, 1, 1, 1],
             "ASECWT": [1.0, 1.0, 1.0, 1.0, -1.0, None, 0.0],
@@ -125,7 +127,7 @@ def test_production_universe_filters_at_every_boundary() -> None:
 
     result, report = pipeline.apply(df, context)
 
-    assert result["AGE"].to_list() == [17, 40]
+    assert result["AGE_SRC"].to_list() == [17, 40]
     assert result["CLASSWLY"].to_list() == [29, 22]
     steps = {s.step_name: s for s in report.steps}
     assert "wage_or_self_employed_filter" not in steps
@@ -141,5 +143,40 @@ def test_production_universe_filters_at_every_boundary() -> None:
     # D-33: the topcode steps write age / wage_annual_nom and their hit flags.
     assert sorted(c for c in result.columns if c.startswith("_prov_")) == [
         "_prov_age_topcode_hit",
+        "_prov_core_demographics_sex_missing",
         "_prov_wage_topcode_hit",
     ]
+
+
+def test_production_pipeline_emits_core_columns_and_suffixed_source_codes() -> None:
+    # D-31/D-32/D-36: core columns present; AGE/SEX renamed; no case-insensitive pair.
+    context = CleaningContext.from_config(
+        config_dir=PRODUCTION, source="ipums_cps_asec"
+    )
+    pipeline = Pipeline.from_config(PRODUCTION / "pipeline.yaml", STEP_BUILDERS)
+    df = pl.DataFrame(
+        {
+            "AGE": [40, 95],
+            "SEX": [1, 9],
+            "POPSTAT": [1, 1],
+            "ASECWT": [1.5, 2.5],
+            "YEAR": [1976, 1976],
+            "INCWAGE": [1000.0, 2000.0],
+        }
+    )
+
+    result, _ = pipeline.apply(df, context)
+
+    for col in ["survey_year", "income_year", "sex", "weight", "age"]:
+        assert col in result.columns
+    assert result["survey_year"].to_list() == [1976, 1976]
+    assert result["income_year"].to_list() == [1975, 1975]
+    assert result["sex"].to_list() == [1, None]
+    assert result["weight"].to_list() == [1.5, 2.5]
+    assert result["age"].to_list() == [40, 90]
+    assert result["AGE_SRC"].to_list() == [40, 95]
+    assert result["SEX_SRC"].to_list() == [1, 9]
+    assert "AGE" not in result.columns
+    assert "SEX" not in result.columns
+    lowered = [c.lower() for c in result.columns]
+    assert len(lowered) == len(set(lowered))

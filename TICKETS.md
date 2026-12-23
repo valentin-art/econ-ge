@@ -79,7 +79,7 @@ size limits).
       bands match the ticket's values; no later step deflates the wage. Mutations: cap flag `>`→`>=`,
       adjuster uncovered-year flag null→False: each failed its test.
 
-- [ ] **78.4** *(M)* Core columns `survey_year`, `income_year`, `sex`, `weight` (D-27, D-32).
+- [x] **78.4** *(M)* Core columns `survey_year`, `income_year`, `sex`, `weight` (D-27, D-32).
       Files: `src/cleaning/custom_functions.py`, `config/cleaning/cps/pipeline.yaml`,
       `tests/unit/cleaning/test_custom_functions.py`, `test_pipeline_integration.py`.
       Rules:
@@ -92,7 +92,12 @@ size limits).
       - Both right after the universe filters; `known_input_columns` gains `SEX`.
       Tests: `YEAR` 1976 → 1976/1975; lag 0 → equal; null `YEAR` raises; `SEX` 1/2/9 → 1/2/null with
       flag F/F/T; weight sum unchanged; production pipeline emits all four.
-      Methodology: updated: `config/cleaning/cps/pipeline.yaml` (D-31, D-32).
+      Methodology: updated: `config/cleaning/cps/pipeline.yaml` (D-31, D-32, D-36).
+      **Done (2026-12-23):** also the D-36 rename as the last step, `suffix_colliding_source_codes`
+      with YAML `columns: [AGE, SEX]` → `AGE_SRC`, `SEX_SRC` (raises if a target exists). Null `SEX` →
+      null `sex`, flag True; a lag larger than `YEAR` is not guarded; `validate_compatibility` does
+      not model the removal of `AGE`/`SEX`. Mutations: sex codes widened to {1,2,9}, lag removed,
+      null-`YEAR` check off, `_SRC` clash check off: each failed its test.
 
 - [ ] **78.5** *(S)* Rename the derived UPPERCASE columns (D-32).
       Files: `src/cleaning/steps/deflator_merge.py`, `src/cleaning/steps/derived_weights.py`,

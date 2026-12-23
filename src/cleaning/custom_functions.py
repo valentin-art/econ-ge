@@ -75,3 +75,48 @@ def bridge_weeks_pre_1976(
         .drop(TEMP)
     )
     return result, warnings
+
+
+def survey_and_income_year(
+    df: pl.DataFrame, context: CleaningContext, income_year_lag: int
+) -> pl.DataFrame:
+    """survey_year = YEAR; income_year = YEAR - `income_year_lag` (D-31).
+
+    Raises:
+        ValueError: a null YEAR is an input fault (D-19).
+    """
+    if df["YEAR"].null_count():
+        raise ValueError("survey_and_income_year: YEAR has null values")
+    return df.with_columns(
+        pl.col("YEAR").cast(pl.Int16).alias("survey_year"),
+        (pl.col("YEAR") - income_year_lag).cast(pl.Int16).alias("income_year"),
+    )
+
+
+def asec_core_columns(df: pl.DataFrame, context: CleaningContext) -> pl.DataFrame:
+    """sex (Int8; SEX 1=male, 2=female, other codes null), its flag
+    `_prov_core_demographics_sex_missing`, and weight = ASECWT unnormalized
+    (D-32, D-27).
+    """
+    valid_sex = pl.col("SEX").is_in([1, 2]).fill_null(False)
+    return df.with_columns(
+        pl.when(valid_sex).then(pl.col("SEX")).cast(pl.Int8).alias("sex"),
+        (~valid_sex).alias("_prov_core_demographics_sex_missing"),
+        pl.col("ASECWT").cast(pl.Float64).alias("weight"),
+    )
+
+
+def suffix_colliding_source_codes(
+    df: pl.DataFrame, context: CleaningContext, columns: list[str]
+) -> pl.DataFrame:
+    """Renames each source code in `columns` to `<name>_SRC`, because DuckDB
+    is case-insensitive and would collide with the core column (D-36).
+
+    Raises:
+        ValueError: a `_SRC` target name already exists.
+    """
+    mapping = {c: f"{c}_SRC" for c in columns}
+    clash = sorted(set(mapping.values()) & set(df.columns))
+    if clash:
+        raise ValueError(f"suffix_colliding_source_codes: {clash} already exist")
+    return df.rename(mapping)
