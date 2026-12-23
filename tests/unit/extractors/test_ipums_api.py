@@ -497,6 +497,26 @@ def test_extract_incremental_force_bypasses_planning(tmp_path: Path) -> None:
     assert records[0].metadata["request_kind"] == "variable_delta"
 
 
+def test_extract_incremental_force_submits_nothing_for_an_empty_sample_list(
+    tmp_path: Path,
+) -> None:
+    # force means "re-pull regardless of coverage", but with no samples there is
+    # nothing to re-pull - it must not fall through to a quota-spending submit.
+    extractor = IPUMSExtractor(
+        api_key=_FAKE_API_KEY,
+        storage_dir=tmp_path,
+        client=_SequentialFakeClient(start_id=1),
+    )
+    _seed_manifest_entry(extractor, "cps", ["cps2006_09s"], ["AGE"])
+    extractor.client = _ClientMustNotBeCalled()
+
+    records = extractor.extract_incremental(
+        collection="cps", samples=[], variables=["AGE"], force=True
+    )
+
+    assert records == []
+
+
 def test_extract_incremental_force_labels_unknown_sample_as_new_samples(
     tmp_path: Path,
 ) -> None:
@@ -914,6 +934,28 @@ def test_find_matching_extract_skips_entry_with_mismatched_size(
     )
 
     assert match is None
+
+
+def test_find_matching_extract_never_returns_a_size_without_its_checksum(
+    tmp_path: Path, make_ddi_xml
+) -> None:
+    """A checksum with no size beside it is not evidence: nothing was compared
+    against the file. Pinned on the match itself, since extract() cannot tell
+    the two apart.
+    """
+    collection_dir = _seed_cached_entry(tmp_path, make_ddi_xml)
+    _corrupt_manifest_checksum(collection_dir, size_bytes=None, sha256="a" * 64)
+
+    match = find_matching_extract(
+        collection_dir,
+        samples=["cps2006_09s"],
+        variables=["AGE"],
+        data_structure=_default_data_structure(),
+        data_quality_flags=True,
+    )
+
+    assert match is not None
+    assert (match.size_bytes, match.sha256) == (None, None)
 
 
 def test_find_matching_extract_reuses_entry_without_flag_or_structure_keys(

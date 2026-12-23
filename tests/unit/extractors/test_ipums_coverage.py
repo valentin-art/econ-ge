@@ -341,12 +341,39 @@ def test_plan_force_requests_omits_an_empty_half() -> None:
 
 
 def test_plan_force_requests_plans_nothing_when_no_samples_are_asked_for() -> None:
-    # Both halves come out empty, so force plans nothing and extract_incremental
-    # reports it as "already covered" - misleading under force=True, but the
-    # behaviour is pinned here rather than the wording.
     coverage = _coverage_with_one_sample({"AGE"})
 
     assert plan_force_requests(coverage, [], ["AGE", "SEX"]) == []
+
+
+@pytest.mark.parametrize("bad_path", ["", None], ids=["empty_string", "none"])
+@pytest.mark.parametrize("field", ["file_path", "ddi_path"])
+def test_build_coverage_skips_an_entry_with_an_unusable_path(
+    tmp_path: Path, field: str, bad_path: object
+) -> None:
+    """Path("") is Path("."), which exists - the sample would count as downloaded."""
+    collection_dir = tmp_path / "cps"
+    collection_dir.mkdir()
+    _add_manifest_entry(collection_dir, "cps_00001", ["cps2006_09s"], ["AGE"])
+    _add_manifest_entry(collection_dir, "cps_00002", ["cps2007_09s"], ["AGE"])
+    manifest = collection_dir / "_MANIFEST.yaml"
+    entries = yaml.safe_load(manifest.read_text())
+    if field == "file_path":
+        entries[1]["file_path"] = bad_path
+    else:
+        entries[1]["metadata"]["ddi_path"] = bad_path
+    manifest.write_text(yaml.safe_dump(entries, sort_keys=False))
+
+    with structlog.testing.capture_logs() as logs:
+        coverage = build_coverage(collection_dir, "cps")
+
+    assert set(coverage.samples) == {"cps2006_09s"}
+    reasons = [
+        entry["reason"]
+        for entry in logs
+        if entry["event"] == "ipums_manifest_entry_skipped"
+    ]
+    assert reasons == ["unusable_path"]
 
 
 def test_build_coverage_skips_an_entry_whose_samples_are_not_a_list(

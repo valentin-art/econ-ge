@@ -95,7 +95,7 @@ The `stash@{0}` IPUMS edits are ported (75.5), then the stash and the local bran
       - every path and symbol the doc names exists; `cps_clean/` is marked as not in the repo.
       Tests: none.
       Methodology: unchanged.
-- [ ] **75.5** *(S)* Port the IPUMS edits left in `stash@{0}`.
+- [x] **75.5** *(S)* Port the IPUMS edits left in `stash@{0}`.
       Files: `src/extractors/ipums/ipums_coverage.py`,
       `tests/unit/extractors/test_ipums_api.py`, `tests/unit/extractors/test_ipums_coverage.py`.
       Rules:
@@ -107,3 +107,9 @@ The `stash@{0}` IPUMS edits are ported (75.5), then the stash and the local bran
       - `find_matching_extract` never returns a size without its checksum.
       Tests: the stash's two tests, plus one for the skipped entry.
       Methodology: unchanged.
+      **Done (2026-12-23):** ported the `build_coverage` guard by hand (`_as_path`, private);
+      main already held the other two rules, so they got tests only. The kept
+      `test_plan_force_requests_plans_nothing_when_no_samples_are_asked_for` lost its
+      "misleading" comment. Hand mutations: `_as_path` accepting `""`; the checksum guard
+      without `size is not None`; `plan_force_requests` planning with no samples; each
+      made its tests fail.
