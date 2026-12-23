@@ -41,27 +41,7 @@ Phases before EP-73 ran without this plan; their history is in `git log` and the
 - **Done when:** `tests/unit` is green without `src/` on `PYTHONPATH` and no import of project
   code lacks the `src.` prefix.
 
-## Phase draft: CPS cleaning, remaining steps
-
-- **Goal:** the CPS silver pipeline covers the AKK wage sample end to end
-  (`docs/instructions/cleaning_architecture.md` §8, stages C–E).
-- **Scope:** allocation filter (`QINCWAGE` and friends, extract-dependent availability),
-  education bridge (pre/post-1992, 4 levels), full-time full-year normalisation,
-  experience, the wage-sample filter; each step with its YAML config and `_prov_` columns.
-  Porting source: `aa_clean/` (`docs/aa_clean_cleaning_procedures.md`) and the methodological
-  requirements in `docs/harmonization_cleaning_plan.md`.
-- **Decisions:** D-2, D-5, D-6; needs Q-3, Q-6.
-- **Done when:** `config/cleaning/cps/pipeline.yaml` runs every listed step on synthetic data
-  in tests, and each step's rule is pinned by a test with hand-worked expected values.
-
-## Phase draft: Occupation mapping
-
-- **Goal:** OCC → task-quadrant mapping as a cleaning step with a crosswalk in `config/`.
-- **Scope:** crosswalk loading in `CleaningContext`, an `OccMapping` step, tests.
-- **Decisions:** blocked on Q-5.
-- **Done when:** every sample year maps to a quadrant with documented coverage gaps.
-
-## Phase EP-68. DuckDB warehouse over Parquet silver (closed)
+## Phase EP-68. DuckDB warehouse over Parquet silver (closed, PR #22)
 
 - **Goal:** finish D-7: dbt builds the marts in DuckDB, reading silver Parquet in place;
   Postgres leaves the project.
@@ -72,3 +52,97 @@ Phases before EP-73 ran without this plan; their history is in `git log` and the
 - **Decisions:** D-7.
 - **Done when:** `dbt parse` and `dbt run` build the marts from Parquet with no Postgres,
   `tests/unit` is green, and no code, config or document still needs Postgres.
+
+---
+
+Drafts, in the order agreed with the user on 2026-12-23; each is one PR under the
+`run-phase.env` limits.
+
+## Phase draft: Housekeeping before new cleaning work
+
+- **Goal:** no dead code or stale leftovers in the way of the CPS cleaning phases.
+- **Scope:** the pandas `src/harmonization/` modules (Q-4); the immutability of
+  `CleaningContext` (Q-1); the IPUMS edits left in `stash@{0}` of the old EP-68 work and the
+  old branch `EP-68-dbt-duckdb-external-parquet-source` (on the user's yes); `dbt/profiles.yml`
+  out of `.gitignore` (it is tracked); `docs/harmonization_cleaning_plan.md` brought in line
+  with the code: Block 1 is marked as implemented by steps in `src/cleaning/` (with
+  references), "Design" rewritten for D-5 (each Block 2/3 item becomes a `Step` or a
+  `FunctionStep` plus YAML, unless Q-4 says otherwise); its rules and gaps stay as they are.
+- **Decisions:** D-2, D-5; needs Q-1, Q-4.
+- **Done when:** the Q-4 answer is applied, `docs/harmonization_cleaning_plan.md` matches the
+  code, and `tests/unit` is green.
+
+## Phase draft: Provenance and data quality
+
+- **Goal:** the methodology hash describes the run, and null `YEAR` follows one policy.
+- **Scope:** `compute_hash()` covers `FunctionStep` bodies and a `pipeline_hash` for a directly
+  built `Pipeline` (Q-2); null-`YEAR` rows in `TopcodeAdjuster` and `DeflatorMergeStep`,
+  changed together (Q-3).
+- **Decisions:** D-5, D-6; needs Q-2, Q-3.
+- **Done when:** changing a `FunctionStep`'s function or a directly built pipeline's steps
+  changes the hash, and both steps treat null `YEAR` by the chosen policy, pinned by tests.
+
+## Phase draft: CPS silver end to end
+
+- **Goal:** CPS reaches the warehouse the way BEA does, with today's `pipeline.yaml`; the
+  later cleaning phases then add steps to a working path.
+- **Scope:** a `src/jobs/` job and `src/pipelines/` pipeline: bronze → cleaning pipeline →
+  silver Parquet with a CPS silver schema in `src/schemas/silver/`; Dagster assets; a dbt
+  source and a staging model. No new cleaning steps. At the size limit: `architect` may split
+  it into two phases (job and schema; Dagster and dbt).
+- **Decisions:** D-3, D-7; needs the CPS silver column set (asked at the start).
+- **Done when:** the job is tested on synthetic bronze, `dbt parse` passes with the new
+  source, both Dagster code locations import, and the user materialises it once on real data.
+
+## Phase draft: CPS wage sample
+
+- **Goal:** the wage sample of `cleaning_architecture.md` stages C–D.
+- **Scope:** `AllocatedEarningsFilter` on `QINCWAGE`, whose presence depends on the extract
+  (absent → a provenance flag, not an error; gap #2 of `docs/harmonization_cleaning_plan.md`);
+  the wage-sample `CLASSWLY` filter as Q-6 decides. Porting source: `aa_clean/`
+  (`docs/aa_clean_cleaning_procedures.md`), `docs/harmonization_cleaning_plan.md` Block 2.
+- **Decisions:** D-2, D-5, D-6; needs Q-6.
+- **Done when:** the steps run from `pipeline.yaml` on synthetic data, each rule is pinned by a
+  test with hand-worked values, and `RunReport` shows the per-year branches taken.
+
+## Phase draft: CPS education bridge
+
+- **Goal:** one 4-level education variable across the pre/post-1992 `EDUC` coding.
+- **Scope:** the bridge step and its crosswalk, the first one loaded through
+  `CleaningContext` (`cleaning_architecture.md` §6.2), which the occupation mapping reuses.
+- **Decisions:** D-5, D-6; needs the level boundaries (asked at the start).
+- **Done when:** every sample year maps, unmapped codes are counted in the `StepReport`, and
+  the mapping is pinned by tests.
+
+## Phase draft: CPS hours, full-time full-year and experience
+
+- **Goal:** `cleaning_architecture.md` stage E.
+- **Scope:** the `UHRSWORKLY` filter with per-year bounds in YAML, `FTFYNormalizer`
+  (`_prov_ftfy_years`), potential experience (needs the education bridge).
+- **Decisions:** D-5, D-6; needs the FTFY thresholds (asked at the start).
+- **Done when:** the steps run from `pipeline.yaml` on synthetic data and each rule is pinned
+  by a test with hand-worked values.
+
+## Phase draft: CPS wage marts
+
+- **Goal:** the model's wage inputs as dbt marts.
+- **Scope:** real weekly and hourly wages; weighted cell means by year × sex × education ×
+  experience.
+- **Decisions:** D-7; needs the cell definition (asked at the start).
+- **Done when:** `dbt parse` passes, the marts have schema tests, and the user runs them once
+  on real data.
+
+## Phase draft: Occupation mapping
+
+- **Goal:** OCC → task-quadrant mapping as a cleaning step with a crosswalk in `config/`.
+- **Scope:** crosswalk loading in `CleaningContext`, an `OccMapping` step, tests.
+- **Decisions:** blocked on Q-5.
+- **Done when:** every sample year maps to a quadrant with documented coverage gaps.
+
+## Phase draft: Model specification
+
+- **Goal:** a written spec of the GE model from which the model-code phases are sliced.
+- **Scope:** documents only: equations, parameters, calibration targets, and the marts the
+  model needs as input.
+- **Decisions:** the user's research choices.
+- **Done when:** the user approves the spec and the first model-code phase is drafted from it.

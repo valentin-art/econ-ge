@@ -6,7 +6,8 @@ Ideas outside phases. They become a phase or a ticket when they are needed.
 
 - **Golden data fixtures.** Small frozen bronze → silver samples per source, with expected
   outputs worked out by hand from the rule (or from `aa_clean/`). Add them to `WATCHED` in
-  `.claude/scripts/diff_check.py`. The strongest protection for cleaning results.
+  `.claude/scripts/diff_check.py`. The strongest protection for cleaning results. Best right
+  after the CPS silver end-to-end phase, when a real CPS path exists.
 - **Mutation testing** (D-13). Port meal-planner's `mutate.sh`, `mutant_noise.py` and the
   mutmut setup; add the mutation step back into `/run-phase` and `test-writer`. Best after
   the golden fixtures.
