@@ -51,10 +51,10 @@ Code today: `pipeline.yaml` keeps wage, self-employed and government workers
    "raw vs. IPUMS-swapped" signal anywhere in what's on disk. This has to
    come from IPUMS's published income-topcode documentation
    (cps.ipums.org "Income Top Codes" tables), which isn't in this repo.
-   The switch should default the AKK multiplier **off** everywhere until
-   that per-year table is supplied, so it never silently double-treats.
-   Code today: `config/cleaning/cps/topcode/wage.yaml` applies 1.5 (aa_clean
-   bands) through `TopcodeAdjuster` (Q-7).
+   Settled by D-59, D-63, D-64: the multiplier applies only in years where
+   the file holds the topcode itself, set per band in
+   `config/cleaning/cps/topcode/wage*.yaml`; until the user supplies that
+   table every year through 2009 keeps 1.5.
 2. **QINCWAGE availability is extract-dependent**: present in
    `cps_00030.json`, absent from the newer `cps_00032.json`. The
    allocation-exclusion function needs to detect this per-extract rather
@@ -126,7 +126,7 @@ Tests: `tests/unit/cleaning/`.
 
 | Item | Status | Target |
 |---|---|---|
-| `apply_topcode_multiplier` (switchable AKK 1.5x; years missing from the per-year table stay untouched) | conflicts | `steps/topcode_adjuster.py:TopcodeAdjuster` + `config/cleaning/cps/topcode/wage.yaml`; uncovered years follow its `uncovered_years` policy. Code today: Q-7 |
+| `apply_topcode_multiplier` (switchable AKK 1.5x; years missing from the per-year table stay untouched) | conflicts | `steps/topcode_adjuster.py:TopcodeAdjuster` + `config/cleaning/cps/topcode/wage.yaml`; uncovered years follow its `uncovered_years` policy. Multiplier rules: D-59, D-63, D-64 |
 | `allocation_exclusion` on `QINCWAGE` | built (EP-79) | `AllocationFlag` `wage_allocation` + `allocation/wage.yaml`: `_prov_wage_allocation_allocated`, null when `QINCWAGE` is absent (D-41, D-42); no filter |
 | `allocation_exclusion` on `QWKSWORK`/`QUHRSWORKLY` | built (EP-81) | `AllocationFlag` `weeks_allocation`, `hours_allocation` + `allocation/weeks.yaml`, `allocation/hours.yaml` (D-50); no filter |
 | `bridge_weeks_worked` (`WKSWORK1`/`WKSWORK2`) | built (EP-82) | `FunctionStep` `bridge_weeks_aa_cell_means` (weeks) and `impute_hours_aa_regression` (hours) in `src/cleaning/pre1976.py`, donors from 1976-78 in the context (D-53, D-56..D-58); `bridge_weeks_pre_1976` removed |

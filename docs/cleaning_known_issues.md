@@ -52,7 +52,6 @@ implying a guarantee the code does not provide.
 
 ## Separately tracked, not deferred
 
-The `MAXWG` wage topcode anomaly for survey years 1996-2002 is **not** listed here — it is
-enforced by a deliberately-failing test,
-`tests/unit/cleaning/test_context.py::test_wage_topcode_has_no_unexplained_threshold_collapse`,
-and documented inline in `config/cleaning/cps/topcode/wage.yaml`.
+The `MAXWG` wage topcode drop for survey years 1996-2002 is **not** listed here: from survey
+year 1988 the wage is built from `INCLONGJ` and `OINCWAGE` with their own topcode tables
+(D-59), and the test that flagged the drop was removed. See `config/cleaning/cps/topcode/`.
