@@ -1,6 +1,6 @@
 name: cps_universe_and_topcode
 known_input_columns:
-  [AGE, POPSTAT, ASECWT, YEAR, INCWAGE, SEX, CLASSWLY, EDUC, RACE, UHRSWORKLY, WKSWORK1, WKSWORK2, FULLPART, EMPSTAT, AHRSWORKT]
+  [AGE, POPSTAT, ASECWT, YEAR, INCWAGE, INCLONGJ, OINCWAGE, SRCEARN, SEX, CLASSWLY, EDUC, RACE, UHRSWORKLY, WKSWORK1, WKSWORK2, FULLPART, EMPSTAT, AHRSWORKT]
 validate_between_steps: true
 
 # Run-level strictness (separate from  `uncovered_years` methodology policy).
@@ -116,11 +116,52 @@ steps:
     produced_columns: [pexp]
     params: {school_offset: 7, earliest_work_age: 17}
 
+  # D-59: INCWAGE only through survey year 1987 (83.3 fills 1988+ from components).
   - name: wage_topcode
     type: TopcodeAdjuster
     column: INCWAGE
     topcode_key: wage
     output_column: wage_annual_nom
+    year_range: {start_year: 1962, end_year: 1987}
+    missing_values: [99999998, 99999999]
+
+  # D-59: from survey year 1988 the annual wage is INCLONGJ (wage earners only, by
+  # SRCEARN) + OINCWAGE, each against its own topcode (aa_clean/clean7909km.do:526-588).
+  # TODO (user): missing codes and SRCEARN wage codes (1) are the IPUMS conventions,
+  # not yet checked against the codebook.
+  - name: longest_job_topcode
+    type: TopcodeAdjuster
+    column: INCLONGJ
+    topcode_key: wage_longest_job
+    output_column: wage_longest_job_nom
+    year_range: {start_year: 1988, end_year: 2025}
+    missing_values: [99999998, 99999999]
+
+  - name: other_wage_topcode
+    type: TopcodeAdjuster
+    column: OINCWAGE
+    topcode_key: wage_other
+    output_column: wage_other_nom
+    year_range: {start_year: 1988, end_year: 2025}
+    missing_values: [99999998, 99999999]
+
+  - name: wage_annual_from_components
+    type: FunctionStep
+    function: src.cleaning.custom_functions.wage_annual_from_components
+    required_columns:
+      - survey_year
+      - SRCEARN
+      - wage_annual_nom
+      - wage_longest_job_nom
+      - wage_other_nom
+      - _prov_wage_topcode_hit
+      - _prov_wage_topcode_missing
+      - _prov_longest_job_topcode_hit
+      - _prov_longest_job_topcode_missing
+      - _prov_other_wage_topcode_hit
+      - _prov_other_wage_topcode_missing
+    produced_columns: [wage_annual_nom, _prov_wage_topcode_hit, _prov_wage_topcode_missing]
+    params: {first_year: 1988, wage_srcearn_codes: [1]}
 
   # D-40..D-42: QINCWAGE absent in a frame gives a null flag, not an error.
   - name: wage_allocation
@@ -238,6 +279,42 @@ steps:
     type: DeflatorMergeStep
     cpi_key: cpi
     gdp_key: gdp_pce
+
+  # D-60, D-61: PCE-deflated rates for any class of worker; weeks/hours are bridged above.
+  - name: wage_rates
+    type: FunctionStep
+    function: src.cleaning.custom_functions.wage_rates
+    required_columns: [wage_annual_nom, weeks_worked, usual_hours, gdp_pce_deflator]
+    produced_columns: [wage_nom_wk, wage_nom_hr, wage_real_wk, wage_real_hr]
+    params: {deflator_column: gdp_pce_deflator}
+
+  # D-62: rate flags at annual limit / 40 and / 1400 (aa_clean §12.2); the hourly wage is
+  # capped at limit / 1400 (§12.4) in every year, bands on survey year.
+  - name: wage_rate_topcode
+    type: FunctionStep
+    function: src.cleaning.custom_functions.wage_rate_topcode
+    required_columns: [survey_year, wage_nom_wk, wage_nom_hr, gdp_pce_deflator]
+    produced_columns:
+      [_prov_wage_rate_topcode_wk, _prov_wage_rate_topcode_hr, wage_nom_hr, wage_real_hr]
+    params:
+      topcode_key_groups: [[wage], [wage_longest_job, wage_other]]
+      deflator_column: gdp_pce_deflator
+
+  # D-62: Katz-Murphy bottom-code flags in 1982 dollars via the PCE deflator (aa_clean §12.3);
+  # the 1976-78 `3.615` typo for 53.615 is fixed, not replicated.
+  - name: wage_low
+    type: FunctionStep
+    function: src.cleaning.custom_functions.wage_bottom_code
+    required_columns: [wage_nom_wk, usual_hours, gdp_pce_deflator]
+    produced_columns: [wage_low_wk, wage_low_hr]
+    params: {deflator_key: gdp_pce, deflator_column: gdp_pce_deflator, dollar_year: 1982, weekly: 40, hourly: 1.0, suffix: ""}
+
+  - name: wage_low_km
+    type: FunctionStep
+    function: src.cleaning.custom_functions.wage_bottom_code
+    required_columns: [wage_nom_wk, usual_hours, gdp_pce_deflator]
+    produced_columns: [wage_low_wk_km, wage_low_hr_km]
+    params: {deflator_key: gdp_pce, deflator_column: gdp_pce_deflator, dollar_year: 1982, weekly: 67, hourly: 1.675, suffix: _km}
 
   # D-36: last, so earlier steps still read AGE/SEX.
   - name: source_code_suffix

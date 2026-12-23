@@ -19,10 +19,14 @@ def _context(
         source_profile=SourceProfile(kind="ipums_cps_asec"),
         deflators={
             "cpi": DeflatorTableConfig(
-                values=CPI_DEFLATOR, uncovered_years=cpi_uncovered_years
+                values=CPI_DEFLATOR,
+                base_year=2008,
+                uncovered_years=cpi_uncovered_years,
             ),
             "gdp_pce": DeflatorTableConfig(
-                values=GDP_PCE_DEFLATOR, uncovered_years=gdp_uncovered_years
+                values=GDP_PCE_DEFLATOR,
+                base_year=2008,
+                uncovered_years=gdp_uncovered_years,
             ),
         },
     )
@@ -75,10 +79,10 @@ def test_custom_keys_select_among_multiple_named_tables() -> None:
         source_profile=SourceProfile(kind="ipums_cps_asec"),
         deflators={
             "cpi_alt": DeflatorTableConfig(
-                values={1982: 2.0}, uncovered_years="warning"
+                values={1982: 2.0, 2008: 1.0}, base_year=2008, uncovered_years="warning"
             ),
             "gdp_alt": DeflatorTableConfig(
-                values={1982: 3.0}, uncovered_years="warning"
+                values={1982: 3.0, 2008: 1.0}, base_year=2008, uncovered_years="warning"
             ),
         },
     )

@@ -23,8 +23,19 @@ class CpsSilverRow(pt.Model):
     weight: float = pt.Field(ge=0, description="ASEC person weight (ASECWT)")
     wage_annual_nom: float | None = pt.Field(
         ge=0,
-        description="Annual wage and salary income, nominal USD; "
-        "provisional while Q-7 is open (D-35)",
+        description="Annual wage and salary income, nominal USD; null where missing",
+    )
+    wage_longest_job_nom: float | None = pt.Field(
+        dtype=pl.Float64,
+        ge=0,
+        description="Longest-job earnings (INCLONGJ), nominal USD, topcode-adjusted "
+        "(D-59); null before survey year 1988 or if missing",
+    )
+    wage_other_nom: float | None = pt.Field(
+        dtype=pl.Float64,
+        ge=0,
+        description="Other wage and salary income (OINCWAGE), nominal USD, "
+        "topcode-adjusted (D-59); null before survey year 1988 or if missing",
     )
     wage_worker: bool | None = pt.Field(
         dtype=pl.Boolean,
@@ -120,6 +131,42 @@ class CpsSilverRow(pt.Model):
     )
     gdp_pce_deflator: float | None = pt.Field(
         gt=0, description="GDP PCE deflator, base year 2008; null after 2008"
+    )
+    wage_nom_wk: float | None = pt.Field(
+        dtype=pl.Float64,
+        gt=0,
+        description="Weekly wage, nominal USD = wage_annual_nom / weeks_worked; null if the wage or weeks_worked is not > 0",
+    )
+    wage_nom_hr: float | None = pt.Field(
+        dtype=pl.Float64,
+        gt=0,
+        description="Hourly wage, nominal USD = wage_nom_wk / usual_hours; null if wage_nom_wk or usual_hours is not > 0; capped at the annual topcode limit / 1400 (D-62)",
+    )
+    wage_real_wk: float | None = pt.Field(
+        dtype=pl.Float64,
+        gt=0,
+        description="Weekly wage, real USD (PCE deflator, base year 2008); null if the nominal wage or the deflator is null",
+    )
+    wage_real_hr: float | None = pt.Field(
+        dtype=pl.Float64,
+        gt=0,
+        description="Hourly wage, real USD (PCE deflator, base year 2008), from the capped wage_nom_hr (D-62); null if the nominal wage or the deflator is null",
+    )
+    wage_low_wk: bool | None = pt.Field(
+        dtype=pl.Boolean,
+        description="Weekly wage below $40 in 1982 dollars (PCE deflator; D-62); null if wage_nom_wk or the deflator is null",
+    )
+    wage_low_hr: bool | None = pt.Field(
+        dtype=pl.Boolean,
+        description="Hourly wage (wage_nom_wk / usual_hours, uncapped) below $1 in 1982 dollars (PCE deflator; D-62); null if the rate or the deflator is null",
+    )
+    wage_low_wk_km: bool | None = pt.Field(
+        dtype=pl.Boolean,
+        description="Weekly wage below $67 in 1982 dollars, Katz-Murphy (PCE deflator; D-62); null if wage_nom_wk or the deflator is null",
+    )
+    wage_low_hr_km: bool | None = pt.Field(
+        dtype=pl.Boolean,
+        description="Hourly wage (wage_nom_wk / usual_hours, uncapped) below $1.675 in 1982 dollars, Katz-Murphy (PCE deflator; D-62); null if the rate or the deflator is null",
     )
 
 

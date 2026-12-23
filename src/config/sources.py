@@ -222,6 +222,9 @@ CPS_VARS = [
     "INCBUS",
     "INCFARM",
     "SRCEARN",
+    # D-59: from survey year 1988 annual wage = INCLONGJ + OINCWAGE
+    "INCLONGJ",
+    "OINCWAGE",
 ]
 
 

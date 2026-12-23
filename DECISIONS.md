@@ -528,3 +528,60 @@ input: the row is imputed and such donors stay in the fit. This narrows D-56. `f
 raises when `FULLPART` is absent (`absent_column: error`), since the hours bridge depends on
 it and the column is in every bronze year. Rejected: `missing_input` for NILF rows; a null
 flag for an absent `FULLPART`.
+
+## D-59. Annual wage: aa_clean's components, multiplier only on real topcodes
+
+2026-12-23 (EP-83, Q-7). From survey year 1988 the annual wage is aa_clean's `incer1+incwg1`:
+IPUMS `INCLONGJ` (for wage earners, by `SRCEARN`) + `OINCWAGE`, each against its own topcode
+(MAXER 99999/150000/200000 for 1988–95/1996–2002/2003–09, MAXWG per year,
+`clean7909km.do:526-576`); before 1988 `INCWAGE`. This needs an `OINCWAGE` backfill extract by
+the user. The 1.5 multiplier applies only in years where the public file holds the topcode
+value itself; it is off where Census or IPUMS replaced topcoded values (cell means, swaps),
+checked against the IPUMS "Income Top Codes" tables. Survey years 2010–2025: no multiplier by
+rule. Missing codes 99999998/99999999 give null `wage_annual_nom`, no hit and
+`_prov_wage_topcode_missing` True (D-27; closes D-35's deferral). Rejected: `INCWAGE` in every
+year; 1.5 everywhere; off everywhere; a warning gap after 2009.
+
+## D-60. Real wages: PCE, base 2008, one rebuilt series
+
+2026-12-23 (EP-83). `wage_real_wk`/`wage_real_hr` use the PCE deflator, base year 2008 = 1.0
+(aa_clean's base). Both deflator tables are rebuilt for income years 1961–2024, 1962 included,
+from one current vintage (PCE: BEA NIPA T1.1.4 line 1; CPI-U: CUUR0000SA0 annual average),
+with source and vintage in the yaml; the user supplies the values. Rejected: CPI-U; both
+pairs; base 1990 (`REF_YEAR`) or the latest year; splicing onto aa_clean's values at 2008;
+null real wages for income year 1962.
+
+## D-61. Wage rates in silver
+
+2026-12-23 (EP-83). `wage_nom_wk = wage_annual_nom / weeks_worked` for any row with both > 0,
+`wage_nom_hr = wage_nom_wk / usual_hours`; gold filters on `wage_worker` (D-20, D-39). Rate
+topcode flags `_prov_wage_rate_topcode_wk/_hr` (the hourly flag also marks the cap); bottom-code
+flags `wage_low_wk/_hr` ($40/week, $1/hour in 1982 dollars) and `wage_low_wk_km/_hr_km` ($67,
+$1.675), null where the rate is null (D-27). Rejected: only `wage_worker` rows; Stata's
+missing-as-0 flags.
+
+## D-62. aa_clean wage-flag quirks are fixed
+
+2026-12-23 (EP-83). The `3.615` typo for 53.615 (`clean7678km.do:334`) is fixed. Hourly cap
+bands match on survey year everywhere (as `clean7909km.do:620-625`); the cap applies in every
+year, 1962 and 1964–67 included; the 1962–64 rate-flag threshold is that years' topcode 90000.
+Rate-flag and cap thresholds use the same multiplier as the annual topcode in that year.
+Rejected: replicating each quirk; a fixed T×1.5.
+
+## D-63. A `gte` topcode hit takes the threshold times the multiplier; PCE is line 2
+
+2026-12-23 (EP-83 review). A `gte` hit is replaced by threshold × multiplier, as aa_clean
+does (`replace incer1=MAXER*1.5 if incer1>=MAXER`, `clean7909km.do:575-576`); an `exact` hit
+still multiplies the value, which equals the threshold. Correction to D-60: the PCE price index
+is BEA NIPA T1.1.4 line 2 (line 1 is GDP). The silver run needs `OINCWAGE` in every bronze
+year and raises until the user's backfill; the phase merges with this gap recorded. The 1988+
+allocation flag stays on `QINCWAGE` for now; aa_clean's component flags for wage earners
+(`clean7909km.do:431-434`) are in BACKLOG, to settle before the wage marts phase. Rejected:
+value × multiplier on `gte`; holding the merge for the backfill; optional components.
+
+## D-64. A `gte` hit with multiplier 1.0 keeps its value
+
+2026-12-23 (EP-83 review round 2). Where the multiplier is 1.0 (survey years 2010+, and years
+whose file replaced topcoded values, D-59), a `gte` hit keeps the value as delivered; the hit
+flag is still True for a value ≥ the threshold. Only a multiplier other than 1.0 replaces the
+value with threshold × multiplier (amends D-63). Rejected: cutting the value to the threshold.

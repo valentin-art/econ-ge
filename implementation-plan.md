@@ -156,11 +156,16 @@ Drafts, in the order agreed with the user on 2026-12-23; each is one PR under th
   and hours. Manual (user): bronze check, a full silver rebuild, a count of `AHRSWORKT` by
   year, a read of `_PRE1976_FITS.json`.
 
-## Phase draft: CPS real wages
+## Phase EP-83. CPS real wages
 
 - **Layer:** silver real wages (D-26, D-54).
+- **Goal:** silver carries real weekly and hourly wages with aa_clean's wage flags.
 - **Scope:** the deflator past income year 2008, base year (1990 `REF_YEAR` vs 2008), PCE vs
   CPI, Q-7, aa_clean §12.2–12.4 wage flags, `INCWAGE` vs `incer1+incwg1`.
+- **Decisions:** D-26, D-54; the answers to this phase's questions.
+- **Done when:** a synthetic year comes out of `pipeline.yaml` with real wages and wage flags
+  over the full sample window, pinned by tests. Manual (user): after the `OINCWAGE` backfill, a full silver rebuild
+  and a read of real wage means by year.
 
 ## Phase draft: CPS wage marts
 

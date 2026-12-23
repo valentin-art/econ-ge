@@ -90,8 +90,8 @@ models:
 
   - name: stg_cps_asec
     description: >
-      One-to-one staging pass over silver.cps_asec: core columns, provisional
-      wage, deflators, provenance flags and a selection of source
+      One-to-one staging pass over silver.cps_asec: core columns, wages
+      (nominal, real, bottom-code flags), deflators, provenance flags and a selection of source
       codes (lowercase names, D-37), plus transformed_at. One row per person-year.
     columns:
       - name: survey_year
@@ -105,7 +105,27 @@ models:
       - name: weight
         description: "ASEC person weight."
       - name: wage_annual_nom
-        description: "Annual wage, nominal USD, topcode applied (provisional, D-35)."
+        description: "Annual wage, nominal USD, topcode applied: INCWAGE through survey year 1987, INCLONGJ + OINCWAGE from 1988 (D-59); null where missing."
+      - name: wage_longest_job_nom
+        description: "Longest-job earnings (INCLONGJ), nominal USD, topcode-adjusted (D-59); null before survey year 1988 or if missing."
+      - name: wage_other_nom
+        description: "Other wage and salary income (OINCWAGE), nominal USD, topcode-adjusted (D-59); null before survey year 1988 or if missing."
+      - name: wage_nom_wk
+        description: "Weekly wage, nominal USD = wage_annual_nom / weeks_worked; null if the wage or weeks_worked is not > 0."
+      - name: wage_nom_hr
+        description: "Hourly wage, nominal USD = wage_nom_wk / usual_hours, capped at the annual topcode limit / 1400 (D-62); null if wage_nom_wk or usual_hours is not > 0."
+      - name: wage_real_wk
+        description: "Weekly wage, real USD (PCE deflator, base year 2008); null if the nominal wage or the deflator is null."
+      - name: wage_real_hr
+        description: "Hourly wage, real USD (PCE deflator, base year 2008), from the capped wage_nom_hr (D-62); null if the nominal wage or the deflator is null."
+      - name: wage_low_wk
+        description: "Weekly wage below $40 in 1982 dollars (PCE deflator; D-62); null if wage_nom_wk or the deflator is null."
+      - name: wage_low_hr
+        description: "Hourly wage (uncapped) below $1 in 1982 dollars (PCE deflator; D-62); null if the rate or the deflator is null."
+      - name: wage_low_wk_km
+        description: "Weekly wage below $67 in 1982 dollars, Katz-Murphy (PCE deflator; D-62); null if wage_nom_wk or the deflator is null."
+      - name: wage_low_hr_km
+        description: "Hourly wage (uncapped) below $1.675 in 1982 dollars, Katz-Murphy (PCE deflator; D-62); null if the rate or the deflator is null."
       - name: wage_worker
         description: "Wage and salary worker, private or government (CLASSWLY); null if unknown."
       - name: self_employed
@@ -147,9 +167,9 @@ models:
       - name: wgt_hrs_ft
         description: "Weight * usual_hours, no weeks term (D-52); null if usual_hours is null."
       - name: cpi_deflator
-        description: "CPI deflator."
+        description: "CPI deflator, base year 2008; null for income years after 2008."
       - name: gdp_pce_deflator
-        description: "GDP/PCE deflator; null for income years after 2008."
+        description: "GDP PCE deflator, base year 2008; null for income years after 2008."
       - name: _prov_core_demographics_sex_missing
         description: "True where the source sex code was outside 1/2."
       - name: _prov_education_bridge_missing
@@ -170,6 +190,20 @@ models:
         description: "True where the age topcode was applied."
       - name: _prov_wage_topcode_hit
         description: "True where the wage topcode was applied."
+      - name: _prov_wage_topcode_missing
+        description: "True where INCWAGE is a missing code (99999998/99999999) through survey year 1987; from 1988 True where a needed INCLONGJ/OINCWAGE component is a missing code (D-59)."
+      - name: _prov_longest_job_topcode_hit
+        description: "True where the INCLONGJ topcode was applied (D-59); null before survey year 1988."
+      - name: _prov_longest_job_topcode_missing
+        description: "True where INCLONGJ is a missing code and wage_longest_job_nom is null (D-59); null before survey year 1988."
+      - name: _prov_other_wage_topcode_hit
+        description: "True where the OINCWAGE topcode was applied (D-59); null before survey year 1988."
+      - name: _prov_other_wage_topcode_missing
+        description: "True where OINCWAGE is a missing code and wage_other_nom is null (D-59); null before survey year 1988."
+      - name: _prov_wage_rate_topcode_wk
+        description: "True where the weekly wage reaches the topcode-based flag threshold (D-62); null where no threshold exists."
+      - name: _prov_wage_rate_topcode_hr
+        description: "True where the hourly wage reaches the topcode-based flag threshold or is capped (D-62); null where no threshold exists."
       - name: _prov_wage_allocation_allocated
         description: "True where QINCWAGE marks the wage as allocated (1-3), False for 0; null if QINCWAGE is absent, null or another code."
       - name: _prov_weeks_allocation_allocated
@@ -182,6 +216,12 @@ models:
         description: "True where usual_hours is the pre-1976 regression imputation (D-53); False otherwise, in every year, never null."
       - name: incwage
         description: "Source wage and salary income."
+      - name: inclongj
+        description: "Source earnings from longest job (from 1988)."
+      - name: oincwage
+        description: "Source other wage and salary income (from 1988)."
+      - name: srcearn
+        description: "Source of the largest earnings."
       - name: age_src
         description: "Source age code."
       - name: sex_src

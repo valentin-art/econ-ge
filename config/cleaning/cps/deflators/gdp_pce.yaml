@@ -4,7 +4,13 @@
 #   uncovered years: warning or error
 #     Tells what to do if data has more years than the daflator data.
 #   values: {YEAR: VALUE}
-#     Deflator values by years. Base year should equal to 1.
+#     Deflator values by years; values[base_year] must equal 1.
+#   base_year: the year whose value is 1.0 (D-60).
+#
+# TODO(user): the table awaits one-vintage values for income years 1961-2024
+# (incl. 1962), value = index[2008]/index[year], BEA NIPA T1.1.4 line 2.
+# Then `uncovered_years` becomes `error` (D-60).
+base_year: 2008
 uncovered_years: warning
 values:
   1961: 5.799212807829371

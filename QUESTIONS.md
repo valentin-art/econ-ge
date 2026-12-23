@@ -28,14 +28,3 @@ gives a wrong description or a failed validation. Phase draft «Configurable sil
 D-55 makes it missing for now (null `race3`, hence null `educ_years` and `pexp`). aa_clean's
 `_race` puts every non-white, non-black code into 3, which would keep these rows. Needs a
 real-data count of 999 by year before deciding.
-
-### Q-7. Does the topcode multiplier apply to IPUMS `INCWAGE`?
-
-`docs/harmonization_cleaning_plan.md` gap #1 keeps the multiplier off by default, for fear of
-treating IPUMS-adjusted top codes twice, while `config/cleaning/cps/topcode/wage.yaml` applies
-1.5 (aa_clean bands). Which one holds for the IPUMS extract?
-
-- A: off for IPUMS `INCWAGE`, as gap #1 says.
-- B: 1.5 on, as aa_clean does for the original CPS files.
-
-No recommendation before IPUMS's `INCWAGE` top-code documentation is checked year by year.

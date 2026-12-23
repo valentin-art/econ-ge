@@ -1113,6 +1113,9 @@ topcode itself. This is asserted in the file via the "following Katz-Murphy
 consistently to the topcode-multiplier step even though that specific step
 carries no citation of its own.
 
+*Port status (EP-83):* the Polars pipeline multiplies only where the file holds the topcode
+itself and applies `threshold × multiplier` (D-59, D-63, D-64); this section describes aa_clean, not the port.
+
 **1988–1991, 1992–2009** — same concept, restructured as per-year scalars
 rather than a fixed multi-year table, since the topcode itself now changes
 almost annually:
@@ -1132,10 +1135,9 @@ in that block since the loop only ever reaches `year<=1991`) and a fuller
 1992–2009 copy (entries through 2009). **[inferred]** `MAXWG` visibly drops
 from 99,999 to 25,000 starting in 1996 — this is a real, Census-documented
 change in how wage topcodes are published from that point on (not a data
-error), already independently flagged elsewhere in this repo
-(`docs/cleaning_known_issues.md`'s note on "the MAXWG wage topcode anomaly
-for survey years 1996–2002") as a genuine, intentional discontinuity rather
-than a bug to fix.
+error). `MAXWG` tops only `incwg1`, the wage outside the longest job, while
+`incer1` has its own `MAXER`; the anomaly came from applying `MAXWG` to all of
+`INCWAGE` (D-59, `docs/cleaning_known_issues.md`).
 
 ### 12.2 Topcode flags (`tcwkwg`, `tchrwg`)
 

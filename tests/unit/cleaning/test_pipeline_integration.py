@@ -6,6 +6,7 @@ import pytest
 from src.cleaning.base import Pipeline
 from src.cleaning.context import CleaningContext, DonorFrame
 from src.cleaning.steps.registry import STEP_BUILDERS
+from src.schemas.silver.cps_silver import validate_cps_silver
 
 FIXTURES = Path(__file__).parent / "fixtures" / "config"
 PRODUCTION = Path(__file__).parents[3] / "config" / "cleaning" / "cps"
@@ -98,6 +99,9 @@ def test_production_pipeline_actually_runs_and_deflates_a_known_row() -> None:
             "ASECWT": [1.0, 1.0, 1.0],
             "YEAR": [1991, 2001, 2005],
             "INCWAGE": [30000.0, 37500.0, 50000.0],
+            "INCLONGJ": [0.0] * 3,
+            "OINCWAGE": [0.0] * 3,
+            "SRCEARN": [1] * 3,
             "CLASSWLY": [22, 22, 22],
             "EDUC": [73, 73, 73],
             "RACE": [100, 200, 651],
@@ -149,6 +153,9 @@ def test_production_universe_filters_at_every_boundary() -> None:
             "ASECWT": [1.0, 1.0, 1.0, 1.0, -1.0, None, 0.0],
             "YEAR": [2001] * 7,
             "INCWAGE": [1000.0] * 7,
+            "INCLONGJ": [0.0] * 7,
+            "OINCWAGE": [0.0] * 7,
+            "SRCEARN": [1] * 7,
         }
     )
 
@@ -174,12 +181,19 @@ def test_production_universe_filters_at_every_boundary() -> None:
         "_prov_education_bridge_missing",
         "_prov_hours_allocation_allocated",
         "_prov_hours_bridge_imputed",
+        "_prov_longest_job_topcode_hit",
+        "_prov_longest_job_topcode_missing",
+        "_prov_other_wage_topcode_hit",
+        "_prov_other_wage_topcode_missing",
         "_prov_race_bridge_missing",
         "_prov_schooling_years_missing",
         "_prov_usual_hours_missing",
         "_prov_usual_hours_out_of_bounds",
         "_prov_wage_allocation_allocated",
+        "_prov_wage_rate_topcode_hr",
+        "_prov_wage_rate_topcode_wk",
         "_prov_wage_topcode_hit",
+        "_prov_wage_topcode_missing",
         "_prov_weeks_allocation_allocated",
         "_prov_weeks_bridge_imputed",
         "_prov_weeks_worked_missing",
@@ -203,6 +217,9 @@ def test_production_pipeline_emits_core_columns_and_suffixed_source_codes() -> N
             "ASECWT": [1.5, 2.5],
             "YEAR": [1976, 1976],
             "INCWAGE": [1000.0, 2000.0],
+            "INCLONGJ": [0.0] * 2,
+            "OINCWAGE": [0.0] * 2,
+            "SRCEARN": [1] * 2,
             "CLASSWLY": [22, 22],
             "EDUC": [73, 73],
             "RACE": [100, 200],
@@ -260,6 +277,9 @@ def test_production_class_of_worker_flags_run_from_pipeline_yaml() -> None:
             "ASECWT": [1.0] * n,
             "YEAR": [2001] * n,
             "INCWAGE": [1000.0] * n,
+            "INCLONGJ": [0.0] * n,
+            "OINCWAGE": [0.0] * n,
+            "SRCEARN": [1] * n,
         },
         schema_overrides={"CLASSWLY": pl.Int64},
     )
@@ -335,6 +355,9 @@ def test_production_ftfy_flags_run_from_pipeline_yaml() -> None:
             "ASECWT": [1.0] * 4,
             "YEAR": [1975, 2001, 2001, 2001],
             "INCWAGE": [1000.0] * 4,
+            "INCLONGJ": [0.0] * 4,
+            "OINCWAGE": [0.0] * 4,
+            "SRCEARN": [1] * 4,
         }
     )
 
@@ -367,6 +390,9 @@ def test_production_pipeline_without_fullpart_raises() -> None:
             "ASECWT": [1.0],
             "YEAR": [2001],
             "INCWAGE": [1000.0],
+            "INCLONGJ": [0.0] * 1,
+            "OINCWAGE": [0.0] * 1,
+            "SRCEARN": [1] * 1,
         }
     )
 
@@ -396,6 +422,9 @@ def test_production_labor_supply_weights_use_cleaned_columns() -> None:
             "ASECWT": [2.0] * 3,
             "YEAR": [1975, 2001, 2001],
             "INCWAGE": [1000.0] * 3,
+            "INCLONGJ": [0.0] * 3,
+            "OINCWAGE": [0.0] * 3,
+            "SRCEARN": [1] * 3,
         }
     )
 
@@ -413,3 +442,72 @@ def test_production_labor_supply_weights_use_cleaned_columns() -> None:
         80.0,
         None,
     ]  # 2 * 40
+
+
+# Placeholder expectations until the user's data arrive: the deflator has no value for
+# income year 1962 and none after 2008; rate topcode thresholds end at survey year 2009.
+# Empty UNDEFLATED / set LAST_TOPCODE_SURVEY_YEAR to 2025 on delivery.
+UNDEFLATED_SURVEY_YEARS = {1963, 2010, 2025}
+LAST_TOPCODE_SURVEY_YEAR = 2009
+FULL_WINDOW = [1962, 1963, 1976, 1987, 1988, 1996, 2009, 2010, 2025]
+
+
+def test_production_pipeline_full_window_passes_silver_schema() -> None:
+    # EP-83: nominal wages every year; real wages, bottom-code flags and rate
+    # topcode flags only where deflators / thresholds exist (placeholders above).
+    context = _donor_context()
+    pipeline = Pipeline.from_config(PRODUCTION / "pipeline.yaml", STEP_BUILDERS)
+    n = len(FULL_WINDOW)
+    df = pl.DataFrame(
+        {
+            "AGE": [40] * n,
+            "SEX": [1] * n,
+            "CLASSWLY": [22] * n,
+            "EDUC": [73] * n,
+            "RACE": [100] * n,
+            "UHRSWORKLY": [40] * n,
+            "WKSWORK1": [52] * n,
+            "WKSWORK2": [6] * n,
+            "EMPSTAT": [10] * n,
+            "AHRSWORKT": [40] * n,
+            "FULLPART": [1] * n,
+            "POPSTAT": [1] * n,
+            "ASECWT": [1.0] * n,
+            "YEAR": FULL_WINDOW,
+            "INCWAGE": [30000.0] * n,  # differs from INCLONGJ + OINCWAGE
+            "INCLONGJ": [15000.0] * n,
+            "OINCWAGE": [5000.0] * n,
+            "SRCEARN": [1] * n,
+        }
+    )
+
+    result, _ = pipeline.apply(df, context)
+    validate_cps_silver(result)
+
+    # D-59: INCWAGE up to 1987, INCLONGJ + OINCWAGE from 1988; WKSWORK2 = 6
+    # (50-52 weeks) bridges to 51 before 1976, WKSWORK1 = 52 after.
+    annual = [30000.0 if y <= 1987 else 20000.0 for y in FULL_WINDOW]
+    assert result["wage_annual_nom"].to_list() == annual
+    assert result["wage_nom_wk"].to_list() == pytest.approx(
+        [a / (51 if y < 1976 else 52) for a, y in zip(annual, FULL_WINDOW, strict=True)]
+    )
+
+    assert result["survey_year"].to_list() == FULL_WINDOW
+    assert result["wage_annual_nom"].null_count() == 0
+    assert result["wage_nom_wk"].null_count() == 0
+    assert result["wage_nom_hr"].null_count() == 0
+
+    deflated = [y not in UNDEFLATED_SURVEY_YEARS for y in FULL_WINDOW]
+    for col in [
+        "wage_real_wk",
+        "wage_real_hr",
+        "wage_low_wk",
+        "wage_low_hr",
+        "wage_low_wk_km",
+        "wage_low_hr_km",
+    ]:
+        assert result[col].is_not_null().to_list() == deflated, col
+
+    covered = [y <= LAST_TOPCODE_SURVEY_YEAR for y in FULL_WINDOW]
+    for col in ["_prov_wage_rate_topcode_wk", "_prov_wage_rate_topcode_hr"]:
+        assert result[col].is_not_null().to_list() == covered, col

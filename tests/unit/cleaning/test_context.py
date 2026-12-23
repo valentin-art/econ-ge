@@ -149,14 +149,16 @@ def test_aliased_dump_round_trips_back_through_model_validate() -> None:
     context = CleaningContext(
         source_profile=SourceProfile(kind="ipums_cps_asec"),
         deflators={
-            "cpi": DeflatorTableConfig(values={1980: 1.5}, uncovered_years="warning")
+            "cpi": DeflatorTableConfig(
+                values={1980: 1.0}, base_year=1980, uncovered_years="warning"
+            )
         },
     )
 
     restored = CleaningContext.model_validate(context.model_dump(mode="json"))
 
     assert restored.compute_hash() == context.compute_hash()
-    assert dict(restored.deflators["cpi"].values) == {1980: 1.5}
+    assert dict(restored.deflators["cpi"].values) == {1980: 1.0}
 
 
 def test_compute_hash_ignores_run_id() -> None:
@@ -184,13 +186,9 @@ def test_from_config_loads_real_production_config() -> None:
 
     wage = context.topcode["wage"]
     assert wage.multiplier == 1.5
-    # 5 pre-1988 bands + 22 individual 1988-2009 years, folded into one
-    # canonical `thresholds` list (see TopcodeConfig._fold_threshold_blocks).
-    assert len(wage.thresholds) == 27
-    band_2009 = next(b for b in wage.thresholds if b.start_year == 2009)
-    assert band_2009.end_year == 2009
-    assert band_2009.threshold == 35000
-    assert band_2009.match_mode == "gte"
+    # D-59: 5 pre-1988 bands only; the 1988+ per-year block moved out.
+    assert len(wage.thresholds) == 5
+    assert all(b.start_year <= 1987 for b in wage.thresholds)
     band_1962 = next(b for b in wage.thresholds if b.start_year == 1962)
     assert band_1962.match_mode == "exact"
 
@@ -282,7 +280,7 @@ def test_from_config_raises_when_deflator_malformed(tmp_path: Path) -> None:
     deflator_dir = tmp_path / "deflators"
     deflator_dir.mkdir()
     (deflator_dir / "cpi.yaml").write_text(
-        yaml.safe_dump({"values": {}, "uncovered_years": "error"})
+        yaml.safe_dump({"values": {}, "base_year": 1980, "uncovered_years": "error"})
     )
 
     with pytest.raises(ValueError, match=r"cpi\.yaml.*DeflatorTableConfig"):
@@ -368,13 +366,46 @@ def test_thresholds_cannot_be_mutated_after_construction() -> None:
 
 def test_deflator_table_config_empty_values_is_rejected() -> None:
     with pytest.raises(ValueError, match="values"):
-        DeflatorTableConfig(values={}, uncovered_years="warning")
+        DeflatorTableConfig(values={}, base_year=1980, uncovered_years="warning")
+
+
+def test_deflator_table_config_requires_base_year() -> None:
+    with pytest.raises(ValidationError, match="base_year"):
+        DeflatorTableConfig(values={1980: 1.0}, uncovered_years="warning")
+
+
+def test_deflator_table_config_rejects_base_value_not_one() -> None:
+    with pytest.raises(ValueError, match=r"values\[1980\] must be 1\.0"):
+        DeflatorTableConfig(
+            values={1980: 1.5, 1981: 1.0}, base_year=1980, uncovered_years="warning"
+        )
+
+
+def test_deflator_table_config_rejects_base_year_missing_from_values() -> None:
+    with pytest.raises(ValueError, match=r"values\[1990\] must be 1\.0"):
+        DeflatorTableConfig(
+            values={1980: 1.0}, base_year=1990, uncovered_years="warning"
+        )
+
+
+def test_production_deflators_use_base_year_2008_and_expose_1982_pce() -> None:
+    context = CleaningContext.from_config(
+        config_dir=PRODUCTION_CONFIG, source="ipums_cps_asec"
+    )
+
+    for name in ("cpi", "gdp_pce"):
+        assert context.deflators[name].base_year == 2008
+        assert context.deflators[name].values[2008] == 1.0
+    # 83.7 reads this value as the 1982-dollar anchor of the wage floors.
+    assert context.deflators["gdp_pce"].values[1982] == pytest.approx(2.033591345705493)
 
 
 def test_deflator_table_config_values_view_cannot_be_mutated() -> None:
-    config = DeflatorTableConfig(values={1980: 1.5}, uncovered_years="warning")
+    config = DeflatorTableConfig(
+        values={1980: 1.0}, base_year=1980, uncovered_years="warning"
+    )
 
-    assert dict(config.values) == {1980: 1.5}
+    assert dict(config.values) == {1980: 1.0}
     with pytest.raises(TypeError):
         config.values[1990] = 2.0  # type: ignore[index]
 
@@ -382,11 +413,14 @@ def test_deflator_table_config_values_view_cannot_be_mutated() -> None:
 def test_deflator_table_config_survives_pickle_and_json_dump() -> None:
     import pickle
 
-    config = DeflatorTableConfig(values={1980: 1.5, 1981: 1.6}, uncovered_years="error")
+    config = DeflatorTableConfig(
+        values={1980: 1.0, 1981: 1.6}, base_year=1980, uncovered_years="error"
+    )
 
     assert pickle.loads(pickle.dumps(config)).values == config.values
     dumped = config.model_dump(mode="json", by_alias=True)
-    assert dumped["values"] == {"1980": 1.5, "1981": 1.6}
+    assert dumped["values"] == {"1980": 1.0, "1981": 1.6}
+    assert dumped["base_year"] == 1980
     assert dumped["uncovered_years"] == "error"
 
 
@@ -432,7 +466,9 @@ def test_unknown_uncovered_years_falls_back_to_error_and_logs(given: object) -> 
     # Fail closed: a policy that cannot be read must never become the
     # permissive one. The log line is the only trace, hence the assertion.
     with structlog.testing.capture_logs() as logs:
-        config = DeflatorTableConfig(values={1980: 1.5}, uncovered_years=given)
+        config = DeflatorTableConfig(
+            values={1980: 1.0}, base_year=1980, uncovered_years=given
+        )
 
     assert config.uncovered_years == "error"
     assert [entry["event"] for entry in logs] == ["uncovered_years_coerced"]
@@ -442,14 +478,14 @@ def test_renamed_skip_policy_is_rejected_not_coerced() -> None:
     # A stale `skip` must fail loudly: coercing it to "error" would turn a
     # tolerant production config strict with nothing in the diff to show it.
     with pytest.raises(ValidationError, match="renamed to 'warning'"):
-        DeflatorTableConfig(values={1980: 1.5}, uncovered_years="skip")
+        DeflatorTableConfig(values={1980: 1.0}, base_year=1980, uncovered_years="skip")
 
 
 def test_uncovered_years_stays_required() -> None:
     # Missing is not the same as unreadable: declaring the policy is a
     # methodology decision, so it is never inferred.
     with pytest.raises(ValidationError, match="uncovered_years"):
-        DeflatorTableConfig(values={1980: 1.5})
+        DeflatorTableConfig(values={1980: 1.0}, base_year=1980)
 
 
 def test_production_config_needs_no_uncovered_years_coercion() -> None:
@@ -470,7 +506,9 @@ def test_stale_skip_in_a_config_file_names_the_file(tmp_path: Path) -> None:
     deflators_dir = tmp_path / "deflators"
     deflators_dir.mkdir()
     (deflators_dir / "cpi.yaml").write_text(
-        yaml.safe_dump({"values": {1980: 1.5}, "uncovered_years": "skip"})
+        yaml.safe_dump(
+            {"values": {1980: 1.0}, "base_year": 1980, "uncovered_years": "skip"}
+        )
     )
 
     with pytest.raises(ValueError) as excinfo:
@@ -481,29 +519,17 @@ def test_stale_skip_in_a_config_file_names_the_file(tmp_path: Path) -> None:
     assert "renamed to 'warning'" in message
 
 
-def test_wage_topcode_has_no_unexplained_threshold_collapse() -> None:
-    # FAILS TODAY, deliberately. wage.yaml drops 99999 (1995) -> 25000 (1996),
-    # a 4x fall with no documented CPS methodology change, and holds it through
-    # 2002. Against real bronze data that flags 1.6% of wage records in 1995 but
-    # 37.3% in 1996 and 47.3% in 2001 - and each flagged row is multiplied by
-    # 1.5, so the step is inflating the middle of the wage distribution rather
-    # than the censored top tail. Verify the block against
-    # aa_clean/clean7909km.do and correct it; this turns green then.
+def test_wage_topcode_covers_1962_to_1987_only() -> None:
+    # D-59: INCWAGE bands stop at survey year 1987; the 1988+ MAXWG block (with
+    # its unexplained 1996-2002 collapse) moved to the component configs.
     context = CleaningContext.from_config(
         config_dir=PRODUCTION_CONFIG, source="ipums_cps_asec"
     )
-    by_year = {
-        year: band.threshold
-        for band in context.topcode["wage"].thresholds
-        for year in range(band.start_year, band.end_year + 1)
-    }
-    collapses = [
-        (year, by_year[year - 1], by_year[year])
-        for year in sorted(by_year)
-        if year - 1 in by_year and by_year[year] * 2 < by_year[year - 1]
-    ]
+    thresholds = context.topcode["wage"].thresholds
 
-    assert collapses == []
+    assert min(t.start_year for t in thresholds) == 1962
+    assert max(t.end_year for t in thresholds) == 1987
+    assert {t.match_mode for t in thresholds} == {"exact"}
 
 
 def _band(start: int, end: int, codes: tuple[int, ...] = (1,)) -> AllocationBand:

@@ -9,13 +9,20 @@
 #     A block corresponding to year bands with the same topcode (threshold).
 #     (See below). Follow "exact match" policy.
 #   per_year:
-#     A block corrsponding to single-year topcodes (See below). Follow
-#     "gte" policy (values above topcodes are topped).
+#     {year: threshold or {threshold, multiplier}}, single-year topcodes.
+#     Follow "gte" policy (value >= threshold is a hit).
+#   An `exact` hit is value x multiplier; a `gte` hit is threshold x multiplier,
+#   or keeps its value when the multiplier is 1.0 (D-63, D-64).
+#   A band may carry its own `multiplier`.
 #
 # The values below are taken from Acemoglu and Autor (2008) cleaning procedures.
+# D-59: INCWAGE only up to survey year 1987; later years are built from
+# INCLONGJ + OINCWAGE (wage_longest_job.yaml / wage_other.yaml). The 1.5 stays
+# on every band until the per-band multipliers are checked against the IPUMS
+# "Income Top Codes" table.
 multiplier: 1.5
 uncovered_years: warning
-# Pre-1988: exact-equality match against a year-banded threshold (applied
+# Exact-equality match against a year-banded threshold (applied
 # by TopcodeAdjuster, not encoded here - both blocks below fold into one
 # `thresholds` list on load; see TopcodeConfig).
 bands:
@@ -34,36 +41,3 @@ bands:
   - start_year: 1985
     end_year: 1987
     threshold: 99999
-
-# 1988+: >= match against a per-year threshold (aa_clean's MAXWG scalar).
-per_year:
-  1988: 99999
-  1989: 95000
-  1990: 99999
-  1991: 90000
-  1992: 99999
-  1993: 99999
-  1994: 99999
-  1995: 99999
-  # UNVERIFIED - the 1995 -> 1996 drop is a 4x fall (99999 -> 25000) with no
-  # documented CPS methodology change behind it, and 25000 then holds through
-  # 2002. It is plausibly a transcription error in the chain from
-  # aa_clean/clean7909km.do. At 25000 the threshold catches ~37% of wage
-  # earners rather than the ~1% tail a topcode is meant to mark, so every
-  # adjusted value for survey years 1996-2002 should be treated as provisional
-  # until someone checks this block against the original .do file. See
-  # notebooks/research/ep42_ipums_basic_cleaning.ipynb.
-  1996: 25000
-  1997: 25000
-  1998: 25000
-  1999: 25000
-  2000: 25000
-  2001: 25000
-  2002: 25000
-  2003: 35000
-  2004: 35000
-  2005: 35000
-  2006: 35000
-  2007: 35000
-  2008: 35000
-  2009: 35000

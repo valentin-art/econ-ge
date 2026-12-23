@@ -1,5 +1,8 @@
+from pathlib import Path
+
 import polars as pl
 import pytest
+import yaml
 from patito.exceptions import DataFrameValidationError
 
 from src.schemas.silver.cps_silver import column_descriptions, validate_cps_silver
@@ -14,6 +17,8 @@ def _valid_df() -> pl.DataFrame:
             "age": [17, 90],
             "weight": [0.0, 1500.5],
             "wage_annual_nom": [None, 30000.0],
+            "wage_longest_job_nom": [None, 30000.0],
+            "wage_other_nom": [None, 0.0],
             "wage_worker": [True, None],
             "self_employed": [False, None],
             "government_worker": [None, True],
@@ -32,6 +37,14 @@ def _valid_df() -> pl.DataFrame:
             "wgt_hrs_ft": [None, None],
             "cpi_deflator": [0.6, None],
             "gdp_pce_deflator": [None, None],
+            "wage_nom_wk": [500.0, None],
+            "wage_nom_hr": [12.5, None],
+            "wage_real_wk": [None, None],
+            "wage_real_hr": [None, None],
+            "wage_low_wk": [False, None],
+            "wage_low_hr": [False, None],
+            "wage_low_wk_km": [False, None],
+            "wage_low_hr_km": [False, None],
         },
         schema_overrides={
             "wgt_wks": pl.Float64,
@@ -53,6 +66,16 @@ def _valid_df() -> pl.DataFrame:
             "gdp_pce_deflator": pl.Float64,
             "cpi_deflator": pl.Float64,
             "wage_annual_nom": pl.Float64,
+            "wage_longest_job_nom": pl.Float64,
+            "wage_other_nom": pl.Float64,
+            "wage_nom_wk": pl.Float64,
+            "wage_nom_hr": pl.Float64,
+            "wage_real_wk": pl.Float64,
+            "wage_real_hr": pl.Float64,
+            "wage_low_wk": pl.Boolean,
+            "wage_low_hr": pl.Boolean,
+            "wage_low_wk_km": pl.Boolean,
+            "wage_low_hr_km": pl.Boolean,
         },
     )
 
@@ -119,6 +142,10 @@ def test_extra_source_and_prov_columns_pass() -> None:
         ("sex", 9),
         ("survey_year", 1961),
         ("wage_annual_nom", -5.0),
+        ("wage_nom_wk", 0.0),
+        ("wage_nom_hr", -1.0),
+        ("wage_real_wk", 0.0),
+        ("wage_real_hr", -1.0),
     ],
 )
 def test_rejects_bad_value(column: str, value) -> None:
@@ -142,7 +169,17 @@ def test_rejects_case_insensitive_column_pair() -> None:
         validate_cps_silver(df)
 
 
-def test_column_descriptions_mark_wage_provisional() -> None:
+def test_column_descriptions_cover_wage_without_provisional_mark() -> None:
     descriptions = column_descriptions()
-    assert "D-35" in descriptions["wage_annual_nom"]
+    assert "D-35" not in descriptions["wage_annual_nom"]
     assert set(descriptions) >= {"survey_year", "income_year", "sex", "age", "weight"}
+
+
+def test_deflator_descriptions_name_the_yaml_base_year() -> None:
+    # D-26: the schema text must not drift from config/cleaning/cps/deflators/*.yaml.
+    root = Path(__file__).parents[3] / "config" / "cleaning" / "cps" / "deflators"
+    descriptions = column_descriptions()
+
+    for table, column in (("cpi", "cpi_deflator"), ("gdp_pce", "gdp_pce_deflator")):
+        base_year = yaml.safe_load((root / f"{table}.yaml").read_text())["base_year"]
+        assert f"base year {base_year}" in descriptions[column]
