@@ -25,7 +25,8 @@ Commit prefix: `EP-80`. Decisions: D-45 (four `educ4` levels from IPUMS `EDUC` a
 (year-ranged CSV crosswalks, generic `CrosswalkMap`, unmapped → null + flag + warning).
 
 - [x] **80.0** *(S)* Recorded the phase and its decisions.
-- [ ] **80.1** *(M)* Added the `CrosswalkMap` step.
+- [x] **80.1** *(M)* Added the `CrosswalkMap` step.
+      **Done (2026-12-23):** `src/cleaning/steps/crosswalk_map.py` (158 src lines), registered in `STEP_BUILDERS`; 23 tests. Assumptions: the crosswalk code column is cast to the frame code's dtype before a row-index left join; `validate_context` reports only missing columns when columns are absent; one start>end issue per crosswalk; `output_dtype` resolved by `getattr(pl, name)`; missing_values in issue messages sorted by `repr`. Hand mutations: exclusive range end → test_range_ends_are_inclusive failed; missing_values ignored → test_branches_warning_and_unchanged_rows failed; overlap check removed → test_validate_overlapping_ranges failed.
       Files: src/cleaning/steps/crosswalk_map.py (new), src/cleaning/steps/registry.py,
       tests/unit/cleaning/steps/test_crosswalk_map.py (new), tests/unit/cleaning/steps/test_registry.py
       Rules:

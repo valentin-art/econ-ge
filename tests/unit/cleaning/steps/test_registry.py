@@ -5,6 +5,7 @@ from src.cleaning.context import CleaningContext, SourceProfile
 from src.cleaning.steps.allocation_flag import AllocationFlag
 from src.cleaning.steps.band_filter import BandFilter
 from src.cleaning.steps.membership_flag import MembershipFlag
+from src.cleaning.steps.crosswalk_map import CrosswalkMap
 from src.cleaning.steps.function_step import FunctionStep, _resolve_function_step
 from src.cleaning.steps.registry import STEP_BUILDERS, _build_function_step
 from src.cleaning.steps.topcode_adjuster import TopcodeAdjuster
@@ -25,6 +26,22 @@ def test_registry_contains_expected_standard_types() -> None:
     assert STEP_BUILDERS["MembershipFlag"] is MembershipFlag
     assert STEP_BUILDERS["AllocationFlag"] is AllocationFlag
     assert STEP_BUILDERS["FunctionStep"] is _build_function_step
+    assert STEP_BUILDERS["CrosswalkMap"] is CrosswalkMap
+
+
+def test_registry_builds_crosswalk_map_from_yaml_dict() -> None:
+    cfg = {
+        "crosswalk_key": "cps_educ_educ4",
+        "code_column": "EDUC",
+        "output_column": "educ4",
+        "missing_values": [1, 999],
+        "output_dtype": "Int8",
+    }
+    step = STEP_BUILDERS["CrosswalkMap"](name="education_bridge", **cfg)
+
+    assert isinstance(step, CrosswalkMap)
+    assert step.required_columns == {"YEAR", "EDUC"}
+    assert step.produced_columns == {"educ4", "_prov_education_bridge_missing"}
 
 
 def test_build_function_step_resolves_dotted_path_and_runs() -> None:
