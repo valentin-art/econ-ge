@@ -97,6 +97,8 @@ def test_production_pipeline_actually_runs_and_deflates_a_known_row() -> None:
             "INCWAGE": [30000.0, 37500.0, 50000.0],
             "CLASSWLY": [22, 22, 22],
             "EDUC": [73, 73, 73],
+            "UHRSWORKLY": [40, 40, 40],
+            "WKSWORK1": [52, 52, 52],
         }
     )
 
@@ -128,6 +130,8 @@ def test_production_universe_filters_at_every_boundary() -> None:
             "SEX": [1] * 7,
             "CLASSWLY": [22, 29, 22, 22, 22, 22, 22],
             "EDUC": [73] * 7,
+            "UHRSWORKLY": [40] * 7,
+            "WKSWORK1": [52] * 7,
             "POPSTAT": [1, 1, 2, None, 1, 1, 1],
             "ASECWT": [1.0, 1.0, 1.0, 1.0, -1.0, None, 0.0],
             "YEAR": [2001] * 7,
@@ -155,8 +159,12 @@ def test_production_universe_filters_at_every_boundary() -> None:
         "_prov_age_topcode_hit",
         "_prov_core_demographics_sex_missing",
         "_prov_education_bridge_missing",
+        "_prov_usual_hours_missing",
+        "_prov_usual_hours_out_of_bounds",
         "_prov_wage_allocation_allocated",
         "_prov_wage_topcode_hit",
+        "_prov_weeks_worked_missing",
+        "_prov_weeks_worked_out_of_bounds",
     ]
 
 
@@ -178,6 +186,8 @@ def test_production_pipeline_emits_core_columns_and_suffixed_source_codes() -> N
             "INCWAGE": [1000.0, 2000.0],
             "CLASSWLY": [22, 22],
             "EDUC": [73, 73],
+            "UHRSWORKLY": [40, 40],
+            "WKSWORK1": [52, 52],
         }
     )
 
@@ -215,6 +225,8 @@ def test_production_class_of_worker_flags_run_from_pipeline_yaml() -> None:
             "SEX": [1] * n,
             "CLASSWLY": codes,
             "EDUC": [73] * n,
+            "UHRSWORKLY": [40] * n,
+            "WKSWORK1": [52] * n,
             "POPSTAT": [1] * n,
             "ASECWT": [1.0] * n,
             "YEAR": [2001] * n,

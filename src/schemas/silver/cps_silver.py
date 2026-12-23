@@ -45,6 +45,20 @@ class CpsSilverRow(pt.Model):
         description="Education: 1 = less than high school, 2 = high school, "
         "3 = some college, 4 = bachelor's or more; null if unknown",
     )
+    usual_hours: float | None = pt.Field(
+        dtype=pl.Float64,
+        ge=1,
+        le=98,
+        description="Usual hours worked per week last year (UHRSWORKLY), "
+        "topcoded at 98; null if missing, out of bounds or before 1976 (D-48)",
+    )
+    weeks_worked: float | None = pt.Field(
+        dtype=pl.Float64,
+        ge=0,
+        le=52,
+        description="Weeks worked last year (WKSWORK1), 0 is a value; "
+        "null if missing, out of bounds or before 1976 (D-48)",
+    )
     cpi_deflator: float | None = pt.Field(
         gt=0, description="CPI deflator, base year 2008; null after 2008"
     )

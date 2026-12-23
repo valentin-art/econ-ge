@@ -23,7 +23,7 @@ After the work: **Done (YYYY-MM-DD):** what was done, assumptions, the hand muta
 
 Commit prefix: `EP-81`. Decisions: D-48..D-52, D-54 (D-53 for EP-82). Shared files: `config/cleaning/cps/pipeline.yaml`, `src/schemas/silver/cps_silver.py`, `dbt/models/staging/stg_cps_asec.sql` + `_stg__models.yml`, `tests/unit/pipelines/test_cps_silver_pipeline.py` (`_bronze` fixture), `src/cleaning/steps/registry.py` + its test.
 
-- [ ] **81.1** *(M)* `RangeCheck` step: `usual_hours`, `weeks_worked`, hours topcode.
+- [x] **81.1** *(M)* `RangeCheck` step: `usual_hours`, `weeks_worked`, hours topcode.
       Files: `src/cleaning/steps/range_check.py` (new), registry, `pipeline.yaml`, `cps_silver.py`, dbt staging + yml, `tests/unit/cleaning/steps/test_range_check.py` (new), `test_registry.py`, `test_cps_silver_pipeline.py`, `tests/unit/schemas/test_cps_silver.py`.
       Rules:
       - `RangeCheck(name, column, output_column, bands, missing_values=(), uncovered_years="warning"|"error", output_dtype)`; `bands` = list of `{start_year, end_year, min_value, max_value}`, inclusive against survey `YEAR`; bands are constructor parameters (enter `pipeline_hash`, D-18). Overlapping bands or start > end rejected in `validate_context`; null `YEAR` raises (D-19).
@@ -31,6 +31,7 @@ Commit prefix: `EP-81`. Decisions: D-48..D-52, D-54 (D-53 for EP-82). Shared fil
       - YAML: `usual_hours` from `UHRSWORKLY`, band 1976–2025 [1, 99], `missing_values: [999]`; `weeks_worked` from `WKSWORK1`, 1976–2025 [0, 52]; both Float64, `uncovered_years: warning`; `hours_topcode` = `TopcodeCapStep` on `usual_hours`, ceiling 98, in place (`aa_clean/clean7909km.do:60`). `known_input_columns` + `UHRSWORKLY`, `WKSWORK1`.
       Tests: 1975 `UHRSWORKLY` 40 → null, flags null, `uncovered`, warning; 1976 999 → null missing True; 0 → null out_of_bounds True; 35 → 35.0 both False; 99 → 98.0; `WKSWORK1` 0 → 0.0, 53 → null out_of_bounds, null → missing True; `error` raises; overlap rejected; another band changes `pipeline_hash`; real `pipeline.yaml` on synthetic bronze writes both.
       Methodology: updated: `config/cleaning/cps/pipeline.yaml`, `src/schemas/silver/cps_silver.py` (D-48).
+      **Done (2026-12-23):** `RangeCheck` in `src/cleaning/steps/range_check.py`, registered; `usual_hours`, `weeks_worked`, `hours_topcode` wired before `deflator_merge`; schema bounds `usual_hours` [1, 98], `weeks_worked` [0, 52]; dbt staging gains the two columns and four `_prov_` flags. Assumptions: the topcode runs in place with no `_hit` flag; `validate_context` also rejects a bad `uncovered_years`, a non-Polars dtype and malformed band keys; fixtures of `test_pipeline_integration.py` and `tests/unit/jobs/test_clean_cps_silver.py` gained `UHRSWORKLY`/`WKSWORK1`, no expected value changed. Mutations: `missing_values` ignored, exclusive band end, weakened overlap check, `error` not raising, out_of_bounds True for missing — each failed a test.
 
 - [ ] **81.2** *(S)* Weeks and hours allocation flags.
       Files: `config/cleaning/cps/allocation/weeks.yaml`, `config/cleaning/cps/allocation/hours.yaml` (new), `pipeline.yaml`, dbt staging + yml, `test_cps_silver_pipeline.py`.

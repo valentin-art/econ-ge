@@ -18,6 +18,7 @@ from src.cleaning.steps.derived_weights import DerivedWeightsStep
 from src.cleaning.steps.function_step import _build_function_step
 from src.cleaning.steps.membership_filter import MembershipFilter
 from src.cleaning.steps.membership_flag import MembershipFlag
+from src.cleaning.steps.range_check import RangeCheck
 from src.cleaning.steps.topcode_adjuster import TopcodeAdjuster
 from src.cleaning.steps.topcode_cap import TopcodeCapStep
 
@@ -29,6 +30,7 @@ STEP_BUILDERS: dict[str, Callable[..., Step]] = {
     "TopcodeAdjuster": TopcodeAdjuster,
     "AllocationFlag": AllocationFlag,
     "CrosswalkMap": CrosswalkMap,
+    "RangeCheck": RangeCheck,
     "DeflatorMergeStep": DeflatorMergeStep,
     "DerivedWeightsStep": DerivedWeightsStep,
     "FunctionStep": _build_function_step,

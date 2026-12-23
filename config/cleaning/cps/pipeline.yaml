@@ -1,5 +1,6 @@
 name: cps_universe_and_topcode
-known_input_columns: [AGE, POPSTAT, ASECWT, YEAR, INCWAGE, SEX, CLASSWLY, EDUC]
+known_input_columns:
+  [AGE, POPSTAT, ASECWT, YEAR, INCWAGE, SEX, CLASSWLY, EDUC, UHRSWORKLY, WKSWORK1]
 validate_between_steps: true
 
 # Run-level strictness (separate from  `uncovered_years` methodology policy).
@@ -95,6 +96,33 @@ steps:
     type: AllocationFlag
     flag_column: QINCWAGE
     allocation_key: wage
+
+  # D-48: hours and weeks are range-checked values, not a filter. Outside the band is
+  # null with _out_of_bounds; 999 is NIU (_missing); no rows dropped (D-20).
+  - name: usual_hours
+    type: RangeCheck
+    column: UHRSWORKLY
+    output_column: usual_hours
+    bands:
+      - {start_year: 1976, end_year: 2025, min_value: 1, max_value: 99}
+    missing_values: [999]
+    uncovered_years: warning
+    output_dtype: Float64
+
+  - name: weeks_worked
+    type: RangeCheck
+    column: WKSWORK1
+    output_column: weeks_worked
+    bands:
+      - {start_year: 1976, end_year: 2025, min_value: 0, max_value: 52}
+    uncovered_years: warning
+    output_dtype: Float64
+
+  # aa_clean/clean7909km.do:60: hours topcoded at 98, in place.
+  - name: hours_topcode
+    type: TopcodeCapStep
+    column: usual_hours
+    ceiling: 98
 
   - name: deflator_merge
     type: DeflatorMergeStep

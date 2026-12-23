@@ -118,6 +118,10 @@ models:
           - accepted_values:
               arguments:
                 values: [1, 2, 3, 4]
+      - name: usual_hours
+        description: "Usual weekly hours last year, topcoded at 98; null if missing, out of bounds or before 1976."
+      - name: weeks_worked
+        description: "Weeks worked last year (0-52); null if missing, out of bounds or before 1976."
       - name: cpi_deflator
         description: "CPI deflator."
       - name: gdp_pce_deflator
@@ -126,6 +130,14 @@ models:
         description: "True where the source sex code was outside 1/2."
       - name: _prov_education_bridge_missing
         description: "True where educ4 is null (null, missing or unmapped EDUC)."
+      - name: _prov_usual_hours_missing
+        description: "True where UHRSWORKLY is null or 999; null for years outside the band."
+      - name: _prov_usual_hours_out_of_bounds
+        description: "True where UHRSWORKLY is a value outside 1-99; null for years outside the band."
+      - name: _prov_weeks_worked_missing
+        description: "True where WKSWORK1 is null; null for years outside the band."
+      - name: _prov_weeks_worked_out_of_bounds
+        description: "True where WKSWORK1 is a value outside 0-52; null for years outside the band."
       - name: _prov_age_topcode_hit
         description: "True where the age topcode was applied."
       - name: _prov_wage_topcode_hit

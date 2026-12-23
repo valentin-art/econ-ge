@@ -27,6 +27,8 @@ def test_job_writes_requested_year_under_settings_silver(
                 "CLASSWLY": [22],
                 "SEX": [1],
                 "EDUC": [73],
+                "UHRSWORKLY": [40],
+                "WKSWORK1": [52],
             }
         ).write_parquet(bronze / f"{year}.parquet")
 

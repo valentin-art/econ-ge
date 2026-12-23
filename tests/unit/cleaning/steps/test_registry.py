@@ -8,6 +8,7 @@ from src.cleaning.steps.membership_flag import MembershipFlag
 from src.cleaning.steps.crosswalk_map import CrosswalkMap
 from src.cleaning.steps.function_step import FunctionStep, _resolve_function_step
 from src.cleaning.steps.registry import STEP_BUILDERS, _build_function_step
+from src.cleaning.steps.range_check import RangeCheck
 from src.cleaning.steps.topcode_adjuster import TopcodeAdjuster
 
 CUSTOM_FN_PATH = (
@@ -27,6 +28,24 @@ def test_registry_contains_expected_standard_types() -> None:
     assert STEP_BUILDERS["AllocationFlag"] is AllocationFlag
     assert STEP_BUILDERS["FunctionStep"] is _build_function_step
     assert STEP_BUILDERS["CrosswalkMap"] is CrosswalkMap
+
+
+def test_registry_builds_range_check_from_yaml_dict() -> None:
+    assert STEP_BUILDERS["RangeCheck"] is RangeCheck
+    step = STEP_BUILDERS["RangeCheck"](
+        name="usual_hours",
+        column="UHRSWORKLY",
+        output_column="usual_hours",
+        bands=[{"start_year": 1976, "end_year": 2025, "min_value": 1, "max_value": 99}],
+        missing_values=[999],
+    )
+
+    assert step.required_columns == {"YEAR", "UHRSWORKLY"}
+    assert step.produced_columns == {
+        "usual_hours",
+        "_prov_usual_hours_missing",
+        "_prov_usual_hours_out_of_bounds",
+    }
 
 
 def test_registry_builds_crosswalk_map_from_yaml_dict() -> None:
