@@ -375,3 +375,12 @@ the hours phase (Q-D). Rejected: raising on an absent column.
 
 2026-12-23 (EP-79, Q-9). `cps_clean/` is obsolete and is not restored; ported steps cite
 `aa_clean/`. Rejected: restoring `cps_clean/` and its line references.
+
+## D-44. A class-of-worker code in no list is False with a warning
+
+2026-12-23 (EP-79 review). `MembershipFlag` takes explicit `false_values`; a non-null code in
+none of `true_values`, `false_values`, `missing_values` gives False, an `unexpected` branch
+and a warning listing the codes. The CPS flags list every other D-39 group as false
+(0, 29 and the other classes). Why: IPUMS `CLASSWLY` also has 21/23 (private, nonprofit) and
+26 (Armed forces); a silent False would drop such workers from the gold sample without a
+trace. Rejected: confirming by hand that the codes are absent; adding them to the flags now.

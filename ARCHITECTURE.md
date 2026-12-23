@@ -140,7 +140,7 @@ Full spec: `docs/instructions/cleaning_architecture.md`.
   sha256, StepReports) and `cps_silver_columns.json`, one report record per year merged in as each file is written (D-38).
 - **CPS wage-sample flags (D-39..D-42).** `MembershipFlag` writes `wage_worker`,
   `self_employed`, `government_worker` from `CLASSWLY` (99/null → null; 20 → null for
-  government); `AllocationFlag` writes `_prov_wage_allocation_allocated` from `QINCWAGE`
+  government; a code in no list is False with a warning, D-44); `AllocationFlag` writes `_prov_wage_allocation_allocated` from `QINCWAGE`
   ({1,2,3} True, 0 False, all null when the column is absent). No rows dropped; gold builds
   the sample. `aa_clean/` is the only porting source (D-43).
 - **Provenance columns:** `_prov_{step_name}_{aspect}`; each step's docstring documents the
