@@ -9,6 +9,9 @@ from src.cleaning.pre1976 import (
 from src.cleaning.pre1976 import (
     impute_hours_aa_regression as impute_hours_aa_regression,
 )
+from src.cleaning.wages import (
+    wage_annual_from_components as wage_annual_from_components,
+)
 
 
 def age_last_year(

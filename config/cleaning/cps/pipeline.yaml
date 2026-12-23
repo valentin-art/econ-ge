@@ -1,6 +1,6 @@
 name: cps_universe_and_topcode
 known_input_columns:
-  [AGE, POPSTAT, ASECWT, YEAR, INCWAGE, SEX, CLASSWLY, EDUC, RACE, UHRSWORKLY, WKSWORK1, WKSWORK2, FULLPART, EMPSTAT, AHRSWORKT]
+  [AGE, POPSTAT, ASECWT, YEAR, INCWAGE, INCLONGJ, OINCWAGE, SRCEARN, SEX, CLASSWLY, EDUC, RACE, UHRSWORKLY, WKSWORK1, WKSWORK2, FULLPART, EMPSTAT, AHRSWORKT]
 validate_between_steps: true
 
 # Run-level strictness (separate from  `uncovered_years` methodology policy).
@@ -124,6 +124,44 @@ steps:
     output_column: wage_annual_nom
     year_range: {start_year: 1962, end_year: 1987}
     missing_values: [99999998, 99999999]
+
+  # D-59: from survey year 1988 the annual wage is INCLONGJ (wage earners only, by
+  # SRCEARN) + OINCWAGE, each against its own topcode (aa_clean/clean7909km.do:526-588).
+  # TODO (user): missing codes and SRCEARN wage codes (1) are the IPUMS conventions,
+  # not yet checked against the codebook.
+  - name: longest_job_topcode
+    type: TopcodeAdjuster
+    column: INCLONGJ
+    topcode_key: wage_longest_job
+    output_column: wage_longest_job_nom
+    year_range: {start_year: 1988, end_year: 2025}
+    missing_values: [99999998, 99999999]
+
+  - name: other_wage_topcode
+    type: TopcodeAdjuster
+    column: OINCWAGE
+    topcode_key: wage_other
+    output_column: wage_other_nom
+    year_range: {start_year: 1988, end_year: 2025}
+    missing_values: [99999998, 99999999]
+
+  - name: wage_annual_from_components
+    type: FunctionStep
+    function: src.cleaning.custom_functions.wage_annual_from_components
+    required_columns:
+      - survey_year
+      - SRCEARN
+      - wage_annual_nom
+      - wage_longest_job_nom
+      - wage_other_nom
+      - _prov_wage_topcode_hit
+      - _prov_wage_topcode_missing
+      - _prov_longest_job_topcode_hit
+      - _prov_longest_job_topcode_missing
+      - _prov_other_wage_topcode_hit
+      - _prov_other_wage_topcode_missing
+    produced_columns: [wage_annual_nom, _prov_wage_topcode_hit, _prov_wage_topcode_missing]
+    params: {first_year: 1988, wage_srcearn_codes: [1]}
 
   # D-40..D-42: QINCWAGE absent in a frame gives a null flag, not an error.
   - name: wage_allocation

@@ -98,6 +98,9 @@ def test_production_pipeline_actually_runs_and_deflates_a_known_row() -> None:
             "ASECWT": [1.0, 1.0, 1.0],
             "YEAR": [1991, 2001, 2005],
             "INCWAGE": [30000.0, 37500.0, 50000.0],
+            "INCLONGJ": [0.0] * 3,
+            "OINCWAGE": [0.0] * 3,
+            "SRCEARN": [1] * 3,
             "CLASSWLY": [22, 22, 22],
             "EDUC": [73, 73, 73],
             "RACE": [100, 200, 651],
@@ -149,6 +152,9 @@ def test_production_universe_filters_at_every_boundary() -> None:
             "ASECWT": [1.0, 1.0, 1.0, 1.0, -1.0, None, 0.0],
             "YEAR": [2001] * 7,
             "INCWAGE": [1000.0] * 7,
+            "INCLONGJ": [0.0] * 7,
+            "OINCWAGE": [0.0] * 7,
+            "SRCEARN": [1] * 7,
         }
     )
 
@@ -174,6 +180,10 @@ def test_production_universe_filters_at_every_boundary() -> None:
         "_prov_education_bridge_missing",
         "_prov_hours_allocation_allocated",
         "_prov_hours_bridge_imputed",
+        "_prov_longest_job_topcode_hit",
+        "_prov_longest_job_topcode_missing",
+        "_prov_other_wage_topcode_hit",
+        "_prov_other_wage_topcode_missing",
         "_prov_race_bridge_missing",
         "_prov_schooling_years_missing",
         "_prov_usual_hours_missing",
@@ -204,6 +214,9 @@ def test_production_pipeline_emits_core_columns_and_suffixed_source_codes() -> N
             "ASECWT": [1.5, 2.5],
             "YEAR": [1976, 1976],
             "INCWAGE": [1000.0, 2000.0],
+            "INCLONGJ": [0.0] * 2,
+            "OINCWAGE": [0.0] * 2,
+            "SRCEARN": [1] * 2,
             "CLASSWLY": [22, 22],
             "EDUC": [73, 73],
             "RACE": [100, 200],
@@ -261,6 +274,9 @@ def test_production_class_of_worker_flags_run_from_pipeline_yaml() -> None:
             "ASECWT": [1.0] * n,
             "YEAR": [2001] * n,
             "INCWAGE": [1000.0] * n,
+            "INCLONGJ": [0.0] * n,
+            "OINCWAGE": [0.0] * n,
+            "SRCEARN": [1] * n,
         },
         schema_overrides={"CLASSWLY": pl.Int64},
     )
@@ -336,6 +352,9 @@ def test_production_ftfy_flags_run_from_pipeline_yaml() -> None:
             "ASECWT": [1.0] * 4,
             "YEAR": [1975, 2001, 2001, 2001],
             "INCWAGE": [1000.0] * 4,
+            "INCLONGJ": [0.0] * 4,
+            "OINCWAGE": [0.0] * 4,
+            "SRCEARN": [1] * 4,
         }
     )
 
@@ -368,6 +387,9 @@ def test_production_pipeline_without_fullpart_raises() -> None:
             "ASECWT": [1.0],
             "YEAR": [2001],
             "INCWAGE": [1000.0],
+            "INCLONGJ": [0.0] * 1,
+            "OINCWAGE": [0.0] * 1,
+            "SRCEARN": [1] * 1,
         }
     )
 
@@ -397,6 +419,9 @@ def test_production_labor_supply_weights_use_cleaned_columns() -> None:
             "ASECWT": [2.0] * 3,
             "YEAR": [1975, 2001, 2001],
             "INCWAGE": [1000.0] * 3,
+            "INCLONGJ": [0.0] * 3,
+            "OINCWAGE": [0.0] * 3,
+            "SRCEARN": [1] * 3,
         }
     )
 

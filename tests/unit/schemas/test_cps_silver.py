@@ -14,6 +14,8 @@ def _valid_df() -> pl.DataFrame:
             "age": [17, 90],
             "weight": [0.0, 1500.5],
             "wage_annual_nom": [None, 30000.0],
+            "wage_longest_job_nom": [None, 30000.0],
+            "wage_other_nom": [None, 0.0],
             "wage_worker": [True, None],
             "self_employed": [False, None],
             "government_worker": [None, True],
@@ -53,6 +55,8 @@ def _valid_df() -> pl.DataFrame:
             "gdp_pce_deflator": pl.Float64,
             "cpi_deflator": pl.Float64,
             "wage_annual_nom": pl.Float64,
+            "wage_longest_job_nom": pl.Float64,
+            "wage_other_nom": pl.Float64,
         },
     )
 
