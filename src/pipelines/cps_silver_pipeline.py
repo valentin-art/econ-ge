@@ -108,9 +108,9 @@ def run_cps_silver_pipeline(
         silver, run_report = pipeline.apply(bronze, context)
         del bronze
         validate_cps_silver(silver)
+        hashes[year] = _sha256(bronze_file)
         paths[year] = write_polars_parquet(silver, out_dir / f"{year}.parquet")
         rows[year] = silver.height
-        hashes[year] = _sha256(bronze_file)
         per_year[str(year)] = {
             "context_hash": context_hash,
             "pipeline_hash": pipeline_hash,
@@ -120,8 +120,6 @@ def run_cps_silver_pipeline(
         }
         report = {
             "pipeline_name": pipeline.name,
-            "context_hash": context_hash,
-            "pipeline_hash": pipeline_hash,
             "started_at": started_at.isoformat(),
             "finished_at": datetime.now(tz=UTC).isoformat(),
             "years": dict(sorted(per_year.items())),

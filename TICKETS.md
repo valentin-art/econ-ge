@@ -193,3 +193,6 @@ size limits).
       Methodology: updated: `src/schemas/silver/cps_silver.py` (dtype only).
       **Done (2026-12-23):** round 1 on Sonnet. Mutation: report merge replaced with an empty dict →
       `test_report_keeps_per_year_hashes_across_runs` failed.
+      Round 2 on Opus (`reviews/EP-78-round-2.md`): the cross-run test rewrites bronze 2005 between
+      runs; top-level report hashes dropped; bronze sha256 computed before the Parquet write. Mutation:
+      `setdefault` keeping the stale entry → the cross-run test failed.

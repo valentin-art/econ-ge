@@ -65,8 +65,10 @@ def test_sidecar_counts_drops_and_hashes(bronze_dir: Path, tmp_path: Path) -> No
     report = json.loads((out / "_RUN_REPORT.json").read_text())
     context = CleaningContext.from_config(CONFIG_DIR, source="ipums_cps_asec")
     pipeline = Pipeline.from_config(CONFIG_DIR / "pipeline.yaml", STEP_BUILDERS)
-    assert report["context_hash"] == context.compute_hash() == result.context_hash
-    assert report["pipeline_hash"] == pipeline.compute_hash() == result.pipeline_hash
+    assert "context_hash" not in report and "pipeline_hash" not in report
+    for entry in report["years"].values():
+        assert entry["context_hash"] == context.compute_hash() == result.context_hash
+        assert entry["pipeline_hash"] == pipeline.compute_hash() == result.pipeline_hash
     steps = report["years"]["2000"]["steps"]
     dropped = {s["step_name"]: s["n_in"] - s["n_out"] for s in steps}
     assert dropped["age_band_filter"] == 1
@@ -82,10 +84,17 @@ def test_report_keeps_per_year_hashes_across_runs(
 ) -> None:
     out = tmp_path / "silver"
     first = run_cps_silver_pipeline(bronze_dir, CONFIG_DIR, out)
+    before = json.loads((out / "_RUN_REPORT.json").read_text())["years"]
+    # New 2005 bronze: 2 rows instead of 3.
+    _bronze(2005, [33, 44], [1, 1]).write_parquet(bronze_dir / "2005.parquet")
     run_cps_silver_pipeline(bronze_dir, CONFIG_DIR, out, years=[2005])
 
     years = json.loads((out / "_RUN_REPORT.json").read_text())["years"]
     assert sorted(years) == ["2000", "2005"]
+    assert years["2000"] == before["2000"]
+    new_sha = hashlib.sha256((bronze_dir / "2005.parquet").read_bytes()).hexdigest()
+    assert years["2005"]["bronze_sha256"] == new_sha != before["2005"]["bronze_sha256"]
+    assert (before["2005"]["rows_out"], years["2005"]["rows_out"]) == (3, 2)
     for entry in years.values():
         assert entry["context_hash"] == first.context_hash
         assert entry["pipeline_hash"] == first.pipeline_hash
