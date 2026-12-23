@@ -50,9 +50,9 @@ def bea_silver(context: AssetExecutionContext) -> Output[None]:
     """Runs the bronze->silver BEA transform and writes the silver panel.
 
     The parquet this writes is the dbt `silver.bea_nipa` source, read in place
-    via read_parquet -- there is no load step. dbt/dagster_defs.py maps that
-    source onto this asset key so the two code locations stay one lineage
-    graph (the `dagster.asset_key` meta in dbt/models/sources.yml).
+    via read_parquet -- there is no load step. `meta.dagster.asset_key` in
+    dbt/models/sources.yml maps that source onto this asset key, so the two
+    code locations stay one lineage graph.
     """
     bronze_dir = settings.paths.bronze / "bea"
     silver = run_bea_silver_pipeline(bronze_dir)

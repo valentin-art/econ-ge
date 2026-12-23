@@ -91,3 +91,7 @@ only).
       `tests/integration`; gate.sh runs `dbt parse` on `DATA_ROOT` instead of `POSTGRES_USER`.
       Test written by `test-writer` at the user's request; hand mutation: `econ_ge.duckdb` ->
       `x.duckdb` in settings.py failed it.
+      Round 2 (`reviews/EP-68-round-2.md`, cheap-fix only): the test also checks the path
+      string in `dbt/profiles.yml` (hand mutation: `econ_ge.duckdb` -> `other.duckdb` in the
+      profile failed it); the `bea_silver` docstring names the sources.yml meta; gate.sh says
+      why it skips `dbt parse`. The user removed `POSTGRES_*` from `secrets.enc.env`.

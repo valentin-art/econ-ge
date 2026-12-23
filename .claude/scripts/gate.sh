@@ -53,7 +53,7 @@ if [ -n "$(git status --porcelain -- dbt)" ]; then
   if [ -n "${DATA_ROOT:-}" ] && [ -x dbt/.venv/bin/dbt ]; then
     check "dbt parse" bash -c 'cd dbt && .venv/bin/dbt parse --quiet'
   else
-    echo "skip  dbt parse (no dbt env vars or dbt venv)"
+    echo "skip  dbt parse (no DATA_ROOT or dbt venv)"
   fi
 else
   echo "skip  dbt (unchanged)"
