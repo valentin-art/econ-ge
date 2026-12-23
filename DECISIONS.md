@@ -519,3 +519,12 @@ hours a week; treated as an aa_clean error. `impute_hours_aa_regression` uses `b
 both sexes. Since the design is saturated, its predictions equal weighted cell means, so
 `impute_hours_cell_means` is not built (BACKLOG). This amends D-53. Rejected: keeping the
 quirk as the default; keeping it as an option.
+
+## D-58. NILF rows need no last-week hours; FULLPART is required
+
+2026-12-23 (EP-82 review). A row with `nilf` True has 0 hours last week whatever its
+`AHRSWORKT` (`clean7678km.do:54`), so a null or invalid `AHRSWORKT` there is not a missing
+input: the row is imputed and such donors stay in the fit. This narrows D-56. `full_time_self`
+raises when `FULLPART` is absent (`absent_column: error`), since the hours bridge depends on
+it and the column is in every bronze year. Rejected: `missing_input` for NILF rows; a null
+flag for an absent `FULLPART`.
