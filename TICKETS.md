@@ -27,7 +27,7 @@ D-33 (topcode output column and `_prov_{step}_hit`), D-34 (per-file run, `_RUN_R
 D-35 (provisional wage topcode). Q-15 is settled by 78.1. One PR (the user's choice, over the
 size limits).
 
-- [ ] **78.1** *(S)* Spike: DuckDB reads a silver Parquet with case-colliding columns.
+- [x] **78.1** *(S)* Spike: DuckDB reads a silver Parquet with case-colliding columns.
       Files: `tests/unit/schemas/test_duckdb_case_collision.py` (new).
       Rules:
       - Write a Polars frame with `AGE`, `age`, `SEX`, `sex` to Parquet in `tmp_path`, read it
@@ -37,6 +37,10 @@ size limits).
         `survey_year`.
       Tests: the test is the deliverable.
       Methodology: unchanged.
+      **Done (2026-12-23):** Polars writes `AGE`/`age`/`SEX`/`sex`; DuckDB `select *` renames the
+      later duplicates (`age_1`, `sex_1`) and `select "age"` silently returns `AGE`'s values. Q-15 → D-36
+      (`_SRC` suffix). sqlfluff 3.2.0 default fires CP02 on mixed case; staging quotes source codes.
+      No hand mutations (spike, no production rule).
 
 - [ ] **78.2** *(S)* Universe filters (D-30).
       Files: `config/cleaning/cps/pipeline.yaml`, `tests/unit/cleaning/test_pipeline_integration.py`,
