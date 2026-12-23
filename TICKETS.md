@@ -64,14 +64,16 @@ Order: 77.1 → 77.2 → the user moves `data/external` → `data/raw` by hand �
       Methodology: unchanged
       **Done (2026-12-23):** moved; module files byte-identical (checked against HEAD). Assumptions: the tests tree has no `__init__.py` files, so none were added under `tests/unit/transforms/`; new `test_package_layout.py` checks `src.features` is gone and `src.transforms.bea` imports. Hand mutation: recreated `src/features/__init__.py` → `test_src_features_package_is_gone` failed. Size: 30 files and 1276 lines under `--no-renames`, accepted (D-23).
 
-- [ ] **77.4** *(S)* Drafts name their layer.
+- [x] **77.4** *(S)* Drafts name their layer.
       Files: `implementation-plan.md` (docs, orchestrator).
       Rules: each draft gets a "Layer:" line and the questions D-20…D-29 leave to it: CPS silver end to end (silver and gold staging; Q-10 first; `survey_year`/`income_year`; core columns; renaming the UPPERCASE derived columns; keeping `INCWAGE`/`AGE` beside topcoded values and a row-level topcode flag); CPS wage sample (silver flags, Q-6, flag naming); education bridge (silver, `educ4`); hours, FTFY and experience (silver flags, `pexp`, where real wages land and the deflator base year); wage marts (gold: intermediate applies flags, marts aggregate with source weights); occupation mapping (silver, `occ_quadrant`, crosswalk as a side input); model specification (the model-input snapshot and manifest, the BEA revisit).
       Tests: none (docs).
       Methodology: unchanged
+      **Done (2026-12-23):** added a **Layer:** line to each of the seven drafts with the questions D-20…D-29 leave to it.
 
-- [ ] **77.5** *(S)* Topic docs and BACKLOG follow the contract.
+- [x] **77.5** *(S)* Topic docs and BACKLOG follow the contract.
       Files: `docs/instructions/postgres_vs_duckdb.md`; `docs/instructions/cleaning_architecture.md`; `BACKLOG.md` (docs, orchestrator).
       Rules: model input is a frozen Parquet snapshot of gold marts, never built from silver (D-22); analysis-sample "filters" are flag producers and silver drops only technical records and records outside the universe (D-20); BACKLOG items for the BEA revisit at the model specification (D-24) and the NBER CPS validation (D-25).
       Tests: none (docs).
       Methodology: unchanged
+      **Done (2026-12-23):** added principle 6 (D-20, D-22) to `cleaning_architecture.md`, a D-22 note and a neutral `gold.<mart>` in `postgres_vs_duckdb.md`, two BACKLOG items (D-24, D-25).
