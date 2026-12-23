@@ -43,7 +43,7 @@ D-31, D-34, D-38, D-44, D-48, D-49.
       Methodology: unchanged.
       **Done (2026-12-23):** `FunctionResult` is a frozen dataclass in `function_step.py`; `StepReport.fits` is its last field and survives the runner's `asdict` + `json.dumps`. Mutations: branches or fits hard-wired to `{}` — each failed a test.
 
-- [ ] **82.3** *(M)* Runner: 1976+ first, donors, missing/stale error, `--with-donors`, `_PRE1976_FITS.json`.
+- [x] **82.3** *(M)* Runner: 1976+ first, donors, missing/stale error, `--with-donors`, `_PRE1976_FITS.json`.
       Files: `src/pipelines/cps_silver_pipeline.py`, `src/jobs/clean_cps_silver.py`, `orchestration/assets/cps.py` (metadata only), `tests/unit/pipelines/test_cps_silver_pipeline.py`.
       Rules:
       - Years ≥ 1976 are applied first with the donor-free context; years < 1976 after, with `donors["cps_1976_78"]` read from `out_dir/{1976,1977,1978}.parquet` (columns `DONOR_COLUMNS` that exist) and each file's sha256. The donor context is built only when a pre-1976 year is requested.
@@ -52,6 +52,7 @@ D-31, D-34, D-38, D-44, D-48, D-49.
       - Pre-1976 report entries carry the donor context's `context_hash` (D-38); `CpsSilverResult.pre1976_context_hash`. Step `fits` move out of `_RUN_REPORT.json` into `out_dir/_PRE1976_FITS.json`: `{years: {"1970": {context_hash, pipeline_hash, donors_sha256, steps: {name: fits}}}}`, written after that year's Parquet.
       Tests: build order and donors in context; missing; stale per hash; `with_donors=True`; fits file; existing fixture runs unchanged.
       Methodology: unchanged.
+      **Done (2026-12-23):** both contexts built through `from_config`; donors built earlier in the run pass via the in-memory report; stale reasons name the differing hashes (a missing donor bronze counts as `bronze_sha256`); `fits` stripped from every year's run-report steps, `_PRE1976_FITS.json` keeps only steps with fits; Dagster asset unchanged. Mutations: no bronze_sha256 check, donor-free context for pre-1976, ascending year order — each failed a test.
 
 - [ ] **82.4** *(S)* `nilf` flag.
       Files: `config/cleaning/cps/pipeline.yaml`, `src/schemas/silver/cps_silver.py`, `tests/unit/pipelines/test_cps_silver_pipeline.py`.

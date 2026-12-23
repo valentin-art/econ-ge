@@ -2,7 +2,7 @@
 
 Every bronze year is cleaned; the year window is applied in gold. Years are
 processed one at a time to stay within memory (D-7). Writes
-`{survey_year}.parquet`, `_RUN_REPORT.json` and `cps_silver_columns.json`
+`{survey_year}.parquet`, `_RUN_REPORT.json`, `_PRE1976_FITS.json` and `cps_silver_columns.json`
 into `out_dir`.
 """
 
@@ -17,7 +17,7 @@ import polars as pl
 import structlog
 
 from src.cleaning.base import Pipeline
-from src.cleaning.context import CleaningContext
+from src.cleaning.context import CleaningContext, DonorFrame
 from src.cleaning.steps.registry import STEP_BUILDERS
 from src.input_output.parquet import write_polars_parquet
 from src.schemas.silver.cps_silver import column_descriptions, validate_cps_silver
@@ -26,6 +26,21 @@ log = structlog.get_logger(__name__)
 
 RUN_REPORT_NAME = "_RUN_REPORT.json"
 COLUMNS_NAME = "cps_silver_columns.json"
+FITS_NAME = "_PRE1976_FITS.json"
+DONOR_KEY = "cps_1976_78"
+DONOR_YEARS = (1976, 1977, 1978)
+DONOR_COLUMNS = (
+    "survey_year",
+    "sex",
+    "race3",
+    "WKSWORK2",
+    "weeks_worked",
+    "usual_hours",
+    "AHRSWORKT",
+    "full_time_self",
+    "nilf",
+    "weight",
+)
 
 
 @dataclass(frozen=True)
@@ -37,6 +52,7 @@ class CpsSilverResult:
     bronze_sha256: dict[int, str]
     context_hash: str
     pipeline_hash: str
+    pre1976_context_hash: str | None = None
 
 
 def _sha256(path: Path) -> str:
@@ -60,6 +76,52 @@ def _bronze_files(bronze_dir: Path, years: Sequence[int] | None) -> dict[int, Pa
     return files
 
 
+def _donor_frame(out_dir: Path) -> DonorFrame:
+    """The 1976-78 silver files reduced to `DONOR_COLUMNS` (D-53)."""
+    paths = [out_dir / f"{year}.parquet" for year in DONOR_YEARS]
+    frames = []
+    for path in paths:
+        names = pl.scan_parquet(path).collect_schema().names()
+        columns = [c for c in DONOR_COLUMNS if c in names]
+        frames.append(pl.read_parquet(path, columns=columns))
+    return DonorFrame(
+        frame=pl.concat(frames, how="diagonal"),
+        sha256={y: _sha256(p) for y, p in zip(DONOR_YEARS, paths, strict=True)},
+    )
+
+
+def _check_donors(
+    out_dir: Path,
+    bronze_dir: Path,
+    per_year: dict[str, dict],
+    current: dict[str, str],
+) -> None:
+    """Raise unless each of 1976-78 is recorded with the current hashes (D-56).
+
+    Donors built earlier in the same run are already recorded.
+    """
+    problems = []
+    for year in DONOR_YEARS:
+        entry = per_year.get(str(year))
+        if not (out_dir / f"{year}.parquet").exists() or entry is None:
+            problems.append((year, "missing"))
+            continue
+        bronze = bronze_dir / f"{year}.parquet"
+        now = {**current, "bronze_sha256": _sha256(bronze) if bronze.exists() else None}
+        differs = [k for k, v in now.items() if entry.get(k) != v]
+        if differs:
+            problems.append((year, f"stale ({', '.join(differs)} differ)"))
+    if problems:
+        lines = [
+            f"  {year}: {reason}; run: uv run python -m src.jobs.clean_cps_silver "
+            f"--year {year} --with-donors"
+            for year, reason in problems
+        ]
+        raise ValueError(
+            "pre-1976 years need current 1976-78 donors:\n" + "\n".join(lines)
+        )
+
+
 def run_cps_silver_pipeline(
     bronze_dir: Path,
     config_dir: Path,
@@ -67,12 +129,17 @@ def run_cps_silver_pipeline(
     *,
     crosswalks_dir: Path,
     years: Sequence[int] | None = None,
+    with_donors: bool = False,
 ) -> CpsSilverResult:
     """Clean every bronze CPS year (or only `years`) into `out_dir`.
 
+    Years from 1976 go first; earlier years follow with the 1976-78 silver files
+    as donors (D-53). `with_donors` adds 1976-78 to the requested years.
+
     Raises:
-        ValueError: The pipeline is inconsistent with itself or the context, or
-            a bronze file's YEAR values differ from its file name.
+        ValueError: The pipeline is inconsistent with itself or the context, a
+            bronze file's YEAR values differ from its file name, or a pre-1976
+            year has missing or stale donors.
         FileNotFoundError: A requested year has no bronze file.
     """
     context = CleaningContext.from_config(
@@ -86,10 +153,16 @@ def run_cps_silver_pipeline(
     )
     if issues:
         raise ValueError(f"pipeline.yaml is not internally consistent: {issues}")
+    if with_donors and years is not None:
+        years = [*years, *DONOR_YEARS]
     files = _bronze_files(bronze_dir, years)
+    ordered = sorted(files, key=lambda y: (y < DONOR_YEARS[0], y))
 
     context_hash = context.compute_hash()
     pipeline_hash = pipeline.compute_hash()
+    pre1976_context: CleaningContext | None = None
+    pre1976_context_hash: str | None = None
+    donors: DonorFrame | None = None
     started_at = datetime.now(tz=UTC)
     paths: dict[int, Path] = {}
     rows: dict[int, int] = {}
@@ -101,26 +174,65 @@ def run_cps_silver_pipeline(
         if report_path.exists()
         else {}
     )
+    fits_path = out_dir / FITS_NAME
+    fits_years: dict[str, dict] = (
+        json.loads(fits_path.read_text()).get("years", {}) if fits_path.exists() else {}
+    )
 
-    for year, bronze_file in files.items():
+    for year in ordered:
+        bronze_file = files[year]
+        pre1976 = year < DONOR_YEARS[0]
+        if pre1976 and donors is None:
+            _check_donors(
+                out_dir,
+                bronze_dir,
+                per_year,
+                {"pipeline_hash": pipeline_hash, "context_hash": context_hash},
+            )
+            donors = _donor_frame(out_dir)
+            pre1976_context = CleaningContext.from_config(
+                config_dir=config_dir,
+                source="ipums_cps_asec",
+                crosswalks_dir=crosswalks_dir,
+                donors={DONOR_KEY: donors},
+            )
+            pre1976_context_hash = pre1976_context.compute_hash()
+        year_context = context
+        year_hash: str | None = context_hash
+        if pre1976:
+            assert pre1976_context is not None
+            year_context, year_hash = pre1976_context, pre1976_context_hash
+
         bronze = pl.read_parquet(bronze_file)
         found = bronze["YEAR"].unique().to_list()
         if found != [year]:
             raise ValueError(
                 f"{bronze_file.name}: YEAR values {found} differ from the file name"
             )
-        silver, run_report = pipeline.apply(bronze, context)
+        silver, run_report = pipeline.apply(bronze, year_context)
         del bronze
         validate_cps_silver(silver)
         hashes[year] = _sha256(bronze_file)
         paths[year] = write_polars_parquet(silver, out_dir / f"{year}.parquet")
         rows[year] = silver.height
+        steps = [asdict(step) for step in run_report.steps]
+        step_fits = {s["step_name"]: s.pop("fits") for s in steps}
+        if pre1976 and donors is not None:
+            fits_years[str(year)] = {
+                "context_hash": year_hash,
+                "pipeline_hash": pipeline_hash,
+                "donors_sha256": {str(y): h for y, h in donors.sha256.items()},
+                "steps": {name: fits for name, fits in step_fits.items() if fits},
+            }
+            fits_path.write_text(
+                json.dumps({"years": dict(sorted(fits_years.items()))}, indent=2) + "\n"
+            )
         per_year[str(year)] = {
-            "context_hash": context_hash,
+            "context_hash": year_hash,
             "pipeline_hash": pipeline_hash,
             "bronze_sha256": hashes[year],
             "rows_out": silver.height,
-            "steps": [asdict(step) for step in run_report.steps],
+            "steps": steps,
         }
         report = {
             "pipeline_name": pipeline.name,
@@ -135,4 +247,6 @@ def run_cps_silver_pipeline(
     (out_dir / COLUMNS_NAME).write_text(
         json.dumps(column_descriptions(), indent=2) + "\n"
     )
-    return CpsSilverResult(paths, rows, hashes, context_hash, pipeline_hash)
+    return CpsSilverResult(
+        paths, rows, hashes, context_hash, pipeline_hash, pre1976_context_hash
+    )

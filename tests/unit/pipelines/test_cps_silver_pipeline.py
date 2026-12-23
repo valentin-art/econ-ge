@@ -1,5 +1,6 @@
 import hashlib
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import polars as pl
@@ -296,3 +297,182 @@ def test_missing_requested_year_raises(bronze_dir: Path, tmp_path: Path) -> None
             bronze_dir, CONFIG_DIR, out, crosswalks_dir=CROSSWALKS, years=[2000, 2003]
         )
     assert not out.exists()  # raised before any year was processed
+
+
+@pytest.fixture
+def donor_bronze_dir(bronze_dir: Path) -> Path:
+    for year in (1970, 1976, 1977, 1978):
+        _bronze(year, [30, 40], [1, 1]).write_parquet(bronze_dir / f"{year}.parquet")
+    return bronze_dir
+
+
+def _build_donors(bronze: Path, out: Path) -> None:
+    run_cps_silver_pipeline(
+        bronze, CONFIG_DIR, out, crosswalks_dir=CROSSWALKS, years=[1976, 1977, 1978]
+    )
+
+
+def test_pre1976_builds_after_1976_with_donor_context(
+    donor_bronze_dir: Path, tmp_path: Path
+) -> None:
+    out = tmp_path / "silver"
+    result = run_cps_silver_pipeline(
+        donor_bronze_dir,
+        CONFIG_DIR,
+        out,
+        crosswalks_dir=CROSSWALKS,
+        years=[1970, 1976, 1977, 1978],
+    )
+    assert list(result.paths) == [1976, 1977, 1978, 1970]
+    years = json.loads((out / "_RUN_REPORT.json").read_text())["years"]
+    assert years["1970"]["context_hash"] == result.pre1976_context_hash
+    assert result.pre1976_context_hash != result.context_hash
+    assert years["1976"]["context_hash"] == result.context_hash
+
+
+def test_without_pre1976_year_no_donor_context(
+    donor_bronze_dir: Path, tmp_path: Path
+) -> None:
+    result = run_cps_silver_pipeline(
+        donor_bronze_dir,
+        CONFIG_DIR,
+        tmp_path / "silver",
+        crosswalks_dir=CROSSWALKS,
+        years=[2000],
+    )
+    assert result.pre1976_context_hash is None
+
+
+def test_pre1976_year_sees_donors_in_its_context(
+    donor_bronze_dir: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    original = Pipeline.apply
+    seen: dict[int, list[str]] = {}
+
+    def spy(self, df, context):
+        seen[df["YEAR"][0]] = sorted(context.donors)
+        return original(self, df, context)
+
+    monkeypatch.setattr(Pipeline, "apply", spy)
+    run_cps_silver_pipeline(
+        donor_bronze_dir,
+        CONFIG_DIR,
+        tmp_path / "silver",
+        crosswalks_dir=CROSSWALKS,
+        years=[1970, 1976, 1977, 1978],
+    )
+    assert seen[1970] == ["cps_1976_78"]
+    assert seen[1976] == []
+
+
+def test_pre1976_with_missing_donors_raises_naming_each_year(
+    donor_bronze_dir: Path, tmp_path: Path
+) -> None:
+    out = tmp_path / "silver"
+    _build_donors(donor_bronze_dir, out)
+    (out / "1977.parquet").unlink()
+    with pytest.raises(ValueError, match="1977: missing") as exc:
+        run_cps_silver_pipeline(
+            donor_bronze_dir,
+            CONFIG_DIR,
+            out,
+            crosswalks_dir=CROSSWALKS,
+            years=[1970],
+        )
+    assert "--year 1977 --with-donors" in str(exc.value)
+    assert "--year 1976" not in str(exc.value)
+
+
+def test_pre1976_without_report_entry_is_missing(
+    donor_bronze_dir: Path, tmp_path: Path
+) -> None:
+    with pytest.raises(
+        ValueError, match=r"(?s)1976: missing.*1977: missing.*1978: missing"
+    ):
+        run_cps_silver_pipeline(
+            donor_bronze_dir,
+            CONFIG_DIR,
+            tmp_path / "silver",
+            crosswalks_dir=CROSSWALKS,
+            years=[1970],
+        )
+
+
+@pytest.mark.parametrize("field", ["pipeline_hash", "context_hash", "bronze_sha256"])
+def test_pre1976_with_stale_donor_hash_raises(
+    donor_bronze_dir: Path, tmp_path: Path, field: str
+) -> None:
+    out = tmp_path / "silver"
+    _build_donors(donor_bronze_dir, out)
+    report = json.loads((out / "_RUN_REPORT.json").read_text())
+    report["years"]["1978"][field] = "0" * 64  # pragma: allowlist secret
+    (out / "_RUN_REPORT.json").write_text(json.dumps(report))
+    with pytest.raises(ValueError, match=rf"1978: stale \({field} differ\)"):
+        run_cps_silver_pipeline(
+            donor_bronze_dir,
+            CONFIG_DIR,
+            out,
+            crosswalks_dir=CROSSWALKS,
+            years=[1970],
+        )
+
+
+def test_current_donors_pass_and_with_donors_rebuilds_them(
+    donor_bronze_dir: Path, tmp_path: Path
+) -> None:
+    out = tmp_path / "silver"
+    _build_donors(donor_bronze_dir, out)
+    ok = run_cps_silver_pipeline(
+        donor_bronze_dir, CONFIG_DIR, out, crosswalks_dir=CROSSWALKS, years=[1970]
+    )
+    assert list(ok.paths) == [1970]
+
+    fresh = tmp_path / "fresh"
+    result = run_cps_silver_pipeline(
+        donor_bronze_dir,
+        CONFIG_DIR,
+        fresh,
+        crosswalks_dir=CROSSWALKS,
+        years=[1970],
+        with_donors=True,
+    )
+    assert list(result.paths) == [1976, 1977, 1978, 1970]
+
+
+def test_pre1976_fits_go_to_their_own_file(
+    donor_bronze_dir: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    original = Pipeline.apply
+
+    def with_fits(self, df, context):
+        out, report = original(self, df, context)
+        first = report.steps[0]
+        steps = [replace(first, fits={"b": [1.5]}), *report.steps[1:]]
+        return out, replace(report, steps=steps)
+
+    monkeypatch.setattr(Pipeline, "apply", with_fits)
+    out = tmp_path / "silver"
+    _build_donors(donor_bronze_dir, out)
+    result = run_cps_silver_pipeline(
+        donor_bronze_dir, CONFIG_DIR, out, crosswalks_dir=CROSSWALKS, years=[1970]
+    )
+    fits = json.loads((out / "_PRE1976_FITS.json").read_text())["years"]
+    assert list(fits) == ["1970"]
+    entry = fits["1970"]
+    assert entry["context_hash"] == result.pre1976_context_hash
+    assert entry["pipeline_hash"] == result.pipeline_hash
+    assert sorted(entry["donors_sha256"]) == ["1976", "1977", "1978"]
+    sha_1977 = hashlib.sha256((out / "1977.parquet").read_bytes()).hexdigest()
+    assert entry["donors_sha256"]["1977"] == sha_1977
+    assert len(entry["steps"]) == 1
+    assert next(iter(entry["steps"].values())) == {"b": [1.5]}
+    report = json.loads((out / "_RUN_REPORT.json").read_text())["years"]
+    assert all("fits" not in s for y in report.values() for s in y["steps"])
+
+    # A second year merges with the first.
+    _bronze(1971, [30], [1]).write_parquet(donor_bronze_dir / "1971.parquet")
+    run_cps_silver_pipeline(
+        donor_bronze_dir, CONFIG_DIR, out, crosswalks_dir=CROSSWALKS, years=[1971]
+    )
+    fits = json.loads((out / "_PRE1976_FITS.json").read_text())["years"]
+    assert list(fits) == ["1970", "1971"]

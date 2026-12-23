@@ -12,7 +12,10 @@ from src.utils.logging import configure_logging
 
 @click.command()
 @click.option("--year", "years", type=int, multiple=True, help="Only these years.")
-def main(years: tuple[int, ...]) -> None:
+@click.option(
+    "--with-donors", is_flag=True, help="Also rebuild 1976-78, the pre-1976 donors."
+)
+def main(years: tuple[int, ...], with_donors: bool) -> None:
     """Run bronze -> silver for CPS and write silver/cps/{year}.parquet."""
     configure_logging()
     out_dir = settings.paths.silver / "cps"
@@ -22,6 +25,7 @@ def main(years: tuple[int, ...]) -> None:
         crosswalks_dir=settings.cleaning_config_root / "crosswalks",
         out_dir=out_dir,
         years=list(years) or None,
+        with_donors=with_donors,
     )
     click.echo(f"Wrote {len(result.paths)} silver years to {out_dir}")
 
