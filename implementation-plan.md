@@ -77,6 +77,21 @@ Phases before EP-73 ran without this plan; their history is in `git log` and the
 - **Done when:** changing a `FunctionStep`'s function or a directly built pipeline's steps
   changes the hash, and both steps treat null `YEAR` by the chosen policy, pinned by tests.
 
+## Phase EP-77. Data layer contract
+
+- **Goal:** one written contract for the data layers (raw, bronze, silver, gold, model input,
+  outputs), shared by BEA, CPS (IPUMS), PSID and the models (Acemoglu–Autor style first, an
+  own GE model later), fixed before CPS silver is built.
+- **Scope:** `DECISIONS.md` entries for the layer answers agreed on 2026-12-23;
+  `ARCHITECTURE.md` «Data flow» rewritten as a layer table (what each layer may and may not
+  do, its grain, its code); D-7's «features from Gold/Silver» superseded; the drafts below
+  updated to name the layer their work lands in; `Settings.paths.external` → `raw` and
+  `features` → `model_input` renamed in code, tests and docs, with the Dagster asset and
+  `src/features/bea/` → `src/transforms/bea/` (D-23); raw manifests store relative paths (D-29).
+- **Decisions:** D-7, D-20…D-29.
+- **Done when:** `ARCHITECTURE.md` states the contract, every draft phase names its layer, and
+  the rename passes gate; moving the existing `data/` folders is a manual step for the user.
+
 ---
 
 Drafts, in the order agreed with the user on 2026-12-23; each is one PR under the

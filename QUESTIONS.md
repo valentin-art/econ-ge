@@ -17,13 +17,21 @@ repo and the `adjust_occ19{60,70,80,90}_occ1990dd.do` bridge files are empty. Op
 Dorn `occ1990dd` crosswalk, a DOT/O*NET task-index table, or another source the user names.
 No recommendation without the user's research choice.
 
-### Q-6. Which CPS sample filter does the wage analysis use?
+### Q-6. Which class-of-worker flag defines the CPS wage sample?
 
-`docs/harmonization_cleaning_plan.md` records the legacy Stata rule (exclude self-employed
-`CLASSWLY` 10/13/14 and government 24–28), while `config/cleaning/cps/pipeline.yaml`
-keeps wage *and* self-employed workers including government (a universe filter). Is the
-narrower wage-sample filter a later step, or was the rule changed? The same doc's working-age
-filter is 16–64, while the `age_band_filter` step has no upper bound.
+Under D-20 the wage sample is a silver flag applied in gold, not a row filter. Asked at the
+CPS wage sample phase. `docs/harmonization_cleaning_plan.md` records the legacy Stata rule
+(exclude self-employed `CLASSWLY` 10/13/14 and government 24–28), while
+`config/cleaning/cps/pipeline.yaml` keeps wage *and* self-employed workers including
+government. Does the flag follow the legacy rule, or was the rule changed?
+
+### Q-10. What is the project-wide CPS universe that silver may drop rows outside?
+
+Under D-20 silver drops rows only outside one universe shared by every analysis. Asked at the
+start of the CPS silver end to end phase. Today `age_band_filter` keeps `AGE` ≥ 16 with no
+upper bound and `wage_or_self_employed_filter` keeps wage and self-employed workers; the
+working-age bound in `docs/harmonization_cleaning_plan.md` is 16–64. Which age bounds and
+which class-of-worker scope (if any) make the universe, and do the armed forces belong to it?
 
 ### Q-7. Does the topcode multiplier apply to IPUMS `INCWAGE`?
 
