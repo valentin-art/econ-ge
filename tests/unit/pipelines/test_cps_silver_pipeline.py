@@ -10,7 +10,9 @@ from src.cleaning.context import CleaningContext
 from src.cleaning.steps.registry import STEP_BUILDERS
 from src.pipelines.cps_silver_pipeline import run_cps_silver_pipeline
 
-CONFIG_DIR = Path(__file__).resolve().parents[3] / "config" / "cleaning" / "cps"
+CONFIG_ROOT = Path(__file__).resolve().parents[3] / "config" / "cleaning"
+CONFIG_DIR = CONFIG_ROOT / "cps"
+CROSSWALKS = CONFIG_ROOT / "crosswalks"
 
 
 def _bronze(year: int, ages: list[int], popstat: list[int]) -> pl.DataFrame:
@@ -24,6 +26,7 @@ def _bronze(year: int, ages: list[int], popstat: list[int]) -> pl.DataFrame:
             "INCWAGE": [20000 + i for i in range(n)],
             "SEX": [1, 2, 1, 2][:n],
             "CLASSWLY": [22, 14, 25, 0][:n],
+            "EDUC": [73, 111, 10, 81][:n],
         }
     )
 
@@ -43,7 +46,9 @@ def test_one_file_per_year_with_universe_and_columns(
     bronze_dir: Path, tmp_path: Path
 ) -> None:
     out = tmp_path / "silver"
-    result = run_cps_silver_pipeline(bronze_dir, CONFIG_DIR, out)
+    result = run_cps_silver_pipeline(
+        bronze_dir, CONFIG_DIR, out, crosswalks_dir=CROSSWALKS
+    )
 
     assert sorted(p.name for p in out.glob("*.parquet")) == [
         "2000.parquet",
@@ -57,14 +62,22 @@ def test_one_file_per_year_with_universe_and_columns(
     assert sorted(df["age"].to_list()) == [25, 60, 90]
     assert df["INCWAGE"].to_list() == [20000, 20001, 20002]
     assert "wage_annual_nom" in df.columns
+    # EDUC 73, 111, 10 in 2005 -> high school, bachelor's, less than high school.
+    assert df["educ4"].to_list() == [2, 4, 1]
+    assert df["educ4"].dtype == pl.Int8
+    assert df["_prov_education_bridge_missing"].to_list() == [False] * 3
 
 
 def test_sidecar_counts_drops_and_hashes(bronze_dir: Path, tmp_path: Path) -> None:
     out = tmp_path / "silver"
-    result = run_cps_silver_pipeline(bronze_dir, CONFIG_DIR, out)
+    result = run_cps_silver_pipeline(
+        bronze_dir, CONFIG_DIR, out, crosswalks_dir=CROSSWALKS
+    )
 
     report = json.loads((out / "_RUN_REPORT.json").read_text())
-    context = CleaningContext.from_config(CONFIG_DIR, source="ipums_cps_asec")
+    context = CleaningContext.from_config(
+        CONFIG_DIR, source="ipums_cps_asec", crosswalks_dir=CROSSWALKS
+    )
     pipeline = Pipeline.from_config(CONFIG_DIR / "pipeline.yaml", STEP_BUILDERS)
     assert "context_hash" not in report and "pipeline_hash" not in report
     for entry in report["years"].values():
@@ -88,7 +101,7 @@ def test_wage_allocation_branches_differ_by_year_and_absent_column_is_null(
         QINCWAGE=pl.Series([0, 0, 0, 2])
     ).write_parquet(bronze_dir / "2000.parquet")
     out = tmp_path / "silver"
-    run_cps_silver_pipeline(bronze_dir, CONFIG_DIR, out)
+    run_cps_silver_pipeline(bronze_dir, CONFIG_DIR, out, crosswalks_dir=CROSSWALKS)
 
     years = json.loads((out / "_RUN_REPORT.json").read_text())["years"]
 
@@ -114,11 +127,15 @@ def test_report_keeps_per_year_hashes_across_runs(
     bronze_dir: Path, tmp_path: Path
 ) -> None:
     out = tmp_path / "silver"
-    first = run_cps_silver_pipeline(bronze_dir, CONFIG_DIR, out)
+    first = run_cps_silver_pipeline(
+        bronze_dir, CONFIG_DIR, out, crosswalks_dir=CROSSWALKS
+    )
     before = json.loads((out / "_RUN_REPORT.json").read_text())["years"]
     # New 2005 bronze: 2 rows instead of 3.
     _bronze(2005, [33, 44], [1, 1]).write_parquet(bronze_dir / "2005.parquet")
-    run_cps_silver_pipeline(bronze_dir, CONFIG_DIR, out, years=[2005])
+    run_cps_silver_pipeline(
+        bronze_dir, CONFIG_DIR, out, crosswalks_dir=CROSSWALKS, years=[2005]
+    )
 
     years = json.loads((out / "_RUN_REPORT.json").read_text())["years"]
     assert sorted(years) == ["2000", "2005"]
@@ -137,7 +154,9 @@ def test_failure_in_second_year_keeps_first_year_entry(
     _bronze(1999, [30], [1]).write_parquet(bronze_dir / "2001.parquet")
     out = tmp_path / "silver"
     with pytest.raises(ValueError, match="2001.parquet"):
-        run_cps_silver_pipeline(bronze_dir, CONFIG_DIR, out, years=[2000, 2001])
+        run_cps_silver_pipeline(
+            bronze_dir, CONFIG_DIR, out, crosswalks_dir=CROSSWALKS, years=[2000, 2001]
+        )
 
     years = json.loads((out / "_RUN_REPORT.json").read_text())["years"]
     assert list(years) == ["2000"]
@@ -151,7 +170,11 @@ def test_null_year_raises_value_error_naming_file(
     df.write_parquet(bronze_dir / "2002.parquet")
     with pytest.raises(ValueError, match="2002.parquet"):
         run_cps_silver_pipeline(
-            bronze_dir, CONFIG_DIR, tmp_path / "silver", years=[2002]
+            bronze_dir,
+            CONFIG_DIR,
+            tmp_path / "silver",
+            crosswalks_dir=CROSSWALKS,
+            years=[2002],
         )
 
 
@@ -159,13 +182,17 @@ def test_stray_files_in_bronze_dir_are_ignored(
     bronze_dir: Path, tmp_path: Path
 ) -> None:
     (bronze_dir / "notes.parquet").write_bytes(b"")
-    result = run_cps_silver_pipeline(bronze_dir, CONFIG_DIR, tmp_path / "silver")
+    result = run_cps_silver_pipeline(
+        bronze_dir, CONFIG_DIR, tmp_path / "silver", crosswalks_dir=CROSSWALKS
+    )
     assert sorted(result.paths) == [2000, 2005]
 
 
 def test_years_selects_only_requested(bronze_dir: Path, tmp_path: Path) -> None:
     out = tmp_path / "silver"
-    run_cps_silver_pipeline(bronze_dir, CONFIG_DIR, out, years=[2005])
+    run_cps_silver_pipeline(
+        bronze_dir, CONFIG_DIR, out, crosswalks_dir=CROSSWALKS, years=[2005]
+    )
     assert [p.name for p in out.glob("*.parquet")] == ["2005.parquet"]
 
 
@@ -173,12 +200,18 @@ def test_year_mismatch_with_file_name_raises(bronze_dir: Path, tmp_path: Path) -
     _bronze(1999, [30], [1]).write_parquet(bronze_dir / "2001.parquet")
     with pytest.raises(ValueError, match="2001.parquet"):
         run_cps_silver_pipeline(
-            bronze_dir, CONFIG_DIR, tmp_path / "silver", years=[2001]
+            bronze_dir,
+            CONFIG_DIR,
+            tmp_path / "silver",
+            crosswalks_dir=CROSSWALKS,
+            years=[2001],
         )
 
 
 def test_missing_requested_year_raises(bronze_dir: Path, tmp_path: Path) -> None:
     out = tmp_path / "s"
     with pytest.raises(FileNotFoundError):
-        run_cps_silver_pipeline(bronze_dir, CONFIG_DIR, out, years=[2000, 2003])
+        run_cps_silver_pipeline(
+            bronze_dir, CONFIG_DIR, out, crosswalks_dir=CROSSWALKS, years=[2000, 2003]
+        )
     assert not out.exists()  # raised before any year was processed

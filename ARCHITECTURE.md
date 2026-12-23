@@ -123,7 +123,7 @@ Full spec: `docs/instructions/cleaning_architecture.md`.
   `type: FunctionStep` with a dotted `function:` path into `custom_functions.py` — an import
   path, not a DSL.
 - **Current steps:** `BandFilter`, `MembershipFilter`, `TopcodeCapStep`, `TopcodeAdjuster`,
-  `DeflatorMergeStep`, `DerivedWeightsStep`, `AllocationFlag`, `MembershipFlag`, `FunctionStep`. A phase "without new steps"
+  `DeflatorMergeStep`, `DerivedWeightsStep`, `AllocationFlag`, `MembershipFlag`, `CrosswalkMap`, `FunctionStep`. A phase "without new steps"
   may add `custom_functions.py` functions and optional step parameters, not `Step`
   classes (D-31).
 - **CPS universe (D-30).** Silver drops only rows outside `POPSTAT` = 1, `AGE` ≥ 17 at the
@@ -144,6 +144,11 @@ Full spec: `docs/instructions/cleaning_architecture.md`.
   ({1,2,3} True, 0 False, all null when the column is absent), with the code sets in
   `config/cleaning/cps/allocation/*.yaml` (`CleaningContext.allocation`, keyed by file stem). No rows dropped; gold builds
   the sample. `aa_clean/` is the only porting source (D-43).
+- **CPS education (D-45, D-46).** `CrosswalkMap` step `education_bridge` maps `EDUC` to
+  `educ4` (`Int8` 1..4) through `config/cleaning/crosswalks/cps_educ_educ4.csv`, rows ranged
+  by survey year (pre-1992 grade completed, 1992+ attainment); 1/999/null and unmapped codes
+  give null with `_prov_education_bridge_missing` (unmapped also warn). Only `EDUC` is read;
+  pre-1992 rows also list the group codes 10, 20, 30, 70 (D-47).
 - **Provenance columns:** `_prov_{step_name}_{aspect}`; each step's docstring documents the
   columns it produces, their values and meaning. The silver schema accepts them.
 - **Statistical fits from the DataFrame itself** are allowed when the switch is a

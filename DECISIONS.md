@@ -384,3 +384,31 @@ and a warning listing the codes. The CPS flags list every other D-39 group as fa
 (0, 29 and the other classes). Why: IPUMS `CLASSWLY` also has 21/23 (private, nonprofit) and
 26 (Armed forces); a silent False would drop such workers from the gold sample without a
 trace. Rejected: confirming by hand that the codes are absent; adding them to the flags now.
+
+## D-45. `educ4` has four levels from IPUMS `EDUC` alone
+
+2026-12-23 (EP-80, Q-A..Q-D). `educ4` is `Int8`: 1 less than high school, 2 high school,
+3 some college, 4 bachelor's or more (`aa_clean` CLG and GTC merged; pre-1992 `EDUC` 120
+cannot split them). Before survey year 1992 `EDUC` is highest grade completed; from 1992
+attainment. Only `EDUC` is read: "12 completed, 13th attended" goes to high school, a
+documented departure from `aa_clean`'s `HIGRADE` rule (D-43); `HIGRADE` is in BACKLOG.
+1992+ code 71 (12th grade, no diploma) is high school; code 0 is less than high school;
+1, 999 and null give null with `_prov_education_bridge_missing`. The crosswalk may gain
+columns later (a five-level or years-of-schooling column). Rejected: `educ5`; adding
+`HIGRADE` now; a diploma-based 71.
+
+## D-46. Crosswalks are year-ranged CSVs mapped by a generic `CrosswalkMap`
+
+2026-12-23 (EP-80, Q-E..Q-J). Crosswalks live in `config/cleaning/crosswalks/*.csv`
+(`CleaningContext.crosswalks`, keyed by file stem) with `start_year`/`end_year` per row,
+inclusive, against survey `YEAR`; a code outside its range is unmapped. `CrosswalkMap` is
+one generic step (the occupation mapping reuses it): unmapped code → null output, flag True,
+an `unmapped` branch and a warning listing (year, code) pairs. No `EducationBridgeConfig`;
+`QEDUC` gets no flag this phase (BACKLOG). Rejected: a dedicated `EducationBridge` step;
+YAML crosswalks; raising on an unmapped code.
+
+## D-47. Pre-1992 `EDUC` also lists the group codes
+
+2026-12-23 (EP-80 review). The 1962–1991 crosswalk rows add 70 (Grade 12) → 2 and 10, 20,
+30 → 1, so a group code that occurs in a grade-completed year maps instead of going
+unmapped. Rejected: adding codes only after the user's real-data check of observed codes.

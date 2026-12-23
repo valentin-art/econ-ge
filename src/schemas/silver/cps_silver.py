@@ -38,6 +38,13 @@ class CpsSilverRow(pt.Model):
         dtype=pl.Boolean,
         description="Government worker (CLASSWLY); null if unknown or sector unstated",
     )
+    educ4: int | None = pt.Field(
+        dtype=pl.Int8,
+        ge=1,
+        le=4,
+        description="Education: 1 = less than high school, 2 = high school, "
+        "3 = some college, 4 = bachelor's or more; null if unknown",
+    )
     cpi_deflator: float | None = pt.Field(
         gt=0, description="CPI deflator, base year 2008; null after 2008"
     )

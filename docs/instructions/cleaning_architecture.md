@@ -40,7 +40,7 @@ These principles were established through prior design discussion. Do not violat
 
 The chosen architecture is **hybrid**:
 
-- **Top level: methodological steps as first-class objects.** Each step is a class corresponding to one methodological decision (e.g., `TopcodeAdjuster`, `EducationBridge`, `AllocatedEarningsFilter`). Steps have names, known required/produced columns, per-year configuration, and produce provenance.
+- **Top level: methodological steps as first-class objects.** Each step is a class corresponding to one methodological decision (e.g., `TopcodeAdjuster`, `CrosswalkMap`, `AllocatedEarningsFilter`). Steps have names, known required/produced columns, per-year configuration, and produce provenance.
 - **Internal level: Polars expressions as atoms.** Inside each step's `apply` method, use native Polars expressions (`df.filter(...)`, `df.with_columns(...)`, `df.join(...)`) directly. Do **not** build a custom atomic layer over Polars — Polars already provides optimized, typed, composable atomic operations.
 - **Optional shared expression library.** If the same Polars expression logic reappears in two or more steps, extract it to `src/cleaning/expressions.py` as a plain function. Not an abstraction layer — just a shared utility module. Do not create this file preemptively; create it when the first duplication appears.
 
@@ -173,7 +173,7 @@ Minimum sub-contexts to define in v1 (empty/skeleton is fine for those without s
 - **`TopcodeConfig`** — `per_year: dict[int, Literal["akk_multiplier", "ipums_native", "skip"]]`, plus multiplier values, etc.
 - **`AllocationConfig`** — `not_allocated_codes`, survey-year `bands` of `allocated_codes`, `uncovered_years` (`config/cleaning/<source>/allocation/*.yaml`). No skip/filter strategy: `AllocationFlag` writes a flag, null when the flag column is absent (D-41, D-42).
 - **`WeeksBridgeConfig`** — kept as a field-less skeleton, deliberately: the pre-1976 `WKSWORK1`/`WKSWORK2` bridge turned out not to need a config sub-context at all. It's a self-contained `FunctionStep` (`bridge_weeks_pre_1976`, §4.1/§6.4) that fits its sex/race/bracket group means from the DataFrame's own 1976-78 rows at runtime, conditional on `YEAR` — see principle 4's exception in §1. Not every step needs a sub-context; add fields here only if a future step actually needs a config-driven (not data-driven) bridging rule.
-- **`EducationBridgeConfig`** — target scheme (4 levels), pre-1992 mapping table reference, post-1992 mapping table reference.
+- **Education bridge** — no sub-context: `CrosswalkMap` reads `crosswalks/cps_educ_educ4.csv`, rows ranged by survey year (D-45, D-46).
 - **`OccMappingConfig`** — path key to the occ→quadrant crosswalk (loaded as Polars DataFrame at context construction), border-of-quadrant thresholds.
 - **`SourceProfile`** — `kind: Literal["ipums_cps_asec", "nber_mw", "raw_asec_march", "psid"]`, `available_flags: frozenset[str]`, `default_topcode_branch`, `notes: str`.
 - **`RunMetadata`** — `run_id: str`, `config_version: str`, `random_seed: int | None`.
@@ -332,7 +332,7 @@ Choose the simplest CPS step: `AgeBandFilter`. Implement fully:
 This validates the whole architecture on one concrete case. If anything feels awkward, fix here — before proliferating steps.
 
 ### Stage C: two more steps to reveal patterns
-Add `CLASSWLY` class-of-worker flags (`MembershipFlag`, D-39, D-44; no filter under D-20) and `EducationBridge` (uses per-year mapping). These exercise:
+Add `CLASSWLY` class-of-worker flags (`MembershipFlag`, D-39, D-44; no filter under D-20) and the education bridge (`CrosswalkMap` over a year-ranged CSV, D-46). These exercise:
 - Source-aware behavior (`CLASSWLY` semantics differ; document but likely no behavioral branching needed).
 - Per-year configuration (education pre/post 1992).
 - Crosswalk loading in context.

@@ -32,3 +32,8 @@ Ideas outside phases. They become a phase or a ticket when they are needed.
   covered by tests, low priority (the module stays, D-17).
 - **Misleading IPUMS log under `force`.** `extract_incremental(force=True, samples=[])`
   submits nothing, as it should, but reports it as "already covered"; the wording misleads.
+
+## Education
+
+- **`HIGRADE` for pre-1992 education.** Pull `HIGRADE` so "12 completed, 13th attended" goes to some college as in `aa_clean` (D-45).
+- **`QEDUC` allocation flag.** An `AllocationFlag` for allocated education (D-46).

@@ -26,6 +26,7 @@ def test_job_writes_requested_year_under_settings_silver(
                 "INCWAGE": [20000],
                 "CLASSWLY": [22],
                 "SEX": [1],
+                "EDUC": [73],
             }
         ).write_parquet(bronze / f"{year}.parquet")
 

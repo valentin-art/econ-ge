@@ -112,12 +112,20 @@ models:
         description: "True for the self-employed (CLASSWLY); null if unknown."
       - name: government_worker
         description: "True for government workers (CLASSWLY); null if unknown or sector unstated."
+      - name: educ4
+        description: "Education level from EDUC: 1 = less than high school, 2 = high school, 3 = some college, 4 = college+; null if unknown."
+        tests:
+          - accepted_values:
+              arguments:
+                values: [1, 2, 3, 4]
       - name: cpi_deflator
         description: "CPI deflator."
       - name: gdp_pce_deflator
         description: "GDP/PCE deflator; null for income years after 2008."
       - name: _prov_core_demographics_sex_missing
         description: "True where the source sex code was outside 1/2."
+      - name: _prov_education_bridge_missing
+        description: "True where educ4 is null (null, missing or unmapped EDUC)."
       - name: _prov_age_topcode_hit
         description: "True where the age topcode was applied."
       - name: _prov_wage_topcode_hit

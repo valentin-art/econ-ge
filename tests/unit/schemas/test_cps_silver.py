@@ -17,6 +17,7 @@ def _valid_df() -> pl.DataFrame:
             "wage_worker": [True, None],
             "self_employed": [False, None],
             "government_worker": [None, True],
+            "educ4": [1, None],
             "cpi_deflator": [0.6, None],
             "gdp_pce_deflator": [None, None],
         },
@@ -24,6 +25,7 @@ def _valid_df() -> pl.DataFrame:
             "survey_year": pl.Int16,
             "income_year": pl.Int16,
             "sex": pl.Int8,
+            "educ4": pl.Int8,
             "gdp_pce_deflator": pl.Float64,
             "cpi_deflator": pl.Float64,
             "wage_annual_nom": pl.Float64,
@@ -67,6 +69,8 @@ def test_extra_source_and_prov_columns_pass() -> None:
 @pytest.mark.parametrize(
     "column, value",
     [
+        ("educ4", 5),
+        ("educ4", 0),
         ("age", 91),
         ("weight", -1.0),
         ("weight", None),
