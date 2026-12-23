@@ -136,7 +136,7 @@ Full spec: `docs/instructions/cleaning_architecture.md`.
   while Q-7 is open) and `age` beside the source, with a Boolean `_prov_{step}_hit`.
 - **CPS silver run (D-34).** One apply per survey-year bronze file, all years, into
   `silver/cps/{survey_year}.parquet` with `_RUN_REPORT.json` (hashes, bronze sha256,
-  StepReports).
+  StepReports), one record per year merged in as each file is written (D-38).
 - **Provenance columns:** `_prov_{step_name}_{aspect}`; each step's docstring documents the
   columns it produces, their values and meaning. The silver schema accepts them.
 - **Statistical fits from the DataFrame itself** are allowed when the switch is a

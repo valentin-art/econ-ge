@@ -326,3 +326,12 @@ staging and later models read the codes unquoted, so they come out lowercase (`i
 `age_src`, `classwly`). Why: sqlfluff RF06 removes the quotes and its fix hook rewrites them,
 and DuckDB does not tell the cases apart anyway. Amends D-36's rule on quoting. Rejected: a
 `.sqlfluff` RF06 setting; `noqa` on each source-code line.
+
+## D-38. The CPS run report keeps one provenance record per survey year
+
+2026-12-23 (EP-78 review). Each year's entry in `silver/cps/_RUN_REPORT.json` carries its own
+`context_hash` and `pipeline_hash`, is merged into the existing report rather than replacing
+it, and is written right after that year's Parquet file. Why: a `--year N` run or a run that
+fails midway would otherwise leave files on disk with no record of the methodology that
+built them, while dbt reads them all as one table. Rejected: partial runs only into a
+separate `out_dir`; leaving it as a known limit.
