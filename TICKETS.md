@@ -86,11 +86,12 @@ D-31, D-34, D-38, D-44, D-48, D-49.
       Methodology: updated: `config/cleaning/cps/pipeline.yaml`, `src/schemas/silver/cps_silver.py` (D-53, D-56, D-57).
       **Done (2026-12-23):** `nilf` and `full_time_self` moved before `hours_topcode`/`hours_bridge`. `nilf` True gives 0 hours even with a null or invalid `AHRSWORKT`; a null `nilf` is a missing input. Omission: sequential `matrix_rank` test per term, coefficient 0 and one warning per term. A cell with no complete donor is `no_cell`. Mutations: 999 not hours0, nilf not forcing 0, no clip, rank check always keeping, unweighted OLS — each failed a test.
 
-- [ ] **82.7** *(S)* `full_time` option through `BandFlag.null_where`.
+- [x] **82.7** *(S)* `full_time` option through `BandFlag.null_where`.
       Files: `src/cleaning/steps/band_flag.py`, `config/cleaning/cps/pipeline.yaml`, `src/schemas/silver/cps_silver.py`, `tests/unit/cleaning/steps/test_band_flag.py`, `tests/unit/pipelines/test_cps_silver_pipeline.py`.
       Rules: optional `null_where: str | None` joins `required_columns`; flag null where that column is True (null there does not null the flag); branch `nulled`. YAML `full_time` gets `null_where: _prov_hours_bridge_imputed` (option `aa`, default, D-53); omitting it is `imputed_threshold`, named in a YAML comment. Schema `full_time` description updated.
       Tests: `nulled` count by hand; a 1970 imputed row has null `full_time`, `full_time_self` kept.
       Methodology: updated: `config/cleaning/cps/pipeline.yaml`, `src/schemas/silver/cps_silver.py` (D-53, D-49).
+      **Done (2026-12-23):** the `nulled` branch appears only when `null_where` is set and counts rows with a non-null source; the fingerprint covers it through `vars(self)`. Mutations: `| nulled` dropped from the null condition, `null_where` removed from YAML — each failed a test.
 
 - [ ] **82.8** *(S)* dbt staging columns.
       Files: `dbt/models/staging/stg_cps_asec.sql`, `dbt/models/staging/_stg__models.yml`.

@@ -219,12 +219,15 @@ steps:
     missing_values: [9]
     output_column: full_year
 
-  # full_time: usual hours >= 35 (AKK 2008), on the bridged hours before 1976.
+  # full_time: usual hours >= 35 (AKK 2008). D-53 option `aa` (default): null where
+  # hours are imputed before 1976; omit null_where for `imputed_threshold` (>= 35 on
+  # the imputed hours).
   - name: full_time
     type: BandFlag
     column: usual_hours
     min_value: 35
     output_column: full_time
+    null_where: _prov_hours_bridge_imputed
 
   # D-52: weights on the cleaned weeks_worked / usual_hours; EP-82 bridges go before this.
   - name: labor_supply_weights

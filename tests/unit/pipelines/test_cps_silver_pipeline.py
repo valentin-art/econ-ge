@@ -557,7 +557,10 @@ def test_pre1976_row_gets_bridged_weeks_and_regression_hours(
     assert old["weeks_worked"].to_list() == [18.0]
     assert old["usual_hours"].to_list() == [45.0]
     assert old["_prov_hours_bridge_imputed"].to_list() == [True]
+    assert old["full_time"].to_list() == [None]  # 45 >= 35, but imputed
+    assert old["full_time_self"].to_list() == [True]
     assert old["wgt_hrs_ft"].to_list() == [4500.0]  # weight 100 * 45
     new = pl.read_parquet(out / "1977.parquet")
     assert new["usual_hours"].to_list() == [44.0]
     assert new["_prov_hours_bridge_imputed"].to_list() == [False]
+    assert new["full_time"].to_list() == [True]

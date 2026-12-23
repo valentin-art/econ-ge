@@ -90,7 +90,8 @@ class CpsSilverRow(pt.Model):
     )
     full_time: bool | None = pt.Field(
         dtype=pl.Boolean,
-        description="Full time: usual_hours >= 35 (D-49); null if usual_hours is null",
+        description="Full time: usual_hours >= 35 (D-49); null if usual_hours is null"
+        "; null where hours are imputed before 1976 (D-53)",
     )
     full_time_self: bool | None = pt.Field(
         dtype=pl.Boolean,
