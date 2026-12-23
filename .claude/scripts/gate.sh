@@ -50,7 +50,7 @@ for id in $known; do deselect+=(--deselect "$id"); done
 check "pytest (unit)" uv run pytest tests/unit -q "${deselect[@]}"
 
 if [ -n "$(git status --porcelain -- dbt)" ]; then
-  if [ -n "${POSTGRES_USER:-}" ] && [ -x dbt/.venv/bin/dbt ]; then
+  if [ -n "${DATA_ROOT:-}" ] && [ -x dbt/.venv/bin/dbt ]; then
     check "dbt parse" bash -c 'cd dbt && .venv/bin/dbt parse --quiet'
   else
     echo "skip  dbt parse (no dbt env vars or dbt venv)"

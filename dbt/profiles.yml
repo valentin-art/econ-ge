@@ -3,8 +3,8 @@ econ_ge:
   outputs:
     dev:
       type: duckdb
-      # Same file as src.config.settings paths.duckdb_path — exported by the
-      # root .envrc so Python and dbt cannot drift to different warehouses.
-      path: "{{ env_var('DUCKDB_PATH') }}"
+      # Built from DATA_ROOT exactly like Settings.paths.duckdb_path
+      # (src/config/settings.py), so Python and dbt share one warehouse file.
+      path: "{{ env_var('DATA_ROOT') }}/warehouse/econ_ge.duckdb"
       schema: main
       threads: 4

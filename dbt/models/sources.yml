@@ -11,6 +11,9 @@ sources:
           # Silver stays parquet and is read in place - no load step copies it
           # into the warehouse (docs/instructions/postgres_vs_duckdb.md §3).
           external_location: "read_parquet('{{ env_var('DATA_ROOT') }}/silver/bea/bea_silver.parquet')"
+          # Links the source to the Python asset that writes the parquet.
+          dagster:
+            asset_key: ["bea_silver"]
         description: >
           Annual BEA-derived capital-services panel (IT / non-IT capital
           buckets, Hall-Jorgenson framework), one row per year. Built by

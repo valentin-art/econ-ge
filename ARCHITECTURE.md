@@ -59,7 +59,7 @@ parsing — `docs/ipums_cps_parsing.md`, `docs/ipums_bronze_cli.md`; BEA silver 
 | `src/cleaning/` | CPS cleaning layer: `base.py` (`Step`, `Pipeline`, reports), `context.py` (`CleaningContext`), `steps/`, `custom_functions.py` |
 | `src/harmonization/` | pandas primitives and transcribed constants (`cps_tables.py` is the transcription source for `config/cleaning/cps/*.yaml`) |
 | `src/features/bea/` | BEA capital services, rental prices, deflators, diagnostics |
-| `src/input_output/` | the IO boundary: csv, parquet, SQL |
+| `src/input_output/` | the IO boundary: csv, parquet |
 | `src/pipelines/` | stage orchestration in plain Python |
 | `src/jobs/` | thin `click` CLIs over pipelines (`uv run python -m src.jobs.<name>`) |
 | `config/cleaning/<source>/`, `config/parsing/<source>/` | versioned methodology YAML (`pipeline.yaml`, `source_profile.yaml`, `topcode/`, `deflators/`) |
@@ -70,7 +70,7 @@ parsing — `docs/ipums_cps_parsing.md`, `docs/ipums_bronze_cli.md`; BEA silver 
 
 ## Configuration: three kinds, kept apart
 
-- **`Settings`** (`src/config/settings.py`): paths, API keys, DB connection. Changes freely,
+- **`Settings`** (`src/config/settings.py`): paths, API keys. Changes freely,
   never affects results.
 - **`CleaningContext`** (`src/cleaning/context.py`): methodology, frozen once built, from
   `config/cleaning/<source>/`. Its `compute_hash()` identifies the methodology of a run.
@@ -124,8 +124,7 @@ checks. Derivations: `docs/bea_silver_derivations.md`.
 ## Testing
 
 - `tests/unit/<package>/` mirrors `src/`; synthetic DataFrames, no network, no warehouse,
-  no real data under `data/`. `tests/integration/` needs the live warehouse and runs only
-  by hand; `gate.sh` runs `tests/unit`.
+  no real data under `data/`. `gate.sh` runs `tests/unit`.
 - A test pins the written rule (methodology, a paper, the legacy `aa_clean/` code), with
   expected values worked out by hand — never copied from the code's output.
 - `tests/unit/cleaning/test_context.py::test_wage_topcode_has_no_unexplained_threshold_collapse`

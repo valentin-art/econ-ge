@@ -7,8 +7,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 A macroeconomic general-equilibrium model of occupational choice under technological
 progress, calibrated from microdata (CPS ASEC, IPUMS, US Census) and macro series (BEA,
 CPI). Data flows one direction: external -> bronze (parsed, schema-validated) -> silver
-(cleaned/harmonized) -> DuckDB (dbt reads silver Parquet in place) -> dbt marts -> model input, with model outputs stored
-back for analysis. `src/` subpackages map onto those stages.
+(cleaned/harmonized) -> DuckDB (dbt reads silver Parquet in place) -> dbt marts -> model
+input, with model outputs stored back for analysis. `src/` subpackages map onto those stages.
 
 ## Setup
 
@@ -21,10 +21,10 @@ export SOPS_AGE_KEY_FILE="$HOME/.config/sops/age/keys.txt"
 eval "$(sops -d --output-type dotenv secrets.enc.env | sed 's/^/export /')"
 ```
 
-It also exports `DATA_ROOT="${PWD}/data"` (read by `Settings.paths` and by dbt's
-`read_parquet` source) and `DUCKDB_PATH="${PWD}/data/warehouse/econ_ge.duckdb"` (dbt's
-`profiles.yml`; must equal `Settings.paths.duckdb_path`), and creates that directory,
-since DuckDB will not.
+It also exports `DATA_ROOT="${PWD}/data"`, read by `Settings.paths` and by dbt (the
+`read_parquet` source and the warehouse file `$DATA_ROOT/warehouse/econ_ge.duckdb` in
+`profiles.yml`, the same path as `Settings.paths.duckdb_path`), and creates
+`$DATA_ROOT/warehouse`, since DuckDB will not.
 
 So you need `direnv`, `sops`, and an age private key at that path whose public key
 matches `.sops.yaml`. `secrets.enc.env` (tracked, encrypted) holds `BEA_API_KEY` and
@@ -94,7 +94,7 @@ or to find regression side effects of code changes.
 ## Configuration — keep these separate
 
 - **`Settings`** (`src/config/settings.py`, pydantic-settings, env-driven): infrastructure
-  — paths, API keys, DB connection. Changes freely, never affects scientific results.
+  — paths, API keys. Changes freely, never affects scientific results.
 - **`CleaningContext`** (`src/cleaning/context.py`, frozen once built): methodology —
   per-year tables, crosswalks, source profile, from versioned YAML under
   `config/cleaning/<source>/`. Every change is a methodological decision.

@@ -79,3 +79,15 @@ only).
       **Done (2026-12-23):** CLAUDE.md (data flow, `DATA_ROOT`/`DUCKDB_PATH` in Setup, one-writer
       note, docker command removed), ARCHITECTURE.md (diagram, warehouse row), README.md,
       D-7 status. `postgres_vs_duckdb.md` kept as the decision's background.
+- [x] **68.R** *(S)* Review fixes of phase EP-68 (round 1, `reviews/EP-68-round-1.md`, local).
+      Files: `dbt/profiles.yml`, `dbt/dagster_defs.py`, `dbt/models/sources.yml`,
+      `orchestration/assets/bea.py`, `.claude/scripts/gate.sh`, `CLAUDE.md`, `ARCHITECTURE.md`,
+      `docs/duckdb_migration_commits.md` (deleted), `tests/unit/config/test_settings.py` (new).
+      Tests: `test_duckdb_path_matches_dbt_profile`.
+      Methodology: unchanged.
+      **Done (2026-12-23):** the warehouse path comes from `DATA_ROOT` only (S1; `DUCKDB_PATH`
+      gone from profiles.yml); the translator subclass replaced by `meta.dagster.asset_key` on
+      the source (S2; the manifest gives `bea_silver`); docs lose DB connection, SQL and
+      `tests/integration`; gate.sh runs `dbt parse` on `DATA_ROOT` instead of `POSTGRES_USER`.
+      Test written by `test-writer` at the user's request; hand mutation: `econ_ge.duckdb` ->
+      `x.duckdb` in settings.py failed it.
