@@ -60,13 +60,15 @@ The `stash@{0}` IPUMS edits are ported (75.5), then the stash and the local bran
         called; deep-freezing broke `pickle` and `model_dump(mode="json")`.
       Tests: `tests/unit/cleaning/test_context.py` green.
       Methodology: unchanged.
-- [ ] **75.3** *(S)* Take the tracked `dbt/profiles.yml` out of `.gitignore`.
+- [x] **75.3** *(S)* Take the tracked `dbt/profiles.yml` out of `.gitignore`.
       Files: `.gitignore`.
       Rules:
       - `dbt/profiles.yml` is not ignored (tracked, no secrets);
       - the duplicate `.dagster_home/` and `dbt/dbt_packages/` entries are removed.
       Tests: `git check-ignore dbt/profiles.yml` prints nothing.
       Methodology: unchanged.
+      **Done (2026-12-23):** removed `dbt/profiles.yml` and the second `dbt/dbt_packages/` and
+      `.dagster_home/` entries; `git check-ignore` prints nothing. No rule, no mutation.
 - [ ] **75.4** *(M)* Bring `docs/harmonization_cleaning_plan.md` in line with the code.
       Files: `docs/harmonization_cleaning_plan.md` (written by `docs-keeper`: `docs/` is
       protected for `developer`).

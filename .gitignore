@@ -231,14 +231,11 @@ dbt/package-lock.concurrent-update-lock
 .sops.*
 
 # dbt
-dbt/profiles.yml
 dbt/target/
-dbt/dbt_packages/
 dbt/logs/
 logs/
 
 # dagster
-.dagster_home/
 aa_clean/
 cps_clean/
 graphify-out/
