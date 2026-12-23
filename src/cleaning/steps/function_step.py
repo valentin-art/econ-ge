@@ -62,11 +62,11 @@ class FunctionStep(Step):
             if source_file is None:
                 raise TypeError("no source file")
             source_bytes = Path(source_file).read_bytes()
-        except (OSError, TypeError):
+        except (OSError, TypeError) as exc:
             raise ValueError(
                 f"FunctionStep {self.name!r}: no source file for {fn!r}, "
                 "cannot fingerprint it"
-            ) from None
+            ) from exc
         cls = type(self)
         fp = {
             "type": f"{cls.__module__}.{cls.__qualname__}",

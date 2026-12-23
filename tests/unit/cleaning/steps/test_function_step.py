@@ -201,7 +201,9 @@ def test_fingerprint_changes_with_positional_partial_args(
     mod = _load(tmp_path, monkeypatch, "fp_mod_d")
     one = _step(functools.partial(mod.fn, 1)).fingerprint()
     two = _step(functools.partial(mod.fn, 2)).fingerprint()
-    nested = _step(functools.partial(functools.partial(mod.fn, 1), 2)).fingerprint()
+    inner = functools.partial(mod.fn, 1)
+    inner.tag = None  # an instance attribute stops CPython from flattening
+    nested = _step(functools.partial(inner, 2)).fingerprint()
     assert one != two
     assert nested["fn"]["args"] == [1, 2]
 
