@@ -18,3 +18,40 @@ Ticket format:
 After the work: **Done (YYYY-MM-DD):** what was done, assumptions, the hand mutations.
 
 ---
+
+## Phase EP-80 — CPS education bridge
+
+Commit prefix: `EP-80`. Decisions: D-45 (four `educ4` levels from IPUMS `EDUC` alone), D-46
+(year-ranged CSV crosswalks, generic `CrosswalkMap`, unmapped → null + flag + warning).
+
+- [x] **80.0** *(S)* Recorded the phase and its decisions.
+- [ ] **80.1** *(M)* Added the `CrosswalkMap` step.
+      Files: src/cleaning/steps/crosswalk_map.py (new), src/cleaning/steps/registry.py,
+      tests/unit/cleaning/steps/test_crosswalk_map.py (new), tests/unit/cleaning/steps/test_registry.py
+      Rules:
+      - Parameters: `crosswalk_key` (key in `context.crosswalks`), `code_column`, `output_column` (the crosswalk's value column), `missing_values` (default []), `output_dtype` (Polars dtype name; default the crosswalk's dtype). `required_columns` = {`YEAR`, code_column}; `produced_columns` = {output_column, `_prov_{name}_missing`}; `is_idempotent` = True.
+      - A row maps to the crosswalk row with the same code and `start_year` <= `YEAR` <= `end_year`, inclusive; a null `YEAR` raises ValueError (D-19).
+      - Null code or a code in `missing_values` → null output, flag True; no matching row → null output, flag True, a warning with the sorted (YEAR, code) pairs; otherwise flag False. Rows, order and the source column unchanged (D-20).
+      - `branches_taken` = {`mapped`, `missing_code`, `null_code`, `unmapped`}, summing to n_in.
+      - `validate_context`: the crosswalk exists; has `start_year`, `end_year`, code_column, output_column; start_year <= end_year; no code with overlapping ranges; no `missing_values` code in the crosswalk. One issue string per violation.
+      - Docstring names `_prov_{name}_missing`, its values and meaning.
+      Tests: synthetic crosswalk with two ranges: both ends of each range; a code mapped in one era and unmapped in the other; missing, null and unmapped codes with branch counts and warning text; each validate_context issue; registry builds it from YAML. Hand mutations: exclusive range end, missing_values ignored, overlap check removed.
+      Methodology: unchanged
+- [ ] **80.2** *(M)* Bridged CPS `EDUC` to `educ4` in silver.
+      Files: config/cleaning/crosswalks/cps_educ_educ4.csv (new), config/cleaning/cps/pipeline.yaml,
+      src/pipelines/cps_silver_pipeline.py, src/jobs/clean_cps_silver.py, orchestration/assets/cps.py,
+      src/schemas/silver/cps_silver.py, tests/unit/cleaning/test_education_crosswalk.py (new),
+      tests/unit/cleaning/test_pipeline_integration.py, tests/unit/pipelines/test_cps_silver_pipeline.py,
+      tests/unit/jobs/test_clean_cps_silver.py
+      Rules:
+      - CSV columns `start_year,end_year,EDUC,educ4,label`. 1962–1991 (grade completed; aa_clean/clean7909km.do:69-77): 0, 2, 11–14, 21, 22, 31, 32, 40, 50, 60 → 1; 72 → 2; 80, 90, 100 → 3; 110, 120, 121, 122 → 4. 1992–2025 (aa_clean/clean7909km.do:455-459 via IPUMS↔grdatn): 0, 2, 10, 20, 30, 40, 50, 60 → 1; 71, 73 → 2; 81, 91, 92 → 3; 111, 123, 124, 125 → 4 (D-45).
+      - pipeline.yaml: step `education_bridge`, `type: CrosswalkMap`, `crosswalk_key: cps_educ_educ4`, `code_column: EDUC`, `output_column: educ4`, `missing_values: [1, 999]`, `output_dtype: Int8`, after `core_demographics`; `EDUC` in `known_input_columns`.
+      - `run_cps_silver_pipeline` gains a required keyword `crosswalks_dir: Path`, passed to `CleaningContext.from_config`; the job and the `cps_silver` asset pass `settings.cleaning_config_root / "crosswalks"`.
+      - Silver schema: `educ4: int | None`, `pl.Int8`, 1..4, with a description.
+      Tests: every CSV row checked against a hand-written table; 72 maps in 1991 and is unmapped in 1992, 73 the reverse; 1/999 null with flag; the production pipeline runs with `EDUC` and `crosswalks_dir`; `context_hash` changes with the CSV; the schema rejects `educ4` = 5. Hand mutations: 71 → 1, boundary moved to 1993, `EDUC` left out of `known_input_columns`.
+      Methodology: updated: config/cleaning/crosswalks/cps_educ_educ4.csv (new), config/cleaning/cps/pipeline.yaml, src/schemas/silver/cps_silver.py (D-45, D-46)
+- [ ] **80.3** *(S)* Added `educ4` to the CPS staging model.
+      Files: dbt/models/staging/stg_cps_asec.sql, dbt/models/staging/_stg__models.yml
+      Rules: select `educ4` and `_prov_education_bridge_missing` (lowercase, D-37) with descriptions; `accepted_values` [1, 2, 3, 4] on `educ4`.
+      Tests: `dbt parse` (gate.sh).
+      Methodology: unchanged
