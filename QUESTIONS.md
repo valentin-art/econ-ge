@@ -4,6 +4,15 @@ Questions only the user decides, grouped by phase (`## Phase EP-n`, questions `Q
 answer becomes a `DECISIONS.md` entry, its rule goes to `ARCHITECTURE.md`, and the question
 is removed from here. Numbers are never reused.
 
+## Phase EP-78
+
+### Q-15. Can DuckDB hold `age` and `AGE` in one silver Parquet?
+
+DuckDB identifiers are case-insensitive, and D-28 puts harmonized `age`/`sex` beside the
+source `AGE`/`SEX`. Ticket 78.1 tests it. If it fails: A, give the colliding source copies a
+marker (`AGE_SRC`), amending D-28 (recommended); B, rename the core columns; C, drop the
+source copy.
+
 ## Unassigned
 
 Seeded on 2026-12-23 from `docs/cleaning_known_issues.md` and
@@ -24,14 +33,6 @@ CPS wage sample phase. `docs/harmonization_cleaning_plan.md` records the legacy 
 (exclude self-employed `CLASSWLY` 10/13/14 and government 24–28), while
 `config/cleaning/cps/pipeline.yaml` keeps wage *and* self-employed workers including
 government. Does the flag follow the legacy rule, or was the rule changed?
-
-### Q-10. What is the project-wide CPS universe that silver may drop rows outside?
-
-Under D-20 silver drops rows only outside one universe shared by every analysis. Asked at the
-start of the CPS silver end to end phase. Today `age_band_filter` keeps `AGE` ≥ 16 with no
-upper bound and `wage_or_self_employed_filter` keeps wage and self-employed workers; the
-working-age bound in `docs/harmonization_cleaning_plan.md` is 16–64. Which age bounds and
-which class-of-worker scope (if any) make the universe, and do the armed forces belong to it?
 
 ### Q-7. Does the topcode multiplier apply to IPUMS `INCWAGE`?
 

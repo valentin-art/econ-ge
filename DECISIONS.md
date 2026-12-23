@@ -257,3 +257,54 @@ resolved by file name in the same directory. Why: the IPUMS cache, coverage and 
 files up through the manifest, so moving `data/external` to `data/raw` (D-23), or moving
 `DATA_ROOT`, must not break them. Rejected: a one-off `sed` over the manifests, which breaks
 again on the next move; a fallback without relative paths.
+
+## D-30. The CPS universe: civilians aged 16+ in the income year with a valid weight
+
+2026-12-23 (EP-78, Q-10). Silver keeps only rows with `POPSTAT` = 1, `AGE` ≥ 17 at the
+survey (≥ 16 in the income year) and a non-null `ASECWT` ≥ 0; there is no upper age bound
+and no class-of-worker scope, so `wage_or_self_employed_filter` leaves silver. Why: the
+`aa_clean` universe without its sample parts; the armed forces are not asked some
+questions, and an invalid weight is an invalid record. Rejected: `AGE` ≥ 16 alone; an upper
+bound of 64 in silver (a sample choice, a gold flag under D-20). Non-ASEC records and the
+2014 split sample are counted on real data and decided later.
+
+## D-31. "No new cleaning steps" allows FunctionSteps and optional parameters
+
+2026-12-23 (EP-78, Q-11). A phase without new steps may add functions to
+`custom_functions.py` and optional constructor parameters to existing `Step` classes, but no
+new `Step` class. Why: row-level methodology stays inside `pipeline_hash` (D-18). Rejected:
+deriving columns in `src/pipelines/`, outside the hash.
+
+## D-32. The CPS silver columns and the lowercase derived names
+
+2026-12-23 (EP-78, Q-12, Q-14). CPS silver holds the core columns this phase can produce
+(`survey_year`, `income_year`, `sex` as `Int8` 1 = male, 2 = female, other codes null plus a
+flag, `age`, `weight`), the derived columns, the `_prov_*` flags, and every bronze UPPERCASE
+column as delivered. The other core columns arrive with their own phases. Derived columns
+are lowercase: `cpi_deflator`, `gdp_pce_deflator`, `wgt_wks`, `wgt_hrs`, `wgt_hrs_ft`,
+`agely`, `weeks_worked`. Rejected: all ten core columns filled with nulls; a Boolean
+`female`; an explicit bronze column list; keeping the UPPERCASE derived names.
+
+## D-33. Topcode steps keep the source and flag the row
+
+2026-12-23 (EP-78, Q-13). With `output_column` set, `TopcodeAdjuster` and `TopcodeCapStep`
+leave the source column unchanged and write the result to the new column (`INCWAGE` →
+`wage_annual_nom`, `AGE` → `age`), plus a Boolean `_prov_{step}_hit`: True when the rule
+changed the value, False when checked and not hit, null when the source is null or no band
+covers the year. Rejected: a per-row branch string; the name `incwage_tc`.
+
+## D-34. CPS silver runs per survey-year file over all bronze years, with a run-report sidecar
+
+2026-12-23 (EP-78, Q-16, Q-17). Every bronze year is cleaned, one `Pipeline.apply` per
+survey-year file, into `silver/cps/{survey_year}.parquet`; the sample window is applied in
+gold. `silver/cps/_RUN_REPORT.json` holds the pipeline name, `context_hash`,
+`pipeline_hash`, timestamps, the sha256 of each bronze file and the StepReports. The raw →
+bronze link stays outside this phase. Rejected: the window in silver; the whole collection
+in one apply; Parquet key-value metadata.
+
+## D-35. The wage topcode ships as provisional
+
+2026-12-23 (EP-78, Q-18). `wage_topcode` stays in `pipeline.yaml` while Q-7 is open; the
+schema describes `wage_annual_nom` as provisional and `INCWAGE` stays beside it. The user's
+real-data run counts `INCWAGE` ≥ 99999998 per year; if any occur, the missing codes are
+excluded from a hit. Rejected: removing the step until Q-7; handling missing codes now.

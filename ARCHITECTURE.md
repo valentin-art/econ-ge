@@ -123,9 +123,18 @@ Full spec: `docs/instructions/cleaning_architecture.md`.
   `type: FunctionStep` with a dotted `function:` path into `custom_functions.py` — an import
   path, not a DSL.
 - **Current steps:** `BandFilter`, `MembershipFilter`, `TopcodeCapStep`, `TopcodeAdjuster`,
-  `DeflatorMergeStep`, `DerivedWeightsStep`, `FunctionStep`. The two filters in
-  `pipeline.yaml` drop rows today; under D-20 they become the universe filter (Q-10) or
-  sample flags (Q-6).
+  `DeflatorMergeStep`, `DerivedWeightsStep`, `FunctionStep`. A phase "without new steps"
+  may add `custom_functions.py` functions and optional step parameters, not `Step`
+  classes (D-31).
+- **CPS universe (D-30).** Silver drops only rows outside `POPSTAT` = 1, `AGE` ≥ 17 at the
+  survey and non-null `ASECWT` ≥ 0; class of worker and age caps are gold flags.
+- **CPS silver columns (D-32, D-33, D-35).** Core `survey_year`, `income_year`, `sex`
+  (`Int8` 1/2, else null + flag), `age`, `weight`; derived columns lowercase; bronze
+  UPPERCASE columns pass through unchanged. Topcode steps write `wage_annual_nom` (provisional
+  while Q-7 is open) and `age` beside the source, with a Boolean `_prov_{step}_hit`.
+- **CPS silver run (D-34).** One apply per survey-year bronze file, all years, into
+  `silver/cps/{survey_year}.parquet` with `_RUN_REPORT.json` (hashes, bronze sha256,
+  StepReports).
 - **Provenance columns:** `_prov_{step_name}_{aspect}`; each step's docstring documents the
   columns it produces, their values and meaning. The silver schema accepts them.
 - **Statistical fits from the DataFrame itself** are allowed when the switch is a
@@ -139,7 +148,7 @@ Full spec: `docs/instructions/cleaning_architecture.md`.
 - **Null `YEAR` (D-19)** is an input fault: `TopcodeAdjuster` and `DeflatorMergeStep` raise
   `ValueError` whatever `uncovered_years` says.
 - **Known gaps:** `QUESTIONS.md` (wage-sample flag, topcode multiplier for IPUMS `INCWAGE`,
-  pre-1976 weeks bridge, legacy porting source, CPS universe: Q-6..Q-10).
+  pre-1976 weeks bridge, legacy porting source, Q-6..Q-9).
 
 ## BEA silver
 
