@@ -138,6 +138,8 @@ models:
         description: "Full time (D-49): True where usual_hours >= 35; null if usual_hours is null (incl. before 1976)."
       - name: full_time_self
         description: "Self-reported full time (D-49): True where FULLPART is 1, False for 0 and 2; null if FULLPART is missing or not extracted."
+      - name: nilf
+        description: "Not in labour force (D-53): True where EMPSTAT is 30-36; null if EMPSTAT is 0 (NIU) or missing. Not a sample filter."
       - name: wgt_wks
         description: "Weight * weeks_worked (D-52); null if weeks_worked is null."
       - name: wgt_hrs
@@ -174,6 +176,10 @@ models:
         description: "True where QWKSWORK marks the weeks as allocated (1), False for 0; null if QWKSWORK is absent, null or another code."
       - name: _prov_hours_allocation_allocated
         description: "True where QUHRSWORKLY marks the hours as allocated (1), False for 0; null if QUHRSWORKLY is absent, null or another code."
+      - name: _prov_weeks_bridge_imputed
+        description: "True where weeks_worked is the 1976-78 donor cell mean (D-53); False otherwise, in every year, never null."
+      - name: _prov_hours_bridge_imputed
+        description: "True where usual_hours is the pre-1976 regression imputation (D-53); False otherwise, in every year, never null."
       - name: incwage
         description: "Source wage and salary income."
       - name: age_src
@@ -192,6 +198,12 @@ models:
         description: "Source weeks worked last year, intervalled."
       - name: uhrsworkly
         description: "Source usual hours worked per week, last year."
+      - name: empstat
+        description: "Source employment status."
+      - name: ahrsworkt
+        description: "Source hours worked last week."
+      - name: fullpart
+        description: "Source full-time/part-time status."
       - name: educ
         description: "Source educational attainment."
       - name: occly

@@ -93,8 +93,9 @@ D-31, D-34, D-38, D-44, D-48, D-49.
       Methodology: updated: `config/cleaning/cps/pipeline.yaml`, `src/schemas/silver/cps_silver.py` (D-53, D-49).
       **Done (2026-12-23):** the `nulled` branch appears only when `null_where` is set and counts rows with a non-null source; the fingerprint covers it through `vars(self)`. Mutations: `| nulled` dropped from the null condition, `null_where` removed from YAML — each failed a test.
 
-- [ ] **82.8** *(S)* dbt staging columns.
+- [x] **82.8** *(S)* dbt staging columns.
       Files: `dbt/models/staging/stg_cps_asec.sql`, `dbt/models/staging/_stg__models.yml`.
       Rules: select `nilf`, `_prov_weeks_bridge_imputed`, `_prov_hours_bridge_imputed`, `empstat`, `ahrsworkt`, `fullpart`, lowercase, unquoted (D-37); documented in the yml.
       Tests: `dbt parse` via gate.
       Methodology: unchanged.
+      **Done (2026-12-23):** source codes selected under their bronze names (no collision, D-36), unchecked on real data; the bridge flags are documented as False outside imputation, never null. `dbt parse` passes; no hand mutation (no rule in code).
