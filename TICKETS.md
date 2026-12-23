@@ -82,7 +82,7 @@ backfill (83.1), per-year multiplier on/off lists and thresholds (83.2, 83.3), c
       Methodology: updated: config/cleaning/cps/pipeline.yaml, src/schemas/silver/cps_silver.py (D-26, D-61).
       **Done (2026-12-23):** FunctionStep `wage_rates` in `src/cleaning/wages.py` after `deflator_merge`; schema columns `wage_nom_wk`, `wage_nom_hr`, `wage_real_wk`, `wage_real_hr` (Float64 > 0, nullable). Assumptions: hours null or ≤ 0 give no hourly wage but keep the weekly; a null deflator (income years after 2008 until the user's values) gives null real wages with no warning from this step; class of worker is not read. Mutations: wage > 0 dropped, hours > 0 → not null, real hourly without the deflator — each failed a test.
 
-- [ ] **83.6** *(M)* Rate topcode flags and the hourly cap (aa_clean §12.2, §12.4).
+- [x] **83.6** *(M)* Rate topcode flags and the hourly cap (aa_clean §12.2, §12.4).
       Files: src/cleaning/wages.py, config/cleaning/cps/pipeline.yaml, src/schemas/silver/cps_silver.py
       Rules:
       - FunctionStep `wage_rate_topcode` after `wage_rates`, params `{topcode_keys: [wage, wage_longest_job, wage_other]}`.
@@ -91,6 +91,7 @@ backfill (83.1), per-year multiplier on/off lists and thresholds (83.2, 83.3), c
       - Where the hourly flag is True, `wage_nom_hr := T·m/1400` and `wage_real_hr` is recomputed, in every year on survey-year bands (D-62). Weekly is not capped.
       Tests: boundaries 1964/1965, 1967/1968, 1987/1988, 2009/2010; equal to threshold not flagged; the cap value; disagreeing multipliers raise.
       Methodology: updated: config/cleaning/cps/pipeline.yaml, src/schemas/silver/cps_silver.py (D-61, D-62).
+      **Done (2026-12-23):** FunctionStep `wage_rate_topcode` writes `_prov_wage_rate_topcode_wk/_hr` and caps `wage_nom_hr` at T·m/1400 with `wage_real_hr` recomputed, in every survey year. Assumptions: m is the covering band's own multiplier, else the default; a year no key covers gives null flags, no cap and a warning (an `error` policy raises) — that is 2010+ until the user's thresholds; a year covered by only some keys uses those keys alone, with no partial-coverage check; a `deflator_column` kwarg defaults to `gdp_pce_deflator`. Mutations: weekly `>` → `>=`, real hourly not recomputed, multiplier-disagreement check off, uncovered default 1e12 — each failed a test; the hourly `>`, the error policy and the year boundaries were not mutated.
 
 - [ ] **83.7** *(S)* Bottom-code flags (aa_clean §12.3).
       Files: src/cleaning/wages.py, config/cleaning/cps/pipeline.yaml, src/schemas/silver/cps_silver.py

@@ -1,9 +1,15 @@
 from pathlib import Path
+from types import SimpleNamespace
 
 import polars as pl
+import pytest
 
-from src.cleaning.context import CleaningContext
-from src.cleaning.custom_functions import wage_annual_from_components, wage_rates
+from src.cleaning.context import CleaningContext, TopcodeConfig
+from src.cleaning.custom_functions import (
+    wage_annual_from_components,
+    wage_rate_topcode,
+    wage_rates,
+)
 from src.cleaning.steps.topcode_adjuster import TopcodeAdjuster
 
 PRODUCTION = Path(__file__).parents[3] / "config" / "cleaning" / "cps"
@@ -225,3 +231,129 @@ def test_rates_self_employed_row_gets_a_rate() -> None:
     out = wage_rates(df, None, deflator_column="gdp_pce_deflator")  # type: ignore[arg-type]
     assert out["wage_nom_wk"].to_list() == [200.0]  # 10400 / 52
     assert out["wage_nom_hr"].to_list() == [5.0]  # 200 / 40
+
+
+def _production_context() -> CleaningContext:
+    return CleaningContext.from_config(
+        config_dir=PRODUCTION,
+        source="ipums_cps_asec",
+        crosswalks_dir=PRODUCTION.parent / "crosswalks",
+    )
+
+
+def _capped(rows: list[tuple], context: CleaningContext | None = None) -> pl.DataFrame:
+    """Rows are (survey_year, wage_nom_wk, wage_nom_hr, deflator)."""
+    year, wk, hr, defl = zip(*rows, strict=True)
+    df = pl.DataFrame(
+        {
+            "survey_year": year,
+            "wage_nom_wk": wk,
+            "wage_nom_hr": hr,
+            "gdp_pce_deflator": defl,
+            "wage_real_hr": [
+                None if h is None or d is None else h * d
+                for h, d in zip(hr, defl, strict=True)
+            ],
+        },
+        schema={
+            "survey_year": pl.Int16,
+            "wage_nom_wk": pl.Float64,
+            "wage_nom_hr": pl.Float64,
+            "gdp_pce_deflator": pl.Float64,
+            "wage_real_hr": pl.Float64,
+        },
+    )
+    return wage_rate_topcode(
+        df,
+        context or _production_context(),
+        topcode_keys=["wage", "wage_longest_job", "wage_other"],
+    )
+
+
+def test_rate_flag_boundary_1964_1965_uses_90000_then_99900() -> None:
+    # limit 90000 x 1.5 = 135000 (wk 3375, hr 96.43); 99900 x 1.5 = 149850 (wk 3746.25, hr 107.04)
+    out = _capped([(1964, 3500.0, 100.0, 1.0), (1965, 3500.0, 100.0, 1.0)])
+    assert out["_prov_wage_rate_topcode_wk"].to_list() == [True, False]
+    assert out["_prov_wage_rate_topcode_hr"].to_list() == [True, False]
+
+
+def test_rate_flag_boundary_1967_1968() -> None:
+    # 1967: 149850 / 40 = 3746.25; 1968: 50000 x 1.5 / 40 = 1875
+    out = _capped([(1967, 3000.0, 1.0, 1.0), (1968, 3000.0, 1.0, 1.0)])
+    assert out["_prov_wage_rate_topcode_wk"].to_list() == [False, True]
+
+
+def test_rate_flag_boundary_1987_1988_adds_the_component_topcodes() -> None:
+    # 1987: 99999 x 1.5 / 40 = 3749.9625; 1988: (99999 + 99999) x 1.5 / 40 = 7499.925
+    out = _capped([(1987, 5000.0, 1.0, 1.0), (1988, 5000.0, 1.0, 1.0)])
+    assert out["_prov_wage_rate_topcode_wk"].to_list() == [True, False]
+
+
+def test_rate_equal_to_the_limit_is_not_flagged() -> None:
+    # 1996: (150000 + 25000) x 1.5 = 262500; / 40 = 6562.5; / 1400 = 187.5
+    out = _capped(
+        [(1996, 6562.5, 187.5, 1.0), (1996, 6562.6, 187.6, 1.0)],
+    )
+    assert out["_prov_wage_rate_topcode_wk"].to_list() == [False, True]
+    assert out["_prov_wage_rate_topcode_hr"].to_list() == [False, True]
+
+
+def test_hourly_cap_value_and_recomputed_real_hourly() -> None:
+    # 1964: cap = 135000 / 1400; real = cap x 2. Weekly wage is not capped.
+    out = _capped([(1964, 9000.0, 200.0, 2.0)]).row(0, named=True)
+    assert out["wage_nom_hr"] == pytest.approx(135000 / 1400)
+    assert out["wage_real_hr"] == pytest.approx(2 * 135000 / 1400)
+    assert out["wage_nom_wk"] == 9000.0
+
+
+def test_unflagged_hourly_wage_is_unchanged() -> None:
+    out = _capped([(1965, 100.0, 100.0, 2.0)]).row(0, named=True)
+    assert out["wage_nom_hr"] == 100.0
+    assert out["wage_real_hr"] == 200.0
+
+
+def test_cap_with_null_deflator_gives_null_real_hourly() -> None:
+    out = _capped([(1964, 9000.0, 200.0, None)]).row(0, named=True)
+    assert out["wage_nom_hr"] == pytest.approx(135000 / 1400)
+    assert out["wage_real_hr"] is None
+
+
+def test_null_rates_give_null_flags() -> None:
+    out = _capped([(1996, None, None, 1.0), (1996, 100.0, None, 1.0)])
+    assert out["_prov_wage_rate_topcode_wk"].to_list() == [None, False]
+    assert out["_prov_wage_rate_topcode_hr"].to_list() == [None, None]
+    assert out["wage_nom_hr"].to_list() == [None, None]
+
+
+def test_uncovered_year_gives_null_flags_and_no_cap() -> None:
+    # 2010: no key covers it yet (uncovered_years: warning).
+    out = _capped([(2010, 1e9, 1e9, 1.0)]).row(0, named=True)
+    assert out["_prov_wage_rate_topcode_wk"] is None
+    assert out["_prov_wage_rate_topcode_hr"] is None
+    assert out["wage_nom_hr"] == 1e9
+
+
+def _config(multiplier: float, policy: str = "warning") -> TopcodeConfig:
+    return TopcodeConfig(
+        multiplier=multiplier,
+        uncovered_years=policy,
+        bands=[{"start_year": 1990, "end_year": 1990, "threshold": 1000}],
+    )
+
+
+def test_keys_disagreeing_on_the_multiplier_raise() -> None:
+    context = SimpleNamespace(topcode={"a": _config(1.5), "b": _config(1.0)})
+    df = pl.DataFrame(
+        {"survey_year": [1990], "wage_nom_wk": [1.0], "wage_nom_hr": [1.0]}
+    )
+    with pytest.raises(ValueError, match="disagree"):
+        wage_rate_topcode(df, context, topcode_keys=["a", "b"])  # type: ignore[arg-type]
+
+
+def test_uncovered_year_with_error_policy_raises() -> None:
+    context = SimpleNamespace(topcode={"a": _config(1.5, "error")})
+    df = pl.DataFrame(
+        {"survey_year": [1991], "wage_nom_wk": [1.0], "wage_nom_hr": [1.0]}
+    )
+    with pytest.raises(ValueError, match="1991"):
+        wage_rate_topcode(df, context, topcode_keys=["a"])  # type: ignore[arg-type]

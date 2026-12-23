@@ -1,8 +1,11 @@
 """Annual wage from its components (D-59); weekly and hourly wage rates (D-60, D-61)."""
 
 import polars as pl
+import structlog
 
 from src.cleaning.context import CleaningContext
+
+log = structlog.get_logger(__name__)
 
 
 def wage_annual_from_components(
@@ -76,4 +79,76 @@ def wage_rates(
     return df.with_columns(
         (pl.col("wage_nom_wk") * deflator).alias("wage_real_wk"),
         (pl.col("wage_nom_hr") * deflator).alias("wage_real_hr"),
+    )
+
+
+def _year_limit(
+    context: CleaningContext, topcode_keys: list[str], year: int
+) -> tuple[float, float] | None:
+    """(sum of the thresholds covering `year`, their common multiplier), or None."""
+    thresholds, multipliers = [], set()
+    for key in topcode_keys:
+        cfg = context.topcode[key]
+        for band in cfg.thresholds:
+            if band.start_year <= year <= band.end_year:
+                thresholds.append(band.threshold)
+                multipliers.add(
+                    cfg.multiplier if band.multiplier is None else band.multiplier
+                )
+    if not thresholds:
+        return None
+    if len(multipliers) > 1:
+        raise ValueError(
+            f"wage_rate_topcode: topcode keys {topcode_keys} disagree on the "
+            f"multiplier in survey year {year}: {sorted(multipliers)}"
+        )
+    return sum(thresholds), multipliers.pop()
+
+
+def wage_rate_topcode(
+    df: pl.DataFrame,
+    context: CleaningContext,
+    *,
+    topcode_keys: list[str],
+    deflator_column: str = "gdp_pce_deflator",
+) -> pl.DataFrame:
+    """Rate topcode flags and the hourly cap (D-62; aa_clean §12.2, §12.4,
+    `clean7909km.do:578-581`). Per survey year, limit = T x m where T is the sum
+    of the thresholds of `topcode_keys` covering that year and m their common
+    multiplier (the annual topcode's own).
+
+    `_prov_wage_rate_topcode_wk` = wage_nom_wk > limit / 40 and
+    `_prov_wage_rate_topcode_hr` = wage_nom_hr > limit / 1400, strict, null
+    where the rate is null. Where the hourly flag is True, wage_nom_hr is set
+    to limit / 1400 and wage_real_hr recomputed; the weekly wage is not capped.
+
+    A year no key covers: flags null, no cap, and a warning, or an error if
+    any key's `uncovered_years` is "error".
+
+    Raises:
+        ValueError: covering keys disagree on the multiplier in a year.
+    """
+    limits: dict[int, tuple[float, float] | None] = {}
+    for year in df["survey_year"].drop_nulls().unique().to_list():
+        limits[year] = _year_limit(context, topcode_keys, year)
+    uncovered = sorted(y for y, v in limits.items() if v is None)
+    if uncovered:
+        message = f"no topcode threshold for survey year(s) {uncovered}"
+        if any(context.topcode[k].uncovered_years == "error" for k in topcode_keys):
+            raise ValueError(f"wage_rate_topcode: {message}")
+        log.warning("wage_rate_topcode_uncovered_years", years=uncovered)
+    limit = pl.col("survey_year").replace_strict(
+        {y: v[0] * v[1] for y, v in limits.items() if v is not None},
+        default=None,
+        return_dtype=pl.Float64,
+    )
+    df = df.with_columns(
+        (pl.col("wage_nom_wk") > limit / 40).alias("_prov_wage_rate_topcode_wk"),
+        (pl.col("wage_nom_hr") > limit / 1400).alias("_prov_wage_rate_topcode_hr"),
+    )
+    capped = pl.col("_prov_wage_rate_topcode_hr").fill_null(False)
+    nominal = pl.when(capped).then(limit / 1400).otherwise(pl.col("wage_nom_hr"))
+    return df.with_columns(
+        nominal.alias("wage_nom_hr"),
+        (nominal * pl.col(deflator_column)).alias("wage_real_hr"),
     )

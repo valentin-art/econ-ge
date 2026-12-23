@@ -140,7 +140,7 @@ class CpsSilverRow(pt.Model):
     wage_nom_hr: float | None = pt.Field(
         dtype=pl.Float64,
         gt=0,
-        description="Hourly wage, nominal USD = wage_nom_wk / usual_hours; null if wage_nom_wk or usual_hours is not > 0",
+        description="Hourly wage, nominal USD = wage_nom_wk / usual_hours; null if wage_nom_wk or usual_hours is not > 0; capped at the annual topcode limit / 1400 (D-62)",
     )
     wage_real_wk: float | None = pt.Field(
         dtype=pl.Float64,
@@ -150,7 +150,7 @@ class CpsSilverRow(pt.Model):
     wage_real_hr: float | None = pt.Field(
         dtype=pl.Float64,
         gt=0,
-        description="Hourly wage, real USD (PCE deflator, base year 2008); null if the nominal wage or the deflator is null",
+        description="Hourly wage, real USD (PCE deflator, base year 2008), from the capped wage_nom_hr (D-62); null if the nominal wage or the deflator is null",
     )
 
 

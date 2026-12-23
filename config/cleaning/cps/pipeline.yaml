@@ -288,6 +288,16 @@ steps:
     produced_columns: [wage_nom_wk, wage_nom_hr, wage_real_wk, wage_real_hr]
     params: {deflator_column: gdp_pce_deflator}
 
+  # D-62: rate flags at annual limit / 40 and / 1400 (aa_clean §12.2); the hourly wage is
+  # capped at limit / 1400 (§12.4) in every year, bands on survey year.
+  - name: wage_rate_topcode
+    type: FunctionStep
+    function: src.cleaning.custom_functions.wage_rate_topcode
+    required_columns: [survey_year, wage_nom_wk, wage_nom_hr, gdp_pce_deflator]
+    produced_columns:
+      [_prov_wage_rate_topcode_wk, _prov_wage_rate_topcode_hr, wage_nom_hr, wage_real_hr]
+    params: {topcode_keys: [wage, wage_longest_job, wage_other]}
+
   # D-36: last, so earlier steps still read AGE/SEX.
   - name: source_code_suffix
     type: FunctionStep

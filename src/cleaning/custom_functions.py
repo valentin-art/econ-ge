@@ -12,6 +12,7 @@ from src.cleaning.pre1976 import (
 from src.cleaning.wages import (
     wage_annual_from_components as wage_annual_from_components,
 )
+from src.cleaning.wages import wage_rate_topcode as wage_rate_topcode
 from src.cleaning.wages import wage_rates as wage_rates
 
 
