@@ -73,7 +73,7 @@ D-31, D-34, D-38, D-44, D-48, D-49.
       Methodology: updated: `config/cleaning/cps/pipeline.yaml`, `src/schemas/silver/cps_silver.py` (D-53, D-56).
       **Done (2026-12-23):** `_prov_weeks_bridge_imputed` is not a schema field (patito rejects a leading underscore); it passes as a `_prov_*` column like the others. The flag is True only where a mean was assigned; a frame with no pre-1976 rows returns early and needs no donors. No step moved. Fingerprint resolves to `pre1976.py`. Mutations: donor filter, 0 → 0, flag without a mean, mean → median (fixture changed to 14, 14, 20 to catch it), broken passthrough — each failed a test.
 
-- [ ] **82.6** *(L)* `impute_hours_aa_regression`.
+- [x] **82.6** *(L)* `impute_hours_aa_regression`.
       Files: `src/cleaning/pre1976.py`, `src/cleaning/custom_functions.py`, `config/cleaning/cps/pipeline.yaml`, `src/schemas/silver/cps_silver.py`, tests (`test_pre1976.py`, `test_cps_silver_pipeline.py`).
       Rules:
       - Internal brackets from `AHRSWORKT` (D-56: 999 → 0, 99 in 60+, other > 99 → null with warning), then `nilf` True → 0 hours (`clean7678km.do:54`). Dummies `hours0` (0), `hours29` (15–29), `hours34`, `hours39`, `hours40` (40), `hours48` (41–48), `hours59` (49–59), `hours60` (≥ 60); base 1–14; `fulltime` = `full_time_self`; interactions `hoursNN_fulltime`, `NILF`, `NILF_fulltime`.
@@ -84,6 +84,7 @@ D-31, D-34, D-38, D-44, D-48, D-49.
       - YAML: `full_time_self` before the bridge; `hours_bridge` after `hours_topcode`, before `full_time`; `AHRSWORKT` in `known_input_columns`. Schema `usual_hours` description updated.
       Tests: one donor per design cell → predictions equal weighted cell means for both sexes; zero-variance and collinear terms; clipping; `WKSWORK2` 0 not imputed; runner end to end with bridged weeks and hours.
       Methodology: updated: `config/cleaning/cps/pipeline.yaml`, `src/schemas/silver/cps_silver.py` (D-53, D-56, D-57).
+      **Done (2026-12-23):** `nilf` and `full_time_self` moved before `hours_topcode`/`hours_bridge`. `nilf` True gives 0 hours even with a null or invalid `AHRSWORKT`; a null `nilf` is a missing input. Omission: sequential `matrix_rank` test per term, coefficient 0 and one warning per term. A cell with no complete donor is `no_cell`. Mutations: 999 not hours0, nilf not forcing 0, no clip, rank check always keeping, unweighted OLS — each failed a test.
 
 - [ ] **82.7** *(S)* `full_time` option through `BandFlag.null_where`.
       Files: `src/cleaning/steps/band_flag.py`, `config/cleaning/cps/pipeline.yaml`, `src/schemas/silver/cps_silver.py`, `tests/unit/cleaning/steps/test_band_flag.py`, `tests/unit/pipelines/test_cps_silver_pipeline.py`.

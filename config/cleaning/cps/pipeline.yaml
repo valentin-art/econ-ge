@@ -1,6 +1,6 @@
 name: cps_universe_and_topcode
 known_input_columns:
-  [AGE, POPSTAT, ASECWT, YEAR, INCWAGE, SEX, CLASSWLY, EDUC, RACE, UHRSWORKLY, WKSWORK1, WKSWORK2, FULLPART, EMPSTAT]
+  [AGE, POPSTAT, ASECWT, YEAR, INCWAGE, SEX, CLASSWLY, EDUC, RACE, UHRSWORKLY, WKSWORK1, WKSWORK2, FULLPART, EMPSTAT, AHRSWORKT]
 validate_between_steps: true
 
 # Run-level strictness (separate from  `uncovered_years` methodology policy).
@@ -169,11 +169,44 @@ steps:
     produced_columns: [weeks_worked, _prov_weeks_bridge_imputed]
     params: {donor_key: cps_1976_78, first_observed_year: 1976}
 
+  # nilf and full_time_self come first: the hours bridge regresses on them.
+  # D-53, D-56: nilf is EMPSTAT 30-36; 0 is NIU (null); dropping NILF rows is a gold
+  # decision. A code outside the lists is False with a warning (D-44).
+  - name: nilf
+    type: MembershipFlag
+    column: EMPSTAT
+    true_values: [30, 31, 32, 33, 34, 35, 36]
+    false_values: [1, 10, 12, 20, 21, 22]
+    missing_values: [0]
+    output_column: nilf
+
+  # Self-reported full time; FULLPART is not in bronze yet (re-extract pending), so the
+  # flag is null with a warning until it is.
+  - name: full_time_self
+    type: MembershipFlag
+    column: FULLPART
+    true_values: [1]
+    false_values: [0, 2]
+    missing_values: [9]
+    output_column: full_time_self
+    absent_column: "null"
+
   # aa_clean/clean7909km.do:60: hours topcoded at 98, in place.
   - name: hours_topcode
     type: TopcodeCapStep
     column: usual_hours
     ceiling: 98
+
+  # D-53, D-56, D-57: before 1976 usual_hours is the weighted OLS prediction of the
+  # 1976-78 donors on last-week hours brackets, full_time_self and nilf, per sex x race3
+  # cell (aa_clean/clean7678km.do:190-234), clipped to [1, 98]; no NILF-men double constant.
+  - name: hours_bridge
+    type: FunctionStep
+    function: src.cleaning.custom_functions.impute_hours_aa_regression
+    required_columns:
+      [survey_year, sex, race3, WKSWORK2, AHRSWORKT, full_time_self, nilf, weight, usual_hours]
+    produced_columns: [usual_hours, _prov_hours_bridge_imputed]
+    params: {donor_key: cps_1976_78, first_observed_year: 1976}
 
   # D-49: silver carries the flags and weights only; gold computes the FTFY-equivalent
   # as sum(wgt_hrs) / 2080 per cell. No ftfy column here.
@@ -186,33 +219,12 @@ steps:
     missing_values: [9]
     output_column: full_year
 
-  # D-53, D-56: nilf is EMPSTAT 30-36; 0 is NIU (null); dropping NILF rows is a gold
-  # decision. A code outside the lists is False with a warning (D-44).
-  - name: nilf
-    type: MembershipFlag
-    column: EMPSTAT
-    true_values: [30, 31, 32, 33, 34, 35, 36]
-    false_values: [1, 10, 12, 20, 21, 22]
-    missing_values: [0]
-    output_column: nilf
-
-  # full_time: usual hours >= 35 (AKK 2008); null before 1976, where usual_hours is null.
+  # full_time: usual hours >= 35 (AKK 2008), on the bridged hours before 1976.
   - name: full_time
     type: BandFlag
     column: usual_hours
     min_value: 35
     output_column: full_time
-
-  # Self-reported full time; FULLPART is not in bronze yet (re-extract pending), so the
-  # flag is null with a warning until it is.
-  - name: full_time_self
-    type: MembershipFlag
-    column: FULLPART
-    true_values: [1]
-    false_values: [0, 2]
-    missing_values: [9]
-    output_column: full_time_self
-    absent_column: "null"
 
   # D-52: weights on the cleaned weeks_worked / usual_hours; EP-82 bridges go before this.
   - name: labor_supply_weights

@@ -33,6 +33,7 @@ def _bronze(year: int, ages: list[int], popstat: list[int]) -> pl.DataFrame:
             "WKSWORK1": [52, 0, 53, 10][:n],
             "WKSWORK2": [6, 3, 9, 4][:n],
             "EMPSTAT": [10, 36, 0, 22][:n],
+            "AHRSWORKT": [40, 0, 99, 20][:n],
         }
     )
 
@@ -477,7 +478,11 @@ def test_pre1976_fits_go_to_their_own_file(
     assert sorted(entry["donors_sha256"]) == ["1976", "1977", "1978"]
     sha_1977 = hashlib.sha256((out / "1977.parquet").read_bytes()).hexdigest()
     assert entry["donors_sha256"]["1977"] == sha_1977
-    assert sorted(entry["steps"]) == ["age_band_filter", "weeks_bridge"]
+    assert sorted(entry["steps"]) == [
+        "age_band_filter",
+        "hours_bridge",
+        "weeks_bridge",
+    ]
     assert entry["steps"]["age_band_filter"] == {"b": [1.5]}
     report = json.loads((out / "_RUN_REPORT.json").read_text())["years"]
     assert all("fits" not in s for y in report.values() for s in y["steps"])
@@ -516,3 +521,43 @@ def test_pre1976_weeks_are_the_donor_cell_mean(
     new = pl.read_parquet(out / "1977.parquet")
     assert new["weeks_worked"].to_list() == [20.0]
     assert new["_prov_weeks_bridge_imputed"].to_list() == [False]
+
+
+def test_pre1976_row_gets_bridged_weeks_and_regression_hours(
+    bronze_dir: Path, tmp_path: Path
+) -> None:
+    # Donors (sex 1, race3 1, WKSWORK2 2, AHRSWORKT 40, FULLPART 1, EMPSTAT 10):
+    # weeks 14, 20, 20 -> 18; hours 40, 44, 48 with weights 1, 1, 2 ->
+    # (40 + 44 + 96) / 4 = 45. All donors share one design cell, so the fit is the
+    # constant and the 1970 row gets the weighted mean.
+    for year, weeks, hours, weight in (
+        (1976, 14, 40, 100.0),
+        (1977, 20, 44, 100.0),
+        (1978, 20, 48, 200.0),
+    ):
+        _bronze(year, [30], [1]).with_columns(
+            pl.lit(2).alias("WKSWORK2"),
+            pl.lit(weeks).alias("WKSWORK1"),
+            pl.lit(hours).alias("UHRSWORKLY"),
+            pl.lit(weight).alias("ASECWT"),
+            pl.lit(1).alias("FULLPART"),
+        ).write_parquet(bronze_dir / f"{year}.parquet")
+    _bronze(1970, [30], [1]).with_columns(
+        pl.lit(2).alias("WKSWORK2"), pl.lit(1).alias("FULLPART")
+    ).write_parquet(bronze_dir / "1970.parquet")
+    out = tmp_path / "silver"
+    run_cps_silver_pipeline(
+        bronze_dir,
+        CONFIG_DIR,
+        out,
+        crosswalks_dir=CROSSWALKS,
+        years=[1970, 1976, 1977, 1978],
+    )
+    old = pl.read_parquet(out / "1970.parquet")
+    assert old["weeks_worked"].to_list() == [18.0]
+    assert old["usual_hours"].to_list() == [45.0]
+    assert old["_prov_hours_bridge_imputed"].to_list() == [True]
+    assert old["wgt_hrs_ft"].to_list() == [4500.0]  # weight 100 * 45
+    new = pl.read_parquet(out / "1977.parquet")
+    assert new["usual_hours"].to_list() == [44.0]
+    assert new["_prov_hours_bridge_imputed"].to_list() == [False]

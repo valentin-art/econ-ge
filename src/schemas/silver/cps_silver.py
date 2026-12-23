@@ -68,7 +68,8 @@ class CpsSilverRow(pt.Model):
         ge=1,
         le=98,
         description="Usual hours worked per week last year (UHRSWORKLY), "
-        "topcoded at 98; null if missing, out of bounds or before 1976 (D-48)",
+        "topcoded at 98; null if missing or out of bounds (D-48); "
+        "before 1976 imputed from 1976–78 donors (D-53, D-57)",
     )
     weeks_worked: float | None = pt.Field(
         dtype=pl.Float64,

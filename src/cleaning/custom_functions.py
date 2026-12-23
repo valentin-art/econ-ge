@@ -6,6 +6,9 @@ from src.cleaning.context import CleaningContext
 from src.cleaning.pre1976 import (
     bridge_weeks_aa_cell_means as bridge_weeks_aa_cell_means,
 )
+from src.cleaning.pre1976 import (
+    impute_hours_aa_regression as impute_hours_aa_regression,
+)
 
 
 def age_last_year(
