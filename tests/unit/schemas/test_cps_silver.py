@@ -1,5 +1,8 @@
+from pathlib import Path
+
 import polars as pl
 import pytest
+import yaml
 from patito.exceptions import DataFrameValidationError
 
 from src.schemas.silver.cps_silver import column_descriptions, validate_cps_silver
@@ -150,3 +153,13 @@ def test_column_descriptions_cover_wage_without_provisional_mark() -> None:
     descriptions = column_descriptions()
     assert "D-35" not in descriptions["wage_annual_nom"]
     assert set(descriptions) >= {"survey_year", "income_year", "sex", "age", "weight"}
+
+
+def test_deflator_descriptions_name_the_yaml_base_year() -> None:
+    # D-26: the schema text must not drift from config/cleaning/cps/deflators/*.yaml.
+    root = Path(__file__).parents[3] / "config" / "cleaning" / "cps" / "deflators"
+    descriptions = column_descriptions()
+
+    for table, column in (("cpi", "cpi_deflator"), ("gdp_pce", "gdp_pce_deflator")):
+        base_year = yaml.safe_load((root / f"{table}.yaml").read_text())["base_year"]
+        assert f"base year {base_year}" in descriptions[column]

@@ -62,7 +62,7 @@ backfill (83.1), per-year multiplier on/off lists and thresholds (83.2, 83.3), c
       Methodology: updated: config/cleaning/cps/topcode/wage_longest_job.yaml, config/cleaning/cps/topcode/wage_other.yaml, config/cleaning/cps/pipeline.yaml, src/schemas/silver/cps_silver.py (D-59).
       **Done (2026-12-23):** steps `longest_job_topcode`, `other_wage_topcode` (MAXER/MAXWG checked against `clean7909km.do:526-570`) and `wage_annual_from_components` in `src/cleaning/wages.py`; schema columns `wage_longest_job_nom`, `wage_other_nom`. Placeholders until the user's data (user's call, TODO in yaml): no thresholds for 2010–2025 (warning), 1.5 on 1988–2009, `SRCEARN` wage code [1] and missing codes [99999998, 99999999] as IPUMS conventions not checked against the codebook. Assumptions: `INCLONGJ`, `OINCWAGE`, `SRCEARN` are required, so a bronze year without the `OINCWAGE` backfill raises; a null `SRCEARN` is not a wage code; the hit flag is null when the wage is null; a missing `INCLONGJ` with non-wage `SRCEARN` is not flagged. Mutations: non-wage job counted, missing flag dropped from the OR, first year 1980, null-wage guard removed (survived, test added), non-wage hit not ignored — each failed a test.
 
-- [ ] **83.4** *(S–M)* Deflator tables rebuilt for 1961–2024.
+- [x] **83.4** *(S–M)* Deflator tables rebuilt for 1961–2024.
       Files: src/cleaning/context.py, config/cleaning/cps/deflators/cpi.yaml, config/cleaning/cps/deflators/gdp_pce.yaml, src/schemas/silver/cps_silver.py
       Rules:
       - `DeflatorTableConfig.base_year: int` required; a validator raises unless `values[base_year] == 1.0`.
@@ -70,6 +70,7 @@ backfill (83.1), per-year multiplier on/off lists and thresholds (83.2, 83.3), c
       - Schema descriptions say "base year 2008" and drop "null after 2008"; a test pins description == yaml `base_year` (D-26).
       Tests: the validator; lookup on `YEAR-1` for survey years 1963 and 2025; an uncovered year errors; the stored 1982 PCE value.
       Methodology: updated: config/cleaning/cps/deflators/cpi.yaml, config/cleaning/cps/deflators/gdp_pce.yaml, src/schemas/silver/cps_silver.py (D-26, D-60).
+      **Done (2026-12-23):** `DeflatorTableConfig.base_year` is required and `values[base_year]` must be 1.0; both yamls have `base_year: 2008`. The values stay as they were, with `uncovered_years: warning` and a TODO for the user's one-vintage 1961–2024 values (user's call); then `uncovered_years: error` and "null after 2008" leaves the descriptions. Tests pin the validator, the description against `base_year` and the 1982 PCE value. Mutations: validator disabled, yaml `base_year` 2009 — each failed a test; the required field is pydantic's and was not mutated.
 
 - [ ] **83.5** *(M)* Nominal and real weekly and hourly wages.
       Files: src/cleaning/wages.py, src/cleaning/custom_functions.py, config/cleaning/cps/pipeline.yaml, src/schemas/silver/cps_silver.py

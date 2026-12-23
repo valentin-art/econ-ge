@@ -281,6 +281,7 @@ class DeflatorTableConfig(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid", populate_by_name=True)
     values_: dict[int, float] = Field(alias="values")
+    base_year: int
     uncovered_years: UncoveredYears
 
     @model_validator(mode="after")
@@ -289,6 +290,11 @@ class DeflatorTableConfig(BaseModel):
             raise ValueError(
                 "DeflatorTableConfig: `values` is empty - every income year "
                 "would be uncovered."
+            )
+        if self.values_.get(self.base_year) != 1.0:
+            raise ValueError(
+                f"DeflatorTableConfig: values[{self.base_year}] must be 1.0 "
+                f"(the base year), got {self.values_.get(self.base_year)}."
             )
         return self
 
