@@ -18,3 +18,88 @@ Ticket format:
 After the work: **Done (YYYY-MM-DD):** what was done, assumptions, the hand mutations.
 
 ---
+
+## Phase EP-83 — CPS real wages
+
+Commit prefix: `EP-83`
+
+Decisions: D-59 (annual wage from `INCLONGJ`+`OINCWAGE` from 1988; multiplier only on real
+topcodes, none from 2010; missing codes → null), D-60 (PCE, base 2008, rebuilt 1961–2024),
+D-61 (wage rates and flags in silver), D-62 (aa_clean quirks fixed). User inputs: `OINCWAGE`
+backfill (83.1), per-year multiplier on/off lists and thresholds (83.2, 83.3), codebook codes
+(83.3), deflator index values (83.4). Synthetic tests do not wait for them.
+
+- [ ] **83.1** *(S)* `INCLONGJ` and `OINCWAGE` in the IPUMS request and the bronze contract.
+      Files: src/config/sources.py, config/parsing/ipums/cps.yaml
+      Rules:
+      - Add `INCLONGJ` and `OINCWAGE` to `CPS_VARS` (`SRCEARN` is already there).
+      - Add `OINCWAGE` to `expected_columns` only after the user confirms the backfill (a column is added once every year holds it).
+      Tests: the parsing-config tests: a synthetic year lacking `OINCWAGE` is invalid.
+      Methodology: updated: src/config/sources.py, config/parsing/ipums/cps.yaml (D-59).
+
+- [ ] **83.2** *(M)* Topcode mechanics: missing codes, year range, multiplier per year; `INCWAGE` before 1988.
+      Files: src/cleaning/steps/topcode_adjuster.py, src/cleaning/context.py, config/cleaning/cps/topcode/wage.yaml, config/cleaning/cps/pipeline.yaml, src/schemas/silver/cps_silver.py
+      Rules:
+      - `TopcodeConfig`: a `bands` entry may carry `multiplier`; a `per_year` value is a threshold or `{threshold, multiplier}`; the top-level `multiplier` is the default.
+      - `TopcodeAdjuster(missing_values=[...])`: a listed code → null output, null `_prov_{name}_hit`, `_prov_{name}_missing` True, branch `missing_code`; otherwise `_prov_{name}_missing` False (D-59, D-27).
+      - `TopcodeAdjuster(year_range={start_year, end_year})`: rows outside → null output and hit, branch `outside_year_range`, no uncovered warning.
+      - Step `wage_topcode`: `year_range` 1962–1987, `missing_values` [99999998, 99999999]; `wage.yaml` keeps the 1962–1987 bands with multipliers per the user's list; its 1988+ MAXWG `per_year` block is removed.
+      - The `wage_annual_nom` description loses "provisional (D-35)".
+      Tests: a missing code under `exact` and `gte`; the 1987/1988 edge; a band with multiplier 1.0 hits but keeps the value; a malformed `per_year` rejected; the collapse test in tests/unit/cleaning/test_context.py replaced.
+      Methodology: updated: config/cleaning/cps/topcode/wage.yaml, config/cleaning/cps/pipeline.yaml, src/schemas/silver/cps_silver.py (D-59).
+
+- [ ] **83.3** *(M)* Annual wage from components from survey year 1988.
+      Files: src/cleaning/wages.py (new), src/cleaning/custom_functions.py, config/cleaning/cps/topcode/wage_longest_job.yaml (new), config/cleaning/cps/topcode/wage_other.yaml (new), config/cleaning/cps/pipeline.yaml, src/schemas/silver/cps_silver.py
+      Rules:
+      - Step `longest_job_topcode` (TopcodeAdjuster): `INCLONGJ` → `wage_longest_job_nom`, key `wage_longest_job`, `gte`; MAXER 99999 (1988–95), 150000 (1996–2002), 200000 (2003–09) (`clean7909km.do:526-547`), the user's values for 2010–2025; `year_range` 1988–2025; `missing_values` per the codebook.
+      - Step `other_wage_topcode`: `OINCWAGE` → `wage_other_nom`, key `wage_other`, MAXWG (`clean7909km.do:549-570`) plus the user's 2010–2025 values; same parameters otherwise.
+      - Multipliers per year from the user's list; 2010+ is 1.0 by rule (D-59).
+      - FunctionStep `wage_annual_from_components`, params `{first_year: 1988, wage_srcearn_codes: [...]}`. For survey year ≥ 1988: `wage_annual_nom` = `wage_longest_job_nom` if `SRCEARN` is a wage code (else 0) + `wage_other_nom` (`clean7909km.do:588`); null if a needed component is null; `_prov_wage_topcode_hit` and `_prov_wage_topcode_missing` are the needed components' flags OR'd. Rows before 1988 unchanged.
+      - `known_input_columns` gains `INCLONGJ`, `OINCWAGE`, `SRCEARN`. New schema columns `wage_longest_job_nom`, `wage_other_nom` (Float64 ≥ 0, nullable).
+      Tests: hand-worked rows for 1988, 1996, 2003, 2010; a self-employed longest job contributes 0; a missing code in either component; a 1987 row unchanged.
+      Methodology: updated: config/cleaning/cps/topcode/wage_longest_job.yaml, config/cleaning/cps/topcode/wage_other.yaml, config/cleaning/cps/pipeline.yaml, src/schemas/silver/cps_silver.py (D-59).
+
+- [ ] **83.4** *(S–M)* Deflator tables rebuilt for 1961–2024.
+      Files: src/cleaning/context.py, config/cleaning/cps/deflators/cpi.yaml, config/cleaning/cps/deflators/gdp_pce.yaml, src/schemas/silver/cps_silver.py
+      Rules:
+      - `DeflatorTableConfig.base_year: int` required; a validator raises unless `values[base_year] == 1.0`.
+      - Both tables cover income years 1961–2024, 1962 included; value = `index[2008] / index[year]` from the user's vintage; the yaml header names source and vintage; `uncovered_years: error`.
+      - Schema descriptions say "base year 2008" and drop "null after 2008"; a test pins description == yaml `base_year` (D-26).
+      Tests: the validator; lookup on `YEAR-1` for survey years 1963 and 2025; an uncovered year errors; the stored 1982 PCE value.
+      Methodology: updated: config/cleaning/cps/deflators/cpi.yaml, config/cleaning/cps/deflators/gdp_pce.yaml, src/schemas/silver/cps_silver.py (D-26, D-60).
+
+- [ ] **83.5** *(M)* Nominal and real weekly and hourly wages.
+      Files: src/cleaning/wages.py, src/cleaning/custom_functions.py, config/cleaning/cps/pipeline.yaml, src/schemas/silver/cps_silver.py
+      Rules:
+      - FunctionStep `wage_rates` after `deflator_merge`, before `source_code_suffix`; params `{deflator_column: gdp_pce_deflator}` (D-60).
+      - `wage_nom_wk = wage_annual_nom / weeks_worked` where both > 0, any class of worker; else null. `wage_nom_hr = wage_nom_wk / usual_hours`, null when hours are null.
+      - `wage_real_wk`, `wage_real_hr` = nominal × deflator, no rounding. New columns Float64 > 0, nullable.
+      Tests: hand-worked values; weeks 0 → null; null hours → weekly but no hourly; a pre-1976 row with bridged weeks and hours; a self-employed row with a wage.
+      Methodology: updated: config/cleaning/cps/pipeline.yaml, src/schemas/silver/cps_silver.py (D-26, D-61).
+
+- [ ] **83.6** *(M)* Rate topcode flags and the hourly cap (aa_clean §12.2, §12.4).
+      Files: src/cleaning/wages.py, config/cleaning/cps/pipeline.yaml, src/schemas/silver/cps_silver.py
+      Rules:
+      - FunctionStep `wage_rate_topcode` after `wage_rates`, params `{topcode_keys: [wage, wage_longest_job, wage_other]}`.
+      - Per survey year T = sum of thresholds of the keys covering that year (the `wage.yaml` value before 1988, 90000 for 1962–64; MAXER + MAXWG from 1988); m = the covering band's multiplier; keys disagreeing on m raise; an uncovered year raises.
+      - `_prov_wage_rate_topcode_wk = wage_nom_wk > T·m/40`, `_prov_wage_rate_topcode_hr = wage_nom_hr > T·m/1400`, strict, null when the rate is null (`clean7909km.do:578-581`).
+      - Where the hourly flag is True, `wage_nom_hr := T·m/1400` and `wage_real_hr` is recomputed, in every year on survey-year bands (D-62). Weekly is not capped.
+      Tests: boundaries 1964/1965, 1967/1968, 1987/1988, 2009/2010; equal to threshold not flagged; the cap value; disagreeing multipliers raise.
+      Methodology: updated: config/cleaning/cps/pipeline.yaml, src/schemas/silver/cps_silver.py (D-61, D-62).
+
+- [ ] **83.7** *(S)* Bottom-code flags (aa_clean §12.3).
+      Files: src/cleaning/wages.py, config/cleaning/cps/pipeline.yaml, src/schemas/silver/cps_silver.py
+      Rules:
+      - FunctionStep `wage_bottom_code` as two steps: `wage_low` `{deflator_key: gdp_pce, dollar_year: 1982, weekly: 40, hourly: 1.0, suffix: ""}` and `wage_low_km` `{..., weekly: 67, hourly: 1.675, suffix: _km}`.
+      - Weekly flag = `wage_nom_wk × gdp_pce_deflator < weekly × deflators["gdp_pce"][1982]`; hourly uses the uncapped `wage_nom_wk / usual_hours`; the same thresholds every year (the 3.615 typo fixed, D-62); null when the rate or deflator is null (D-61).
+      - New Boolean columns `wage_low_wk`, `wage_low_hr`, `wage_low_wk_km`, `wage_low_hr_km`.
+      Tests: above, below and at the threshold; a survey-1977 row; null inputs.
+      Methodology: updated: config/cleaning/cps/pipeline.yaml, src/schemas/silver/cps_silver.py (D-61, D-62).
+
+- [ ] **83.8** *(S)* dbt staging and a synthetic run of the full window.
+      Files: dbt/models/staging/stg_cps_asec.sql, dbt/models/staging/_stg__models.yml, dbt/models/sources.yml
+      Rules:
+      - Stage every new column in lowercase (D-37), plus `inclongj`, `oincwage`, `srcearn`; update the `wage_annual_nom` and deflator descriptions.
+      - An integration test runs `pipeline.yaml` on synthetic survey years 1962, 1963, 1976, 1987, 1988, 1996, 2009, 2010, 2025 (donors for pre-1976); each yields non-null real wages and flags and passes `validate_cps_silver`.
+      Tests: tests/unit/cleaning/test_pipeline_integration.py; `dbt parse` through gate.sh.
+      Methodology: unchanged.
