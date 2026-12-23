@@ -23,7 +23,7 @@ After the work: **Done (YYYY-MM-DD):** what was done, assumptions, the hand muta
 
 Commit prefix: `EP-79`. Decisions: D-20, D-27, D-28, D-33, D-39..D-43 (79.0 recorded them).
 
-- [ ] **79.1** *(S)* `AllocationConfig` sub-context loaded from `allocation/*.yaml`.
+- [x] **79.1** *(S)* `AllocationConfig` sub-context loaded from `allocation/*.yaml`.
       Files: `src/cleaning/context.py`, `config/cleaning/cps/allocation/wage.yaml`
       Rules:
       - `AllocationConfig` (frozen, `extra="forbid"`): `not_allocated_codes: tuple[int, ...]`; `bands: tuple[AllocationBand, ...]`, each `{start_year, end_year, allocated_codes}`, inclusive, on survey `YEAR`; `uncovered_years: UncoveredYears`.
@@ -33,6 +33,7 @@ Commit prefix: `EP-79`. Decisions: D-20, D-27, D-28, D-33, D-39..D-43 (79.0 reco
       Tests: valid YAML loads; each invalid case raises; a changed code changes `compute_hash()`; no `allocation/` gives `{}`.
       Methodology: updated: `config/cleaning/cps/allocation/wage.yaml`, `src/cleaning/context.py` (D-41, D-42)
       Done when: `CleaningContext.from_config(config/cleaning/cps)` exposes `allocation["wage"]` with the agreed band.
+      **Done (2026-12-23):** `AllocationBand`/`AllocationConfig` and `CleaningContext.allocation` (loaded via `_load_yaml_models`, hashed with `model_dump(mode="json")` like `topcode`) plus `wage.yaml`. Assumptions: file names come from the loader's ValidationError wrapper; overlap is checked on sorted spans after per-band checks. Tests written by `test-writer` at the user's request (5 tests in `test_context.py`). Hand mutations, each failing a test: codes `[1,2]` in `wage.yaml`; wrong load directory; each of the five validation checks disabled; path dropped from the loader error; `allocation` removed from `compute_hash`.
 
 - [ ] **79.2** *(M)* `AllocationFlag` step `wage_allocation` in `pipeline.yaml`.
       Files: `src/cleaning/steps/allocation_flag.py`, `src/cleaning/steps/registry.py`, `config/cleaning/cps/pipeline.yaml`
