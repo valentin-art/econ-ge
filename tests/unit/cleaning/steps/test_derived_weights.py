@@ -24,7 +24,7 @@ def test_derives_all_three_weighted_products() -> None:
 
 def test_default_weeks_column_reads_the_bridged_column_not_wkswork1() -> None:
     # Default weeks_column is weeks_worked (the output of
-    # bridge_weeks_pre_1976), not the raw WKSWORK1 - a pre-1976 row has
+    # bridge_weeks_aa_cell_means), not the raw WKSWORK1 - a pre-1976 row has
     # WKSWORK1 null but a bridged, non-null weeks_worked.
     df = pl.DataFrame(
         {

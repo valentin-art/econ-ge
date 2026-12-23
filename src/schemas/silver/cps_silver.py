@@ -75,7 +75,8 @@ class CpsSilverRow(pt.Model):
         ge=0,
         le=52,
         description="Weeks worked last year (WKSWORK1), 0 is a value; "
-        "null if missing, out of bounds or before 1976 (D-48)",
+        "null if missing or out of bounds (D-48); before 1976 the 1976–78 donor "
+        "cell mean (D-53)",
     )
     full_year: bool | None = pt.Field(
         dtype=pl.Boolean,

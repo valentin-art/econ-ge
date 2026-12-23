@@ -160,6 +160,15 @@ steps:
     uncovered_years: warning
     output_dtype: Float64
 
+  # D-53, D-56: before 1976 weeks_worked is the 1976-78 donor mean of the sex x race3 x
+  # WKSWORK2 cell (aa_clean/clean7678km.do:134-140); 0 gives 0, 9 and no cell give null.
+  - name: weeks_bridge
+    type: FunctionStep
+    function: src.cleaning.custom_functions.bridge_weeks_aa_cell_means
+    required_columns: [survey_year, sex, race3, WKSWORK2, weeks_worked]
+    produced_columns: [weeks_worked, _prov_weeks_bridge_imputed]
+    params: {donor_key: cps_1976_78, first_observed_year: 1976}
+
   # aa_clean/clean7909km.do:60: hours topcoded at 98, in place.
   - name: hours_topcode
     type: TopcodeCapStep

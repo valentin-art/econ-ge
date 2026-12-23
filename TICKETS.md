@@ -61,7 +61,7 @@ D-31, D-34, D-38, D-44, D-48, D-49.
       Methodology: updated: `config/cleaning/cps/pipeline.yaml`, `src/schemas/silver/cps_silver.py` (D-53, D-56).
       **Done (2026-12-23):** `MembershipFlag` already sends unlisted codes to False with a warning; `absent_column` stays `error` (EMPSTAT is in every bronze year). Fixtures running the production YAML gained `EMPSTAT` 10. Mutation: 36 dropped from `true_values` — the nilf test failed.
 
-- [ ] **82.5** *(M)* `bridge_weeks_aa_cell_means` replaces `bridge_weeks_pre_1976`.
+- [x] **82.5** *(M)* `bridge_weeks_aa_cell_means` replaces `bridge_weeks_pre_1976`.
       Files: `src/cleaning/pre1976.py` (new), `src/cleaning/custom_functions.py` (re-export), `config/cleaning/cps/pipeline.yaml`, `src/schemas/silver/cps_silver.py`, tests (`test_pre1976.py`, `test_custom_functions.py`, `test_cps_silver_pipeline.py`).
       Rules:
       - `bridge_weeks_aa_cell_means(df, context, *, donor_key, first_observed_year)`. Donors: `weeks_worked` 1–52, non-null `sex`, `race3`, `WKSWORK2` 1–6.
@@ -71,6 +71,7 @@ D-31, D-34, D-38, D-44, D-48, D-49.
       - YAML step `weeks_bridge` after `weeks_worked`; schema description of `weeks_worked` updated.
       Tests: hand-worked cell means; 0/9/no-cell; 1976+ passthrough; no donors raises; runner end to end on a synthetic 1970 row.
       Methodology: updated: `config/cleaning/cps/pipeline.yaml`, `src/schemas/silver/cps_silver.py` (D-53, D-56).
+      **Done (2026-12-23):** `_prov_weeks_bridge_imputed` is not a schema field (patito rejects a leading underscore); it passes as a `_prov_*` column like the others. The flag is True only where a mean was assigned; a frame with no pre-1976 rows returns early and needs no donors. No step moved. Fingerprint resolves to `pre1976.py`. Mutations: donor filter, 0 → 0, flag without a mean, mean → median (fixture changed to 14, 14, 20 to catch it), broken passthrough — each failed a test.
 
 - [ ] **82.6** *(L)* `impute_hours_aa_regression`.
       Files: `src/cleaning/pre1976.py`, `src/cleaning/custom_functions.py`, `config/cleaning/cps/pipeline.yaml`, `src/schemas/silver/cps_silver.py`, tests (`test_pre1976.py`, `test_cps_silver_pipeline.py`).

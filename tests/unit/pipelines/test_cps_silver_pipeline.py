@@ -477,8 +477,8 @@ def test_pre1976_fits_go_to_their_own_file(
     assert sorted(entry["donors_sha256"]) == ["1976", "1977", "1978"]
     sha_1977 = hashlib.sha256((out / "1977.parquet").read_bytes()).hexdigest()
     assert entry["donors_sha256"]["1977"] == sha_1977
-    assert len(entry["steps"]) == 1
-    assert next(iter(entry["steps"].values())) == {"b": [1.5]}
+    assert sorted(entry["steps"]) == ["age_band_filter", "weeks_bridge"]
+    assert entry["steps"]["age_band_filter"] == {"b": [1.5]}
     report = json.loads((out / "_RUN_REPORT.json").read_text())["years"]
     assert all("fits" not in s for y in report.values() for s in y["steps"])
 
@@ -489,3 +489,30 @@ def test_pre1976_fits_go_to_their_own_file(
     )
     fits = json.loads((out / "_PRE1976_FITS.json").read_text())["years"]
     assert list(fits) == ["1970", "1971"]
+
+
+def test_pre1976_weeks_are_the_donor_cell_mean(
+    bronze_dir: Path, tmp_path: Path
+) -> None:
+    # Donor cell (sex 1, race3 1, WKSWORK2 2): weeks 14, 20, 20 -> mean 54 / 3 = 18.
+    for year, weeks in ((1976, 14), (1977, 20), (1978, 20)):
+        _bronze(year, [30], [1]).with_columns(
+            pl.lit(2).alias("WKSWORK2"), pl.lit(weeks).alias("WKSWORK1")
+        ).write_parquet(bronze_dir / f"{year}.parquet")
+    _bronze(1970, [30], [1]).with_columns(pl.lit(2).alias("WKSWORK2")).write_parquet(
+        bronze_dir / "1970.parquet"
+    )
+    out = tmp_path / "silver"
+    run_cps_silver_pipeline(
+        bronze_dir,
+        CONFIG_DIR,
+        out,
+        crosswalks_dir=CROSSWALKS,
+        years=[1970, 1976, 1977, 1978],
+    )
+    old = pl.read_parquet(out / "1970.parquet")
+    assert old["weeks_worked"].to_list() == [18.0]
+    assert old["_prov_weeks_bridge_imputed"].to_list() == [True]
+    new = pl.read_parquet(out / "1977.parquet")
+    assert new["weeks_worked"].to_list() == [20.0]
+    assert new["_prov_weeks_bridge_imputed"].to_list() == [False]
