@@ -158,7 +158,7 @@ Documents, each with one job:
   and the files to `git add`.
 - Review reports go to `reviews/` (gitignored), in Russian; they are not committed.
 
-Closed phases with this workflow: EP-73, EP-74 (`docs/tickets/EP-n.md`).
+Closed phases with this workflow: EP-68, EP-73, EP-74 (`docs/tickets/EP-n.md`).
 
 ## Autonomous mode
 

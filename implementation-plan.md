@@ -61,7 +61,7 @@ Phases before EP-73 ran without this plan; their history is in `git log` and the
 - **Decisions:** blocked on Q-5.
 - **Done when:** every sample year maps to a quadrant with documented coverage gaps.
 
-## Phase EP-68. DuckDB warehouse over Parquet silver
+## Phase EP-68. DuckDB warehouse over Parquet silver (closed)
 
 - **Goal:** finish D-7: dbt builds the marts in DuckDB, reading silver Parquet in place;
   Postgres leaves the project.
