@@ -207,8 +207,17 @@ def test_production_class_of_worker_flags_run_from_pipeline_yaml() -> None:
         schema_overrides={"CLASSWLY": pl.Int64},
     )
 
-    result, _ = pipeline.apply(df, context)
+    result, report = pipeline.apply(df, context)
 
+    flag_reports = {
+        s.step_name: s
+        for s in report.steps
+        if s.step_name in {"wage_worker", "self_employed", "government_worker"}
+    }
+    assert len(flag_reports) == 3
+    for step_report in flag_reports.values():
+        assert step_report.branches_taken["unexpected"] == 0
+        assert step_report.warnings == []
     assert result["wage_worker"].to_list() == [
         False, False, False, False, True, True, True, True, True, True,
         False, None, None,

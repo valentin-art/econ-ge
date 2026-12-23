@@ -1,7 +1,7 @@
+from pathlib import Path
+
 import polars as pl
 import pytest
-
-from pathlib import Path
 
 from src.cleaning.context import (
     AllocationBand,
@@ -10,6 +10,8 @@ from src.cleaning.context import (
     SourceProfile,
 )
 from src.cleaning.steps.allocation_flag import AllocationFlag
+
+PRODUCTION = Path(__file__).parents[4] / "config" / "cleaning" / "cps"
 
 
 def _context(uncovered_years: str = "warning") -> CleaningContext:
@@ -140,9 +142,8 @@ def test_produced_columns_name() -> None:
 
 
 def test_production_config_flags_codes_and_rejects_year_beyond_band() -> None:
-    production = Path(__file__).parents[4] / "config" / "cleaning" / "cps"
     context = CleaningContext.from_config(
-        config_dir=production, source="ipums_cps_asec"
+        config_dir=PRODUCTION, source="ipums_cps_asec"
     )
     df = pl.DataFrame(
         {"YEAR": [1975] * 6, "QINCWAGE": [0, 1, 2, 3, None, 7]},

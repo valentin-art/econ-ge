@@ -75,6 +75,7 @@ class MembershipFlag(Step):
 
         n_true = result.filter(pl.col(self.output_column)).height
         n_false = result.filter(~pl.col(self.output_column)).height
+        # A subset of `false`, counted apart so a gap in the lists shows (D-44).
         unexpected = df.filter(
             col.is_not_null()
             & ~col.is_in(self.true_values)
