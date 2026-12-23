@@ -59,7 +59,7 @@ only).
       (no drift on main); the load path, docker files and the integration test deleted. Gate
       green apart from the protected dependency files. The only remaining Postgres reference,
       `orchestration/assets/bea.py`, goes in 68.4. No hand mutation: removal only.
-- [ ] **68.4** *(S)* Keep one Dagster lineage graph without the load asset.
+- [x] **68.4** *(S)* Keep one Dagster lineage graph without the load asset.
       Files: `dbt/dagster_defs.py`, `orchestration/assets/bea.py`, `orchestration/jobs.py`,
       `orchestration/uv.lock`, `workspace.yaml`.
       Rules:
@@ -67,6 +67,10 @@ only).
       - the BEA job ends at silver Parquet.
       Tests: definitions load (`dagster definitions validate`) by the user.
       Methodology: unchanged.
+      **Done (2026-12-23):** files taken from `stash@{0}` (no drift on main); both Dagster code
+      locations import, gate green (size 400 counts `orchestration/uv.lock`). Left for the
+      user: `dagster definitions validate` and one look at the lineage graph. No hand
+      mutation: the translator has no unit test; a test for it is a candidate for review.
 - [ ] **68.5** *(S)* Bring the documents to DuckDB.
       Files: `DECISIONS.md` (D-7 status), `ARCHITECTURE.md`, `CLAUDE.md`, `README.md`,
       `docs/instructions/postgres_vs_duckdb.md` if needed.
