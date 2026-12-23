@@ -91,10 +91,12 @@ def _check_donors(
     bronze_dir: Path,
     per_year: dict[str, dict],
     current: dict[str, str],
+    pre1976_years: Sequence[int],
 ) -> None:
     """Raise unless each of 1976-78 is recorded with the current hashes (D-56).
 
-    Donors built earlier in the same run are already recorded.
+    Donors built earlier in the same run are already recorded. The suggested
+    command rebuilds the donors and `pre1976_years` in one run.
     """
     problems = []
     for year in DONOR_YEARS:
@@ -109,10 +111,11 @@ def _check_donors(
             problems.append((year, f"stale ({', '.join(differs)} differ)"))
     if problems:
         lines = [f"  {year}: {reason}" for year, reason in problems]
+        flags = " ".join(f"--year {year}" for year in pre1976_years)
         raise ValueError(
             "pre-1976 years need current 1976-78 donors:\n"
             + "\n".join(lines)
-            + "\nrun: uv run python -m src.jobs.clean_cps_silver --year 1976 "
+            + f"\nrun: uv run python -m src.jobs.clean_cps_silver {flags} "
             "--with-donors"
         )
 
@@ -183,6 +186,7 @@ def run_cps_silver_pipeline(
                 bronze_dir,
                 per_year,
                 {"pipeline_hash": pipeline_hash, "context_hash": context_hash},
+                [y for y in ordered if y < DONOR_YEARS[0]],
             )
             donors = _donor_frame(out_dir)
             pre1976_context = CleaningContext.from_config(

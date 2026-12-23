@@ -285,7 +285,7 @@ def test_hour_bins_edges() -> None:
     ]  # fmt: skip
     donors = _hours_donors([(1, 1, a, False, False, h, 1.0) for a, h in bins])
     edges = {
-        14: 10.0, 15: 12.0, 29: 12.0, 30: 13.0, 34: 13.0, 35: 14.0, 39: 14.0,
+        0: 11.0, 1: 10.0, 14: 10.0, 15: 12.0, 29: 12.0, 30: 13.0, 34: 13.0, 35: 14.0, 39: 14.0,
         40: 15.0, 41: 16.0, 48: 16.0, 49: 17.0, 59: 17.0, 60: 18.0,
     }  # fmt: skip
     rows = [(1, 1, 3, a, False, False, 1970) for a in edges]
@@ -295,11 +295,16 @@ def test_hour_bins_edges() -> None:
 
 def test_nilf_with_null_ahrsworkt_is_imputed_with_zero_hours() -> None:
     # D-58: nilf has 0 hours whatever AHRSWORKT; a nilf, non-fulltime donor cell gives 14.
+    # The extra nilf donor with null AHRSWORKT stays in the fit: (12 + 16 + 14) / 3 = 14.
+    donors = pl.concat(
+        [_saturated_donors(), _hours_donors([(1, 1, None, False, True, 14.0, 1.0)])]
+    )
     rows = [(1, 1, 3, None, False, True, 1970)]
-    result = _hours(_targets(rows), _saturated_donors())
+    result = _hours(_targets(rows), donors)
     assert result.df["usual_hours"].to_list() == pytest.approx([14.0])
     assert result.df["_prov_hours_bridge_imputed"].to_list() == [True]
     assert result.branches["missing_input"] == 0
+    assert [c["n"] for c in result.fits["cells"]] == [9, 8]
 
 
 def test_wkswork2_0_and_9_not_imputed_and_null_input_is_missing() -> None:

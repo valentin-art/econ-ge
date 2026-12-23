@@ -34,12 +34,8 @@ FunctionStepResult = pl.DataFrame | tuple[pl.DataFrame, Sequence[str]] | Functio
 
 
 class FunctionStep(Step):
-    """Wraps a plain `(df, context)` function returning a DataFrame,
-    `(df, warnings)` or `FunctionResult` as a `Step`, so a one-off transformation doesn't need its own `Step`
-    subclass. `dropped_reason_counts`/`warnings` are inferred generically
-    from the row-count delta and any warnings the function returns - a
-    function that needs a more specific report should still get its own
-    `Step` subclass instead.
+    """Wraps a plain `(df, context)` function returning a DataFrame, `(df, warnings)`
+    or a `FunctionResult` as a `Step`; dropped rows come from the row-count delta.
     """
 
     def __init__(

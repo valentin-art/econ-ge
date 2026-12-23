@@ -395,6 +395,7 @@ def test_pre1976_with_missing_donors_raises_naming_each_year(
             years=[1970],
         )
     assert str(exc.value).count("--with-donors") == 1
+    assert "clean_cps_silver --year 1970 --with-donors" in str(exc.value)
     assert "1976: " not in str(exc.value)
 
 

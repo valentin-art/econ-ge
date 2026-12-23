@@ -299,7 +299,6 @@ def _donor_context() -> CleaningContext:
             "weeks_worked": [50.0, 52.0],
             "usual_hours": [40.0, 40.0],
             "AHRSWORKT": [40, 40],
-            "FULLPART": [1, 1],
             "full_time_self": [True, True],
             "nilf": [False, False],
             "weight": [1.0, 1.0],
@@ -348,9 +347,36 @@ def test_production_ftfy_flags_run_from_pipeline_yaml() -> None:
     assert step.warnings == []
 
 
+def test_production_pipeline_without_fullpart_raises() -> None:
+    # D-58: the hours bridge needs full_time_self, so a missing FULLPART is an error.
+    context = _donor_context()
+    pipeline = Pipeline.from_config(PRODUCTION / "pipeline.yaml", STEP_BUILDERS)
+    df = pl.DataFrame(
+        {
+            "AGE": [40],
+            "SEX": [1],
+            "CLASSWLY": [22],
+            "EDUC": [73],
+            "RACE": [100],
+            "UHRSWORKLY": [40],
+            "WKSWORK1": [52],
+            "WKSWORK2": [6],
+            "EMPSTAT": [10],
+            "AHRSWORKT": [40],
+            "POPSTAT": [1],
+            "ASECWT": [1.0],
+            "YEAR": [2001],
+            "INCWAGE": [1000.0],
+        }
+    )
+
+    with pytest.raises(ValueError, match=r"'full_time_self'.*\['FULLPART'\]"):
+        pipeline.apply(df, context)
+
+
 def test_production_labor_supply_weights_use_cleaned_columns() -> None:
-    # D-52: weights come from weeks_worked / usual_hours, so pre-1976 weeks are the donor
-    # cell mean and pre-1976 or 999 hours give null hour weights.
+    # D-52: weights come from weeks_worked / usual_hours, so pre-1976 weeks and hours are
+    # the donor bridges' values and 999 hours give null hour weights.
     context = _donor_context()
     pipeline = Pipeline.from_config(PRODUCTION / "pipeline.yaml", STEP_BUILDERS)
     df = pl.DataFrame(
