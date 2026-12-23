@@ -26,7 +26,7 @@ Commit prefix: `EP-76`. Branch `EP-76-provenance-data-quality`.
 Decisions: D-5, D-6, D-18 (pipeline hash from the step list, `FunctionStep` module file),
 D-19 (null `YEAR` raises).
 
-- [ ] **76.1** *(M)* Pipeline hash from the step list.
+- [x] **76.1** *(M)* Pipeline hash from the step list.
       Files: `src/cleaning/base.py`; `tests/unit/cleaning/test_cleaning_base.py`, `tests/unit/cleaning/test_pipeline_from_config.py`
       Rules:
       - `Step.fingerprint() -> dict`: `{"type": "<module>.<qualname>", **vars(self)}`. Canonical form: `frozenset`/`set` become a sorted list, dict keys are sorted, and a value that is not JSON-serialisable raises `TypeError`. No `default=str`: a `<function at 0x..>` repr changes on every run. (D-18)
@@ -35,6 +35,7 @@ D-19 (null `YEAR` raises).
       - `from_config` and a direct `Pipeline(...)` with the same steps give the same hash.
       Tests: same steps give the same hash; changing one kwarg (`BandFilter.min_value`), the step order or a step name changes it; a `MembershipFilter` built from values in a different order gives the same hash; `from_config` equals the equivalent direct build; an attribute that cannot be serialised raises `TypeError`.
       Methodology: unchanged
+      **Done (2026-12-23):** `_canonical`, `Step.fingerprint()` and `Pipeline.compute_hash()` in `base.py`; `source_hash` removed, `RunReport.pipeline_hash` is `str`, set on every run. Outside the Files list: `MembershipFilter.fingerprint()` sorts `allowed_values` (`key=repr`), so their order does not change the hash. Assumptions: `vars(self)` puts `name`, `required_columns` and `produced_columns` in the fingerprint; a non-serialisable attribute raises `TypeError` inside `apply()`. Landed through one gate run with 76.2: at this commit the three `FunctionStep` pipeline tests fail until 76.2. Hand mutations: `pipeline_hash=""` → `test_apply_sets_pipeline_hash_for_direct_pipeline`; steps sorted by name → `test_compute_hash_changes_with_kwarg_name_and_order`; no set sorting in `_canonical` → `test_fingerprint_turns_sets_into_sorted_lists` (killed under `PYTHONHASHSEED=1`; it survives by chance 1 in 120 seeds); no `allowed_values` sorting → `test_membership_filter_value_order_does_not_change_hash`; `str(value)` instead of raising → `test_fingerprint_rejects_unserialisable_attribute`.
 
 - [ ] **76.2** *(S)* `FunctionStep` fingerprint covers the function's module.
       Files: `src/cleaning/steps/function_step.py`; `tests/unit/cleaning/steps/test_function_step.py`

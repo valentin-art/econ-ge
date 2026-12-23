@@ -18,6 +18,7 @@ Classes:
 from __future__ import annotations
 
 import hashlib
+import json
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
@@ -56,7 +57,25 @@ class RunReport:
     context_hash: str
     started_at: datetime
     finished_at: datetime
-    pipeline_hash: str | None = None
+    pipeline_hash: str
+
+
+def _canonical(value: object) -> object:
+    """JSON-ready form of a step parameter; sets become sorted lists.
+
+    Raises:
+        TypeError: for a value with no stable serialisation (no `default=str`:
+            a `<function at 0x..>` repr changes on every run).
+    """
+    if value is None or isinstance(value, str | int | float | bool):
+        return value
+    if isinstance(value, set | frozenset):
+        return sorted(_canonical(v) for v in value)  # type: ignore[type-var]
+    if isinstance(value, list | tuple):
+        return [_canonical(v) for v in value]
+    if isinstance(value, dict):
+        return {k: _canonical(v) for k, v in sorted(value.items())}
+    raise TypeError(f"cannot fingerprint a {type(value).__name__} value: {value!r}")
 
 
 class Step(ABC):
@@ -103,6 +122,19 @@ class Step(ABC):
         from `context`. Empty means nothing to report.
         """
         return []
+
+    def fingerprint(self) -> dict:
+        """Class and constructor parameters in canonical form, for the
+        pipeline hash (D-18). The code of `apply()` is outside it.
+
+        Raises:
+            TypeError: if a parameter is not JSON-serialisable.
+        """
+        cls = type(self)
+        return {
+            "type": f"{cls.__module__}.{cls.__qualname__}",
+            **{k: _canonical(v) for k, v in vars(self).items()},
+        }
 
 
 class NoOpStep(Step):
@@ -163,14 +195,19 @@ class Pipeline:
         validate_between_steps: bool = False,
         known_input_columns: frozenset[str] = frozenset(),
         fail_on_warning: bool = False,
-        source_hash: str | None = None,
     ) -> None:
         self.steps = steps
         self.name = name
         self.validate_between_steps = validate_between_steps
         self.known_input_columns = known_input_columns
         self.fail_on_warning = fail_on_warning
-        self.source_hash = source_hash
+
+    def compute_hash(self) -> str:
+        """sha256 of the ordered step fingerprints (D-18). Pipeline-level
+        settings (`name`, `known_input_columns`, ...) are excluded.
+        """
+        payload = json.dumps([s.fingerprint() for s in self.steps], sort_keys=True)
+        return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
     @classmethod
     def from_config(
@@ -259,7 +296,6 @@ class Pipeline:
                 if fail_on_warning is None
                 else fail_on_warning
             ),
-            source_hash=hashlib.sha256(text.encode("utf-8")).hexdigest(),
         )
 
     def validate_compatibility(self) -> list[str]:
@@ -386,6 +422,6 @@ class Pipeline:
             context_hash=context.compute_hash(),
             started_at=started_at,
             finished_at=finished_at,
-            pipeline_hash=self.source_hash,
+            pipeline_hash=self.compute_hash(),
         )
         return current, run_report
