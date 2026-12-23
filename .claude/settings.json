@@ -1,0 +1,33 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(uv run pytest*)",
+      "Bash(uv run pre-commit run*)",
+      "Bash(uv run ruff*)",
+      "Bash(.claude/scripts/gate.sh)",
+      "Bash(.claude/scripts/dup_check.sh *)",
+      "Bash(python3 .claude/scripts/diff_check.py)",
+      "Bash(cat .claude/run-phase.env)",
+      "Bash(git status*)",
+      "Bash(git diff*)",
+      "Bash(git log*)",
+      "Bash(git show*)",
+      "Bash(git add *)",
+      "Bash(git commit *)",
+      "Bash(git switch *)",
+      "Bash(git branch*)",
+      "Bash(codegraph sync*)",
+      "mcp__codegraph__*",
+      "Edit(/ARCHITECTURE.md)",
+      "Edit(/DECISIONS.md)",
+      "Edit(/QUESTIONS.md)",
+      "Edit(/TICKETS.md)",
+      "Edit(/BACKLOG.md)",
+      "Edit(/implementation-plan.md)",
+      "Edit(/audit-plan.md)",
+      "Edit(/docs/**)",
+      "Write(/docs/**)",
+      "Write(/reviews/**)"
+    ]
+  }
+}
