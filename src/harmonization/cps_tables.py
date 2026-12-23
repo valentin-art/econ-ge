@@ -3,8 +3,8 @@
 Katz-Murphy/Wasserman-lineage March CPS cleaning tables (`aa_clean/cpi.do`,
 `aa_clean/gdpmar.do`, `aa_clean/cps_exper_post92.do`, and the topcode
 scalars inlined in `aa_clean/clean7909km.do`/`clean7678km.do`/
-`clean6275km.do`), kept as plain data so `cps_transformers.py`'s functions
-stay generic instead of branching on year internally. Separate from
+`clean6275km.do`), kept as plain data: the transcription source of
+`config/cleaning/cps/*.yaml`. Separate from
 `src/config/sources.py` because these are cleaning-methodology constants,
 not extract/source configuration.
 """

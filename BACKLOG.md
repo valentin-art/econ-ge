@@ -27,4 +27,6 @@ Ideas outside phases. They become a phase or a ticket when they are needed.
 
 - **Notebook → `src/` extraction** for logic that still lives only in `notebooks/`.
 - **Module-level `assert`s** in `src/harmonization/cps_tables.py` vanish under `python -O`;
-  covered by tests, low priority (see Q-4 for the module's future).
+  covered by tests, low priority (the module stays, D-17).
+- **Misleading IPUMS log under `force`.** `extract_incremental(force=True, samples=[])`
+  submits nothing, as it should, but reports it as "already covered"; the wording misleads.

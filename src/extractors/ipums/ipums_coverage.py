@@ -32,6 +32,11 @@ _COVERAGE_FILENAME = "_COVERAGE.yaml"
 RequestKind = Literal["new_samples", "variable_delta"]
 
 
+def _as_path(value: object) -> Path | None:
+    """A path, or None if the value is not a usable non-empty path string."""
+    return Path(value) if isinstance(value, str) and value else None
+
+
 def parse_sample_year(sample: str) -> int | None:
     """Best-effort year parsed out of an IPUMS sample id, e.g. 'cps2006_09s'
     -> 2006. For reporting/the coverage summary only - the match/diff logic
@@ -159,11 +164,18 @@ def build_coverage(collection_dir: Path, collection: str) -> CollectionCoverage:
     )
 
     for entry, metadata in valid_entries:
-        # A missing file_path would silently pass the exists() check below and
-        # count as a downloaded sample. Path("")=Path(".").
-        data_path = Path(entry["file_path"])
-        ddi_path = Path(metadata["ddi_path"])
+        # Present-but-empty is the dangerous shape: Path("") is Path("."), which
+        # exists, so the sample would count as downloaded.
+        data_path = _as_path(entry["file_path"])
+        ddi_path = _as_path(metadata["ddi_path"])
 
+        if data_path is None or ddi_path is None:
+            log.warning(
+                "ipums_manifest_entry_skipped",
+                reason="unusable_path",
+                entry=str(entry)[:200],
+            )
+            continue
         if not data_path.exists() or not ddi_path.exists():
             continue
 

@@ -1,4 +1,4 @@
-"""Define context CleaningContext: the immutable, versioned methodology
+"""Define context CleaningContext: the versioned methodology
 configuration for one cleaning-pipeline run.
 
 Classes:
@@ -238,12 +238,17 @@ class DeflatorTableConfig(BaseModel):
 
 
 class CleaningContext(BaseModel):
-    """Immutable, versioned methodology configuration for one cleaning run.
+    """Versioned methodology configuration for one cleaning run.
+
+    Immutable by convention (D-16): frozen model, read-only accessors
+    (`topcode`, `deflators`, `crosswalks`, `DeflatorTableConfig.values`), but
+    nested dicts, thresholds and DataFrames are not deep-frozen (that broke
+    `pickle` and `model_dump(mode="json")`). Never mutate after `from_config`;
+    `compute_hash()` describes the context as it is when called.
 
     Attributes:
         model_config (ConfigDict):
-            Class (pydantic model) configuration. Frozen - immutable for
-            external functions.
+            Class (pydantic model) configuration. Frozen (shallow).
         source_profile (SourceProfile):
             Contains general info about data source.
         run_metadata (RunMetadata):
@@ -316,67 +321,12 @@ class CleaningContext(BaseModel):
         Raises:
             ValueError if `config_dir/source_profile.yaml` is missing or
                 doesn't parse into a valid SourceProfile matching `source`,
-                or if any `config_dir/topcode/*.yaml` fails to validate as
-                a TopcodeConfig.
+                or if any `config_dir/{topcode,deflators}/*.yaml` fails to
+                validate as its model.
         """
-        # Load source profile
-        source_profile_path = config_dir / "source_profile.yaml"
-        if not source_profile_path.exists():
-            raise ValueError(
-                f"CleaningContext.from_config: missing {source_profile_path} - "
-                "every source needs a source_profile.yaml before a context "
-                "can be built for it"
-            )
-        raw = yaml.safe_load(source_profile_path.read_text()) or {}
-
-        # Override if needed
-        if overrides:
-            raw = _deep_merge(raw, overrides)
-        raw.setdefault("kind", source)
-        if raw["kind"] != source:
-            raise ValueError(
-                f"CleaningContext.from_config: {source_profile_path} declares "
-                f"kind={raw['kind']!r} but source={source!r} was requested"
-            )
-        try:
-            source_profile = SourceProfile.model_validate(raw)
-        except ValidationError as exc:
-            raise ValueError(
-                f"CleaningContext.from_config: {source_profile_path} failed to "
-                f"validate as SourceProfile: {exc}"
-            ) from exc
-
-        # Load optional per-income-column topcode sub-contexts
-        topcode: dict[str, TopcodeConfig] = {}
-        topcode_dir = config_dir / "topcode"
-        if topcode_dir.exists():
-            for topcode_path in sorted(topcode_dir.glob("*.yaml")):
-                raw_topcode = yaml.safe_load(topcode_path.read_text()) or {}
-                try:
-                    topcode[topcode_path.stem] = TopcodeConfig.model_validate(
-                        raw_topcode, context={"source": str(topcode_path)}
-                    )
-                except ValidationError as exc:
-                    raise ValueError(
-                        f"CleaningContext.from_config: {topcode_path} failed to "
-                        f"validate as TopcodeConfig: {exc}"
-                    ) from exc
-
-        # Load optional named deflator tables
-        deflators: dict[str, DeflatorTableConfig] = {}
-        deflators_dir = config_dir / "deflators"
-        if deflators_dir.exists():
-            for deflator_path in sorted(deflators_dir.glob("*.yaml")):
-                raw_deflator = yaml.safe_load(deflator_path.read_text()) or {}
-                try:
-                    deflators[deflator_path.stem] = DeflatorTableConfig.model_validate(
-                        raw_deflator, context={"source": str(deflator_path)}
-                    )
-                except ValidationError as exc:
-                    raise ValueError(
-                        f"CleaningContext.from_config: {deflator_path} failed to "
-                        f"validate as DeflatorTableConfig: {exc}"
-                    ) from exc
+        source_profile = _load_source_profile(config_dir, source, overrides)
+        topcode = _load_yaml_models(config_dir / "topcode", TopcodeConfig)
+        deflators = _load_yaml_models(config_dir / "deflators", DeflatorTableConfig)
 
         # Load optional crosswalk tables
         crosswalks: dict[str, pl.DataFrame] = {}
@@ -466,3 +416,50 @@ def _deep_merge(base: dict, overrides: dict) -> dict:
         else:
             merged[key] = value
     return merged
+
+
+def _load_source_profile(
+    config_dir: Path, source: SourceKind, overrides: dict[str, object] | None
+) -> SourceProfile:
+    """Read, override and validate `source_profile.yaml`; kind must be `source`."""
+    path = config_dir / "source_profile.yaml"
+    if not path.exists():
+        raise ValueError(
+            f"CleaningContext.from_config: missing {path} - "
+            "every source needs a source_profile.yaml before a context "
+            "can be built for it"
+        )
+    raw = yaml.safe_load(path.read_text()) or {}
+    if overrides:
+        raw = _deep_merge(raw, overrides)
+    raw.setdefault("kind", source)
+    if raw["kind"] != source:
+        raise ValueError(
+            f"CleaningContext.from_config: {path} declares "
+            f"kind={raw['kind']!r} but source={source!r} was requested"
+        )
+    try:
+        return SourceProfile.model_validate(raw)
+    except ValidationError as exc:
+        raise ValueError(
+            f"CleaningContext.from_config: {path} failed to "
+            f"validate as SourceProfile: {exc}"
+        ) from exc
+
+
+def _load_yaml_models[M: BaseModel](directory: Path, model: type[M]) -> dict[str, M]:
+    """Validate every `*.yaml` in `directory` as `model`, keyed by file stem."""
+    loaded: dict[str, M] = {}
+    if directory.exists():
+        for path in sorted(directory.glob("*.yaml")):
+            raw = yaml.safe_load(path.read_text()) or {}
+            try:
+                loaded[path.stem] = model.model_validate(
+                    raw, context={"source": str(path)}
+                )
+            except ValidationError as exc:
+                raise ValueError(
+                    f"CleaningContext.from_config: {path} failed to "
+                    f"validate as {model.__name__}: {exc}"
+                ) from exc
+    return loaded
