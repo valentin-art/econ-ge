@@ -20,8 +20,7 @@ double-treatment), (3) AKK doesn't apply at all and needs a modern
 replacement. The legacy Stata scripts in `cps_clean/` (not in the repo, gitignored; `cps_clean.do`,
 `cps_clean_upd1.do`, `cps_clean_for_wages.do`,
 `cps_clean_for_wages_upd.do`) are the actual historical implementation of
-these ideas — `cps_clean_for_wages_upd.do` is the most complete/final
-version and is the planned porting source. Code today: the steps were
+these ideas. `cps_clean/` is obsolete (D-43): `aa_clean/` is the only porting source. Code today: the steps were
 ported from `aa_clean/` instead (Q-9 in QUESTIONS.md).
 
 The goal is a first draft of the Block 1 + Block 2 (+ two Block 3 pieces)
@@ -128,8 +127,8 @@ Tests: `tests/unit/cleaning/`.
 | Item | Status | Target |
 |---|---|---|
 | `apply_topcode_multiplier` (switchable AKK 1.5x; years missing from the per-year table stay untouched) | conflicts | `steps/topcode_adjuster.py:TopcodeAdjuster` + `config/cleaning/cps/topcode/wage.yaml`; uncovered years follow its `uncovered_years` policy. Code today: Q-7 |
-| `allocation_exclusion` on `QINCWAGE` | not built | `AllocatedEarningsFilter` + `AllocationConfig` (per-year flag availability); missing flag logs `allocation_exclusion_unavailable`, no filter |
-| `allocation_exclusion` on `QWKSWORK1`/`QWKSWORK2`/`QUHRSWORKLY` | not built | same `AllocatedEarningsFilter`, one `AllocationConfig` entry per flag |
+| `allocation_exclusion` on `QINCWAGE` | built (EP-79) | `AllocationFlag` `wage_allocation` + `allocation/wage.yaml`: `_prov_wage_allocation_allocated`, null when `QINCWAGE` is absent (D-41, D-42); no filter |
+| `allocation_exclusion` on `QWKSWORK1`/`QWKSWORK2`/`QUHRSWORKLY` | not built | `AllocationFlag` entries, hours phase |
 | `bridge_weeks_worked` (`WKSWORK1`/`WKSWORK2`) | conflicts, not wired | `FunctionStep` `bridge_weeks_pre_1976` (`custom_functions.py`). Code today: cell means from 1976-78, doc midpoints 7/20/33/43.5/48.5/51 (Q-8) |
 | `uhrsworkly_filter` (per-year bounds, `impossible_value` flag) | not built | `FunctionStep` or `BandFilter` with per-year bounds in `config/cleaning/cps/*.yaml` |
 | `bridge_educ_to_4level` | not built | `EducationBridge` + `EducationBridgeConfig` (pre/post-1992 tables in YAML); `cps_tables.EDUCOMP_LOOKUP` is still only a pandas-era constant |
