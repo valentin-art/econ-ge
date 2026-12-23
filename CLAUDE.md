@@ -95,7 +95,7 @@ or to find regression side effects of code changes.
 
 - **`Settings`** (`src/config/settings.py`, pydantic-settings, env-driven): infrastructure
   — paths, API keys. Changes freely, never affects scientific results.
-- **`CleaningContext`** (`src/cleaning/context.py`, frozen once built): methodology —
+- **`CleaningContext`** (`src/cleaning/context.py`, immutable by convention, D-16): methodology —
   per-year tables, crosswalks, source profile, from versioned YAML under
   `config/cleaning/<source>/`. Every change is a methodological decision.
 - **`src/config/sources.py`**: plain constants (table names, sample window, reference

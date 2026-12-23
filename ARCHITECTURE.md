@@ -102,7 +102,8 @@ Full spec: `docs/instructions/cleaning_architecture.md`.
 - **Statistical fits from the DataFrame itself** are allowed when the switch is a
   structural fact about the source, not a tunable policy (e.g. `bridge_weeks_pre_1976`).
 - **Known gaps:** `QUESTIONS.md` (provenance hash holes,
-  null-`YEAR` topcode policy).
+  null-`YEAR` topcode policy, CPS sample filter, topcode multiplier for IPUMS `INCWAGE`,
+  pre-1976 weeks bridge, legacy porting source: Q-2, Q-3, Q-6..Q-9).
 
 ## BEA features
 

@@ -80,12 +80,10 @@ messages treat it as the latter.
 
 ## Lower priority
 
-- **`src/harmonization/` is imported by nothing in `src/`** — only by tests.
-  `cps_tables.py` is load-bearing as the transcription source of truth for
-  `config/cleaning/cps/deflators/*.yaml` and `topcode/*.yaml`, so it cannot simply be
-  deleted, but `cps_filters.py` and `cps_transformers.py` appear to be dead. The pandas
-  layer duplicating the Polars cleaning layer is a standing drift risk — the CPI-2000
-  transcription bug had to be fixed in two places for exactly this reason.
+- **Resolved by D-17:** `cps_filters.py` and `cps_transformers.py` (dead pandas duplicates
+  of the Polars cleaning layer) were deleted. `src/harmonization/cps_tables.py` remains as
+  the transcription source of truth for `config/cleaning/cps/deflators/*.yaml` and
+  `topcode/*.yaml`; it is imported by nothing in `src/`, only by tests.
 - **Module-level `assert`s** at `src/harmonization/cps_tables.py` (the
   `KM_1982_DEFLATOR_REF` and `EDUCOMP_LOOKUP` length checks) vanish under `python -O`.
   Impact is low since both invariants are also covered by tests in
