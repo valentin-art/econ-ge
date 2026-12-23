@@ -23,6 +23,7 @@ def _bronze(year: int, ages: list[int], popstat: list[int]) -> pl.DataFrame:
             "ASECWT": [100.0] * n,
             "INCWAGE": [20000 + i for i in range(n)],
             "SEX": [1, 2, 1, 2][:n],
+            "CLASSWLY": [22, 14, 25, 0][:n],
         }
     )
 
@@ -77,6 +78,36 @@ def test_sidecar_counts_drops_and_hashes(bronze_dir: Path, tmp_path: Path) -> No
     expected = hashlib.sha256((bronze_dir / "2005.parquet").read_bytes()).hexdigest()
     assert report["years"]["2005"]["bronze_sha256"] == expected
     assert (out / "cps_silver_columns.json").exists()
+
+
+def test_wage_allocation_branches_differ_by_year_and_absent_column_is_null(
+    bronze_dir: Path, tmp_path: Path
+) -> None:
+    # 2000 gets QINCWAGE; 2005 has none. Kept 2000 rows (ages 30, 50): codes 0, 2.
+    _bronze(2000, [30, 16, 40, 50], [1, 1, 2, 1]).with_columns(
+        QINCWAGE=pl.Series([0, 0, 0, 2])
+    ).write_parquet(bronze_dir / "2000.parquet")
+    out = tmp_path / "silver"
+    run_cps_silver_pipeline(bronze_dir, CONFIG_DIR, out)
+
+    years = json.loads((out / "_RUN_REPORT.json").read_text())["years"]
+
+    def branches(year: str) -> dict[str, int]:
+        steps = years[year]["steps"]
+        return next(s for s in steps if s["step_name"] == "wage_allocation")[
+            "branches_taken"
+        ]
+
+    assert branches("2000")["not_allocated"] == 1
+    assert branches("2000")["allocated"] == 1
+    assert branches("2000")["flag_column_absent"] == 0
+    assert branches("2005")["flag_column_absent"] == 3
+    flag = "_prov_wage_allocation_allocated"
+    assert sorted(pl.read_parquet(out / "2000.parquet")[flag].to_list()) == [
+        False,
+        True,
+    ]
+    assert pl.read_parquet(out / "2005.parquet")[flag].null_count() == 3
 
 
 def test_report_keeps_per_year_hashes_across_runs(

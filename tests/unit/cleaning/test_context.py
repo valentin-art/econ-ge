@@ -9,6 +9,8 @@ import yaml
 from pydantic import ValidationError
 
 from src.cleaning.context import (
+    AllocationBand,
+    AllocationConfig,
     CleaningContext,
     DeflatorTableConfig,
     SourceProfile,
@@ -501,3 +503,85 @@ def test_wage_topcode_has_no_unexplained_threshold_collapse() -> None:
     ]
 
     assert collapses == []
+
+
+def _band(start: int, end: int, codes: tuple[int, ...] = (1,)) -> AllocationBand:
+    return AllocationBand(start_year=start, end_year=end, allocated_codes=codes)
+
+
+def _allocation_config(
+    bands: tuple[AllocationBand, ...], not_allocated: tuple[int, ...] = (0,)
+) -> AllocationConfig:
+    return AllocationConfig(
+        not_allocated_codes=not_allocated, bands=bands, uncovered_years="error"
+    )
+
+
+def test_from_config_exposes_wage_allocation() -> None:
+    context = CleaningContext.from_config(
+        config_dir=PRODUCTION_CONFIG, source="ipums_cps_asec"
+    )
+
+    wage = context.allocation["wage"]
+    assert wage.not_allocated_codes == (0,)
+    assert len(wage.bands) == 1
+    assert (wage.bands[0].start_year, wage.bands[0].end_year) == (1962, 2025)
+    assert wage.bands[0].allocated_codes == (1, 2, 3)
+    assert wage.uncovered_years == "error"
+
+
+def test_allocation_empty_without_directory(tmp_path: Path) -> None:
+    (tmp_path / "source_profile.yaml").write_text(
+        yaml.safe_dump({"kind": "ipums_cps_asec"})
+    )
+
+    context = CleaningContext.from_config(config_dir=tmp_path, source="ipums_cps_asec")
+
+    assert dict(context.allocation) == {}
+
+
+@pytest.mark.parametrize(
+    ("bands", "not_allocated", "message"),
+    [
+        ((), (0,), "empty"),
+        ((_band(2000, 1999),), (0,), "start_year > end_year"),
+        ((_band(1962, 1990), _band(1990, 2025)), (0,), "overlapping"),
+        ((_band(1962, 2025, ()),), (0,), "no allocated_codes"),
+        ((_band(1962, 2025, (0, 1)),), (0,), "intersect"),
+    ],
+)
+def test_allocation_config_rejects_bad_bands(
+    bands: tuple[AllocationBand, ...], not_allocated: tuple[int, ...], message: str
+) -> None:
+    with pytest.raises(ValueError, match=message):
+        _allocation_config(bands, not_allocated)
+
+
+def test_allocation_file_error_names_path(tmp_path: Path) -> None:
+    (tmp_path / "source_profile.yaml").write_text(
+        yaml.safe_dump({"kind": "ipums_cps_asec"})
+    )
+    allocation_dir = tmp_path / "allocation"
+    allocation_dir.mkdir()
+    (allocation_dir / "bad.yaml").write_text(
+        yaml.safe_dump(
+            {"not_allocated_codes": [0], "bands": [], "uncovered_years": "error"}
+        )
+    )
+
+    with pytest.raises(ValueError, match="bad.yaml"):
+        CleaningContext.from_config(config_dir=tmp_path, source="ipums_cps_asec")
+
+
+def test_allocation_enters_hash() -> None:
+    profile = SourceProfile(kind="ipums_cps_asec")
+
+    def build(end: int, codes: tuple[int, ...] = (1, 2, 3)) -> CleaningContext:
+        return CleaningContext(
+            source_profile=profile,
+            allocation={"wage": _allocation_config((_band(1962, end, codes),))},
+        )
+
+    assert build(2025).compute_hash() == build(2025).compute_hash()
+    assert build(2025).compute_hash() != build(2024).compute_hash()
+    assert build(2025).compute_hash() != build(2025, (1, 2)).compute_hash()

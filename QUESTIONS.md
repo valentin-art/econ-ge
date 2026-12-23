@@ -17,14 +17,6 @@ repo and the `adjust_occ19{60,70,80,90}_occ1990dd.do` bridge files are empty. Op
 Dorn `occ1990dd` crosswalk, a DOT/O*NET task-index table, or another source the user names.
 No recommendation without the user's research choice.
 
-### Q-6. Which class-of-worker flag defines the CPS wage sample?
-
-Under D-20 the wage sample is a silver flag applied in gold, not a row filter. Asked at the
-CPS wage sample phase. `docs/harmonization_cleaning_plan.md` records the legacy Stata rule
-(exclude self-employed `CLASSWLY` 10/13/14 and government 24–28), while
-`config/cleaning/cps/pipeline.yaml` keeps wage *and* self-employed workers including
-government. Does the flag follow the legacy rule, or was the rule changed?
-
 ### Q-7. Does the topcode multiplier apply to IPUMS `INCWAGE`?
 
 `docs/harmonization_cleaning_plan.md` gap #1 keeps the multiplier off by default, for fear of
@@ -47,13 +39,3 @@ The doc's rule assigns interval midpoints (7/20/33/43.5/48.5/51); the code
 
 Recommendation: B (ported from aa_clean and tested; a fit from the data is allowed for a
 structural fact about the source).
-
-### Q-9. Which legacy code is the porting source: `cps_clean/` or `aa_clean/`?
-
-The doc cites `cps_clean/` line references, but `cps_clean/` is not in the repo; the cleaning
-steps are ported from `aa_clean/`. Is `cps_clean/` obsolete, or should it be restored?
-
-- A: `cps_clean/` is obsolete; `aa_clean/` is the only porting source.
-- B: restore `cps_clean/` and keep its line references.
-
-Recommendation: A (every ported step cites `aa_clean/`).

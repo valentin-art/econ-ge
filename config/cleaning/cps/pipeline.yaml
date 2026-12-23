@@ -1,5 +1,5 @@
 name: cps_universe_and_topcode
-known_input_columns: [AGE, POPSTAT, ASECWT, YEAR, INCWAGE, SEX]
+known_input_columns: [AGE, POPSTAT, ASECWT, YEAR, INCWAGE, SEX, CLASSWLY]
 validate_between_steps: true
 
 # Run-level strictness (separate from  `uncovered_years` methodology policy).
@@ -38,6 +38,36 @@ steps:
     required_columns: [SEX, ASECWT]
     produced_columns: [sex, weight, _prov_core_demographics_sex_missing]
 
+  # D-39: class-of-worker flags; 99 and null give null, 0 and 29 give False; no rows
+  # dropped (D-20, D-30). Source: aa_clean/ §9.1 (wageworker/selfemp,
+  # docs/aa_clean_cleaning_procedures.md), src/harmonization/cps_tables.py:305-306.
+  # D-44: false_values are the codes known to be False; any other code (IPUMS also
+  # has 21/23/26) is False with a warning and the `unexpected` branch.
+  - name: wage_worker
+    type: MembershipFlag
+    column: CLASSWLY
+    true_values: [20, 22, 24, 25, 27, 28]
+    false_values: [0, 10, 13, 14, 29]
+    missing_values: [99]
+    output_column: wage_worker
+
+  - name: self_employed
+    type: MembershipFlag
+    column: CLASSWLY
+    true_values: [10, 13, 14]
+    false_values: [0, 20, 22, 24, 25, 27, 28, 29]
+    missing_values: [99]
+    output_column: self_employed
+
+  # D-39: 20 (wage and salary, sector not given) is null, not False.
+  - name: government_worker
+    type: MembershipFlag
+    column: CLASSWLY
+    true_values: [24, 25, 27, 28]
+    false_values: [0, 10, 13, 14, 22, 29]
+    missing_values: [20, 99]
+    output_column: government_worker
+
   - name: age_topcode
     type: TopcodeCapStep
     column: AGE
@@ -49,6 +79,12 @@ steps:
     column: INCWAGE
     topcode_key: wage
     output_column: wage_annual_nom
+
+  # D-40..D-42: QINCWAGE absent in a frame gives a null flag, not an error.
+  - name: wage_allocation
+    type: AllocationFlag
+    flag_column: QINCWAGE
+    allocation_key: wage
 
   - name: deflator_merge
     type: DeflatorMergeStep

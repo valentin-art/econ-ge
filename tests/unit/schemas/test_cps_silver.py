@@ -14,6 +14,9 @@ def _valid_df() -> pl.DataFrame:
             "age": [17, 90],
             "weight": [0.0, 1500.5],
             "wage_annual_nom": [None, 30000.0],
+            "wage_worker": [True, None],
+            "self_employed": [False, None],
+            "government_worker": [None, True],
             "cpi_deflator": [0.6, None],
             "gdp_pce_deflator": [None, None],
         },
@@ -30,6 +33,20 @@ def _valid_df() -> pl.DataFrame:
 
 def test_valid_frame_passes() -> None:
     validate_cps_silver(_valid_df())
+
+
+@pytest.mark.parametrize(
+    "column", ["wage_worker", "self_employed", "government_worker"]
+)
+def test_rejects_non_boolean_class_flag(column: str) -> None:
+    df = _valid_df().with_columns(pl.Series(column, ["yes", "no"]))
+    with pytest.raises(DataFrameValidationError):
+        validate_cps_silver(df)
+
+
+def test_class_flag_descriptions_present() -> None:
+    desc = column_descriptions()
+    assert all(desc[c] for c in ("wage_worker", "self_employed", "government_worker"))
 
 
 def test_null_deflators_and_sex_pass() -> None:

@@ -90,6 +90,7 @@ def test_production_pipeline_actually_runs_and_deflates_a_known_row() -> None:
             "ASECWT": [1.0, 1.0, 1.0],
             "YEAR": [1991, 2001, 2005],
             "INCWAGE": [30000.0, 37500.0, 50000.0],
+            "CLASSWLY": [22, 22, 22],
         }
     )
 
@@ -144,6 +145,7 @@ def test_production_universe_filters_at_every_boundary() -> None:
     assert sorted(c for c in result.columns if c.startswith("_prov_")) == [
         "_prov_age_topcode_hit",
         "_prov_core_demographics_sex_missing",
+        "_prov_wage_allocation_allocated",
         "_prov_wage_topcode_hit",
     ]
 
@@ -162,6 +164,7 @@ def test_production_pipeline_emits_core_columns_and_suffixed_source_codes() -> N
             "ASECWT": [1.5, 2.5],
             "YEAR": [1976, 1976],
             "INCWAGE": [1000.0, 2000.0],
+            "CLASSWLY": [22, 22],
         }
     )
 
@@ -180,3 +183,50 @@ def test_production_pipeline_emits_core_columns_and_suffixed_source_codes() -> N
     assert "SEX" not in result.columns
     lowered = [c.lower() for c in result.columns]
     assert len(lowered) == len(set(lowered))
+
+
+def test_production_class_of_worker_flags_run_from_pipeline_yaml() -> None:
+    # D-39/D-44: every CLASSWLY code through the production pipeline.yaml;
+    # 29 and 0 are False for all three; 20 is null for government only.
+    context = CleaningContext.from_config(
+        config_dir=PRODUCTION, source="ipums_cps_asec"
+    )
+    pipeline = Pipeline.from_config(PRODUCTION / "pipeline.yaml", STEP_BUILDERS)
+    codes = [0, 10, 13, 14, 20, 22, 24, 25, 27, 28, 29, 99, None]
+    n = len(codes)
+    df = pl.DataFrame(
+        {
+            "AGE": [40] * n,
+            "SEX": [1] * n,
+            "CLASSWLY": codes,
+            "POPSTAT": [1] * n,
+            "ASECWT": [1.0] * n,
+            "YEAR": [2001] * n,
+            "INCWAGE": [1000.0] * n,
+        },
+        schema_overrides={"CLASSWLY": pl.Int64},
+    )
+
+    result, report = pipeline.apply(df, context)
+
+    flag_reports = {
+        s.step_name: s
+        for s in report.steps
+        if s.step_name in {"wage_worker", "self_employed", "government_worker"}
+    }
+    assert len(flag_reports) == 3
+    for step_report in flag_reports.values():
+        assert step_report.branches_taken["unexpected"] == 0
+        assert step_report.warnings == []
+    assert result["wage_worker"].to_list() == [
+        False, False, False, False, True, True, True, True, True, True,
+        False, None, None,
+    ]  # fmt: skip
+    assert result["self_employed"].to_list() == [
+        False, True, True, True, False, False, False, False, False, False,
+        False, None, None,
+    ]  # fmt: skip
+    assert result["government_worker"].to_list() == [
+        False, False, False, False, None, False, True, True, True, True,
+        False, None, None,
+    ]  # fmt: skip

@@ -11,6 +11,8 @@ Classes:
     TopcodeConfig:
         Multiplier + year-banded thresholds for one income column's topcode
         adjustment (see TopcodeAdjuster).
+    AllocationBand, AllocationConfig:
+        Codes marking an allocated / not allocated value, by survey-year band.
     DeflatorTableConfig:
         A year-keyed deflator table (see DeflatorMergeStep).
     CleaningContext:
@@ -215,6 +217,55 @@ class TopcodeConfig(BaseModel):
         return self
 
 
+class AllocationBand(BaseModel):
+    """Codes that mark an allocated value for survey `YEAR` in
+    `[start_year, end_year]` inclusive.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    start_year: int
+    end_year: int
+    allocated_codes: tuple[int, ...]
+
+
+class AllocationConfig(BaseModel):
+    """Which codes of one allocation-flag column mean allocated / not allocated
+    (see `AllocationFlag`). Any other code gives a null flag.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    not_allocated_codes: tuple[int, ...]
+    bands: tuple[AllocationBand, ...]
+    uncovered_years: UncoveredYears
+
+    @model_validator(mode="after")
+    def _check_bands(self) -> AllocationConfig:
+        if not self.bands:
+            raise ValueError("AllocationConfig: `bands` is empty")
+        for band in self.bands:
+            span = f"{band.start_year}-{band.end_year}"
+            if band.start_year > band.end_year:
+                raise ValueError(
+                    f"AllocationConfig: band {span} has start_year > end_year"
+                )
+            if not band.allocated_codes:
+                raise ValueError(
+                    f"AllocationConfig: band {span} has no allocated_codes"
+                )
+            if set(band.allocated_codes) & set(self.not_allocated_codes):
+                raise ValueError(
+                    f"AllocationConfig: band {span} allocated_codes intersect "
+                    "not_allocated_codes"
+                )
+        spans = sorted((b.start_year, b.end_year) for b in self.bands)
+        for (s1, e1), (s2, e2) in pairwise(spans):
+            if s2 <= e1:
+                raise ValueError(
+                    f"AllocationConfig: overlapping bands {s1}-{e1} and {s2}-{e2}"
+                )
+        return self
+
+
 class DeflatorTableConfig(BaseModel):
     """One year-keyed deflator table."""
 
@@ -241,9 +292,10 @@ class CleaningContext(BaseModel):
     """Versioned methodology configuration for one cleaning run.
 
     Immutable by convention (D-16): frozen model, read-only accessors
-    (`topcode`, `deflators`, `crosswalks`, `DeflatorTableConfig.values`), but
-    nested dicts, thresholds and DataFrames are not deep-frozen (that broke
-    `pickle` and `model_dump(mode="json")`). Never mutate after `from_config`;
+    (`topcode`, `deflators`, `allocation`, `crosswalks`,
+    `DeflatorTableConfig.values`), but nested dicts, thresholds and DataFrames
+    are not deep-frozen (that broke `pickle` and `model_dump(mode="json")`).
+    Never mutate after `from_config`;
     `compute_hash()` describes the context as it is when called.
 
     Attributes:
@@ -261,6 +313,9 @@ class CleaningContext(BaseModel):
             Named deflator tables, loaded from `config_dir/deflators/*.yaml`,
             keyed by filename stem. Empty when no `deflators/` directory
             exists for this source.
+        allocation (dict[str, AllocationConfig]):
+            Named allocation-flag rules, loaded from `config_dir/allocation/*.yaml`,
+            keyed by filename stem. Empty when no `allocation/` directory exists.
         crosswalks (dict[str, pl.DataFrame]):
             Named crosswalk tables, loaded from `crosswalks_dir/*.csv`,
             keyed by filename stem. Empty when `crosswalks_dir` is not
@@ -289,6 +344,9 @@ class CleaningContext(BaseModel):
     topcode_: dict[str, TopcodeConfig] = Field(default_factory=dict, alias="topcode")
     deflators_: dict[str, DeflatorTableConfig] = Field(
         default_factory=dict, alias="deflators"
+    )
+    allocation_: dict[str, AllocationConfig] = Field(
+        default_factory=dict, alias="allocation"
     )
     crosswalks_: dict[str, pl.DataFrame] = Field(
         default_factory=dict, alias="crosswalks"
@@ -321,12 +379,13 @@ class CleaningContext(BaseModel):
         Raises:
             ValueError if `config_dir/source_profile.yaml` is missing or
                 doesn't parse into a valid SourceProfile matching `source`,
-                or if any `config_dir/{topcode,deflators}/*.yaml` fails to
+                or if any `config_dir/{topcode,deflators,allocation}/*.yaml` fails to
                 validate as its model.
         """
         source_profile = _load_source_profile(config_dir, source, overrides)
         topcode = _load_yaml_models(config_dir / "topcode", TopcodeConfig)
         deflators = _load_yaml_models(config_dir / "deflators", DeflatorTableConfig)
+        allocation = _load_yaml_models(config_dir / "allocation", AllocationConfig)
 
         # Load optional crosswalk tables
         crosswalks: dict[str, pl.DataFrame] = {}
@@ -338,6 +397,7 @@ class CleaningContext(BaseModel):
             source_profile=source_profile,
             topcode=topcode,
             deflators=deflators,
+            allocation=allocation,
             crosswalks=crosswalks,
         )
 
@@ -369,6 +429,10 @@ class CleaningContext(BaseModel):
                 name: cfg.model_dump(mode="json", by_alias=True)
                 for name, cfg in sorted(self.deflators.items())
             },
+            "allocation": {
+                name: cfg.model_dump(mode="json")
+                for name, cfg in sorted(self.allocation.items())
+            },
             "crosswalks": {
                 name: self.crosswalks[name].to_dicts()
                 for name in sorted(self.crosswalks)
@@ -388,6 +452,11 @@ class CleaningContext(BaseModel):
     def deflators(self) -> Mapping[str, DeflatorTableConfig]:
         """Read-only view; the model itself stays fully pydantic-serializable."""
         return MappingProxyType(self.deflators_)
+
+    @property
+    def allocation(self) -> Mapping[str, AllocationConfig]:
+        """Read-only view; the model itself stays pydantic-serializable."""
+        return MappingProxyType(self.allocation_)
 
     @field_serializer("crosswalks_")
     def _serialize_crosswalks(

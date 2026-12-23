@@ -123,7 +123,7 @@ Full spec: `docs/instructions/cleaning_architecture.md`.
   `type: FunctionStep` with a dotted `function:` path into `custom_functions.py` — an import
   path, not a DSL.
 - **Current steps:** `BandFilter`, `MembershipFilter`, `TopcodeCapStep`, `TopcodeAdjuster`,
-  `DeflatorMergeStep`, `DerivedWeightsStep`, `FunctionStep`. A phase "without new steps"
+  `DeflatorMergeStep`, `DerivedWeightsStep`, `AllocationFlag`, `MembershipFlag`, `FunctionStep`. A phase "without new steps"
   may add `custom_functions.py` functions and optional step parameters, not `Step`
   classes (D-31).
 - **CPS universe (D-30).** Silver drops only rows outside `POPSTAT` = 1, `AGE` ≥ 17 at the
@@ -138,6 +138,12 @@ Full spec: `docs/instructions/cleaning_architecture.md`.
   `silver/cps/{survey_year}.parquet` (`uv run python -m src.jobs.clean_cps_silver [--year N]`,
   Dagster asset `cps_silver`, job `cps_silver_refresh`) with `_RUN_REPORT.json` (hashes, bronze
   sha256, StepReports) and `cps_silver_columns.json`, one report record per year merged in as each file is written (D-38).
+- **CPS wage-sample flags (D-39..D-44).** `MembershipFlag` writes `wage_worker`,
+  `self_employed`, `government_worker` from `CLASSWLY` (99/null → null; 20 → null for
+  government; a code in no list is False with a warning, D-44); `AllocationFlag` writes `_prov_wage_allocation_allocated` from `QINCWAGE`
+  ({1,2,3} True, 0 False, all null when the column is absent), with the code sets in
+  `config/cleaning/cps/allocation/*.yaml` (`CleaningContext.allocation`, keyed by file stem). No rows dropped; gold builds
+  the sample. `aa_clean/` is the only porting source (D-43).
 - **Provenance columns:** `_prov_{step_name}_{aspect}`; each step's docstring documents the
   columns it produces, their values and meaning. The silver schema accepts them.
 - **Statistical fits from the DataFrame itself** are allowed when the switch is a
@@ -148,10 +154,10 @@ Full spec: `docs/instructions/cleaning_architecture.md`.
   function's module file and its `functools.partial` arguments, and raises `ValueError`
   without a source file. Step `apply()` code and modules a function imports are outside the
   hash.
-- **Null `YEAR` (D-19)** is an input fault: `TopcodeAdjuster` and `DeflatorMergeStep` raise
+- **Null `YEAR` (D-19)** is an input fault: `TopcodeAdjuster`, `DeflatorMergeStep` and `AllocationFlag` raise
   `ValueError` whatever `uncovered_years` says.
-- **Known gaps:** `QUESTIONS.md` (wage-sample flag, topcode multiplier for IPUMS `INCWAGE`,
-  pre-1976 weeks bridge, legacy porting source, Q-6..Q-9).
+- **Known gaps:** `QUESTIONS.md` (topcode multiplier for IPUMS `INCWAGE`, pre-1976 weeks
+  bridge, Q-7, Q-8).
 
 ## BEA silver
 
