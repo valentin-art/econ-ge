@@ -36,6 +36,7 @@ backfill (83.1), per-year multiplier on/off lists and thresholds (83.2, 83.3), c
       - Add `OINCWAGE` to `expected_columns` only after the user confirms the backfill (a column is added once every year holds it).
       Tests: the parsing-config tests: a synthetic year lacking `OINCWAGE` is invalid.
       Methodology: updated: src/config/sources.py, config/parsing/ipums/cps.yaml (D-59).
+      **Part 1 done (2026-12-23):** `INCLONGJ`, `OINCWAGE` added to `CPS_VARS`; `INCLONGJ` was already in `expected_columns`. Test tests/unit/config/test_sources.py; mutation: removing `OINCWAGE` from `CPS_VARS` fails it. Open: `OINCWAGE` in `expected_columns` after the user's backfill.
 
 - [ ] **83.2** *(M)* Topcode mechanics: missing codes, year range, multiplier per year; `INCWAGE` before 1988.
       Files: src/cleaning/steps/topcode_adjuster.py, src/cleaning/context.py, config/cleaning/cps/topcode/wage.yaml, config/cleaning/cps/pipeline.yaml, src/schemas/silver/cps_silver.py
