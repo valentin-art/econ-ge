@@ -132,6 +132,12 @@ models:
         description: "Usual weekly hours last year, topcoded at 98; null if missing, out of bounds or before 1976."
       - name: weeks_worked
         description: "Weeks worked last year (0-52); null if missing, out of bounds or before 1976."
+      - name: full_year
+        description: "Full year (D-49): True where WKSWORK2 is 4-6 (40+ weeks), False for 0-3; null if WKSWORK2 is missing."
+      - name: full_time
+        description: "Full time (D-49): True where usual_hours >= 35; null if usual_hours is null (incl. before 1976)."
+      - name: full_time_self
+        description: "Self-reported full time (D-49): True where FULLPART is 1, False for 0 and 2; null if FULLPART is missing or not extracted."
       - name: cpi_deflator
         description: "CPI deflator."
       - name: gdp_pce_deflator

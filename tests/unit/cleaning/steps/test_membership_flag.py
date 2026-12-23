@@ -108,6 +108,82 @@ def test_unlisted_codes_are_false_counted_and_warned() -> None:
     assert "[21, 26]" in report.warnings[0] and "3 rows" in report.warnings[0]
 
 
+def test_full_year_flag_per_wkswork2_code() -> None:
+    # D-49: 4-6 True, 0-3 False, 9 (and null) null.
+    step = MembershipFlag(
+        "full_year",
+        "WKSWORK2",
+        [4, 5, 6],
+        "full_year",
+        missing_values=[9],
+        false_values=[0, 1, 2, 3],
+    )
+    df = pl.DataFrame({"WKSWORK2": [0, 3, 4, 6, 9, None]})
+
+    result, report = step.apply(df, _context())
+
+    assert result["full_year"].to_list() == [False, False, True, True, None, None]
+    assert report.branches_taken["unexpected"] == 0
+
+
+def _full_time_self(absent_column: str = "null") -> MembershipFlag:
+    return MembershipFlag(
+        "full_time_self",
+        "FULLPART",
+        [1],
+        "full_time_self",
+        missing_values=[9],
+        false_values=[0, 2],
+        absent_column=absent_column,
+    )
+
+
+def test_fullpart_codes() -> None:
+    df = pl.DataFrame({"FULLPART": [1, 2, 0, 9]})
+
+    result, report = _full_time_self().apply(df, _context())
+
+    assert result["full_time_self"].to_list() == [True, False, False, None]
+    assert "column_absent" not in report.branches_taken
+    assert report.warnings == []
+
+
+def test_absent_column_under_null_gives_null_flag_and_warning() -> None:
+    df = pl.DataFrame({"X": [1, 2, 3]})
+
+    result, report = _full_time_self().apply(df, _context())
+
+    assert result["full_time_self"].to_list() == [None, None, None]
+    assert result["full_time_self"].dtype == pl.Boolean
+    assert report.n_in == report.n_out == 3
+    assert report.branches_taken["column_absent"] == 3
+    assert report.branches_taken["missing"] == 3
+    assert len(report.warnings) == 1 and "FULLPART" in report.warnings[0]
+
+
+def test_absent_column_under_null_is_not_a_required_column() -> None:
+    assert _full_time_self().required_columns == frozenset()
+    assert _full_time_self("error").required_columns == frozenset({"FULLPART"})
+
+
+def test_absent_column_under_error_raises() -> None:
+    df = pl.DataFrame({"X": [1]})
+
+    with pytest.raises(pl.exceptions.ColumnNotFoundError):
+        _full_time_self("error").apply(df, _context())
+
+
+def test_invalid_absent_column_value_raises() -> None:
+    with pytest.raises(ValueError, match="absent_column"):
+        _full_time_self("ignore")
+
+
+def test_absent_column_is_in_fingerprint() -> None:
+    assert (
+        _full_time_self("null").fingerprint() != _full_time_self("error").fingerprint()
+    )
+
+
 def test_columns_contract() -> None:
     step = MembershipFlag("f", "CLASSWLY", [22], "out")
 

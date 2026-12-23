@@ -1,6 +1,6 @@
 name: cps_universe_and_topcode
 known_input_columns:
-  [AGE, POPSTAT, ASECWT, YEAR, INCWAGE, SEX, CLASSWLY, EDUC, RACE, UHRSWORKLY, WKSWORK1]
+  [AGE, POPSTAT, ASECWT, YEAR, INCWAGE, SEX, CLASSWLY, EDUC, RACE, UHRSWORKLY, WKSWORK1, WKSWORK2, FULLPART]
 validate_between_steps: true
 
 # Run-level strictness (separate from  `uncovered_years` methodology policy).
@@ -165,6 +165,35 @@ steps:
     type: TopcodeCapStep
     column: usual_hours
     ceiling: 98
+
+  # D-49: silver carries the flags and weights only; gold computes the FTFY-equivalent
+  # as sum(wgt_hrs) / 2080 per cell. No ftfy column here.
+  # full_year: WKSWORK2 4-6 (40+ weeks), aa_clean/clean7909km.do:124.
+  - name: full_year
+    type: MembershipFlag
+    column: WKSWORK2
+    true_values: [4, 5, 6]
+    false_values: [0, 1, 2, 3]
+    missing_values: [9]
+    output_column: full_year
+
+  # full_time: usual hours >= 35 (AKK 2008); null before 1976, where usual_hours is null.
+  - name: full_time
+    type: BandFlag
+    column: usual_hours
+    min_value: 35
+    output_column: full_time
+
+  # Self-reported full time; FULLPART is not in bronze yet (re-extract pending), so the
+  # flag is null with a warning until it is.
+  - name: full_time_self
+    type: MembershipFlag
+    column: FULLPART
+    true_values: [1]
+    false_values: [0, 2]
+    missing_values: [9]
+    output_column: full_time_self
+    absent_column: "null"
 
   - name: deflator_merge
     type: DeflatorMergeStep

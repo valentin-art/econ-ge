@@ -30,6 +30,7 @@ def _bronze(year: int, ages: list[int], popstat: list[int]) -> pl.DataFrame:
             "RACE": [100, 200, 651, 100][:n],
             "UHRSWORKLY": [40, 999, 99, 0][:n],
             "WKSWORK1": [52, 0, 53, 10][:n],
+            "WKSWORK2": [6, 3, 9, 4][:n],
         }
     )
 
@@ -100,6 +101,24 @@ def test_hours_and_weeks_are_range_checked_not_filtered(
     assert df["weeks_worked"].to_list() == [0.0, 52.0, None]
     assert df["_prov_weeks_worked_out_of_bounds"].to_list() == [False, False, True]
     assert df["_prov_weeks_worked_missing"].to_list() == [False, False, False]
+
+
+def test_ftfy_flags_from_real_config(bronze_dir: Path, tmp_path: Path) -> None:
+    # D-49. 2005 rows (ages 25, 95, 60): WKSWORK2 6, 3, 9 -> True, False, null;
+    # hours 40, 999 (null), 99 (topcoded to 98) -> True, null, True; FULLPART absent.
+    out = tmp_path / "silver"
+    run_cps_silver_pipeline(bronze_dir, CONFIG_DIR, out, crosswalks_dir=CROSSWALKS)
+
+    df = pl.read_parquet(out / "2005.parquet").sort("WKSWORK2", descending=True)
+    assert df["full_year"].to_list() == [None, True, False]
+    assert df["full_time"].to_list() == [True, True, None]
+    assert df["full_time_self"].to_list() == [None] * 3
+    for col in ("full_year", "full_time", "full_time_self"):
+        assert df[col].dtype == pl.Boolean
+    steps = json.loads((out / "_RUN_REPORT.json").read_text())["years"]["2005"]["steps"]
+    step = next(s for s in steps if s["step_name"] == "full_time_self")
+    assert step["branches_taken"]["column_absent"] == 3
+    assert any("FULLPART" in w for w in step["warnings"])
 
 
 def test_sidecar_counts_drops_and_hashes(bronze_dir: Path, tmp_path: Path) -> None:

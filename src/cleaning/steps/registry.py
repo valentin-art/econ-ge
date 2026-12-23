@@ -12,6 +12,7 @@ from collections.abc import Callable
 from src.cleaning.base import Step
 from src.cleaning.steps.allocation_flag import AllocationFlag
 from src.cleaning.steps.band_filter import BandFilter
+from src.cleaning.steps.band_flag import BandFlag
 from src.cleaning.steps.crosswalk_map import CrosswalkMap
 from src.cleaning.steps.deflator_merge import DeflatorMergeStep
 from src.cleaning.steps.derived_weights import DerivedWeightsStep
@@ -24,6 +25,7 @@ from src.cleaning.steps.topcode_cap import TopcodeCapStep
 
 STEP_BUILDERS: dict[str, Callable[..., Step]] = {
     "BandFilter": BandFilter,
+    "BandFlag": BandFlag,
     "MembershipFilter": MembershipFilter,
     "MembershipFlag": MembershipFlag,
     "TopcodeCapStep": TopcodeCapStep,

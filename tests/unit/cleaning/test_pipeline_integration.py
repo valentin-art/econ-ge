@@ -100,6 +100,7 @@ def test_production_pipeline_actually_runs_and_deflates_a_known_row() -> None:
             "RACE": [100, 200, 651],
             "UHRSWORKLY": [40, 40, 40],
             "WKSWORK1": [52, 52, 52],
+            "WKSWORK2": [6, 6, 6],
         }
     )
 
@@ -134,6 +135,7 @@ def test_production_universe_filters_at_every_boundary() -> None:
             "RACE": [100] * 7,
             "UHRSWORKLY": [40] * 7,
             "WKSWORK1": [52] * 7,
+            "WKSWORK2": [6] * 7,
             "POPSTAT": [1, 1, 2, None, 1, 1, 1],
             "ASECWT": [1.0, 1.0, 1.0, 1.0, -1.0, None, 0.0],
             "YEAR": [2001] * 7,
@@ -195,6 +197,7 @@ def test_production_pipeline_emits_core_columns_and_suffixed_source_codes() -> N
             "RACE": [100, 200],
             "UHRSWORKLY": [40, 40],
             "WKSWORK1": [52, 52],
+            "WKSWORK2": [6, 6],
         }
     )
 
@@ -235,6 +238,7 @@ def test_production_class_of_worker_flags_run_from_pipeline_yaml() -> None:
             "RACE": [100] * n,
             "UHRSWORKLY": [40] * n,
             "WKSWORK1": [52] * n,
+            "WKSWORK2": [6] * n,
             "POPSTAT": [1] * n,
             "ASECWT": [1.0] * n,
             "YEAR": [2001] * n,
@@ -266,3 +270,39 @@ def test_production_class_of_worker_flags_run_from_pipeline_yaml() -> None:
         False, False, False, False, None, False, True, True, True, True,
         False, None, None,
     ]  # fmt: skip
+
+
+def test_production_ftfy_flags_run_from_pipeline_yaml() -> None:
+    # D-49: full_year from WKSWORK2 4-6 in every year; full_time needs usual_hours,
+    # null before 1976; full_time_self is null (warning) while FULLPART is absent.
+    context = CleaningContext.from_config(
+        config_dir=PRODUCTION,
+        source="ipums_cps_asec",
+        crosswalks_dir=PRODUCTION_CROSSWALKS,
+    )
+    pipeline = Pipeline.from_config(PRODUCTION / "pipeline.yaml", STEP_BUILDERS)
+    df = pl.DataFrame(
+        {
+            "AGE": [40] * 4,
+            "SEX": [1] * 4,
+            "CLASSWLY": [22] * 4,
+            "EDUC": [73] * 4,
+            "RACE": [100] * 4,
+            "UHRSWORKLY": [40, 34, 35, 40],
+            "WKSWORK1": [52] * 4,
+            "WKSWORK2": [4, 3, 9, 6],
+            "POPSTAT": [1] * 4,
+            "ASECWT": [1.0] * 4,
+            "YEAR": [1975, 2001, 2001, 2001],
+            "INCWAGE": [1000.0] * 4,
+        }
+    )
+
+    result, report = pipeline.apply(df, context)
+
+    assert result["full_year"].to_list() == [True, False, None, True]
+    assert result["full_time"].to_list() == [None, False, True, True]
+    assert result["full_time_self"].to_list() == [None] * 4
+    step = {s.step_name: s for s in report.steps}["full_time_self"]
+    assert step.branches_taken["column_absent"] == 4
+    assert len(step.warnings) == 1

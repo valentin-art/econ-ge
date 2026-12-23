@@ -77,6 +77,19 @@ class CpsSilverRow(pt.Model):
         description="Weeks worked last year (WKSWORK1), 0 is a value; "
         "null if missing, out of bounds or before 1976 (D-48)",
     )
+    full_year: bool | None = pt.Field(
+        dtype=pl.Boolean,
+        description="Full year: WKSWORK2 in 4-6, i.e. 40+ weeks (D-49); null if unknown",
+    )
+    full_time: bool | None = pt.Field(
+        dtype=pl.Boolean,
+        description="Full time: usual_hours >= 35 (D-49); null if usual_hours is null",
+    )
+    full_time_self: bool | None = pt.Field(
+        dtype=pl.Boolean,
+        description="Self-reported full time: FULLPART == 1 (D-49); "
+        "null if unknown or FULLPART is not extracted",
+    )
     cpi_deflator: float | None = pt.Field(
         gt=0, description="CPI deflator, base year 2008; null after 2008"
     )

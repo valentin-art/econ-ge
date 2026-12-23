@@ -1,6 +1,7 @@
 """MembershipFlag: a Step that flags rows whose code is one of given values."""
 
 from collections.abc import Collection
+from typing import Literal
 
 import polars as pl
 
@@ -14,7 +15,8 @@ class MembershipFlag(Step):
     True: the code is in `true_values`; null: the code is null or in
     `missing_values` (unknown membership, not False); False: a code in
     `false_values`, and also any other code, which is counted as `unexpected`
-    and warned about (D-44). `column` is unchanged.
+    and warned about (D-44). `column` is unchanged. `absent_column="null"`: an
+    absent `column` gives an all-null flag and a warning, not an error (D-42, D-49).
     """
 
     def __init__(
@@ -25,8 +27,15 @@ class MembershipFlag(Step):
         output_column: str,
         missing_values: Collection[object] = (),
         false_values: Collection[object] = (),
+        absent_column: Literal["error", "null"] = "error",
     ) -> None:
         super().__init__(name)
+        if absent_column not in ("error", "null"):
+            raise ValueError(
+                f"MembershipFlag {name!r}: absent_column must be 'error' or 'null', "
+                f"got {absent_column!r}"
+            )
+        self.absent_column = absent_column
         self.column = column
         self.true_values = list(true_values)
         self.output_column = output_column
@@ -53,7 +62,10 @@ class MembershipFlag(Step):
                     f"MembershipFlag {name!r}: {sorted(overlap, key=repr)} are in "
                     f"both {a} and {b}"
                 )
-        self.required_columns = frozenset({column})
+        # Under "null" the source may be absent from bronze (D-42 pattern).
+        self.required_columns = (
+            frozenset() if absent_column == "null" else frozenset({column})
+        )
         self.produced_columns = frozenset({output_column})
 
     def fingerprint(self) -> dict:
@@ -67,6 +79,25 @@ class MembershipFlag(Step):
     def apply(
         self, df: pl.DataFrame, context: CleaningContext
     ) -> tuple[pl.DataFrame, StepReport]:
+        if self.absent_column == "null" and self.column not in df.columns:
+            n = len(df)
+            return df.with_columns(
+                pl.lit(None, dtype=pl.Boolean).alias(self.output_column)
+            ), StepReport(
+                step_name=self.name,
+                n_in=n,
+                n_out=n,
+                branches_taken={
+                    "true": 0,
+                    "false": 0,
+                    "missing": n,
+                    "unexpected": 0,
+                    "column_absent": n,
+                },
+                warnings=[
+                    f"column {self.column!r} is absent; {self.output_column} is null"
+                ],
+            )
         col = pl.col(self.column)
         is_true = col.is_in(self.true_values)
         is_missing = col.is_null() | col.is_in(self.missing_values)

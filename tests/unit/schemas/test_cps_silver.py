@@ -23,12 +23,18 @@ def _valid_df() -> pl.DataFrame:
             "pexp": [10.0, None],
             "usual_hours": [40.0, None],
             "weeks_worked": [0.0, 52.0],
+            "full_year": [True, None],
+            "full_time": [None, False],
+            "full_time_self": [None, None],
             "cpi_deflator": [0.6, None],
             "gdp_pce_deflator": [None, None],
         },
         schema_overrides={
             "usual_hours": pl.Float64,
             "weeks_worked": pl.Float64,
+            "full_year": pl.Boolean,
+            "full_time": pl.Boolean,
+            "full_time_self": pl.Boolean,
             "survey_year": pl.Int16,
             "income_year": pl.Int16,
             "sex": pl.Int8,
@@ -48,7 +54,15 @@ def test_valid_frame_passes() -> None:
 
 
 @pytest.mark.parametrize(
-    "column", ["wage_worker", "self_employed", "government_worker"]
+    "column",
+    [
+        "wage_worker",
+        "self_employed",
+        "government_worker",
+        "full_year",
+        "full_time",
+        "full_time_self",
+    ],
 )
 def test_rejects_non_boolean_class_flag(column: str) -> None:
     df = _valid_df().with_columns(pl.Series(column, ["yes", "no"]))

@@ -64,7 +64,7 @@ Commit prefix: `EP-81`. Decisions: D-48..D-52, D-54 (D-53 for EP-82). Shared fil
       Methodology: updated: `pipeline.yaml`, `cps_silver.py` (D-51).
       **Done (2026-12-23):** FunctionStep `potential_experience` after `age_topcode` and `schooling_years`; a null educ_years is restored explicitly because min_horizontal skips nulls; silver `pexp` Float64, nullable, ge=0, no upper bound. Mutations: offset 7→6, min with age−17 removed, floor lowered to −100, null → 0.0 — each failed a test.
 
-- [ ] **81.6** *(M)* FTFY flags `full_year`, `full_time`, `full_time_self`.
+- [x] **81.6** *(M)* FTFY flags `full_year`, `full_time`, `full_time_self`.
       Files: `src/cleaning/steps/band_flag.py` (new), `src/cleaning/steps/membership_flag.py`, registry, `pipeline.yaml`, `cps_silver.py`, dbt staging + yml, `tests/unit/cleaning/steps/test_band_flag.py` (new), `test_membership_flag.py`, `test_registry.py`, `test_cps_silver_pipeline.py`, `test_cps_silver.py`.
       Rules:
       - `full_year`: `MembershipFlag` on `WKSWORK2`, true [4,5,6], false [0,1,2,3], missing [9], all years.
@@ -73,6 +73,7 @@ Commit prefix: `EP-81`. Decisions: D-48..D-52, D-54 (D-53 for EP-82). Shared fil
       - No `ftfy` column, no `_prov_ftfy_years`; a `pipeline.yaml` comment says silver carries flags and weights only and gold computes the FTFY-equivalent as Σ`wgt_hrs` / 2080 per cell. `known_input_columns` + `WKSWORK2`, `FULLPART`.
       Tests: `WKSWORK2` 3 → False, 4 → True, 0 → False, 9 → null; hours 34 → False, 35 → True, null → null; `max_value` bound; `FULLPART` 1 → True, 2 → False, 9 → null, absent → null + warning, absent under `error` raises; a 1975 row: `full_year` set, `full_time` null.
       Methodology: updated: `pipeline.yaml`, `cps_silver.py` (D-49).
+      **Done (2026-12-23):** New `BandFlag` step (inclusive bounds, rejects no bounds and min > max); `MembershipFlag` gained `absent_column` (YAML string "null"; branch `column_absent` only on that path); steps full_year, full_time (after hours_topcode), full_time_self with FULLPART absent → null + warning; dbt does not select FULLPART. Mutations: min > for >=, max < for <=, null → False, absent branch inverted, required_columns ignoring absent_column, full_year codes shifted — each failed a test.
 
 - [ ] **81.7** *(S)* Labour-supply weights.
       Files: `src/cleaning/steps/derived_weights.py`, `pipeline.yaml`, `cps_silver.py`, dbt staging + yml, `tests/unit/cleaning/steps/test_derived_weights.py`.
