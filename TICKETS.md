@@ -40,11 +40,12 @@ Commit prefix: `EP-81`. Decisions: D-48..D-52, D-54 (D-53 for EP-82). Shared fil
       Methodology: updated: the two allocation YAMLs, `config/cleaning/cps/pipeline.yaml` (D-50).
       **Done (2026-12-23):** Steps `weeks_allocation` and `hours_allocation` after `wage_allocation`, reading `allocation/weeks.yaml` and `allocation/hours.yaml`; dbt staging carries both flags. Assumptions: `QWKSWORK`/`QUHRSWORKLY` stay out of `known_input_columns` (as `QINCWAGE`); the silver schema lists no `_prov_` columns; `source_profile.yaml` `available_flags` unchanged. Mutations: code 7 added to `allocated_codes`, hours step pointed at `QWKSWORK` — each failed a test.
 
-- [ ] **81.3** *(S)* `race3` from `RACE`.
+- [x] **81.3** *(S)* `race3` from `RACE`.
       Files: `config/cleaning/crosswalks/cps_race_race3.csv` (new), `pipeline.yaml`, `cps_silver.py`, dbt staging + yml, `tests/unit/cleaning/test_race_crosswalk.py` (new), `test_cps_silver_pipeline.py`.
       Rules: step `race_bridge` (`CrosswalkMap`, `code_column: RACE`, `output_column: race3`, `Int8`); one band 1962–2025: 100 → 1, 200 → 2, every other code of the IPUMS `RACE` dictionary (`data/reference/ipums/cps/` extract dictionary, post-2003 multiracial codes included) → 3; `HISPAN` not read; null → null + `_prov_race_bridge_missing`; unmapped warns (D-46). `known_input_columns` + `RACE`.
       Tests: 100 → 1, 200 → 2, 300/651/801 → 3, null → null + flag, unknown code warns; every listed code maps to 1..3.
       Methodology: updated: `config/cleaning/crosswalks/cps_race_race3.csv`, `pipeline.yaml`, `cps_silver.py` (D-51).
+      **Done (2026-12-23):** race3 via CrosswalkMap `race_bridge` and `config/cleaning/crosswalks/cps_race_race3.csv` (28 IPUMS RACE codes from the codebook: 100→1, 200→2, others→3); 999 is missing per D-55 (provisional, Q-9), null race3 with the missing flag; dbt accepted_values [1, 2, 3]. Mutations: CSV 651→2, deleted 830 row, output_dtype Int64, schema le=9, removed missing_values [999] — each failed a test.
 
 - [ ] **81.4** *(M)* Multi-key `CrosswalkMap` and the full `educ_years` table.
       Files: `src/cleaning/steps/crosswalk_map.py`, `config/cleaning/crosswalks/cps_educ_years.csv` (new), `pipeline.yaml`, `cps_silver.py`, dbt staging + yml, `tests/unit/cleaning/steps/test_crosswalk_map.py`, `tests/unit/cleaning/test_education_crosswalk.py`.

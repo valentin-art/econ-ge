@@ -27,6 +27,7 @@ def _bronze(year: int, ages: list[int], popstat: list[int]) -> pl.DataFrame:
             "SEX": [1, 2, 1, 2][:n],
             "CLASSWLY": [22, 14, 25, 0][:n],
             "EDUC": [73, 111, 10, 81][:n],
+            "RACE": [100, 200, 651, 100][:n],
             "UHRSWORKLY": [40, 999, 99, 0][:n],
             "WKSWORK1": [52, 0, 53, 10][:n],
         }
@@ -68,6 +69,10 @@ def test_one_file_per_year_with_universe_and_columns(
     assert df["educ4"].to_list() == [2, 4, 1]
     assert df["educ4"].dtype == pl.Int8
     assert df["_prov_education_bridge_missing"].to_list() == [False] * 3
+    # RACE 100, 200, 651 in 2005 -> white, black, other.
+    assert df["race3"].to_list() == [1, 2, 3]
+    assert df["race3"].dtype == pl.Int8
+    assert df["_prov_race_bridge_missing"].to_list() == [False] * 3
 
 
 def test_hours_and_weeks_are_range_checked_not_filtered(

@@ -45,6 +45,12 @@ class CpsSilverRow(pt.Model):
         description="Education: 1 = less than high school, 2 = high school, "
         "3 = some college, 4 = bachelor's or more; null if unknown",
     )
+    race3: int | None = pt.Field(
+        dtype=pl.Int8,
+        ge=1,
+        le=3,
+        description="Race: 1 = white, 2 = black, 3 = other (RACE, D-51); null if unknown",
+    )
     usual_hours: float | None = pt.Field(
         dtype=pl.Float64,
         ge=1,
