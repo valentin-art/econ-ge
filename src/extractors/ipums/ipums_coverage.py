@@ -17,7 +17,11 @@ import structlog
 import yaml
 
 from src.extractors.ipums.ipums_ddi import try_summarize_ddi
-from src.extractors.manifest import as_name_list, iter_valid_entries
+from src.extractors.manifest import (
+    as_name_list,
+    iter_valid_entries,
+    resolve_manifest_path,
+)
 
 log = structlog.get_logger(__name__)
 
@@ -30,11 +34,6 @@ _SAMPLE_YEAR_RE = re.compile(r"(\d{4})")
 _COVERAGE_FILENAME = "_COVERAGE.yaml"
 
 RequestKind = Literal["new_samples", "variable_delta"]
-
-
-def _as_path(value: object) -> Path | None:
-    """A path, or None if the value is not a usable non-empty path string."""
-    return Path(value) if isinstance(value, str) and value else None
 
 
 def parse_sample_year(sample: str) -> int | None:
@@ -166,8 +165,8 @@ def build_coverage(collection_dir: Path, collection: str) -> CollectionCoverage:
     for entry, metadata in valid_entries:
         # Present-but-empty is the dangerous shape: Path("") is Path("."), which
         # exists, so the sample would count as downloaded.
-        data_path = _as_path(entry["file_path"])
-        ddi_path = _as_path(metadata["ddi_path"])
+        data_path = resolve_manifest_path(collection_dir, entry["file_path"])
+        ddi_path = resolve_manifest_path(collection_dir, metadata["ddi_path"])
 
         if data_path is None or ddi_path is None:
             log.warning(

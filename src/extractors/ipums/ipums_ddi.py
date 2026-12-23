@@ -52,7 +52,11 @@ from typing import Any, Literal
 import structlog
 from ipumspy import Codebook, readers
 
-from src.extractors.manifest import as_name_list, iter_valid_entries
+from src.extractors.manifest import (
+    as_name_list,
+    iter_valid_entries,
+    resolve_manifest_path,
+)
 
 log = structlog.get_logger(__name__)
 
@@ -569,9 +573,9 @@ def collection_flag_registry(
             continue
 
         # Try to read from raw XML-codebooks
-        ddi_path = metadata.get("ddi_path")
-        if ddi_path and Path(ddi_path).exists():
-            summary = try_summarize_ddi(Path(ddi_path))
+        ddi_path = resolve_manifest_path(collection_dir, metadata.get("ddi_path"))
+        if ddi_path is not None and ddi_path.exists():
+            summary = try_summarize_ddi(ddi_path)
             if summary is not None:
                 summaries.append(summary)
                 continue

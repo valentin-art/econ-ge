@@ -346,6 +346,31 @@ def test_plan_force_requests_plans_nothing_when_no_samples_are_asked_for() -> No
     assert plan_force_requests(coverage, [], ["AGE", "SEX"]) == []
 
 
+@pytest.mark.parametrize("absolute", [False, True], ids=["relative", "old_absolute"])
+def test_build_coverage_follows_a_moved_directory(
+    tmp_path: Path, absolute: bool
+) -> None:
+    """D-29: the manifest is read from the new location, whatever it recorded."""
+    old_dir = tmp_path / "external" / "cps"
+    old_dir.mkdir(parents=True)
+    _add_manifest_entry(old_dir, "cps_00001", ["cps2006_09s"], ["AGE"])
+    if absolute:
+        manifest = old_dir / "_MANIFEST.yaml"
+        entries = yaml.safe_load(manifest.read_text())
+        entries[0]["file_path"] = str(old_dir / entries[0]["file_path"])
+        entries[0]["metadata"]["ddi_path"] = str(
+            old_dir / entries[0]["metadata"]["ddi_path"]
+        )
+        manifest.write_text(yaml.safe_dump(entries, sort_keys=False))
+    new_dir = tmp_path / "raw" / "cps"
+    new_dir.parent.mkdir()
+    old_dir.rename(new_dir)
+
+    coverage = build_coverage(new_dir, "cps")
+
+    assert set(coverage.samples) == {"cps2006_09s"}
+
+
 @pytest.mark.parametrize("bad_path", ["", None], ids=["empty_string", "none"])
 @pytest.mark.parametrize("field", ["file_path", "ddi_path"])
 def test_build_coverage_skips_an_entry_with_an_unusable_path(

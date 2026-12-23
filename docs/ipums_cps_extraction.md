@@ -45,6 +45,12 @@ data/external/ipums/cps/
 └── cps_00034.xml
 ```
 
+Entry paths (`file_path`, `metadata.ddi_path`) are written relative to the directory that
+holds `_MANIFEST.yaml`, and readers resolve them against it through
+`src.extractors.manifest.resolve_manifest_path` (D-29), so the collection directory can move.
+Older entries with an absolute path that no longer exists are found by file name in that
+directory.
+
 `_MANIFEST.yaml` is the source of truth. `_COVERAGE.yaml` is a disposable,
 read-optimized *derived* index - never hand-edited, fully overwritten on
 every `extract_incremental()` call (atomically: written to a `.tmp` file

@@ -671,6 +671,33 @@ def test_collection_flag_registry_backfills_legacy_entry_from_ddi(
     assert registry.kind_of("QINCWAGE") == "quality"
 
 
+def test_collection_flag_registry_reads_a_codebook_by_relative_path(
+    tmp_path: Path, make_ddi_xml
+) -> None:
+    """The codebook sits in a subdirectory, so the loose *.xml sweep cannot
+    find it: only resolving the recorded relative path (D-29) can.
+    """
+    collection_dir = tmp_path / "cps"
+    downloads = collection_dir / "downloads"
+    downloads.mkdir(parents=True)
+    ddi_path = _write_ddi(
+        downloads,
+        make_ddi_xml,
+        [
+            ("INCWAGE", "Wage income", 7),
+            ("QINCWAGE", "Data quality flag for INCWAGE", 1),
+        ],
+    )
+    _seed_manifest(collection_dir, ddi_path, "cps_00001", {})
+    assert read_manifest(collection_dir)[0]["metadata"]["ddi_path"] == (
+        "downloads/cps_00001.xml"
+    )
+
+    registry = collection_flag_registry(collection_dir)
+
+    assert registry.kind_of("QINCWAGE") == "quality"
+
+
 def test_collection_flag_registry_falls_back_to_loose_codebooks(
     tmp_path: Path, make_ddi_xml
 ) -> None:

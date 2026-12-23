@@ -16,7 +16,7 @@ from src.extractors.ipums.ipums_ddi import (
     try_summarize_ddi,
 )
 from src.config.settings import settings
-from src.extractors.manifest import read_manifest
+from src.extractors.manifest import read_manifest, resolve_manifest_path
 from src.parsers.ipums.parser_ipums import (
     bronze_columns_by_year,
     build_and_save_variable_dictionary,
@@ -75,9 +75,14 @@ def _collection_manifest_entries(external_dir: Path, collection: str) -> list[di
                 collection=collection,
             )
             continue
-        data_path = Path(entry["file_path"])
-        ddi_path = Path(metadata["ddi_path"])
-        if data_path.exists() and ddi_path.exists():
+        data_path = resolve_manifest_path(collection_dir, entry["file_path"])
+        ddi_path = resolve_manifest_path(collection_dir, metadata["ddi_path"])
+        if (
+            data_path is not None
+            and ddi_path is not None
+            and data_path.exists()
+            and ddi_path.exists()
+        ):
             entries.append(entry)
     entries.sort(
         key=lambda e: e["metadata"].get("request_kind", "new_samples") != "new_samples"
@@ -290,8 +295,12 @@ def parse_ipums_extracts(  # noqa: C901
 
     for entry in entries:
         metadata = entry["metadata"]
-        data_path = Path(entry["file_path"])
-        ddi_path = Path(metadata["ddi_path"])
+        # Entries passed _collection_manifest_entries, so both resolve to a path.
+        data_path = resolve_manifest_path(external_dir / collection, entry["file_path"])
+        ddi_path = resolve_manifest_path(
+            external_dir / collection, metadata["ddi_path"]
+        )
+        assert data_path is not None and ddi_path is not None
         extract_id = metadata["extract_id"]
         request_kind = metadata.get("request_kind", "new_samples")
         requested = list(metadata["variables"])

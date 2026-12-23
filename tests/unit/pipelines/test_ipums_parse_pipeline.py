@@ -468,6 +468,93 @@ def test_malformed_manifest_entry_is_skipped_not_raised(
     ] == [reason]
 
 
+def _seed_full_extract(collection_dir: Path) -> None:
+    ddi_xml = _DDI_TEMPLATE.format(
+        filename="full.dat", vars=_YEAR_VAR + _MONTH_VAR + _AGE_VAR + _SEX_VAR
+    )
+    data_path, ddi_path = _write_extract(
+        collection_dir, "full", ddi_xml, _FULL_DAT_TEXT
+    )
+    record = build_extraction_record(
+        source="ipums_api",
+        extraction_id="cps_00001",
+        file_path=data_path,
+        metadata={
+            "collection": "cps",
+            "samples": ("cps2006_09s",),
+            "variables": ("AGE", "SEX"),
+            "ddi_path": str(ddi_path),
+            "extract_id": 1,
+            "request_kind": "new_samples",
+            "force": False,
+        },
+    )
+    append_to_manifest(collection_dir, record)
+
+
+def test_parse_follows_a_moved_external_directory(tmp_path: Path) -> None:
+    """D-29: parsing works after data/external is renamed to data/raw."""
+    data_root = tmp_path / "data"
+    _seed_full_extract(data_root / "external" / "ipums" / "cps")
+    (data_root / "external").rename(data_root / "raw")
+    bronze_dir = data_root / "bronze" / "ipums"
+
+    bronze_paths = parse_ipums_extracts(
+        data_root / "raw" / "ipums",
+        bronze_dir,
+        collection="cps",
+        dictionaries_dir=data_root / "reference" / "ipums" / "cps",
+    )
+
+    assert bronze_paths == [bronze_path(bronze_dir, "cps", 2006)]
+
+
+def test_parse_follows_a_moved_directory_with_old_absolute_paths(
+    tmp_path: Path,
+) -> None:
+    data_root = tmp_path / "data"
+    collection_dir = data_root / "external" / "ipums" / "cps"
+    _seed_full_extract(collection_dir)
+    manifest_path = collection_dir / MANIFEST_FILENAME
+    entries = read_manifest(collection_dir)
+    entries[0]["file_path"] = str(collection_dir / entries[0]["file_path"])
+    entries[0]["metadata"]["ddi_path"] = str(
+        collection_dir / entries[0]["metadata"]["ddi_path"]
+    )
+    manifest_path.write_text(yaml.safe_dump(entries, sort_keys=False))
+    (data_root / "external").rename(data_root / "raw")
+    bronze_dir = data_root / "bronze" / "ipums"
+
+    bronze_paths = parse_ipums_extracts(
+        data_root / "raw" / "ipums",
+        bronze_dir,
+        collection="cps",
+        dictionaries_dir=data_root / "reference" / "ipums" / "cps",
+    )
+
+    assert bronze_paths == [bronze_path(bronze_dir, "cps", 2006)]
+
+
+def test_an_empty_file_path_entry_is_not_taken_as_the_directory(
+    tmp_path: Path,
+) -> None:
+    external_dir = tmp_path / "data" / "external" / "ipums"
+    collection_dir = external_dir / "cps"
+    _seed_full_extract(collection_dir)
+    manifest_path = collection_dir / MANIFEST_FILENAME
+    entries = read_manifest(collection_dir)
+    entries[0]["file_path"] = ""
+    manifest_path.write_text(yaml.safe_dump(entries, sort_keys=False))
+
+    with pytest.raises(RuntimeError, match="No downloaded IPUMS extract found"):
+        parse_ipums_extracts(
+            external_dir,
+            tmp_path / "data" / "bronze" / "ipums",
+            collection="cps",
+            dictionaries_dir=tmp_path / "reference",
+        )
+
+
 def test_raises_when_no_manifest_entry_is_backed_by_files(tmp_path: Path) -> None:
     # An empty/absent manifest must raise rather than return [] - a silent
     # empty result reads as "already up to date" and hides a failed extract.
