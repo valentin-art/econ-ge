@@ -49,14 +49,16 @@ def test_warns_on_year_with_no_deflator_entry() -> None:
     assert all("1962" in warning for warning in report.warnings)
 
 
-def test_null_year_is_reported_separately_from_a_missing_table_entry() -> None:
-    df = pl.DataFrame({"YEAR": [None, 1983]}, schema={"YEAR": pl.Int64})
+@pytest.mark.parametrize("policy", ["warning", "error"])
+def test_null_year_raises_whatever_the_uncovered_years_policy(
+    policy: UncoveredYearsPolicy,
+) -> None:
+    # D-19: a null YEAR is an input fault, not a coverage gap.
+    df = pl.DataFrame({"YEAR": [None, 1963]}, schema={"YEAR": pl.Int64})
+    context = _context(cpi_uncovered_years=policy, gdp_uncovered_years=policy)
 
-    result, report = DeflatorMergeStep("deflator_merge").apply(df, _context())
-
-    assert result["CPI_DEFLATOR"].to_list() == [None, CPI_DEFLATOR[1982]]
-    assert len(report.warnings) == 1
-    assert "null YEAR" in report.warnings[0]
+    with pytest.raises(ValueError, match="1 rows have a null YEAR"):
+        DeflatorMergeStep("deflator_merge").apply(df, context)
 
 
 def test_raises_when_uncovered_years_is_error_on_the_table() -> None:

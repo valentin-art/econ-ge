@@ -196,3 +196,19 @@ def test_bad_kwarg_raises_naming_file_step_and_type(tmp_path: Path) -> None:
         Pipeline.from_config(config_path, STEP_BUILDERS)
     assert "BandFilter" in str(exc_info.value)
     assert str(config_path) in str(exc_info.value)
+
+
+def test_from_config_hash_equals_direct_build_and_ignores_yaml_text(
+    tmp_path: Path,
+) -> None:
+    block = {"type": "BandFilter", "name": "age", "column": "AGE", "min_value": 16}
+    path = _write_config(tmp_path, {"name": "x", "steps": [block]})
+    from_yaml = Pipeline.from_config(path, STEP_BUILDERS)
+    path.write_text("# a comment\n" + path.read_text())
+    commented = Pipeline.from_config(path, STEP_BUILDERS)
+    direct = Pipeline(
+        steps=[BandFilter("age", column="AGE", min_value=16)], name="other"
+    )
+
+    assert from_yaml.compute_hash() == direct.compute_hash()
+    assert commented.compute_hash() == direct.compute_hash()

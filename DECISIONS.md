@@ -137,3 +137,26 @@ by their own tests, are deleted with those tests; `cps_tables.py` stays as the
 transcription source for `config/cleaning/cps/*.yaml`. Why: the cleaning layer is
 `src/cleaning/` (D-2, D-5), and two parallel layers already drifted once (the CPI-2000 bug
 was fixed twice). Rejected: keeping them as legacy reference.
+
+## D-18. `pipeline_hash` is computed from the step list and covers `FunctionStep` modules
+
+2026-12-23 (Q-2). `Pipeline.compute_hash()` hashes each step's class, name and constructor
+parameters in order, for a pipeline built by `from_config` and one built directly alike;
+`RunReport.pipeline_hash` is always set, and the YAML-text hash goes. Pipeline-level
+settings (`name`, `known_input_columns`, `validate_between_steps`, `fail_on_warning`) are
+excluded: they do not change the output. A `FunctionStep` adds the sha256 of the source file
+of the module that defines its function, so any edit to that module changes the hash; a
+function with no retrievable source raises `ValueError`. `CleaningContext.compute_hash()` is
+unchanged. Limits: code the function imports from other modules, and the `apply()` code of
+`Step` classes, are mechanism, not methodology, and are left to tests and git. Why: the
+dotted path is already in the YAML and the package version is never bumped, so path plus
+version would miss a body edit. Rejected: per-function `inspect.getsource` (misses edits to
+module helpers and constants); dotted path plus package version.
+
+## D-19. A null `YEAR` is an input fault, not a coverage gap
+
+2026-12-23 (Q-3). `TopcodeAdjuster` and `DeflatorMergeStep` raise `ValueError` on any null
+`YEAR`, whatever `uncovered_years` says. Why: `uncovered_years` governs years the tables do
+not cover, not rows whose year is unknown, and passing them through let unadjusted rows into
+silver. Rejected: letting `uncovered_years` govern it; a separate `NotNullCheck` step, which
+has one use so far (rule of two).

@@ -2,6 +2,8 @@ import polars as pl
 import pytest
 
 from src.cleaning.base import NoOpStep, Pipeline, Step, StepReport
+from src.cleaning.steps.band_filter import BandFilter
+from src.cleaning.steps.membership_filter import MembershipFilter
 from src.cleaning.context import (
     CleaningContext,
     SourceProfile,
@@ -215,3 +217,87 @@ def test_validate_against_context_flags_missing_topcode_key() -> None:
     assert len(issues) == 1
     assert "step 0 ('income_topcode')" in issues[0]
     assert "income" in issues[0]
+
+
+def _band(name: str = "b", max_value: int = 90) -> BandFilter:
+    return BandFilter(name, column="AGE", min_value=15, max_value=max_value)
+
+
+def test_compute_hash_same_steps_same_hash_and_ignores_pipeline_settings() -> None:
+    plain = Pipeline(steps=[_band()], name="a")
+    other = Pipeline(
+        steps=[_band()],
+        name="b",
+        validate_between_steps=True,
+        known_input_columns=frozenset({"AGE"}),
+        fail_on_warning=True,
+    )
+    assert plain.compute_hash() == other.compute_hash()
+    assert len(plain.compute_hash()) == 64
+
+
+def test_compute_hash_changes_with_kwarg_name_and_order() -> None:
+    base = Pipeline(steps=[_band("b"), NoOpStep("n")], name="p").compute_hash()
+    assert (
+        Pipeline(steps=[_band("b", 89), NoOpStep("n")], name="p").compute_hash() != base
+    )
+    assert Pipeline(steps=[_band("c"), NoOpStep("n")], name="p").compute_hash() != base
+    assert Pipeline(steps=[NoOpStep("n"), _band("b")], name="p").compute_hash() != base
+
+
+def test_membership_filter_value_order_does_not_change_hash() -> None:
+    first = MembershipFilter("m", column="X", allowed_values=[3, 1, 2])
+    second = MembershipFilter("m", column="X", allowed_values=[1, 2, 3])
+    assert (
+        Pipeline([first], "p").compute_hash() == Pipeline([second], "p").compute_hash()
+    )
+    third = MembershipFilter("m", column="X", allowed_values=[1, 2, 4])
+    assert (
+        Pipeline([third], "p").compute_hash() != Pipeline([second], "p").compute_hash()
+    )
+
+
+def test_fingerprint_is_type_and_sorted_params() -> None:
+    fp = _band("b").fingerprint()
+    assert fp["type"] == "src.cleaning.steps.band_filter.BandFilter"
+    assert fp["required_columns"] == ["AGE"]
+    assert fp["min_value"] == 15
+
+
+def test_fingerprint_rejects_unserialisable_attribute() -> None:
+    step = NoOpStep("n")
+    step.fn = lambda df: df  # type: ignore[attr-defined]
+    with pytest.raises(TypeError):
+        step.fingerprint()
+    with pytest.raises(TypeError):
+        Pipeline([step], "p").compute_hash()
+
+
+def test_apply_sets_pipeline_hash_for_direct_pipeline() -> None:
+    pipeline = Pipeline(steps=[_band()], name="p")
+    _, report = pipeline.apply(pl.DataFrame({"AGE": [20]}), _context())
+    assert report.pipeline_hash == pipeline.compute_hash()
+
+
+def test_fingerprint_turns_sets_into_sorted_lists() -> None:
+    step = NoOpStep("n")
+    cols = frozenset({8, 1})
+    assert list(cols) != sorted(cols)  # premise: iteration order is not sorted
+    step.cols = cols  # type: ignore[attr-defined]
+    assert step.fingerprint()["cols"] == [1, 8]
+
+
+def test_apply_computes_the_hash_before_running_any_step() -> None:
+    class _Counting(NoOpStep):
+        calls = 0
+
+        def apply(self, df, context):
+            type(self).calls += 1
+            return super().apply(df, context)
+
+    bad = NoOpStep("bad")
+    bad.fn = lambda df: df  # type: ignore[attr-defined]
+    pipeline = Pipeline([_Counting("count"), bad], "p")
+    with pytest.raises(TypeError):
+        pipeline.apply(pl.DataFrame({"AGE": [20]}), _context())
+    assert _Counting.calls == 0

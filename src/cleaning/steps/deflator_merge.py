@@ -14,7 +14,8 @@ class DeflatorMergeStep(Step):
     transcribed from `src.harmonization.cps_tables`). An income year absent
     from a table is either a raised error or a per-row warning, per that
     table's own `uncovered_years` policy - never a silent null with no
-    trace, the way a bare Python dict lookup would be.
+    trace, the way a bare Python dict lookup would be. A null YEAR raises
+    ValueError whatever `uncovered_years` says (D-19).
     """
 
     required_columns = frozenset({"YEAR"})
@@ -58,6 +59,13 @@ class DeflatorMergeStep(Step):
                 f"(available: {sorted(context.deflators)})"
             ) from None
 
+        n_null_year = df.select(pl.col("YEAR").is_null().sum()).item()
+        if n_null_year:
+            raise ValueError(
+                f"DeflatorMergeStep {self.name!r}: {n_null_year} rows have a null "
+                "YEAR; YEAR must be non-null"
+            )
+
         income_year = pl.col("YEAR") - 1
         result = df.with_columns(
             income_year.replace_strict(
@@ -68,7 +76,6 @@ class DeflatorMergeStep(Step):
             ).alias("GDP_DEFLATOR"),
         )
 
-        n_null_year = df.select(pl.col("YEAR").is_null().sum()).item()
         income_years_present = (
             df.select(income_year.alias("income_year"))
             .unique()["income_year"]
@@ -76,10 +83,6 @@ class DeflatorMergeStep(Step):
         )
 
         warnings: list[str] = []
-        if n_null_year:
-            warnings.append(
-                f"{n_null_year} rows have a null YEAR and get null deflators"
-            )
         for label, key, cfg in (
             ("CPI", self.cpi_key, cpi_cfg),
             ("GDP", self.gdp_key, gdp_cfg),
@@ -95,13 +98,11 @@ class DeflatorMergeStep(Step):
         label: str,
         key: str,
         cfg: DeflatorTableConfig,
-        income_years_present: list[int | None],
+        income_years_present: list[int],
         warnings: list[str],
     ) -> None:
         missing_years = sorted(
-            year
-            for year in income_years_present
-            if year is not None and year not in cfg.values
+            year for year in income_years_present if year not in cfg.values
         )
         if not missing_years:
             return

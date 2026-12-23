@@ -27,6 +27,12 @@ class MembershipFilter(Step):
             )
         self.required_columns = frozenset({column})
 
+    def fingerprint(self) -> dict:
+        # The order of allowed_values is not methodology: it is a set.
+        fp = super().fingerprint()
+        fp["allowed_values"] = sorted(fp["allowed_values"], key=repr)
+        return fp
+
     def apply(
         self, df: pl.DataFrame, context: CleaningContext
     ) -> tuple[pl.DataFrame, StepReport]:

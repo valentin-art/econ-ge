@@ -228,23 +228,18 @@ def test_uncovered_year_warns_when_configured_to_warn() -> None:
     assert report.branches_taken["no_threshold_for_year"] == 1
 
 
-def test_null_year_is_reported_separately_from_an_uncovered_year() -> None:
-    # Regression: a null YEAR matches no band, so it lands among the uncovered
-    # rows - and `sorted()` over a year list containing None raised TypeError
-    # instead of the intended, actionable ValueError.
+def test_null_year_raises_under_the_warning_policy() -> None:
+    # D-19: a null YEAR is an input fault, not a coverage gap; the raise comes
+    # before the year sort, so no TypeError from sorting None.
     df = pl.DataFrame(
         {"YEAR": [1970, None, 2015], "INCWAGE": [50000.0, 60000.0, 200000.0]}
     )
 
-    _, report = TopcodeAdjuster("topcode_adjuster").apply(df, _context())
-
-    assert len(report.warnings) == 2
-    assert any("null YEAR" in warning for warning in report.warnings)
-    assert any("2015" in warning for warning in report.warnings)
-    assert report.branches_taken["no_threshold_for_year"] == 2
+    with pytest.raises(ValueError, match="1 rows have a null YEAR"):
+        TopcodeAdjuster("topcode_adjuster").apply(df, _context())
 
 
-def test_null_year_raises_a_value_error_not_a_type_error_under_error_policy() -> None:
+def test_null_year_raises_under_the_error_policy() -> None:
     context = CleaningContext(
         source_profile=SourceProfile(kind="ipums_cps_asec"),
         topcode={
@@ -264,7 +259,7 @@ def test_null_year_raises_a_value_error_not_a_type_error_under_error_policy() ->
     )
     df = pl.DataFrame({"YEAR": [None, 2015], "INCWAGE": [200000.0, 200000.0]})
 
-    with pytest.raises(ValueError, match=r"no threshold band.*\[2015\]"):
+    with pytest.raises(ValueError, match="1 rows have a null YEAR"):
         TopcodeAdjuster("topcode_adjuster").apply(df, context)
 
 

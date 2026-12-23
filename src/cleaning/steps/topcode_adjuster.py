@@ -19,7 +19,8 @@ from src.cleaning.context import CleaningContext
 class TopcodeAdjuster(Step):
     """Adjusts topcodes given the context.
 
-    Threshold bands are matched on the survey `YEAR`. Column is always returned
+    Threshold bands are matched on the survey `YEAR`; a null `YEAR` raises
+    ValueError whatever `uncovered_years` says (D-19). Column is always returned
     as Float64.
 
     Attributes:
@@ -82,6 +83,12 @@ class TopcodeAdjuster(Step):
                 f"TopcodeAdjuster {self.name!r}: input already has reserved "
                 f"scratch column(s) {sorted(clash)}; rename them before this step"
             )
+        n_null_year = df.select(pl.col("YEAR").is_null().sum()).item()
+        if n_null_year:
+            raise ValueError(
+                f"TopcodeAdjuster {self.name!r}: {n_null_year} rows have a null "
+                "YEAR; YEAR must be non-null"
+            )
         income = pl.col(self.column)
         hit_expr = pl.lit(False)
         mode_expr = pl.lit(None, dtype=pl.Utf8)
@@ -115,22 +122,13 @@ class TopcodeAdjuster(Step):
         in_band_not_hit = df.filter(~hit & in_band & ~income_is_null).height
         no_threshold = uncovered.height
 
-        # A null YEAR matches no band, so those rows land in `uncovered` too
-        n_null_year = df.select(pl.col("YEAR").is_null().sum()).item()
-        years = sorted(
-            year for year in uncovered["YEAR"].unique().to_list() if year is not None
-        )
+        years = sorted(uncovered["YEAR"].unique().to_list())
 
         warnings: list[str] = []
-        if n_null_year:
-            warnings.append(
-                f"{n_null_year} rows have a null YEAR, match no threshold band "
-                "and pass through unadjusted"
-            )
         if years:
             message = (
                 f"topcode config {self.topcode_key!r} has no threshold band for "
-                f"survey year(s) {years}; {no_threshold - n_null_year} rows pass "
+                f"survey year(s) {years}; {no_threshold} rows pass "
                 "through unadjusted"
             )
             if cfg.uncovered_years == "error":

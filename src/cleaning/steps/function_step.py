@@ -1,13 +1,15 @@
 """FunctionStep: wraps a plain Python function as a Step."""
 
 import functools
+import hashlib
 import importlib
 import inspect
 from collections.abc import Callable, Mapping, Sequence
+from pathlib import Path
 
 import polars as pl
 
-from src.cleaning.base import Step, StepReport
+from src.cleaning.base import Step, StepReport, _canonical
 from src.cleaning.context import CleaningContext
 
 _ALLOWED_FUNCTION_PREFIX = "src.cleaning.custom_functions."
@@ -38,6 +40,45 @@ class FunctionStep(Step):
         self.fn = fn
         self.required_columns = required_columns
         self.produced_columns = produced_columns
+
+    def fingerprint(self) -> dict:
+        """`fn` is replaced by its dotted name, bound params and the sha256
+        of its module's source file, so editing the module changes the hash
+        (D-18). Code imported from other modules is outside it.
+
+        Raises:
+            ValueError: if the source file cannot be found.
+        """
+        fn: Callable = self.fn
+        params: dict[str, object] = {}
+        args: tuple = ()
+        while isinstance(fn, functools.partial):
+            params = {**fn.keywords, **params}
+            args = fn.args + args
+            fn = fn.func
+        fn = inspect.unwrap(fn)
+        try:
+            source_file = inspect.getsourcefile(fn)
+            if source_file is None:
+                raise TypeError("no source file")
+            source_bytes = Path(source_file).read_bytes()
+        except (OSError, TypeError) as exc:
+            raise ValueError(
+                f"FunctionStep {self.name!r}: no source file for {fn!r}, "
+                "cannot fingerprint it"
+            ) from exc
+        cls = type(self)
+        fp = {
+            "type": f"{cls.__module__}.{cls.__qualname__}",
+            **{k: _canonical(v) for k, v in vars(self).items() if k != "fn"},
+        }
+        fp["fn"] = {
+            "function": f"{fn.__module__}.{fn.__qualname__}",
+            "args": _canonical(args),
+            "params": _canonical(params),
+            "source_sha256": hashlib.sha256(source_bytes).hexdigest(),
+        }
+        return fp
 
     def apply(
         self, df: pl.DataFrame, context: CleaningContext

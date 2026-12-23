@@ -1,3 +1,9 @@
+import functools
+import hashlib
+import importlib
+import linecache
+import sys
+
 import polars as pl
 import pytest
 
@@ -117,3 +123,101 @@ def test_required_and_produced_columns_are_explicit_constructor_args() -> None:
 
     assert step.required_columns == frozenset({"A", "B"})
     assert step.produced_columns == frozenset({"C"})
+
+
+_MODULE_TEMPLATE = """
+import polars as pl
+
+OFFSET = {offset}
+
+
+def _helper():
+    return OFFSET
+
+
+def fn(df, context, scale=1):
+    return df.with_columns(pl.col("X") * {factor} + _helper())
+"""
+
+
+def _load(tmp_path, monkeypatch, name: str, *, offset: int = 0, factor: int = 1):
+    """Write and import a fresh module `name` from tmp_path."""
+    (tmp_path / f"{name}.py").write_text(
+        _MODULE_TEMPLATE.format(offset=offset, factor=factor)
+    )
+    monkeypatch.syspath_prepend(str(tmp_path))
+    sys.modules.pop(name, None)
+    importlib.invalidate_caches()
+    return importlib.import_module(name)
+
+
+def _step(fn, name: str = "s") -> FunctionStep:
+    return FunctionStep(
+        name,
+        fn=fn,
+        required_columns=frozenset({"X"}),
+        produced_columns=frozenset({"X"}),
+    )
+
+
+def test_fingerprint_names_function_params_and_file_hash(tmp_path, monkeypatch) -> None:
+    mod = _load(tmp_path, monkeypatch, "fp_mod_a")
+    fp = _step(functools.partial(mod.fn, scale=3)).fingerprint()
+
+    assert fp["fn"]["function"] == "fp_mod_a.fn"
+    assert fp["fn"]["params"] == {"scale": 3}
+    expected = hashlib.sha256((tmp_path / "fp_mod_a.py").read_bytes()).hexdigest()
+    assert fp["fn"]["source_sha256"] == expected
+
+
+def test_fingerprint_changes_when_function_body_or_helper_is_edited(
+    tmp_path, monkeypatch
+) -> None:
+    base = _step(_load(tmp_path, monkeypatch, "fp_mod_b").fn).fingerprint()
+    body = _step(_load(tmp_path, monkeypatch, "fp_mod_b", factor=2).fn).fingerprint()
+    helper = _step(_load(tmp_path, monkeypatch, "fp_mod_b", offset=5).fn).fingerprint()
+    again = _step(_load(tmp_path, monkeypatch, "fp_mod_b").fn).fingerprint()
+
+    assert body != base
+    assert helper != base
+    assert again == base
+
+
+def test_fingerprint_changes_with_params(tmp_path, monkeypatch) -> None:
+    mod = _load(tmp_path, monkeypatch, "fp_mod_c")
+    one = _step(functools.partial(mod.fn, scale=1)).fingerprint()
+    two = _step(functools.partial(mod.fn, scale=2)).fingerprint()
+    assert one != two
+
+
+def test_fingerprint_of_builtin_raises_value_error_naming_the_step() -> None:
+    with pytest.raises(ValueError, match="my_step"):
+        _step(len, name="my_step").fingerprint()
+
+
+def test_fingerprint_changes_with_positional_partial_args(
+    tmp_path, monkeypatch
+) -> None:
+    mod = _load(tmp_path, monkeypatch, "fp_mod_d")
+    one = _step(functools.partial(mod.fn, 1)).fingerprint()
+    two = _step(functools.partial(mod.fn, 2)).fingerprint()
+    inner = functools.partial(mod.fn, 1)
+    inner.tag = None  # an instance attribute stops CPython from flattening
+    nested = _step(functools.partial(inner, 2)).fingerprint()
+    assert one != two
+    assert nested["fn"]["args"] == [1, 2]
+
+
+def test_fingerprint_of_function_whose_source_file_is_missing_raises_value_error() -> (
+    None
+):
+    src = "def fn(df, context):\n    return df\n"
+    path = "/nonexistent/x.py"
+    namespace: dict = {"__name__": "ghost_mod"}
+    exec(compile(src, path, "exec"), namespace)
+    linecache.cache[path] = (len(src), None, src.splitlines(True), path)
+    try:
+        with pytest.raises(ValueError, match="my_step"):
+            _step(namespace["fn"], name="my_step").fingerprint()
+    finally:
+        linecache.cache.pop(path, None)
