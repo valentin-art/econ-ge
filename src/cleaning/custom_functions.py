@@ -10,8 +10,8 @@ def age_last_year(
 ) -> pl.DataFrame:
     """Derives AGELY (age as of last year) from AGE: `age - 1`, capped at
     `max_topcoded_age` for anyone already at or above the cap this year -
-    aa_clean's `agely=age-1 if 17<=age<=71; agely=71 if age>=72`. Ports
-    `cps_transformers.age_last_year(age_series, max_topcoded_age=71)`.
+    aa_clean's `agely=age-1 if 17<=age<=71; agely=71 if age>=72`
+    (`clean7909km.do:107-108`).
     """
     return df.with_columns(
         (pl.col("AGE") - 1).clip(upper_bound=max_topcoded_age).alias("AGELY")

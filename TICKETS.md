@@ -30,7 +30,7 @@ flags from `SourceProfile.available_flags` (D-3), and moves diagnostics out of c
 The `stash@{0}` IPUMS edits are ported (75.5), then the stash and the local branch
 `EP-68-dbt-duckdb-external-parquet-source` are dropped.
 
-- [ ] **75.1** *(S)* Delete the dead pandas harmonization modules (D-17).
+- [x] **75.1** *(S)* Delete the dead pandas harmonization modules (D-17).
       Files: `src/harmonization/cps_filters.py`, `src/harmonization/cps_transformers.py`,
       `tests/unit/harmonization/test_cps_filters.py`,
       `tests/unit/harmonization/test_cps_transformers.py` (all deleted);
@@ -45,6 +45,12 @@ The `stash@{0}` IPUMS edits are ported (75.5), then the stash and the local bran
         in `docs/aa_clean_cleaning_procedures.md`; a missing one is reported, not added.
       Tests: `tests/unit/harmonization`, `tests/unit/cleaning` green.
       Methodology: unchanged.
+      **Done (2026-12-23):** deleted both modules and their tests; `age_last_year` now cites
+      `clean7909km.do:107-108`. Three of the four discrepancies were in
+      `docs/aa_clean_cleaning_procedures.md`; the missing `109.031/3.615` typo
+      (`clean7678km.do:334`) was added to its Appendix B. No new rule, so no hand mutation.
+      Pylance's "possibly unbound" errors at `cps_tables.py:289` (`del` of loop variables)
+      predate the ticket.
 - [ ] **75.2** *(S)* State `CleaningContext` immutability as a convention (D-16).
       Files: `src/cleaning/context.py` (docstrings).
       Rules:

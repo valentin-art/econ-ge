@@ -1320,6 +1320,9 @@ stated explicitly, with certainty, in an `aa_clean/` comment.
   valid Stata variable-name abbreviation, resolving to `hrslyr`.
 - **1964–1967's `hours==99` → 0** (not 98, unlike every other period):
   a genuine, easy-to-miss inconsistency directly visible in the code.
+- **`109.031/3.615`** (`clean7678km.do:334`, the lone `bcwkwg` there): a
+  copy-paste typo for `109.031/53.615`; `cps_tables.KM_1982_DEFLATOR_REF`
+  does not replicate it.
 - **Dead scalar branches**: the 1988–1991 block's `MAXER`/`MAXWG`
   `if year==YYYY` chain includes entries through 2003 even though that
   loop only ever processes 1988–1991 — harmless (never triggered) but
