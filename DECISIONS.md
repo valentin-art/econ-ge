@@ -119,3 +119,21 @@ name missed the other. Rejected: making the bare `extractors.*` root official.
 2026-12-23. `*.code-workspace` and `notebooks/` are gitignored and removed from the index
 (the files stay on disk). Why: they are personal working files; notebooks return to the repo
 when they become relevant.
+
+## D-16. `CleaningContext` is immutable by convention
+
+2026-12-23 (Q-1). The model is pydantic-frozen and its accessors return read-only views, but
+the underlying dicts, the topcode thresholds and the crosswalk DataFrames are not
+deep-frozen. Code must not mutate a context after `from_config`; `compute_hash()` describes
+the context as it is when called. Why: deep-freezing broke `pickle` and
+`model_dump(mode="json")`, and Polars DataFrames cannot be frozen at all, so a guarantee
+would stay partial. Rejected: custom `__deepcopy__`/`__reduce__` with nested read-only
+mappings; revisit if a mutation bug shows up.
+
+## D-17. The dead pandas harmonization modules are deleted
+
+2026-12-23 (Q-4). `src/harmonization/cps_filters.py` and `cps_transformers.py`, imported only
+by their own tests, are deleted with those tests; `cps_tables.py` stays as the
+transcription source for `config/cleaning/cps/*.yaml`. Why: the cleaning layer is
+`src/cleaning/` (D-2, D-5), and two parallel layers already drifted once (the CPI-2000 bug
+was fixed twice). Rejected: keeping them as legacy reference.

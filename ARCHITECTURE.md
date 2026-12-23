@@ -57,7 +57,7 @@ parsing — `docs/ipums_cps_parsing.md`, `docs/ipums_bronze_cli.md`; BEA silver 
 | `src/parsers/` | raw → bronze per source; `cps/dictionary_lookup.py` resolves code meanings from saved dictionaries |
 | `src/schemas/` | bronze and silver column contracts |
 | `src/cleaning/` | CPS cleaning layer: `base.py` (`Step`, `Pipeline`, reports), `context.py` (`CleaningContext`), `steps/`, `custom_functions.py` |
-| `src/harmonization/` | pandas primitives and transcribed constants (`cps_tables.py` is the transcription source for `config/cleaning/cps/*.yaml`) |
+| `src/harmonization/` | `cps_tables.py` only: transcribed constants, the transcription source for `config/cleaning/cps/*.yaml`; no cleaning logic (D-17) |
 | `src/features/bea/` | BEA capital services, rental prices, deflators, diagnostics |
 | `src/input_output/` | the IO boundary: csv, parquet |
 | `src/pipelines/` | stage orchestration in plain Python |
@@ -72,8 +72,9 @@ parsing — `docs/ipums_cps_parsing.md`, `docs/ipums_bronze_cli.md`; BEA silver 
 
 - **`Settings`** (`src/config/settings.py`): paths, API keys. Changes freely,
   never affects results.
-- **`CleaningContext`** (`src/cleaning/context.py`): methodology, frozen once built, from
-  `config/cleaning/<source>/`. Its `compute_hash()` identifies the methodology of a run.
+- **`CleaningContext`** (`src/cleaning/context.py`): methodology, built once from
+  `config/cleaning/<source>/` and immutable by convention: never mutate it after
+  `from_config` (D-16). Its `compute_hash()` identifies the methodology of a run.
 - **`src/config/sources.py`**: fixed source parameters (sample window `YEAR_START`…`YEAR_END`,
   `REF_YEAR`).
 
@@ -100,7 +101,7 @@ Full spec: `docs/instructions/cleaning_architecture.md`.
   columns it produces, their values and meaning. The silver schema accepts them.
 - **Statistical fits from the DataFrame itself** are allowed when the switch is a
   structural fact about the source, not a tunable policy (e.g. `bridge_weeks_pre_1976`).
-- **Known gaps:** `QUESTIONS.md` (immutability is by convention, provenance hash holes,
+- **Known gaps:** `QUESTIONS.md` (provenance hash holes,
   null-`YEAR` topcode policy).
 
 ## BEA features
