@@ -23,6 +23,7 @@ def _bronze(year: int, ages: list[int], popstat: list[int]) -> pl.DataFrame:
             "ASECWT": [100.0] * n,
             "INCWAGE": [20000 + i for i in range(n)],
             "SEX": [1, 2, 1, 2][:n],
+            "CLASSWLY": [22, 14, 25, 0][:n],
         }
     )
 

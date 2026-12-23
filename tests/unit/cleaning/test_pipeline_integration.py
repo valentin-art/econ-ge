@@ -90,6 +90,7 @@ def test_production_pipeline_actually_runs_and_deflates_a_known_row() -> None:
             "ASECWT": [1.0, 1.0, 1.0],
             "YEAR": [1991, 2001, 2005],
             "INCWAGE": [30000.0, 37500.0, 50000.0],
+            "CLASSWLY": [22, 22, 22],
         }
     )
 
@@ -163,6 +164,7 @@ def test_production_pipeline_emits_core_columns_and_suffixed_source_codes() -> N
             "ASECWT": [1.5, 2.5],
             "YEAR": [1976, 1976],
             "INCWAGE": [1000.0, 2000.0],
+            "CLASSWLY": [22, 22],
         }
     )
 
@@ -181,3 +183,30 @@ def test_production_pipeline_emits_core_columns_and_suffixed_source_codes() -> N
     assert "SEX" not in result.columns
     lowered = [c.lower() for c in result.columns]
     assert len(lowered) == len(set(lowered))
+
+
+def test_production_class_of_worker_flags_run_from_pipeline_yaml() -> None:
+    # D-39: 29 and 0 are False for all three; 20 is null for government only.
+    context = CleaningContext.from_config(
+        config_dir=PRODUCTION, source="ipums_cps_asec"
+    )
+    pipeline = Pipeline.from_config(PRODUCTION / "pipeline.yaml", STEP_BUILDERS)
+    df = pl.DataFrame(
+        {
+            "AGE": [40] * 6,
+            "SEX": [1] * 6,
+            "CLASSWLY": [13, 20, 25, 29, 0, 99],
+            "POPSTAT": [1] * 6,
+            "ASECWT": [1.0] * 6,
+            "YEAR": [2001] * 6,
+            "INCWAGE": [1000.0] * 6,
+        }
+    )
+
+    result, _ = pipeline.apply(df, context)
+
+    assert result["wage_worker"].to_list() == [False, True, True, False, False, None]
+    assert result["self_employed"].to_list() == [True, False, False, False, False, None]
+    assert result["government_worker"].to_list() == [
+        False, None, True, False, False, None
+    ]  # fmt: skip

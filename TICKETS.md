@@ -49,7 +49,7 @@ Commit prefix: `EP-79`. Decisions: D-20, D-27, D-28, D-33, D-39..D-43 (79.0 reco
       Done when: the step runs from `pipeline.yaml` on synthetic data and `RunReport` shows the per-year branches.
       **Done (2026-12-23):** `AllocationFlag` in `allocation_flag.py`, registered, wired as `wage_allocation` after `wage_topcode` (before `deflator_merge`, hence before `source_code_suffix`). Mode switched to TESTS=agent by the user: `developer` wrote 9 tests in `test_allocation_flag.py` and a two-year pipeline test (2000 with `QINCWAGE`, 2005 without); `test_production_universe_filters_at_every_boundary` gained the new `_prov_` column. Assumptions: absent column reports only `flag_column_absent`; `no_band_for_year` counts rows and wins over a code's mapping; the flag column is not cast. Hand mutations, each failing a test: `in_band` dropped; fixed codes instead of the band's; flag column required; `error` policy never raising; null-`YEAR` check removed; unknown codes mapped to False.
 
-- [ ] **79.3** *(M)* `MembershipFlag` step and the class-of-worker flags.
+- [x] **79.3** *(M)* `MembershipFlag` step and the class-of-worker flags.
       Files: `src/cleaning/steps/membership_flag.py`, `src/cleaning/steps/registry.py`, `config/cleaning/cps/pipeline.yaml`
       Rules:
       - `MembershipFlag(name, column, true_values, output_column, missing_values=())`; `required_columns={column}`, `produced_columns={output_column}`; empty `true_values` or overlap with `missing_values` raises at construction; `fingerprint` sorts both lists like `MembershipFilter`.
@@ -59,6 +59,7 @@ Commit prefix: `EP-79`. Decisions: D-20, D-27, D-28, D-33, D-39..D-43 (79.0 reco
       Tests: `CLASSWLY=[0,10,13,14,20,22,24,25,27,28,29,99,null]` with each flag's expected values; construction errors; production-pipeline frames and `_bronze` gain `CLASSWLY`; the D-30 boundary test still drops nothing on `CLASSWLY`.
       Methodology: updated: `config/cleaning/cps/pipeline.yaml` (D-39, D-40)
       Done when: the flags run from `pipeline.yaml` on synthetic data and each code's value is pinned by a test.
+      **Done (2026-12-23):** `MembershipFlag` in `membership_flag.py`, registered; three `CLASSWLY` flags after `core_demographics`, `CLASSWLY` in `known_input_columns`. Tests (TESTS=agent): `test_membership_flag.py` (7), a registry assertion, a production flag test in `test_pipeline_integration.py`; synthetic frames in `test_pipeline_integration.py`, `test_cps_silver_pipeline.py` and `tests/unit/jobs/test_clean_cps_silver.py` gained `CLASSWLY`. Assumption: the `missing` branch counts null and `missing_values` together. Hand mutations, each failing a test: `missing_values` ignored; empty `true_values` check off; overlap check off; `fingerprint` unsorted; `government_worker` missing `[99]` only. Dropping the explicit null test is an equivalent mutant (Polars `is_in` on null gives null).
 
 - [ ] **79.4** *(S)* Silver schema and dbt staging carry the new flags.
       Files: `src/schemas/silver/cps_silver.py`, `dbt/models/staging/stg_cps_asec.sql`, `dbt/models/staging/_stg__models.yml`
