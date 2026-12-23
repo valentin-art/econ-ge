@@ -131,7 +131,7 @@ Tests: `tests/unit/cleaning/`.
 | `allocation_exclusion` on `QWKSWORK1`/`QWKSWORK2`/`QUHRSWORKLY` | not built | `AllocationFlag` entries, hours phase |
 | `bridge_weeks_worked` (`WKSWORK1`/`WKSWORK2`) | conflicts, not wired | `FunctionStep` `bridge_weeks_pre_1976` (`custom_functions.py`). Code today: cell means from 1976-78, doc midpoints 7/20/33/43.5/48.5/51 (Q-8) |
 | `uhrsworkly_filter` (per-year bounds, `impossible_value` flag) | not built | `FunctionStep` or `BandFilter` with per-year bounds in `config/cleaning/cps/*.yaml` |
-| `bridge_educ_to_4level` | not built | `EducationBridge` + `EducationBridgeConfig` (pre/post-1992 tables in YAML); `cps_tables.EDUCOMP_LOOKUP` is still only a pandas-era constant |
+| `bridge_educ_to_4level` | built (EP-80) | `CrosswalkMap` step `education_bridge` with `config/cleaning/crosswalks/cps_educ_educ4.csv` (D-45..D-47); `cps_tables.EDUCOMP_LOOKUP` is still only a pandas-era constant |
 | `top_decile_wage_by_year` | out of the cleaning layer | diagnostic only: a notebook or a dbt check |
 
 ### Block 3 (`occupation` deferred, gap #5)
