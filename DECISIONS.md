@@ -335,3 +335,43 @@ it, and is written right after that year's Parquet file. Why: a `--year N` run o
 fails midway would otherwise leave files on disk with no record of the methodology that
 built them, while dbt reads them all as one table. Rejected: partial runs only into a
 separate `out_dir`; leaving it as a known limit.
+
+## D-39. Silver writes three class-of-worker flags; gold picks the wage sample
+
+2026-12-23 (EP-79, Q-6). Silver adds Boolean `wage_worker` (`CLASSWLY` 20/22/24/25/27/28),
+`self_employed` (10/13/14) and `government_worker` (24/25/27/28); 99 and null give null,
+code 20 gives null in `government_worker` (sector unknown), 0 and 29 give False. Why: under
+D-20 silver records the groups and the gold wage-marts phase chooses the sample, so either
+the `aa_clean/` rule (wage plus self-employed) or a private-wage-only rule can be built
+there. Rejected: the legacy `cps_clean/` rule as the only flag; `aa_clean/`'s two flags
+without the government one.
+
+## D-40. Wage-sample flag names and step classes
+
+2026-12-23 (EP-79, Q-A). Class-of-worker flags are lowercase project variables
+(`wage_worker`, …, D-28); the allocation flag is provenance, `_prov_wage_allocation_allocated`
+(as `_prov_wage_topcode_hit`, D-33). The steps are `AllocationFlag` and a generic
+`MembershipFlag`; silver holds no combined `wage_sample` flag, gold combines the flags
+(D-20). Rejected: an `is_` prefix; `wage_allocated` without `_prov_`; filter steps.
+
+## D-41. `QINCWAGE` 1/2/3 mean allocated in every survey year
+
+2026-12-23 (EP-79, Q-B). One band 1962–2025: `QINCWAGE` in {1,2,3} gives True, 0 gives
+False, any other code null with a warning, a year in no band raises. Why: the extract's own
+flag for the variable used; it equals `aa_clean/` §5 wherever the IPUMS codes are as
+expected, to be confirmed by the user's count of `QINCWAGE` by survey year. Rejected: a
+band-by-band port of `aa_clean/` with `QINCLONG`/`SRCEARN` from 1988; forcing 1962–67 to
+null.
+
+## D-42. An absent allocation column is a null flag, not an error
+
+2026-12-23 (EP-79, Q-C). When the frame has no `QINCWAGE` column, `AllocationFlag` writes an
+all-null flag, a `flag_column_absent` branch and a warning; the frame's own columns decide,
+`SourceProfile.available_flags` stays documentation. The `skip | flag_only` strategy of the
+spec goes away (no filtering under D-20). Flags for weeks and hours allocation are left to
+the hours phase (Q-D). Rejected: raising on an absent column.
+
+## D-43. `aa_clean/` is the only porting source
+
+2026-12-23 (EP-79, Q-9). `cps_clean/` is obsolete and is not restored; ported steps cite
+`aa_clean/`. Rejected: restoring `cps_clean/` and its line references.

@@ -110,7 +110,7 @@ Drafts, in the order agreed with the user on 2026-12-23; each is one PR under th
 - **Done when:** the job is tested on synthetic bronze, `dbt parse` passes with the new
   source, both Dagster code locations import, and the user materialises it once on real data.
 
-## Phase draft: CPS wage sample
+## Phase EP-79. CPS wage sample
 
 - **Layer:** silver; the sample is boolean flags, not dropped rows (D-20). Asks Q-6 and the flag naming.
 - **Goal:** the wage sample of `cleaning_architecture.md` stages C–D.
@@ -118,7 +118,7 @@ Drafts, in the order agreed with the user on 2026-12-23; each is one PR under th
   (absent → a provenance flag, not an error; gap #2 of `docs/harmonization_cleaning_plan.md`);
   the wage-sample `CLASSWLY` filter as Q-6 decides. Porting source: `aa_clean/`
   (`docs/aa_clean_cleaning_procedures.md`), `docs/harmonization_cleaning_plan.md` Block 2.
-- **Decisions:** D-2, D-5, D-6; needs Q-6.
+- **Decisions:** D-2, D-5, D-6, D-20, D-39..D-43 (Q-6, Q-9 and the phase's Q-A..Q-C settled).
 - **Done when:** the steps run from `pipeline.yaml` on synthetic data, each rule is pinned by a
   test with hand-worked values, and `RunReport` shows the per-year branches taken.
 

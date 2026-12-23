@@ -138,6 +138,11 @@ Full spec: `docs/instructions/cleaning_architecture.md`.
   `silver/cps/{survey_year}.parquet` (`uv run python -m src.jobs.clean_cps_silver [--year N]`,
   Dagster asset `cps_silver`, job `cps_silver_refresh`) with `_RUN_REPORT.json` (hashes, bronze
   sha256, StepReports) and `cps_silver_columns.json`, one report record per year merged in as each file is written (D-38).
+- **CPS wage-sample flags (D-39..D-42).** `MembershipFlag` writes `wage_worker`,
+  `self_employed`, `government_worker` from `CLASSWLY` (99/null → null; 20 → null for
+  government); `AllocationFlag` writes `_prov_wage_allocation_allocated` from `QINCWAGE`
+  ({1,2,3} True, 0 False, all null when the column is absent). No rows dropped; gold builds
+  the sample. `aa_clean/` is the only porting source (D-43).
 - **Provenance columns:** `_prov_{step_name}_{aspect}`; each step's docstring documents the
   columns it produces, their values and meaning. The silver schema accepts them.
 - **Statistical fits from the DataFrame itself** are allowed when the switch is a
@@ -150,8 +155,8 @@ Full spec: `docs/instructions/cleaning_architecture.md`.
   hash.
 - **Null `YEAR` (D-19)** is an input fault: `TopcodeAdjuster` and `DeflatorMergeStep` raise
   `ValueError` whatever `uncovered_years` says.
-- **Known gaps:** `QUESTIONS.md` (wage-sample flag, topcode multiplier for IPUMS `INCWAGE`,
-  pre-1976 weeks bridge, legacy porting source, Q-6..Q-9).
+- **Known gaps:** `QUESTIONS.md` (topcode multiplier for IPUMS `INCWAGE`, pre-1976 weeks
+  bridge, Q-7, Q-8).
 
 ## BEA silver
 
