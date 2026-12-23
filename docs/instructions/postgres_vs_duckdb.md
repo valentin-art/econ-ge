@@ -1,5 +1,7 @@
 # DuckDB vs Postgres и формат хранения Silver/Gold — выводы
 
+> Status: decided as D-7 and done in EP-68 (2026-12-23): DuckDB is the warehouse, Postgres removed.
+
 Контекст: соло-проект `econ-ge`, WSL2, ограниченная RAM, Dagster-оркестрация,
 Silver-слой партиционирован по годам (40-50 лет), нет конкурентного
 многопользовательского доступа. Цель хранения — вход в модель + дашбординг.

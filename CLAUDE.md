@@ -28,7 +28,7 @@ It also exports `DATA_ROOT="${PWD}/data"`, read by `Settings.paths` and by dbt (
 
 So you need `direnv`, `sops`, and an age private key at that path whose public key
 matches `.sops.yaml`. `secrets.enc.env` (tracked, encrypted) holds `BEA_API_KEY` and
-`IPUMS_API_KEY` (its `POSTGRES_*` entries are no longer read). Skip this and the failures
+`IPUMS_API_KEY`. Skip this and the failures
 are indirect, not obvious: dbt fails on `env_var(...)`, and the BEA/IPUMS extractors get
 empty-string API keys because `Settings` defaults them to `""` rather than raising.
 DuckDB takes one writer at a time: do not run `dbt run` while another process holds the
