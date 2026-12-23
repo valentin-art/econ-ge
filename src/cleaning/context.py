@@ -293,8 +293,9 @@ class CleaningContext(BaseModel):
 
     Immutable by convention (D-16): frozen model, read-only accessors
     (`topcode`, `deflators`, `allocation`, `crosswalks`,
-    `DeflatorTableConfig.values`), but nested dicts, thresholds and DataFrames are not deep-frozen (that broke
-    `pickle` and `model_dump(mode="json")`). Never mutate after `from_config`;
+    `DeflatorTableConfig.values`), but nested dicts, thresholds and DataFrames
+    are not deep-frozen (that broke `pickle` and `model_dump(mode="json")`).
+    Never mutate after `from_config`;
     `compute_hash()` describes the context as it is when called.
 
     Attributes:
