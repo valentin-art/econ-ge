@@ -24,13 +24,16 @@ After the work: **Done (YYYY-MM-DD):** what was done, assumptions, the hand muta
 Commit prefix: `EP-68`. Decisions: D-7. Source: commit 3222d60 and `stash@{0}` (DuckDB files
 only).
 
-- [ ] **68.1** *(S)* Swap the dbt adapter to DuckDB.
+- [x] **68.1** *(S)* Swap the dbt adapter to DuckDB.
       Files: `dbt/pyproject.toml`, `dbt/uv.lock`, `dbt/profiles.yml`, `.pre-commit-config.yaml`.
       Rules:
       - `profiles.yml` points at `DUCKDB_PATH`, schema `main`;
       - sqlfluff lints with the `duckdb` dialect.
       Tests: `dbt parse`.
       Methodology: unchanged.
+      **Done (2026-12-23):** commit 3222d60 of the old branch applied unchanged (no conflicts);
+      `dbt/uv.lock` passes `uv lock --check`; `dbt parse` and sqlfluff (duckdb) on all models green.
+      No new rule in code, so no hand mutation.
 - [ ] **68.2** *(M)* Read silver Parquet in place from dbt.
       Files: `dbt/models/sources.yml`, `dbt/models/staging/*`, `dbt/models/marts/*`,
       `dbt/macros/_generate_schema_name.sql`.
