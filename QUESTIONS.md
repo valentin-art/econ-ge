@@ -17,6 +17,12 @@ repo and the `adjust_occ19{60,70,80,90}_occ1990dd.do` bridge files are empty. Op
 Dorn `occ1990dd` crosswalk, a DOT/O*NET task-index table, or another source the user names.
 No recommendation without the user's research choice.
 
+### Q-9. Should `RACE` 999 ("Blank") be missing or "other"?
+
+D-55 makes it missing for now (null `race3`, hence null `educ_years` and `pexp`). aa_clean's
+`_race` puts every non-white, non-black code into 3, which would keep these rows. Needs a
+real-data count of 999 by year before deciding.
+
 ### Q-7. Does the topcode multiplier apply to IPUMS `INCWAGE`?
 
 `docs/harmonization_cleaning_plan.md` gap #1 keeps the multiplier off by default, for fear of

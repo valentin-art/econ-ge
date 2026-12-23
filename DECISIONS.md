@@ -490,3 +490,9 @@ term.
 
 2026-12-23 (EP-81, Q-I). Real wages, the deflator past income year 2008, the base year and
 Q-7 go to a phase "CPS real wages" before the wage marts.
+
+## D-55. `RACE` 999 is missing, provisionally
+
+2026-12-23 (EP-81, ticket 81.3). `RACE` 999 ("Blank") gives null `race3` with
+`_prov_race_bridge_missing`, so `educ_years` and `pexp` are null for such rows. Provisional:
+revisited in Q-9. Rejected for now: 999 → 3 (other).
