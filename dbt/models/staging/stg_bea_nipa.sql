@@ -42,8 +42,6 @@ select
     pi_output,
 
     -- Capital deepening: real capital per unit of real output.
-    loaded_at,
-
     (cap_it_real + cap_nonit_real) / nullif(y_real, 0) as capital_deepening,
     current_timestamp as transformed_at
 

@@ -7,8 +7,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 A macroeconomic general-equilibrium model of occupational choice under technological
 progress, calibrated from microdata (CPS ASEC, IPUMS, US Census) and macro series (BEA,
 CPI). Data flows one direction: external -> bronze (parsed, schema-validated) -> silver
-(cleaned/harmonized) -> Postgres -> dbt marts -> model input, with model outputs stored
-back for analysis. `src/` subpackages map onto those stages.
+(cleaned/harmonized) -> DuckDB (dbt reads silver Parquet in place) -> dbt marts -> model
+input, with model outputs stored back for analysis. `src/` subpackages map onto those stages.
 
 ## Setup
 
@@ -21,12 +21,18 @@ export SOPS_AGE_KEY_FILE="$HOME/.config/sops/age/keys.txt"
 eval "$(sops -d --output-type dotenv secrets.enc.env | sed 's/^/export /')"
 ```
 
+It also exports `DATA_ROOT="${PWD}/data"`, read by `Settings.paths` and by dbt (the
+`read_parquet` source and the warehouse file `$DATA_ROOT/warehouse/econ_ge.duckdb` in
+`profiles.yml`, the same path as `Settings.paths.duckdb_path`), and creates
+`$DATA_ROOT/warehouse`, since DuckDB will not.
+
 So you need `direnv`, `sops`, and an age private key at that path whose public key
-matches `.sops.yaml`. `secrets.enc.env` (tracked, encrypted) holds `POSTGRES_*`,
-`BEA_API_KEY`, `IPUMS_API_KEY`. Skip this and the failures are indirect, not obvious:
-`docker compose up -d` interpolates empty `${POSTGRES_USER}`/`${POSTGRES_PASSWORD}`,
-dbt fails on `env_var(...)`, and the BEA/IPUMS extractors get empty-string API keys
-because `Settings` defaults them to `""` rather than raising.
+matches `.sops.yaml`. `secrets.enc.env` (tracked, encrypted) holds `BEA_API_KEY` and
+`IPUMS_API_KEY`. Skip this and the failures
+are indirect, not obvious: dbt fails on `env_var(...)`, and the BEA/IPUMS extractors get
+empty-string API keys because `Settings` defaults them to `""` rather than raising.
+DuckDB takes one writer at a time: do not run `dbt run` while another process holds the
+warehouse file open.
 
 The `.envrc` files (root, `dbt/`, `orchestration/` — the latter two use `source_up`)
 are all gitignored, so this is the only durable record of the setup.
@@ -67,9 +73,6 @@ uv run pre-commit run ruff --all-files      # a single hook
 cd dbt && .venv/bin/dbt run
 cd orchestration && .venv/bin/dagster dev
 
-# Infra — the Postgres warehouse only
-docker compose up -d
-
 # Dependency graph update
 uv run codegraph index
 ```
@@ -91,7 +94,7 @@ or to find regression side effects of code changes.
 ## Configuration — keep these separate
 
 - **`Settings`** (`src/config/settings.py`, pydantic-settings, env-driven): infrastructure
-  — paths, API keys, DB connection. Changes freely, never affects scientific results.
+  — paths, API keys. Changes freely, never affects scientific results.
 - **`CleaningContext`** (`src/cleaning/context.py`, frozen once built): methodology —
   per-year tables, crosswalks, source profile, from versioned YAML under
   `config/cleaning/<source>/`. Every change is a methodological decision.
@@ -101,7 +104,7 @@ or to find regression side effects of code changes.
 `Settings` and `CleaningContext` must never import or reference each other. They meet
 only in a `pipelines/`/`jobs/` caller or a Dagster asset, which reads paths from
 `Settings` and passes them explicitly into `CleaningContext.from_config(...)`. Keep
-`cleaning/` and `harmonization/` free of paths, Postgres, Dagster, and `Settings`
+`cleaning/` and `harmonization/` free of paths, the warehouse, Dagster, and `Settings`
 entirely, so the same code runs unchanged in notebooks, tests, CLI jobs, and assets.
 
 ## Conventions
@@ -114,7 +117,7 @@ entirely, so the same code runs unchanged in notebooks, tests, CLI jobs, and ass
 - Resolve all filesystem paths via `Settings.paths`, never hardcoded. `data/` is
   gitignored at every depth — never commit anything under it, and note that a doc placed
   under a nested `data/` directory would be silently ignored too.
-- `src/input_output/` is the IO boundary (csv/parquet/Postgres); `src/jobs/` are thin
+- `src/input_output/` is the IO boundary (csv/parquet); `src/jobs/` are thin
   `click` CLI wrappers (`uv run python -m src.jobs.<name>`) over `src/pipelines/`.
 - Solutions/suggestions should be reasonably simple, try to not over-engineer when possible.
 
@@ -155,7 +158,7 @@ Documents, each with one job:
   and the files to `git add`.
 - Review reports go to `reviews/` (gitignored), in Russian; they are not committed.
 
-Closed phases with this workflow: EP-73 (`docs/tickets/EP-73.md`).
+Closed phases with this workflow: EP-68, EP-73, EP-74 (`docs/tickets/EP-n.md`).
 
 ## Autonomous mode
 

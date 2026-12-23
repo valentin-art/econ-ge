@@ -1,7 +1,4 @@
-{{ config(
-    materialized='table',
-    indexes=[{'columns': ['year'], 'unique': true}]
-) }}
+{{ config(materialized='table') }}
 
 -- Final BEA capital-services mart: stg_bea_nipa plus year-over-year growth
 -- rates. No intermediate layer yet — BEA is the only source today, so there

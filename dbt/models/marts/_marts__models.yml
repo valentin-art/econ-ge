@@ -81,8 +81,6 @@ models:
       - name: capital_deepening
         description: "(cap_it_real + cap_nonit_real) / y_real."
 
-      - name: loaded_at
-        description: "Timestamp this row was (re)loaded into silver.bea_nipa — DEFAULT now() on every truncate+refresh."
       - name: transformed_at
         description: >
           current_timestamp at the time stg_bea_nipa was last queried while

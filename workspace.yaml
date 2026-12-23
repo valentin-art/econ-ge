@@ -1,5 +1,5 @@
 load_from:
-  # BEA extract/bronze/silver/postgres-load assets -- orchestration/'s own venv
+  # BEA extract/bronze/silver assets -- orchestration/'s own venv
   # (keeps dagster's own heavy deps out of the root project's env; imports the
   # root project's src.* code via an editable path dependency, see
   # orchestration/pyproject.toml).

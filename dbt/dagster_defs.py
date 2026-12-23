@@ -3,17 +3,22 @@
 Runs inside dbt/'s own Python 3.10 venv, separate from the root project's
 environment (Python 3.14) -- dbt-core pins mashumaro<3.15, which fails to
 import under 3.14. Wired into the same workspace as src/orchestration via
-../workspace.yaml. The load-to-postgres asset in src/orchestration/assets/bea.py
-sets its key to ["silver", "bea_nipa"] to match the asset key dagster-dbt
-derives from the `silver.bea_nipa` dbt source below, so the two code
-locations connect into one lineage graph in the UI.
+../workspace.yaml. The `silver.bea_nipa` dbt source is parquet read in place,
+written by the `bea_silver` asset in orchestration/assets/bea.py; the
+`meta.dagster.asset_key` in models/sources.yml maps the source onto that asset
+key so the two code locations connect into one lineage graph in the UI.
 """
 
 import os
 import sys
 from pathlib import Path
 
-from dagster import AssetExecutionContext, AssetSelection, Definitions, define_asset_job
+from dagster import (
+    AssetExecutionContext,
+    AssetSelection,
+    Definitions,
+    define_asset_job,
+)
 from dagster_dbt import DbtCliResource, DbtProject, dbt_assets
 
 # dagster-dbt shells out to `dbt` by name. When this code location is spawned

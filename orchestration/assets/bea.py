@@ -7,13 +7,11 @@ show up as one materializable, cacheable graph in the Dagster UI.
 
 import json
 
-import psycopg
 from dagster import AssetExecutionContext, MetadataValue, Output, asset
 
 from src.config.settings import settings
 from src.input_output.parquet import write_parquet
 from src.pipelines.bea_extract_pipeline import extract_bea_tables
-from src.pipelines.bea_load_to_db import run_bea_load_to_db_pipeline
 from src.pipelines.bea_parse_pipeline import parse_bea_tables
 from src.pipelines.bea_silver_pipeline import run_bea_silver_pipeline
 from src.schemas.silver.bea_silver import column_descriptions
@@ -49,7 +47,13 @@ def bea_bronze(context: AssetExecutionContext) -> Output[None]:
 
 @asset(group_name="silver_bea", compute_kind="pandas", deps=[bea_bronze])
 def bea_silver(context: AssetExecutionContext) -> Output[None]:
-    """Runs the bronze->silver BEA transform and writes the silver panel."""
+    """Runs the bronze->silver BEA transform and writes the silver panel.
+
+    The parquet this writes is the dbt `silver.bea_nipa` source, read in place
+    via read_parquet -- there is no load step. `meta.dagster.asset_key` in
+    dbt/models/sources.yml maps that source onto this asset key, so the two
+    code locations stay one lineage graph.
+    """
     bronze_dir = settings.paths.bronze / "bea"
     silver = run_bea_silver_pipeline(bronze_dir)
 
@@ -67,24 +71,3 @@ def bea_silver(context: AssetExecutionContext) -> Output[None]:
             "path": MetadataValue.path(str(parquet_path)),
         },
     )
-
-
-@asset(
-    key=["silver", "bea_nipa"],
-    group_name="postgres_load",
-    compute_kind="postgres",
-    deps=[bea_silver],
-)
-def bea_nipa_in_postgres(context: AssetExecutionContext) -> Output[None]:
-    """Loads data/silver/bea/bea_silver.parquet into silver.bea_nipa (TRUNCATE + COPY).
-
-    The asset key is set to ["silver", "bea_nipa"] to match the key dagster-dbt
-    generates for the `silver.bea_nipa` dbt source (dbt/models/sources.yml), so
-    this asset and the dbt models in the separate dbt/ code location connect
-    into one lineage graph (see dbt/dagster_defs.py and workspace.yaml).
-    """
-    parquet_path = settings.paths.silver / "bea" / "bea_silver.parquet"
-    with psycopg.connect(**settings.postgres_connection_params) as connection:
-        run_bea_load_to_db_pipeline(parquet_path, connection)
-
-    return Output(None, metadata={"table": "silver.bea_nipa"})

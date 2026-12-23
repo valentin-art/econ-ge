@@ -30,7 +30,7 @@ Phases before EP-73 ran without this plan; their history is in `git log` and the
 - **Done when:** `tests/unit/agent_tools` is green, `gate.sh` gives a correct verdict on a
   scratch change, and the user approves the setup.
 
-## Phase EP-74. One import root after the EP-72 move
+## Phase EP-74. One import root after the EP-72 move (closed, PR #21)
 
 - **Goal:** EP-72 (extractors moved to `src/extractors/{bea,cps,ipums}/`, merged with PR #20)
   imports them as `extractors.*`, which works only with `src/` on `PYTHONPATH`; make every
@@ -61,10 +61,14 @@ Phases before EP-73 ran without this plan; their history is in `git log` and the
 - **Decisions:** blocked on Q-5.
 - **Done when:** every sample year maps to a quadrant with documented coverage gaps.
 
-## Phase draft: DuckDB warehouse
+## Phase EP-68. DuckDB warehouse over Parquet silver (closed)
 
-- **Goal:** finish D-7: dbt on DuckDB over external Parquet sources.
-- **Scope:** merge or redo EP-68 (adapter swap), `src/input_output/sqldb.py`, docker-compose,
-  README.
+- **Goal:** finish D-7: dbt builds the marts in DuckDB, reading silver Parquet in place;
+  Postgres leaves the project.
+- **Scope:** redone on a fresh branch from main: the adapter swap of the old
+  `EP-68-dbt-duckdb-external-parquet-source` commit and the DuckDB part of its stash (dbt
+  sources and models, `Settings`, the Postgres load path, docker, the Dagster translator), then
+  the documents. The IPUMS edits in that stash are out of scope.
 - **Decisions:** D-7.
-- **Done when:** `dbt run` builds the marts from Parquet without Postgres.
+- **Done when:** `dbt parse` and `dbt run` build the marts from Parquet with no Postgres,
+  `tests/unit` is green, and no code, config or document still needs Postgres.

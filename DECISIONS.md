@@ -62,7 +62,7 @@ Recorded 2026-12-23 (`docs/instructions/postgres_vs_duckdb.md`, EP-53, EP-68). B
 silver stay Parquet partitioned by year; gold moves from Postgres to native DuckDB through
 dbt; model-input features are exported to Parquet. Why: a solo project on WSL2 with limited
 RAM and no concurrent users; DuckDB reads partitioned Parquet directly and streams.
-Status: the dbt adapter swap (EP-68) is not merged; Postgres is the live warehouse until it is.
+Status: done in EP-68 (2026-12-23): dbt reads silver Parquet in place, Postgres removed.
 
 ## D-8. Deliberately inconsistent naming
 

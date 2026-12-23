@@ -14,7 +14,7 @@ Before writing code, read the existing project structure (`src/`, `config/`, `te
 
 These principles were established through prior design discussion. Do not violate them without raising the trade-off explicitly.
 
-1. **Business logic is infrastructure-agnostic.** Cleaning code lives in `src/cleaning/`. It receives `DataFrame` and configuration objects; it knows nothing about file paths, Postgres, Dagster, or settings. The same functions run in notebooks, tests, CLI jobs, and Dagster assets unchanged.
+1. **Business logic is infrastructure-agnostic.** Cleaning code lives in `src/cleaning/`. It receives `DataFrame` and configuration objects; it knows nothing about file paths, the warehouse, Dagster, or settings. The same functions run in notebooks, tests, CLI jobs, and Dagster assets unchanged.
 
 2. **Two independent configuration objects, deliberately separated:**
    - **`Settings`** (existing, pydantic-settings): infrastructure — paths, connections, secrets, log levels. Lives on process. Read from env. Changes freely without invalidating scientific results.
