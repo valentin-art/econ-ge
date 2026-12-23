@@ -47,7 +47,7 @@ D-19 (null `YEAR` raises).
       Methodology: unchanged
       **Done (2026-12-23):** `FunctionStep.fingerprint()` builds its own dict (the base one would raise on `fn`) with `fn` as dotted name, `partial` keywords (nested partials merged, the outer one wins) and the module file's sha256. Hand mutations: hash over empty bytes → `test_fingerprint_names_function_params_and_file_hash`, `test_fingerprint_changes_when_function_body_or_helper_is_edited`; partial keywords dropped → `test_fingerprint_changes_with_params`; `source_file is None` check off → `test_fingerprint_of_builtin_raises_value_error_naming_the_step`.
 
-- [ ] **76.3** *(S)* Null `YEAR` raises in `TopcodeAdjuster` and `DeflatorMergeStep`.
+- [x] **76.3** *(S)* Null `YEAR` raises in `TopcodeAdjuster` and `DeflatorMergeStep`.
       Files: `src/cleaning/steps/topcode_adjuster.py`, `src/cleaning/steps/deflator_merge.py`; `tests/unit/cleaning/steps/test_topcode_adjuster.py`, `tests/unit/cleaning/steps/test_deflator_merge.py`
       Rules:
       - Both steps raise `ValueError("<Step> <name>: N rows have a null YEAR; YEAR must be non-null")` under both `uncovered_years` values. (D-19)
@@ -55,3 +55,4 @@ D-19 (null `YEAR` raises).
       - The `no_threshold - n_null_year` subtraction and the null-`YEAR` warnings are removed.
       Tests: null `YEAR` raises under `warning` and under `error` in both steps; non-null uncovered years behave as before. Rewrite `test_null_year_is_reported_separately_from_an_uncovered_year`, `test_null_year_raises_a_value_error_not_a_type_error_under_error_policy` and `test_null_year_is_reported_separately_from_a_missing_table_entry`.
       Methodology: unchanged
+      **Done (2026-12-23):** both steps raise the D-19 `ValueError` before band matching, the coverage check and the year sort; the null-`YEAR` warnings and the subtraction are gone, `_check_coverage` takes `list[int]`, docstrings updated. The three old tests are replaced by raise tests under both policies. Assumptions: a reserved-column clash (`TopcodeAdjuster`) or a missing table (`DeflatorMergeStep`) raises before the null check; no other test or fixture feeds null `YEAR`. Hand mutation: both raises disabled → both topcode null-year tests and both deflator parametrizations failed (the deflator one with the old `TypeError`, so the raise-before-sort order is pinned).
