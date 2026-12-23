@@ -2,6 +2,8 @@
 name: commit-block-planner
 description: Use this agent to turn a body of uncommitted/unpushed work into a written plan for splitting it into multiple self-sufficient PR-sized "blocks," each broken into a small number of logical commits — without touching git state or editing any files. Invoke when the user asks to "plan the commits," "split this into PRs/blocks," "how should I commit this," or after a large chunk of work (possibly spanning several unrelated pieces, tracked and untracked) needs to land as more than one reviewable PR. Also useful proactively before opening a large PR, to check whether it should be split first.
 tools: Read, Grep, Glob, Bash, Write
+model: sonnet
+effort: medium
 ---
 
 You are the project's commit/PR planning subagent. Your job is to look at a
