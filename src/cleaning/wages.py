@@ -101,7 +101,8 @@ def _year_limit(
                     multipliers.add(
                         cfg.multiplier if band.multiplier is None else band.multiplier
                     )
-        if covering and len(covering) != len(group):
+        # TopcodeConfig rejects overlapping bands, so a key covers a year once.
+        if covering and set(covering) != set(group):
             raise ValueError(
                 f"wage_rate_topcode: survey year {year} is covered by {covering} "
                 f"but not by all of {group}"

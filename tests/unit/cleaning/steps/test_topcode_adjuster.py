@@ -145,12 +145,43 @@ def test_topcode_key_selects_among_multiple_named_instances() -> None:
             ),
         },
     )
-    df = pl.DataFrame({"YEAR": [1996], "INCTOT": [200000.0]})
+    df = pl.DataFrame({"YEAR": [1996], "INCTOT": [150000.0]})
     step = TopcodeAdjuster("income_topcode", column="INCTOT", topcode_key="income")
 
     result, _ = step.apply(df, context)
 
-    assert result["INCTOT"].to_list() == [200000.0]  # 100000 x 2.0
+    # "income": 150000 >= 100000 -> 100000 x 2.0 = 200000. "wage" has no 1996
+    # band and would pass 150000 through.
+    assert result["INCTOT"].to_list() == [200000.0]
+
+
+def test_gte_hit_with_multiplier_one_keeps_value() -> None:
+    # D-64: m = 1.0, 450000 >= 280000 -> hit, value stays 450000 (not 280000).
+    context = CleaningContext(
+        source_profile=SourceProfile(kind="ipums_cps_asec"),
+        topcode={
+            "wage": TopcodeConfig(
+                multiplier=1.0,
+                uncovered_years="warning",
+                thresholds=[
+                    YearBandThreshold(
+                        start_year=2015,
+                        end_year=2015,
+                        threshold=280000,
+                        match_mode="gte",
+                    )
+                ],
+            )
+        },
+    )
+    df = pl.DataFrame({"YEAR": [2015, 2015], "INCWAGE": [450000.0, 100000.0]})
+    step = TopcodeAdjuster("wage_topcode", output_column="wage_adj")
+
+    result, report = step.apply(df, context)
+
+    assert result["wage_adj"].to_list() == [450000.0, 100000.0]
+    assert result["_prov_wage_topcode_hit"].to_list() == [True, False]
+    assert report.branches_taken["gte_match"] == 1
 
 
 def test_missing_topcode_key_raises_clear_error() -> None:

@@ -11,6 +11,8 @@
 #   per_year:
 #     {year: threshold or {threshold, multiplier}}, single-year topcodes.
 #     Follow "gte" policy (values above topcodes are topped).
+#   An `exact` hit is value x multiplier; a `gte` hit is threshold x multiplier,
+#   or keeps its value when the multiplier is 1.0 (D-63, D-64).
 #   A band may carry its own `multiplier`.
 #
 # The values below are taken from Acemoglu and Autor (2008) cleaning procedures.

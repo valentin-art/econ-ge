@@ -29,7 +29,9 @@ class TopcodeAdjuster(Step):
     no band covers the year, or the row is missing or outside `year_range`.
     Without it the column is adjusted in place, no flag.
 
-    The multiplier is the band's own, else the config default (D-59).
+    The multiplier is the band's own, else the config default (D-59). An `exact`
+    hit is value x multiplier; a `gte` hit is threshold x multiplier, or keeps
+    its value when the multiplier is 1.0 (D-63, D-64).
     `missing_values` are source missing codes: the output and hit are null and
     `_prov_{name}_missing` is True (only with `output_column`). `year_range`
     nulls output and hit outside `{start_year, end_year}` (survey year) without
@@ -202,10 +204,12 @@ class TopcodeAdjuster(Step):
                 )
             warnings.append(message)
 
-        # Apply multiplier: a gte hit becomes threshold x m (aa_clean, D-63), an
-        # exact hit has value == threshold.
+        # A gte hit becomes threshold x m (aa_clean, D-63) but keeps its value
+        # when m == 1.0 (D-64); an exact hit has value == threshold.
         base = (
-            pl.when(pl.col("_topcode_mode") == "gte")
+            pl.when(
+                (pl.col("_topcode_mode") == "gte") & (pl.col("_topcode_mult") != 1.0)
+            )
             .then(pl.col("_topcode_thr"))
             .otherwise(income.cast(pl.Float64))
         )
