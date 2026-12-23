@@ -97,7 +97,7 @@ Phases before EP-73 ran without this plan; their history is in `git log` and the
 Drafts, in the order agreed with the user on 2026-12-23; each is one PR under the
 `run-phase.env` limits.
 
-## Phase EP-78. CPS silver end to end
+## Phase EP-78. CPS silver end to end (closed)
 
 - **Layer:** silver (CPS person × survey year) and gold staging. Asks Q-10 (the universe) first; then `survey_year`/`income_year` (D-27), the core columns (D-28), renaming the UPPERCASE derived columns, and keeping `INCWAGE`/`AGE` beside topcoded values with a row-level topcode flag.
 - **Goal:** CPS reaches the warehouse the way BEA does, with today's `pipeline.yaml`; the
