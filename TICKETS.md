@@ -19,4 +19,37 @@ After the work: **Done (YYYY-MM-DD):** what was done, assumptions, the hand muta
 
 ---
 
-No open phases.
+## Phase EP-76 — Provenance and data quality
+
+Commit prefix: `EP-76`. Branch `EP-76-provenance-data-quality`.
+
+Decisions: D-5, D-6, D-18 (pipeline hash from the step list, `FunctionStep` module file),
+D-19 (null `YEAR` raises).
+
+- [ ] **76.1** *(M)* Pipeline hash from the step list.
+      Files: `src/cleaning/base.py`; `tests/unit/cleaning/test_cleaning_base.py`, `tests/unit/cleaning/test_pipeline_from_config.py`
+      Rules:
+      - `Step.fingerprint() -> dict`: `{"type": "<module>.<qualname>", **vars(self)}`. Canonical form: `frozenset`/`set` become a sorted list, dict keys are sorted, and a value that is not JSON-serialisable raises `TypeError`. No `default=str`: a `<function at 0x..>` repr changes on every run. (D-18)
+      - `Pipeline.compute_hash() -> str`: sha256 of `json.dumps([s.fingerprint() for s in steps], sort_keys=True)`. Depends on step order; excludes `name`, `known_input_columns`, `validate_between_steps`, `fail_on_warning`.
+      - `Pipeline.apply` sets `RunReport.pipeline_hash = self.compute_hash()` for every pipeline; the `source_hash` argument is removed and `pipeline_hash` becomes `str`. (D-18)
+      - `from_config` and a direct `Pipeline(...)` with the same steps give the same hash.
+      Tests: same steps give the same hash; changing one kwarg (`BandFilter.min_value`), the step order or a step name changes it; a `MembershipFilter` built from values in a different order gives the same hash; `from_config` equals the equivalent direct build; an attribute that cannot be serialised raises `TypeError`.
+      Methodology: unchanged
+
+- [ ] **76.2** *(S)* `FunctionStep` fingerprint covers the function's module.
+      Files: `src/cleaning/steps/function_step.py`; `tests/unit/cleaning/steps/test_function_step.py`
+      Rules:
+      - `FunctionStep.fingerprint()` replaces `fn` with `{"function": "<fn.__module__>.<fn.__qualname__>", "params": <partial.keywords, sorted>, "source_sha256": ...}`, after unwrapping `functools.partial` and `inspect.unwrap`. (D-18)
+      - `source_sha256` is the sha256 of the bytes of `inspect.getsourcefile(fn)`. (D-18)
+      - When the source file cannot be found (`OSError`/`TypeError`, or `None`), raise `ValueError` naming the step. (D-18)
+      Tests: a module written to `tmp_path` and imported; editing the function body and reloading changes the hash; editing a helper in the same module changes it; changed `params` change it; a builtin function raises `ValueError`.
+      Methodology: unchanged
+
+- [ ] **76.3** *(S)* Null `YEAR` raises in `TopcodeAdjuster` and `DeflatorMergeStep`.
+      Files: `src/cleaning/steps/topcode_adjuster.py`, `src/cleaning/steps/deflator_merge.py`; `tests/unit/cleaning/steps/test_topcode_adjuster.py`, `tests/unit/cleaning/steps/test_deflator_merge.py`
+      Rules:
+      - Both steps raise `ValueError("<Step> <name>: N rows have a null YEAR; YEAR must be non-null")` under both `uncovered_years` values. (D-19)
+      - The raise comes before the coverage check and the sorting of years, so the earlier `TypeError` regression stays fixed.
+      - The `no_threshold - n_null_year` subtraction and the null-`YEAR` warnings are removed.
+      Tests: null `YEAR` raises under `warning` and under `error` in both steps; non-null uncovered years behave as before. Rewrite `test_null_year_is_reported_separately_from_an_uncovered_year`, `test_null_year_raises_a_value_error_not_a_type_error_under_error_policy` and `test_null_year_is_reported_separately_from_a_missing_table_entry`.
+      Methodology: unchanged
