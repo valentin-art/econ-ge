@@ -87,3 +87,58 @@ models:
         description: >
           current_timestamp at query time — this is a view, so it reflects
           when the row was read, not when the silver parquet was written.
+
+  - name: stg_cps_asec
+    description: >
+      One-to-one staging pass over silver.cps_asec: core columns, provisional
+      wage, deflators, provenance flags and a selection of quoted UPPERCASE
+      source codes, plus transformed_at. One row per person-year.
+    columns:
+      - name: survey_year
+        description: "ASEC survey year."
+      - name: income_year
+        description: "Income reference year, survey_year - 1."
+      - name: sex
+        description: "1 = male, 2 = female; null otherwise."
+      - name: age
+        description: "Age in years."
+      - name: weight
+        description: "ASEC person weight."
+      - name: wage_annual_nom
+        description: "Annual wage, nominal USD, topcode applied (provisional, D-35)."
+      - name: cpi_deflator
+        description: "CPI deflator."
+      - name: gdp_pce_deflator
+        description: "GDP/PCE deflator; null for income years after 2008."
+      - name: _prov_core_demographics_sex_missing
+        description: "True where the source sex code was outside 1/2."
+      - name: _prov_age_topcode_hit
+        description: "True where the age topcode was applied."
+      - name: _prov_wage_topcode_hit
+        description: "True where the wage topcode was applied."
+      - name: incwage
+        description: "Source wage and salary income."
+      - name: age_src
+        description: "Source age code."
+      - name: sex_src
+        description: "Source sex code."
+      - name: asecwt
+        description: "Source ASEC weight."
+      - name: popstat
+        description: "Source population status."
+      - name: classwly
+        description: "Source class of worker, last year."
+      - name: wkswork1
+        description: "Source weeks worked last year."
+      - name: wkswork2
+        description: "Source weeks worked last year, intervalled."
+      - name: uhrsworkly
+        description: "Source usual hours worked per week, last year."
+      - name: educ
+        description: "Source educational attainment."
+      - name: occly
+        description: "Source occupation, last year."
+      - name: qincwage
+        description: "Source allocation flag for INCWAGE."
+      - name: transformed_at
+        description: "current_timestamp at query time (view)."

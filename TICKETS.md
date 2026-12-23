@@ -165,7 +165,7 @@ size limits).
       years; `path` is `silver/cps`. `import orchestration.definitions` passes in `orchestration/.venv`.
       No hand mutations (no unit tests for Dagster).
 
-- [ ] **78.9** *(M)* dbt source and staging model for CPS silver.
+- [x] **78.9** *(M)* dbt source and staging model for CPS silver.
       Files: `dbt/models/sources.yml`, `dbt/models/staging/stg_cps_asec.sql` (new),
       `dbt/models/staging/_stg__models.yml`.
       Rules: source `silver.cps_asec` over `read_parquet('{{ env_var('DATA_ROOT') }}/silver/cps/*.parquet',
@@ -174,5 +174,9 @@ size limits).
       `_prov_*` and named source codes plus `transformed_at`; casing per 78.1/Q-15 and sqlfluff.
       Tests: `dbt parse`; dbt code location imports.
       Methodology: unchanged.
+      **Done (2026-12-23):** source `silver.cps_asec` with `not_null`, `accepted_values` and
+      `dbt_utils.expression_is_true` (income year, age 17–90, weight ≥ 0); staging names are lowercase
+      after sqlfluff RF06 (D-37); all 12 source codes exist in the extract config. `dbt parse` passes.
+      No hand mutations (dbt tests run only on real data).
       Manual (user): materialise `cps_silver`, then `dbt build`; count `INCWAGE` ≥ 99999998,
       `ASECFLAG` ≠ 1 and `HFLAG` by year.
