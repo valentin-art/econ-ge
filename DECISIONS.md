@@ -318,3 +318,11 @@ renamed in silver with a `_SRC` suffix (`AGE` → `AGE_SRC`, `SEX` → `SEX_SRC`
 codes keep their names (amends D-28). dbt models quote UPPERCASE source codes, so sqlfluff
 CP02 needs no config. Rejected: renaming the core columns; dropping the source copies; a
 `.sqlfluff` policy.
+
+## D-37. dbt models name every column in lowercase
+
+2026-12-23 (EP-78). The UPPERCASE source-code marker of D-28 lives in silver Parquet only; dbt
+staging and later models read the codes unquoted, so they come out lowercase (`incwage`,
+`age_src`, `classwly`). Why: sqlfluff RF06 removes the quotes and its fix hook rewrites them,
+and DuckDB does not tell the cases apart anyway. Amends D-36's rule on quoting. Rejected: a
+`.sqlfluff` RF06 setting; `noqa` on each source-code line.
