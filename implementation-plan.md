@@ -20,7 +20,7 @@ Phases before EP-73 ran without this plan; their history is in `git log` and the
 
 ---
 
-## Phase EP-73. Agent workflow and project documents
+## Phase EP-73. Agent workflow and project documents (closed, PR #20)
 
 - **Goal:** the document structure and agent workflow of meal-planner/ha-wallet, adapted to econ-ge.
 - **Scope:** `ARCHITECTURE.md`, `DECISIONS.md`, `QUESTIONS.md`, `TICKETS.md`,
@@ -29,6 +29,17 @@ Phases before EP-73 ran without this plan; their history is in `git log` and the
 - **Decisions:** D-10 … D-13.
 - **Done when:** `tests/unit/agent_tools` is green, `gate.sh` gives a correct verdict on a
   scratch change, and the user approves the setup.
+
+## Phase EP-74. One import root after the EP-72 move
+
+- **Goal:** EP-72 (extractors moved to `src/extractors/{bea,cps,ipums}/`, merged with PR #20)
+  imports them as `extractors.*`, which works only with `src/` on `PYTHONPATH`; make every
+  import start with `src.` and tidy the leftovers.
+- **Scope:** imports, monkeypatch targets, docstrings and `__init__.py` of the moved
+  extractors; untrack `*.code-workspace` and `notebooks/`; close EP-73 in the documents.
+- **Decisions:** D-14, D-15.
+- **Done when:** `tests/unit` is green without `src/` on `PYTHONPATH` and no import of project
+  code lacks the `src.` prefix.
 
 ## Phase draft: CPS cleaning, remaining steps
 

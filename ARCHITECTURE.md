@@ -65,7 +65,7 @@ parsing — `docs/ipums_cps_parsing.md`, `docs/ipums_bronze_cli.md`; BEA silver 
 | `config/cleaning/<source>/`, `config/parsing/<source>/` | versioned methodology YAML (`pipeline.yaml`, `source_profile.yaml`, `topcode/`, `deflators/`) |
 | `dbt/`, `orchestration/` | separate environments (CLAUDE.md, «Environments») |
 | `aa_clean/` | legacy Stata reference implementation (AKK/KM cleaning, 1962–2009); read-only, see `docs/aa_clean_cleaning_procedures.md` |
-| `notebooks/` | exploration; outputs stripped by `nbstripout` |
+| `notebooks/` | local exploration, gitignored for now (D-15); `nbstripout` strips outputs if tracked |
 | `data/` | gitignored at every depth |
 
 ## Configuration: three kinds, kept apart
@@ -115,6 +115,8 @@ checks. Derivations: `docs/bea_silver_derivations.md`.
 - **Polars for new cleaning-layer code**; existing BEA/parser/schema code stays pandas (D-2).
 - `structlog.get_logger(__name__)` for logging; stdlib `logging` only in `src/utils/logging.py`.
 - Filesystem paths only via `Settings.paths`.
+- Imports of project code start with `src.`, monkeypatch targets too; every package has an
+  `__init__.py` (D-14).
 - Lint/type/format only through pre-commit (`.pre-commit-config.yaml`): ruff, ruff-format,
   mypy on `src/`, sqlfluff on `dbt/models/`, detect-secrets, nbstripout.
 - Naming is deliberately inconsistent (`econ-model` / `src` / `econ-ge` / `econ_ge`, D-8).

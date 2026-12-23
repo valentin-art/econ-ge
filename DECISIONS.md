@@ -104,3 +104,18 @@ English. Why: the work should be transparent, and reviews should read without am
 2026-12-23. `developer` proves each new rule's test by breaking the rule by hand (at most
 five per ticket). Porting mutmut and `mutate.sh` is in `BACKLOG.md`. Why: the port is the
 largest part of the agent setup and needs golden data fixtures to pay off.
+
+## D-14. One import root: `src`
+
+2026-12-23. Every import of project code starts with `src.` (`from src.extractors.cps.cps
+import ...`), including `monkeypatch` targets; every package directory has an
+`__init__.py`. Why: EP-72 imported the moved extractors as `extractors.*`, which resolved
+only because `.envrc` puts `src/` on `PYTHONPATH`; without direnv (Dagster, CI, a fresh
+shell) the import failed, and one module loaded under two names, so a monkeypatch of one
+name missed the other. Rejected: making the bare `extractors.*` root official.
+
+## D-15. Editor workspace and notebooks are not tracked
+
+2026-12-23. `*.code-workspace` and `notebooks/` are gitignored and removed from the index
+(the files stay on disk). Why: they are personal working files; notebooks return to the repo
+when they become relevant.
