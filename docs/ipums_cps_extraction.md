@@ -24,7 +24,7 @@ calls if both new years and new variables are needed at once.
 ## On-disk layout
 
 ```
-data/external/ipums/{collection}/
+data/raw/ipums/{collection}/
 ├── _MANIFEST.yaml                    ← append-only log, one entry per extract() call
 ├── _COVERAGE.yaml                    ← derived summary, rebuilt every extract_incremental() run
 ├── {collection}_{extract_id:05d}.dat.gz   ← raw fixed-width microdata
@@ -34,7 +34,7 @@ data/external/ipums/{collection}/
 For the real `cps` collection in this repo, that currently looks like:
 
 ```
-data/external/ipums/cps/
+data/raw/ipums/cps/
 ├── _MANIFEST.yaml
 ├── _COVERAGE.yaml
 ├── cps_00030.dat.gz   (64 samples, 1962-2025 "_03s", 28 variables)
@@ -289,7 +289,7 @@ Step 3 (re-running the identical request today):
   → plan = [] → "ipums_extract_already_covered" logged, no API call
 ```
 
-This is exactly what `data/external/ipums/cps/_MANIFEST.yaml` shows today:
+This is exactly what `data/raw/ipums/cps/_MANIFEST.yaml` shows today:
 `cps_00030` with `request_kind: None` (written before this logic existed -
 treated as `"new_samples"`), `cps_00033`/`cps_00034` tagged
 `"variable_delta"`.

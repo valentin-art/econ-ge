@@ -22,8 +22,8 @@ class DataPaths(BaseSettings):
     root: Path = Field(default=Path.home() / "projects/econ-ge/data")
 
     @property
-    def external(self) -> Path:
-        return self.root / "external"
+    def raw(self) -> Path:
+        return self.root / "raw"
 
     @property
     def bronze(self) -> Path:
@@ -38,8 +38,8 @@ class DataPaths(BaseSettings):
         return self.root / "reference"
 
     @property
-    def features(self) -> Path:
-        return self.root / "features"
+    def model_input(self) -> Path:
+        return self.root / "model_input"
 
     @property
     def outputs(self) -> Path:
@@ -54,13 +54,13 @@ class DataPaths(BaseSettings):
         """The DuckDB warehouse file. One writer at a time — see CLAUDE.md."""
         return self.warehouse / "econ_ge.duckdb"
 
-    def cps_external_dir(self, source: str) -> Path:
-        """Raw zip/SPS storage for a CPS source, e.g. data/external/cps/basic/."""
-        return self.external / "cps" / source
+    def cps_raw_dir(self, source: str) -> Path:
+        """Raw zip/SPS storage for a CPS source, e.g. data/raw/cps/basic/."""
+        return self.raw / "cps" / source
 
     def cps_raw_dictionaries_dir(self, source: str) -> Path:
-        """Raw .sps dictionaries for a CPS source, e.g. data/external/cps/mw/dictionaries/."""
-        return self.cps_external_dir(source) / "dictionaries"
+        """Raw .sps dictionaries for a CPS source, e.g. data/raw/cps/mw/dictionaries/."""
+        return self.cps_raw_dir(source) / "dictionaries"
 
     def cps_bronze_dir(self, source: str) -> Path:
         """Bronze parquet root for a CPS source, e.g. data/bronze/cps/basic/."""

@@ -42,11 +42,11 @@ Layers (D-20, D-23). Each layer drops only what its row allows.
 
 | Layer | Holds | May | May not | Grain | Code, location |
 |---|---|---|---|---|---|
-| raw | downloads as delivered, `_MANIFEST.yaml` with sha256 | — | change or drop anything | file | `src/extractors/`; `Settings.paths.external` (becomes `raw`, D-23); manifest paths relative to their directory (D-29) |
+| raw | downloads as delivered, `_MANIFEST.yaml` with sha256 | — | change or drop anything | file | `src/extractors/`; `Settings.paths.raw` (`data/raw/`, D-23); manifest paths relative to their directory (D-29) |
 | bronze | parsed, typed raw | split a file by record type | rename, recode, drop rows or columns; missing codes stay | source × extract × year | `src/parsers/`, `src/schemas/bronze/`; Parquet by year |
 | silver | one source, cleaned and harmonized to the core contract | drop invalid/technical records and records outside the project-wide universe (counted in `StepReport`); row-level methodology (missing codes, topcodes, allocation, deflation, bridges, experience, crosswalks) with `_prov_*` flags; analysis samples as boolean flags | change grain, combine sources, apply an analysis sample | source record (CPS person × survey year, PSID person × wave) | `src/cleaning/` (CPS), `src/features/bea/` (BEA, D-24), `src/schemas/silver/`; Parquet |
 | gold | model concepts | dbt staging (views one-to-one over silver: rename, cast), intermediate (apply sample flags, assign cells, union sources), marts (cell × year and year series) | — | cell × year, year | `dbt/models/{staging,intermediate,marts}/`; DuckDB file `data/warehouse/econ_ge.duckdb`, no load step |
-| model input | the marts one model version reads, with a manifest of upstream hashes | select and export | hold any logic | as the mart | `Settings.paths.features` (becomes `model_input`, D-23); Parquet |
+| model input | the marts one model version reads, with a manifest of upstream hashes | select and export | hold any logic | as the mart | `Settings.paths.model_input` (`data/model_input/`, D-23); Parquet |
 | outputs | model results | — | — | — | `Settings.paths.outputs`; read back by dbt as a source |
 
 "Mart" names gold's dbt models, not a layer. `orchestration/` (Dagster, own venv) wraps the

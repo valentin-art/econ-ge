@@ -78,7 +78,7 @@ from src.config.settings import settings
 from src.pipelines.ipums_parse_pipeline import parse_ipums_extracts
 
 bronze_paths = parse_ipums_extracts(
-    external_dir=settings.paths.external / "ipums",
+    raw_dir=settings.paths.raw / "ipums",
     bronze_dir=settings.paths.bronze / "ipums",
     collection="cps",
 )
@@ -118,8 +118,8 @@ from pathlib import Path
 from src.parsers.ipums.parser_ipums import parse_to_bronze
 
 year_paths = parse_to_bronze(
-    data_path=Path("data/external/ipums/cps/cps_00030.dat.gz"),
-    ddi_path=Path("data/external/ipums/cps/cps_00030.xml"),
+    data_path=Path("data/raw/ipums/cps/cps_00030.dat.gz"),
+    ddi_path=Path("data/raw/ipums/cps/cps_00030.xml"),
     collection="cps",
     bronze_dir=settings.paths.bronze / "ipums",
     years=[2006],          # or it writes every year in the extract

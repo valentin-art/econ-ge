@@ -17,11 +17,11 @@ from src.pipelines.bea_silver_pipeline import run_bea_silver_pipeline
 from src.schemas.silver.bea_silver import column_descriptions
 
 
-@asset(group_name="external", compute_kind="beaapi")
-def bea_external(context: AssetExecutionContext) -> Output[None]:
-    """Downloads every BEA table in sources.BEA_TABLES to data/external/bea/."""
+@asset(group_name="raw", compute_kind="beaapi")
+def bea_raw(context: AssetExecutionContext) -> Output[None]:
+    """Downloads every BEA table in sources.BEA_TABLES to data/raw/bea/."""
     records = extract_bea_tables(settings.bea_api_key)
-    target_dir = settings.paths.external / "bea"
+    target_dir = settings.paths.raw / "bea"
     return Output(
         None,
         metadata={
@@ -31,11 +31,11 @@ def bea_external(context: AssetExecutionContext) -> Output[None]:
     )
 
 
-@asset(group_name="bronze_bea", compute_kind="pandas", deps=[bea_external])
+@asset(group_name="bronze_bea", compute_kind="pandas", deps=[bea_raw])
 def bea_bronze(context: AssetExecutionContext) -> Output[None]:
     """Parses extracted BEA JSON into bronze parquet, one file per table."""
     bronze_dir = settings.paths.bronze / "bea"
-    paths = parse_bea_tables(settings.paths.external / "bea", bronze_dir)
+    paths = parse_bea_tables(settings.paths.raw / "bea", bronze_dir)
     return Output(
         None,
         metadata={

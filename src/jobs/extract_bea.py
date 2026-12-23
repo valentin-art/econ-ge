@@ -1,4 +1,4 @@
-"""CLI entry point: download BEA FixedAssets/NIPA tables (external, raw JSON).
+"""CLI entry point: download BEA FixedAssets/NIPA tables (raw JSON).
 
 Standalone, no orchestrator dependency:
     uv run python -m src.jobs.extract_bea
@@ -13,14 +13,12 @@ from src.utils.logging import configure_logging
 
 @click.command()
 def main() -> None:
-    """Extract every BEA table in sources.BEA_TABLES to data/external/bea/."""
+    """Extract every BEA table in sources.BEA_TABLES to data/raw/bea/."""
     configure_logging()
 
     records = extract_bea_tables(settings.bea_api_key)
 
-    click.echo(
-        f"Extracted {len(records)} BEA tables to {settings.paths.external / 'bea'}"
-    )
+    click.echo(f"Extracted {len(records)} BEA tables to {settings.paths.raw / 'bea'}")
 
 
 if __name__ == "__main__":

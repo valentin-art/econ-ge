@@ -3,7 +3,7 @@
 ## Context
 
 `src/pipelines/ipums_parse_pipeline.py` exposes three entry points —
-`parse_ipums_extracts` (the ordinary external → bronze parse),
+`parse_ipums_extracts` (the ordinary raw → bronze parse),
 `check_bronze_columns`, and `repair_bronze_years`. Only the last two have a CLI:
 [src/jobs/ipums_bronze.py](src/jobs/ipums_bronze.py) offers `check` and `repair`.
 The ordinary parse is reachable only from a notebook
@@ -53,7 +53,7 @@ Options on `parse`: `--collection` (default `cps`), `--mode`
   too, for symmetry.
 - `--dictionaries-dir` is a `click.Path(file_okay=False, path_type=Path)` mapped onto the
   pipeline's `dictionaries_dir`; `None` keeps `data/reference/ipums/<collection>`.
-- `--dry-run` reports what the run is aimed at — mode, collection, external/bronze dirs,
+- `--dry-run` reports what the run is aimed at — mode, collection, raw/bronze dirs,
   `describe_columns(expected)`, and the resolved target years — then returns without
   writing. It deliberately does **not** simulate `parse_ipums_extracts`' per-entry
   decisions (coverage skip, refusal reasons); reproducing that loop in the job would
@@ -144,7 +144,7 @@ Add to `tests/unit/pipelines/test_ipums_parse_pipeline.py`, beside the existing
 uv run pytest tests/unit/jobs/test_ipums_bronze.py tests/unit/pipelines/test_ipums_parse_pipeline.py -q
 uv run pre-commit run --all-files
 
-# Against real data on disk (no network — reads data/external/ipums/):
+# Against real data on disk (no network — reads data/raw/ipums/):
 uv run python -m src.jobs.ipums_bronze parse --help
 uv run python -m src.jobs.ipums_bronze parse --dry-run
 uv run python -m src.jobs.ipums_bronze parse --mode repair --dry-run

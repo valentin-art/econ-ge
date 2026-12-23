@@ -1,5 +1,5 @@
 """CPS Basic and Mare-Winship extractors: NBER -> raw ZIP file on disk
-(settings.paths.cps_external_dir("basic"|"mw")).
+(settings.paths.cps_raw_dir("basic"|"mw")).
 
 NBER's Mare-Winship extracts and CPS Basic are a fixed historical archive.
 
@@ -174,7 +174,7 @@ class CPSBasicExtractor(CPSExtractor):
             storage_dir=(
                 storage_dir
                 if storage_dir is not None
-                else settings.paths.cps_external_dir("basic")
+                else settings.paths.cps_raw_dir("basic")
             ),
         )
         self.sps_base_url = (
@@ -216,7 +216,7 @@ class CPSMWExtractor(CPSExtractor):
             storage_dir=(
                 storage_dir
                 if storage_dir is not None
-                else settings.paths.cps_external_dir("mw")
+                else settings.paths.cps_raw_dir("mw")
             ),
         )
 

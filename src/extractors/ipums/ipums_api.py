@@ -1,4 +1,4 @@
-"""IPUMS API extractor: external -> raw .dat.gz + DDI .xml codebook on disk.
+"""IPUMS API extractor: external API -> raw .dat.gz + DDI .xml codebook on disk.
 
 Submits a microdata extract request, waits for it to complete, and downloads
 the data file and its DDI codebook as-is.
@@ -328,9 +328,7 @@ class IPUMSExtractor(Extractor):
             )
 
         self.storage_dir = (
-            storage_dir
-            if storage_dir is not None
-            else settings.paths.external / "ipums"
+            storage_dir if storage_dir is not None else settings.paths.raw / "ipums"
         )
         self.client = (
             client if client is not None else IpumsApiClient(api_key=self.api_key)
