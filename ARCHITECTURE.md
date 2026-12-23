@@ -224,10 +224,6 @@ until the model-specification phase decides the capital concepts.
   no real data under `data/`. `gate.sh` runs `tests/unit`.
 - A test pins the written rule (methodology, a paper, the legacy `aa_clean/` code), with
   expected values worked out by hand — never copied from the code's output.
-- `tests/unit/cleaning/test_context.py::test_wage_topcode_has_no_unexplained_threshold_collapse`
-  fails on purpose (the MAXWG anomaly 1996–2002, documented in
-  `config/cleaning/cps/topcode/wage.yaml`); do not "fix" it by weakening the test. It is
-  listed in `KNOWN_FAILING` (`.claude/run-phase.env`).
 - `tests/unit/agent_tools/` covers the agent scripts in `.claude/scripts/`.
 
 ## Deliberately simple (do not over-build)
