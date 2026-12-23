@@ -52,7 +52,8 @@ Commit prefix: `EP-80`. Decisions: D-45 (four `educ4` levels from IPUMS `EDUC` a
       - Silver schema: `educ4: int | None`, `pl.Int8`, 1..4, with a description.
       Tests: every CSV row checked against a hand-written table; 72 maps in 1991 and is unmapped in 1992, 73 the reverse; 1/999 null with flag; the production pipeline runs with `EDUC` and `crosswalks_dir`; `context_hash` changes with the CSV; the schema rejects `educ4` = 5. Hand mutations: 71 → 1, boundary moved to 1993, `EDUC` left out of `known_input_columns`.
       Methodology: updated: config/cleaning/crosswalks/cps_educ_educ4.csv (new), config/cleaning/cps/pipeline.yaml, src/schemas/silver/cps_silver.py (D-45, D-46)
-- [ ] **80.3** *(S)* Added `educ4` to the CPS staging model.
+- [x] **80.3** *(S)* Added `educ4` to the CPS staging model.
+      **Done (2026-12-23):** both columns selected and documented; `accepted_values` [1..4] on `educ4` (nulls pass by default); `dbt parse` green. No hand mutations (config only; the test runs on real data with `dbt test`).
       Files: dbt/models/staging/stg_cps_asec.sql, dbt/models/staging/_stg__models.yml
       Rules: select `educ4` and `_prov_education_bridge_missing` (lowercase, D-37) with descriptions; `accepted_values` [1, 2, 3, 4] on `educ4`.
       Tests: `dbt parse` (gate.sh).
