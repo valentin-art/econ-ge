@@ -145,10 +145,11 @@ Simply a list of `StepReport` plus run-level metadata:
 
 - `steps: list[StepReport]`
 - `context_hash: str` — hash of serialized CleaningContext used (for reproducibility)
+- `pipeline_hash: str` — `Pipeline.compute_hash()` of the ordered step list, computed before the first step runs (D-18)
 - `pipeline_name: str`
 - `started_at`, `finished_at`
 
-**`git_commit` was cut from `RunReport`, not just deferred to the caller as originally planned.** Decided explicitly: code/config versioning is MLflow's job once that integration lands, not `RunReport`'s - keep it simple now rather than add a field only `Settings`-aware callers can fill in. Today `context_hash` alone identifies a run's `CleaningContext`; it does **not** cover `pipeline.yaml` (step list/order/params, §6.4) now that those live outside `CleaningContext` - a known, accepted reproducibility gap, left for the same future MLflow work rather than a second hash field. `pipeline.yaml` is source-controlled like code and is version-identified by git history the same way.
+**`git_commit` was cut from `RunReport`, not just deferred to the caller as originally planned.** Decided explicitly: code/config versioning is MLflow's job once that integration lands, not `RunReport`'s - keep it simple now rather than add a field only `Settings`-aware callers can fill in. `context_hash` identifies a run's `CleaningContext`; `pipeline_hash` (D-18, EP-76) covers the step list, order and parameters (§6.4) however the pipeline was built, plus the module file of each `FunctionStep`'s function. Step `apply()` code and modules a function imports stay outside both hashes and are identified by git history.
 
 ### 4.4 `Pipeline`
 
@@ -370,7 +371,7 @@ To keep v1 tractable, explicitly defer:
 - **Dagster assets** (existing under orchestration environment): the asset function is where `Settings` and `CleaningContext` meet. Asset reads paths from `Settings`, constructs `CleaningContext.from_config(...)`, calls `Pipeline.apply(df, context)`, returns the resulting DataFrame. Provenance columns propagate into the Parquet asset naturally. `src/pipelines/ipums_cleaning_example.py::run_cps_cleaning_example()` is the first real (non-test) caller of `CleaningContext`/`Pipeline`, following this same shape ahead of any Dagster asset existing yet - it's what proved the YAML-only edit loop (`config/cleaning/cps/pipeline.yaml`) actually works end-to-end against real bronze data.
 - **CLI jobs** under `src/jobs/`: same pattern. Read settings, build context, run pipeline. Job is a thin click wrapper.
 - **patito Silver schema**: extend to include `_prov_` columns. Consider a helper that generates the provenance-column portion of the schema from the Pipeline's step list (each step declares produced_columns and their types) — but this is an optimization; hand-writing them in v1 is fine.
-- **MLflow / experiment tracking** (existing): log `context_hash` and key elements of `RunReport` (branches taken counts, drop reason counts) as run parameters/metrics. Code/config versioning (what `git_commit` would have covered, §4.3) is this integration's job, not `RunReport`'s.
+- **MLflow / experiment tracking** (existing): log `context_hash`, `pipeline_hash` and key elements of `RunReport` (branches taken counts, drop reason counts) as run parameters/metrics. Code/config versioning (what `git_commit` would have covered, §4.3) is this integration's job, not `RunReport`'s.
 - **`docs/methodology/`**: every non-trivial step and every notable per-year table gets a short markdown note here explaining the methodological rationale. Not code documentation — methodology documentation. Written at the time of decision, not retroactively.
 
 ---
@@ -398,7 +399,7 @@ For quick reference during implementation:
 - Unit of methodology: **step class with name, required/produced columns, apply method**.
 - Unit of provenance: **`_prov_`-prefixed columns in the DataFrame** (row-level) plus **StepReport** (aggregate).
 - Unit of configuration: **CleaningContext**, separate from Settings, immutable, constructed from versioned YAML + crosswalks per run.
-- Unit of reproducibility: **`context_hash`**, captured in `RunReport` (`git_commit` was cut, not deferred - see §4.3; `pipeline.yaml` isn't covered by any hash yet, a known gap).
+- Unit of reproducibility: **`context_hash`** and **`pipeline_hash`**, captured in `RunReport` (`git_commit` was cut, not deferred - see §4.3; `pipeline_hash` covers the step list, D-18).
 - Complexity growth policy: **rule of two** — abstract only after the second real case demonstrates the pattern.
 - Step assembly: **`Pipeline.from_config()` + `STEP_BUILDERS`** (§2, §6.4) — pulled forward from the original 15-step deferral by explicit decision; still an explicit whitelist, not dynamic dispatch.
 - Custom/one-off step logic: **`FunctionStep` + `custom_functions.py`**, wired from YAML via a dotted `function:` import path (`importlib`), not a DSL (§4.1, §6.4, §9).

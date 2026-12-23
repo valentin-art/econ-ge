@@ -102,9 +102,11 @@ Full spec: `docs/instructions/cleaning_architecture.md`.
 - **Statistical fits from the DataFrame itself** are allowed when the switch is a
   structural fact about the source, not a tunable policy (e.g. `bridge_weeks_pre_1976`).
 - **Pipeline hash (D-18).** `Pipeline.compute_hash()` hashes each step's class, name and
-  parameters in order, however the pipeline was built; a `FunctionStep` adds the sha256 of
-  its function's module file and raises `ValueError` without one. Step `apply()` code and
-  modules a function imports are outside the hash.
+  parameters in order, however the pipeline was built, and runs before the first step, so
+  `RunReport.pipeline_hash` is always a `str`. A `FunctionStep` adds the sha256 of its
+  function's module file and its `functools.partial` arguments, and raises `ValueError`
+  without a source file. Step `apply()` code and modules a function imports are outside the
+  hash.
 - **Null `YEAR` (D-19)** is an input fault: `TopcodeAdjuster` and `DeflatorMergeStep` raise
   `ValueError` whatever `uncovered_years` says.
 - **Known gaps:** `QUESTIONS.md` (CPS sample filter, topcode multiplier for IPUMS `INCWAGE`,
