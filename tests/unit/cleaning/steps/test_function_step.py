@@ -1,14 +1,16 @@
 import functools
 import hashlib
 import importlib
+import json
 import linecache
 import sys
+from dataclasses import asdict
 
 import polars as pl
 import pytest
 
 from src.cleaning.context import CleaningContext, SourceProfile
-from src.cleaning.steps.function_step import FunctionStep
+from src.cleaning.steps.function_step import FunctionResult, FunctionStep
 
 
 def _context() -> CleaningContext:
@@ -78,6 +80,49 @@ def test_wrapped_function_can_return_warnings_alongside_the_dataframe() -> None:
     _, report = step.apply(pl.DataFrame({"X": [1]}), _context())
 
     assert report.warnings == ["fit population was empty"]
+
+
+def test_function_result_feeds_warnings_branches_and_fits_into_the_report() -> None:
+    def _fn(df: pl.DataFrame, context: CleaningContext) -> FunctionResult:
+        return FunctionResult(
+            df, warnings=["w"], branches={"a": 2}, fits={"b": [1.5, 2.0]}
+        )
+
+    step = FunctionStep("r", _fn, frozenset(), frozenset())
+    out, report = step.apply(pl.DataFrame({"X": [1, 2]}), _context())
+
+    assert len(out) == 2
+    assert report.warnings == ["w"]
+    assert report.branches_taken == {"a": 2}
+    assert report.fits == {"b": [1.5, 2.0]}
+    assert json.loads(json.dumps(asdict(report)))["fits"] == {"b": [1.5, 2.0]}
+
+
+def test_function_result_defaults_and_plain_returns_leave_branches_and_fits_empty() -> (
+    None
+):
+    def _only_df(df: pl.DataFrame, context: CleaningContext) -> FunctionResult:
+        return FunctionResult(df)
+
+    def _pair(df: pl.DataFrame, context: CleaningContext):
+        return df, ["w"]
+
+    for fn in (_only_df, _pair):
+        _, report = FunctionStep("r", fn, frozenset(), frozenset()).apply(
+            pl.DataFrame({"X": [1]}), _context()
+        )
+        assert report.branches_taken == {}
+        assert report.fits == {}
+
+
+def test_function_result_with_a_non_dataframe_raises() -> None:
+    def _bad(df: pl.DataFrame, context: CleaningContext) -> FunctionResult:
+        return FunctionResult(None)  # type: ignore[arg-type]
+
+    with pytest.raises(TypeError, match="NoneType"):
+        FunctionStep("bad", _bad, frozenset(), frozenset()).apply(
+            pl.DataFrame({"X": [1]}), _context()
+        )
 
 
 def test_warns_when_wrapped_function_adds_rows() -> None:

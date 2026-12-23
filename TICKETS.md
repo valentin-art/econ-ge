@@ -34,13 +34,14 @@ D-31, D-34, D-38, D-44, D-48, D-49.
       Methodology: unchanged.
       **Done (2026-12-23):** `DonorFrame` and `donors_`; the `donors` hash key is added only when donors exist (no-donor hash pinned); `DonorFrame` dumps as `{sha256, height}` and does not round-trip through `model_validate`. Mutations: donors dropped from hash, unsorted years, dump height 0 — each failed a test.
 
-- [ ] **82.2** *(S)* `FunctionStep` functions can report branches and fits.
+- [x] **82.2** *(S)* `FunctionStep` functions can report branches and fits.
       Files: `src/cleaning/steps/function_step.py`, `src/cleaning/base.py`, `tests/unit/cleaning/steps/test_function_step.py`.
       Rules:
       - A function may return `FunctionResult(df, warnings=(), branches={}, fits={})` besides `df` and `(df, warnings)`.
       - `branches` → `StepReport.branches_taken`; `fits` → new `StepReport.fits: dict` (default `{}`, JSON-serializable). Fingerprint unchanged (D-18). No new `Step` class (D-31).
       Tests: all three return shapes; a non-DataFrame still raises `TypeError`.
       Methodology: unchanged.
+      **Done (2026-12-23):** `FunctionResult` is a frozen dataclass in `function_step.py`; `StepReport.fits` is its last field and survives the runner's `asdict` + `json.dumps`. Mutations: branches or fits hard-wired to `{}` — each failed a test.
 
 - [ ] **82.3** *(M)* Runner: 1976+ first, donors, missing/stale error, `--with-donors`, `_PRE1976_FITS.json`.
       Files: `src/pipelines/cps_silver_pipeline.py`, `src/jobs/clean_cps_silver.py`, `orchestration/assets/cps.py` (metadata only), `tests/unit/pipelines/test_cps_silver_pipeline.py`.
