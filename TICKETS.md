@@ -18,3 +18,129 @@ Ticket format:
 After the work: **Done (YYYY-MM-DD):** what was done, assumptions, the hand mutations.
 
 ---
+
+## Phase EP-78 — CPS silver end to end
+
+Commit prefix: `EP-78`. Branch `EP-78-cps-silver`. Decisions: D-3, D-7, D-20, D-27, D-28,
+D-30 (universe), D-31 (FunctionSteps allowed), D-32 (columns, lowercase derived names),
+D-33 (topcode output column and `_prov_{step}_hit`), D-34 (per-file run, `_RUN_REPORT.json`),
+D-35 (provisional wage topcode). Q-15 is settled by 78.1. One PR (the user's choice, over the
+size limits).
+
+- [ ] **78.1** *(S)* Spike: DuckDB reads a silver Parquet with case-colliding columns.
+      Files: `tests/unit/schemas/test_duckdb_case_collision.py` (new).
+      Rules:
+      - Write a Polars frame with `AGE`, `age`, `SEX`, `sex` to Parquet in `tmp_path`, read it
+        back with in-memory `duckdb` `read_parquet`; pin what DuckDB does (error, rename, or
+        two distinct columns).
+      - Report sqlfluff (`--dialect duckdb`) CP02 on a draft select mixing `INCWAGE` and
+        `survey_year`.
+      Tests: the test is the deliverable.
+      Methodology: unchanged.
+
+- [ ] **78.2** *(S)* Universe filters (D-30).
+      Files: `config/cleaning/cps/pipeline.yaml`, `tests/unit/cleaning/test_pipeline_integration.py`,
+      `tests/unit/cleaning/fixtures/config/cps/pipeline.yaml`.
+      Rules:
+      - `age_band_filter`: `AGE` `min_value: 17` (16 dropped `below_min`, 17 kept).
+      - New `civilian_filter` (MembershipFilter): `POPSTAT` in [1]; 2 → `not_in_allowed_values`,
+        null → `missing`.
+      - New `valid_weight_filter` (BandFilter): `ASECWT` `min_value: 0`; negative →
+        `below_min`, null → `missing`.
+      - Remove `wage_or_self_employed_filter`; `CLASSWLY`=29 is kept.
+      - `known_input_columns`: add `POPSTAT`, `ASECWT`; remove `CLASSWLY` if nothing else needs it.
+      Tests: production pipeline on synthetic rows at every boundary; StepReport counts per step.
+      Methodology: updated: `config/cleaning/cps/pipeline.yaml` (D-30).
+
+- [ ] **78.3** *(M)* Topcode steps keep the source column and flag the row (D-33).
+      Files: `src/cleaning/steps/topcode_adjuster.py`, `src/cleaning/steps/topcode_cap.py`,
+      `config/cleaning/cps/pipeline.yaml`, their step tests, `test_pipeline_integration.py`.
+      Rules:
+      - Optional `output_column: str | None = None` (constructor and YAML); absent → in place as today.
+      - Set → `column` unchanged; produces `output_column` and Boolean `_prov_{name}_hit`.
+      - `TopcodeAdjuster` hit: True when the year band hits (`exact` before 1988, `gte` from
+        1988), False when checked and not hit, null when the income is null or no band covers `YEAR`.
+        Value `Float64` = source × multiplier, not rounded.
+      - `TopcodeCapStep` hit: True when value > ceiling, False when ≤, null when null.
+      - `pipeline.yaml`: `age_topcode` `output_column: age`; `wage_topcode`
+        `output_column: wage_annual_nom`.
+      Tests: 1987 `INCWAGE` 99999 → 149998.5 True, 99998 → unchanged False; 1988 100000 → True;
+      survey year 2015 → null flag, value unchanged; `INCWAGE` identical before/after; `AGE` 95 →
+      `age` 90 True, 90 → False, null → null; in-place default unchanged.
+      Methodology: updated: `config/cleaning/cps/pipeline.yaml` (D-33, D-35).
+
+- [ ] **78.4** *(M)* Core columns `survey_year`, `income_year`, `sex`, `weight` (D-27, D-32).
+      Files: `src/cleaning/custom_functions.py`, `config/cleaning/cps/pipeline.yaml`,
+      `tests/unit/cleaning/test_custom_functions.py`, `test_pipeline_integration.py`.
+      Rules:
+      - FunctionStep `survey_income_year` → `survey_and_income_year(df, context, income_year_lag)`,
+        YAML `params: {income_year_lag: 1}`; `survey_year` = `YEAR` (`Int16`), `income_year` =
+        `YEAR − lag`; null `YEAR` raises `ValueError` (D-19).
+      - FunctionStep `core_demographics` → `asec_core_columns(df, context)`: `sex` `Int8` = `SEX`
+        if in {1, 2} else null; `_prov_core_demographics_sex_missing` True when not in {1, 2};
+        `weight` `Float64` = `ASECWT`, unnormalized.
+      - Both right after the universe filters; `known_input_columns` gains `SEX`.
+      Tests: `YEAR` 1976 → 1976/1975; lag 0 → equal; null `YEAR` raises; `SEX` 1/2/9 → 1/2/null with
+      flag F/F/T; weight sum unchanged; production pipeline emits all four.
+      Methodology: updated: `config/cleaning/cps/pipeline.yaml` (D-31, D-32).
+
+- [ ] **78.5** *(S)* Rename the derived UPPERCASE columns (D-32).
+      Files: `src/cleaning/steps/deflator_merge.py`, `src/cleaning/steps/derived_weights.py`,
+      `src/cleaning/custom_functions.py`, their tests, `test_pipeline_integration.py`.
+      Rules: `CPI_DEFLATOR` → `cpi_deflator`, `GDP_DEFLATOR` → `gdp_pce_deflator`, `WGT_WKS`/
+      `WGT_HRS`/`WGT_HRS_FT` → `wgt_wks`/`wgt_hrs`/`wgt_hrs_ft`, `AGELY` → `agely`, `WEEKS_WORKED`
+      → `weeks_worked` (and `DerivedWeightsStep`'s default `weeks_column`); values unchanged.
+      Tests: existing value assertions under the new names; deflator regression (income year 2000 > 1.2) kept.
+      Methodology: unchanged.
+
+- [ ] **78.6** *(M)* CPS silver schema.
+      Files: `src/schemas/silver/cps_silver.py` (new), `tests/unit/schemas/test_cps_silver.py`.
+      Rules:
+      - patito `CpsSilverRow`: `survey_year` int in [1962, 2100]; `income_year` = `survey_year − 1`;
+        `sex` Int8 in {1, 2} nullable; `age` int in [17, 90]; `weight` float ≥ 0 not null;
+        `wage_annual_nom` float ≥ 0 nullable, described provisional (D-35); `cpi_deflator`,
+        `gdp_pce_deflator` float > 0 nullable (tables end at income year 2008); `_prov_*` Booleans
+        and bronze UPPERCASE columns accepted.
+      - `validate_cps_silver(df) -> pl.DataFrame` raises on failure; `column_descriptions()` as in BEA.
+      - Names follow the 78.1 result (Q-15).
+      Tests: a valid frame passes; age 91, `income_year` ≠ `survey_year − 1`, negative weight, `sex` 9
+      each fail; extra `QINCWAGE` and `_prov_x_hit` pass.
+      Methodology: updated: `src/schemas/silver/cps_silver.py` (D-28, D-32, D-33).
+
+- [ ] **78.7** *(M)* CPS silver pipeline and job (D-34).
+      Files: `src/pipelines/cps_silver_pipeline.py` (new), `src/jobs/clean_cps_silver.py` (new),
+      `src/input_output/parquet.py`, `src/pipelines/ipums_cleaning_example.py` (deleted), tests.
+      Rules:
+      - `run_cps_silver_pipeline(bronze_dir, config_dir, out_dir, years=None)`, no `Settings` (D-3);
+        `CleaningContext.from_config` + `Pipeline.from_config`; compatibility checks raise before any year.
+      - Per bronze `{year}.parquet`: scan → `pipeline.apply` → `validate_cps_silver` →
+        `out_dir/{survey_year}.parquet`. `YEAR` ≠ file name raises `ValueError`; a missing requested
+        year raises `FileNotFoundError`.
+      - `out_dir/_RUN_REPORT.json`: pipeline name, `context_hash`, `pipeline_hash`, timestamps, per
+        year the bronze sha256 and StepReports; `out_dir/cps_silver_columns.json`.
+      - `write_polars_parquet(df, path)` in `src/input_output/parquet.py`.
+      - Job `uv run python -m src.jobs.clean_cps_silver [--year N ...]` with `Settings` paths.
+      Tests: two synthetic bronze years in `tmp_path` with the production config; one file per year;
+      universe counts in the sidecar; `INCWAGE` beside `wage_annual_nom`; sidecar hashes equal
+      `compute_hash()`; mismatch and missing year raise; job via `CliRunner`.
+      Methodology: unchanged.
+
+- [ ] **78.8** *(S)* Dagster asset `cps_silver`.
+      Files: `orchestration/assets/cps.py` (new), `orchestration/definitions.py`, `orchestration/jobs.py`.
+      Rules: `@asset(group_name="silver_cps", compute_kind="polars")` wraps
+      `run_cps_silver_pipeline` with `Settings` paths; metadata `n_years`, `n_rows`, `context_hash`,
+      `pipeline_hash`, `path`; no `deps`; job `cps_silver_refresh`; definitions load `[bea, cps]`.
+      Tests: none in `tests/unit`; manual import of `orchestration.definitions` in `orchestration/.venv`.
+      Methodology: unchanged.
+
+- [ ] **78.9** *(M)* dbt source and staging model for CPS silver.
+      Files: `dbt/models/sources.yml`, `dbt/models/staging/stg_cps_asec.sql` (new),
+      `dbt/models/staging/_stg__models.yml`.
+      Rules: source `silver.cps_asec` over `read_parquet('{{ env_var('DATA_ROOT') }}/silver/cps/*.parquet',
+      union_by_name=true)`, `meta.dagster.asset_key: ["cps_silver"]`, tests on `survey_year`,
+      `income_year`, `sex`, `weight`, `age`; view `stg_cps_asec` one-to-one with core, derived,
+      `_prov_*` and named source codes plus `transformed_at`; casing per 78.1/Q-15 and sqlfluff.
+      Tests: `dbt parse`; dbt code location imports.
+      Methodology: unchanged.
+      Manual (user): materialise `cps_silver`, then `dbt build`; count `INCWAGE` ≥ 99999998,
+      `ASECFLAG` ≠ 1 and `HFLAG` by year.

@@ -106,8 +106,8 @@ Drafts, in the order agreed with the user on 2026-12-23; each is one PR under th
   silver Parquet with a CPS silver schema in `src/schemas/silver/`; Dagster assets; a dbt
   source and a staging model. No new cleaning steps. At the size limit: `architect` may split
   it into two phases (job and schema; Dagster and dbt).
-- **Decisions:** D-3, D-7; needs the CPS silver column set (asked at the start).
 - **Decisions:** D-3, D-7, D-20, D-27, D-28, D-30..D-35; Q-15 is settled by ticket 78.1.
+- **Done when:** the job is tested on synthetic bronze, `dbt parse` passes with the new
   source, both Dagster code locations import, and the user materialises it once on real data.
 
 ## Phase draft: CPS wage sample
