@@ -16,7 +16,7 @@ steps:
     type: FunctionStep
     function: src.cleaning.custom_functions.age_last_year
     required_columns: [AGE]
-    produced_columns: [AGELY]
+    produced_columns: [agely]
 
   - name: age_topcode
     type: TopcodeCapStep
@@ -27,4 +27,4 @@ steps:
     type: FunctionStep
     function: src.cleaning.custom_functions.bridge_weeks_pre_1976
     required_columns: [YEAR, WKSWORK1, WKSWORK2, FEMALE, RACE]
-    produced_columns: [WEEKS_WORKED]
+    produced_columns: [weeks_worked]

@@ -20,7 +20,7 @@ def test_five_step_pipeline_runs_end_to_end_against_fixture_config() -> None:
     pipeline = Pipeline.from_config(FIXTURES / "cps" / "pipeline.yaml", STEP_BUILDERS)
     # row0: AGE=15 dropped by BandFilter (below min_value)
     # row1: AGE=20, CLASSWLY=29 (unpaid family worker) dropped by wage_or_self_employed_filter
-    # row2: AGE=95, CLASSWLY=10 (self-employed) survives both filters, AGELY derived
+    # row2: AGE=95, CLASSWLY=10 (self-employed) survives both filters, agely derived
     #       from the pre-topcode AGE, then AGE itself topcoded to 90; YEAR=1995
     #       so weeks_worked_bridge just passes WKSWORK1=40 through directly
     # row3: AGE=40, CLASSWLY=99 (missing) dropped by wage_or_self_employed_filter
@@ -42,8 +42,8 @@ def test_five_step_pipeline_runs_end_to_end_against_fixture_config() -> None:
 
     assert result["AGE"].to_list() == [90]
     assert result["CLASSWLY"].to_list() == [10]
-    assert result["AGELY"].to_list() == [71]
-    assert result["WEEKS_WORKED"].to_list() == [40.0]
+    assert result["agely"].to_list() == [71]
+    assert result["weeks_worked"].to_list() == [40.0]
 
     assert run_report.pipeline_name == "cps_universe_and_topcode"
     assert [step.step_name for step in run_report.steps] == [
@@ -96,7 +96,7 @@ def test_production_pipeline_actually_runs_and_deflates_a_known_row() -> None:
     result, _ = pipeline.apply(df, context)
 
     # Income year 1990/2000/2004 against config/cleaning/cps/deflators/cpi.yaml.
-    deflators = result["CPI_DEFLATOR"].to_list()
+    deflators = result["cpi_deflator"].to_list()
     assert deflators == pytest.approx([215.3 / 130.7, 215.3 / 172.2, 215.3 / 188.9])
     # Regression: 2000 was once transcribed as 215.3/215.3 == 1.0, which
     # understated every survey-year-2001 real wage by ~20%.

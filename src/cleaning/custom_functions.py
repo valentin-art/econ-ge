@@ -8,20 +8,20 @@ from src.cleaning.context import CleaningContext
 def age_last_year(
     df: pl.DataFrame, context: CleaningContext, max_topcoded_age: int = 71
 ) -> pl.DataFrame:
-    """Derives AGELY (age as of last year) from AGE: `age - 1`, capped at
+    """Derives agely (age as of last year) from AGE: `age - 1`, capped at
     `max_topcoded_age` for anyone already at or above the cap this year -
     aa_clean's `agely=age-1 if 17<=age<=71; agely=71 if age>=72`
     (`clean7909km.do:107-108`).
     """
     return df.with_columns(
-        (pl.col("AGE") - 1).clip(upper_bound=max_topcoded_age).alias("AGELY")
+        (pl.col("AGE") - 1).clip(upper_bound=max_topcoded_age).alias("agely")
     )
 
 
 def bridge_weeks_pre_1976(
     df: pl.DataFrame, context: CleaningContext
 ) -> tuple[pl.DataFrame, list[str]]:
-    """Derives WEEKS_WORKED: WKSWORK1 where present; for YEAR<1976 (where
+    """Derives weeks_worked: WKSWORK1 where present; for YEAR<1976 (where
     WKSWORK1 is always null and only the bracketed WKSWORK2 exists), the
     mean WKSWORK1 within the record's own FEMALE/RACE/WKSWORK2 cell, fit
     from this same DataFrame's own 1976-78 rows - ports aa_clean's
@@ -56,7 +56,7 @@ def bridge_weeks_pre_1976(
         warnings.append(
             "bridge_weeks_pre_1976: no 1976-1978 rows in the input frame to fit "
             f"bracket means from; all {n_pre_1976} pre-1976 row(s) get a null "
-            "WEEKS_WORKED"
+            "weeks_worked"
         )
 
     result = (
@@ -70,7 +70,7 @@ def bridge_weeks_pre_1976(
             pl.when(pl.col("YEAR") < 1976)
             .then(pl.coalesce([pl.col("WKSWORK1").cast(pl.Float64), pl.col(TEMP)]))
             .otherwise(pl.col("WKSWORK1").cast(pl.Float64))
-            .alias("WEEKS_WORKED")
+            .alias("weeks_worked")
         )
         .drop(TEMP)
     )

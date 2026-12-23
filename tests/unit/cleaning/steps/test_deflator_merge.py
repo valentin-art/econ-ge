@@ -33,8 +33,8 @@ def test_merges_deflators_keyed_by_year_minus_one() -> None:
 
     result, report = DeflatorMergeStep("deflator_merge").apply(df, _context())
 
-    assert result["CPI_DEFLATOR"].to_list() == [CPI_DEFLATOR[1982]]
-    assert result["GDP_DEFLATOR"].to_list() == [GDP_PCE_DEFLATOR[1982]]
+    assert result["cpi_deflator"].to_list() == [CPI_DEFLATOR[1982]]
+    assert result["gdp_pce_deflator"].to_list() == [GDP_PCE_DEFLATOR[1982]]
     assert report.warnings == []
 
 
@@ -43,7 +43,7 @@ def test_warns_on_year_with_no_deflator_entry() -> None:
 
     result, report = DeflatorMergeStep("deflator_merge").apply(df, _context())
 
-    assert result["CPI_DEFLATOR"].to_list() == [None]
+    assert result["cpi_deflator"].to_list() == [None]
     # Both tables share the 1962 gap, so each warns separately.
     assert len(report.warnings) == 2
     assert all("1962" in warning for warning in report.warnings)
@@ -87,8 +87,8 @@ def test_custom_keys_select_among_multiple_named_tables() -> None:
 
     result, _ = step.apply(df, context)
 
-    assert result["CPI_DEFLATOR"].to_list() == [2.0]
-    assert result["GDP_DEFLATOR"].to_list() == [3.0]
+    assert result["cpi_deflator"].to_list() == [2.0]
+    assert result["gdp_pce_deflator"].to_list() == [3.0]
 
 
 def test_missing_table_key_raises_clear_error() -> None:

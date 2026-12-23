@@ -27,7 +27,7 @@ def test_bridges_pre_1976_row_to_its_cell_mean_fit_from_1976_78_rows() -> None:
 
     result, warnings = bridge_weeks_pre_1976(df, _context())
 
-    assert result["WEEKS_WORKED"].to_list() == [45.0, 40.0, 50.0]
+    assert result["weeks_worked"].to_list() == [45.0, 40.0, 50.0]
     assert warnings == []
 
 
@@ -44,7 +44,7 @@ def test_group_conditioning_gives_different_groups_different_bridged_values() ->
 
     result, warnings = bridge_weeks_pre_1976(df, _context())
 
-    bridged = dict(zip(df["FEMALE"].to_list(), result["WEEKS_WORKED"].to_list()))
+    bridged = dict(zip(df["FEMALE"].to_list(), result["weeks_worked"].to_list()))
     assert bridged[0] == 40.0
     assert bridged[1] == 20.0
     assert bridged[0] != bridged[1]
@@ -63,7 +63,7 @@ def test_year_1976_plus_uses_wkswork1_directly_regardless_of_fit() -> None:
 
     result, warnings = bridge_weeks_pre_1976(df, _context())
 
-    assert result["WEEKS_WORKED"].to_list() == [33.0]
+    assert result["weeks_worked"].to_list() == [33.0]
 
 
 def test_pre_1976_row_with_no_matching_cell_in_fit_population_is_null() -> None:
@@ -79,7 +79,7 @@ def test_pre_1976_row_with_no_matching_cell_in_fit_population_is_null() -> None:
 
     result, warnings = bridge_weeks_pre_1976(df, _context())
 
-    assert result["WEEKS_WORKED"].to_list() == [None, 40.0]
+    assert result["weeks_worked"].to_list() == [None, 40.0]
 
 
 def test_no_1976_78_rows_present_leaves_every_pre_1976_row_null() -> None:
@@ -95,9 +95,9 @@ def test_no_1976_78_rows_present_leaves_every_pre_1976_row_null() -> None:
 
     result, warnings = bridge_weeks_pre_1976(df, _context())
 
-    assert result["WEEKS_WORKED"].to_list() == [None, None]
+    assert result["weeks_worked"].to_list() == [None, None]
     assert len(warnings) == 1
-    assert "2" in warnings[0]  # 2 pre-1976 rows get a null WEEKS_WORKED
+    assert "2" in warnings[0]  # 2 pre-1976 rows get a null weeks_worked
 
 
 def test_raises_when_input_already_has_the_reserved_scratch_column() -> None:

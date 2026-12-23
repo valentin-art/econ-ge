@@ -99,7 +99,7 @@ size limits).
       not model the removal of `AGE`/`SEX`. Mutations: sex codes widened to {1,2,9}, lag removed,
       null-`YEAR` check off, `_SRC` clash check off: each failed its test.
 
-- [ ] **78.5** *(S)* Rename the derived UPPERCASE columns (D-32).
+- [x] **78.5** *(S)* Rename the derived UPPERCASE columns (D-32).
       Files: `src/cleaning/steps/deflator_merge.py`, `src/cleaning/steps/derived_weights.py`,
       `src/cleaning/custom_functions.py`, their tests, `test_pipeline_integration.py`.
       Rules: `CPI_DEFLATOR` → `cpi_deflator`, `GDP_DEFLATOR` → `gdp_pce_deflator`, `WGT_WKS`/
@@ -107,6 +107,10 @@ size limits).
       → `weeks_worked` (and `DerivedWeightsStep`'s default `weeks_column`); values unchanged.
       Tests: existing value assertions under the new names; deflator regression (income year 2000 > 1.2) kept.
       Methodology: unchanged.
+      **Done (2026-12-23):** renamed in the three step files, their tests and the fixture pipeline;
+      the `CPI_DEFLATOR`/`GDP_PCE_DEFLATOR` lookup constants in `src/harmonization/cps_tables.py` stay
+      (tables, not columns). `docs/instructions/cleaning_architecture.md` still uses the old names (for
+      docs-keeper). No hand mutations (rename, no new rule).
 
 - [ ] **78.6** *(M)* CPS silver schema.
       Files: `src/schemas/silver/cps_silver.py` (new), `tests/unit/schemas/test_cps_silver.py`.

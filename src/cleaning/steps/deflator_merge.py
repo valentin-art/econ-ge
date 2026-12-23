@@ -7,7 +7,7 @@ from src.cleaning.context import CleaningContext, DeflatorTableConfig
 
 
 class DeflatorMergeStep(Step):
-    """Adds CPI_DEFLATOR/GDP_DEFLATOR, looked up by income year (YEAR-1,
+    """Adds cpi_deflator/gdp_pce_deflator, looked up by income year (YEAR-1,
     since ASEC income variables refer to the prior calendar year) against
     two named `DeflatorTableConfig` tables in `context.deflators` (default
     keys `"cpi"`/`"gdp_pce"` - see `config/cleaning/cps/deflators/*.yaml`,
@@ -19,7 +19,7 @@ class DeflatorMergeStep(Step):
     """
 
     required_columns = frozenset({"YEAR"})
-    produced_columns = frozenset({"CPI_DEFLATOR", "GDP_DEFLATOR"})
+    produced_columns = frozenset({"cpi_deflator", "gdp_pce_deflator"})
 
     def __init__(
         self, name: str, cpi_key: str = "cpi", gdp_key: str = "gdp_pce"
@@ -70,10 +70,10 @@ class DeflatorMergeStep(Step):
         result = df.with_columns(
             income_year.replace_strict(
                 dict(cpi_cfg.values), default=None, return_dtype=pl.Float64
-            ).alias("CPI_DEFLATOR"),
+            ).alias("cpi_deflator"),
             income_year.replace_strict(
                 dict(gdp_cfg.values), default=None, return_dtype=pl.Float64
-            ).alias("GDP_DEFLATOR"),
+            ).alias("gdp_pce_deflator"),
         )
 
         income_years_present = (
