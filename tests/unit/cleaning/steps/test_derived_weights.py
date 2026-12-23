@@ -39,3 +39,33 @@ def test_default_weeks_column_reads_the_bridged_column_not_wkswork1() -> None:
 
     assert result["wgt_wks"].to_list() == [4500.0]
     assert result["wgt_hrs"].to_list() == [180000.0]
+
+
+def test_hours_column_replaces_uhrsworkly() -> None:
+    df = pl.DataFrame(
+        {
+            "ASECWT": [100.0, 100.0],
+            "weeks_worked": [50.0, 50.0],
+            "usual_hours": [40.0, None],
+            "UHRSWORKLY": [999.0, 999.0],
+        }
+    )
+
+    result, report = DerivedWeightsStep(
+        "labor_supply_weights", hours_column="usual_hours"
+    ).apply(df, _context())
+
+    assert result["wgt_wks"].to_list() == [5000.0, 5000.0]
+    assert result["wgt_hrs"].to_list() == [200000.0, None]
+    assert result["wgt_hrs_ft"].to_list() == [4000.0, None]
+    assert report.warnings == [
+        "1 rows have null wgt_hrs",
+        "1 rows have null wgt_hrs_ft",
+    ]
+
+
+def test_default_hours_column_is_uhrsworkly() -> None:
+    step = DerivedWeightsStep("derived_weights")
+
+    assert step.hours_column == "UHRSWORKLY"
+    assert step.required_columns == frozenset({"ASECWT", "weeks_worked", "UHRSWORKLY"})

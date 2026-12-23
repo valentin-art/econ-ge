@@ -75,8 +75,9 @@ Commit prefix: `EP-81`. Decisions: D-48..D-52, D-54 (D-53 for EP-82). Shared fil
       Methodology: updated: `pipeline.yaml`, `cps_silver.py` (D-49).
       **Done (2026-12-23):** New `BandFlag` step (inclusive bounds, rejects no bounds and min > max); `MembershipFlag` gained `absent_column` (YAML string "null"; branch `column_absent` only on that path); steps full_year, full_time (after hours_topcode), full_time_self with FULLPART absent → null + warning; dbt does not select FULLPART. Mutations: min > for >=, max < for <=, null → False, absent branch inverted, required_columns ignoring absent_column, full_year codes shifted — each failed a test.
 
-- [ ] **81.7** *(S)* Labour-supply weights.
+- [x] **81.7** *(S)* Labour-supply weights.
       Files: `src/cleaning/steps/derived_weights.py`, `pipeline.yaml`, `cps_silver.py`, dbt staging + yml, `tests/unit/cleaning/steps/test_derived_weights.py`.
       Rules: optional `hours_column="UHRSWORKLY"`; step `labor_supply_weights` (`weeks_column: weeks_worked`, `hours_column: usual_hours`) → `wgt_wks`, `wgt_hrs`, `wgt_hrs_ft` (aa_clean §10, D-32), last of the labour steps; null input → null product with the existing warning.
       Tests: `ASECWT` 100, weeks 50, hours 40 → 5000 / 200000 / 4000; null hours → null `wgt_hrs`; default still reads `UHRSWORKLY`.
       Methodology: updated: `pipeline.yaml`, `cps_silver.py` (D-52).
+      **Done (2026-12-23):** DerivedWeightsStep gained hours_column (default UHRSWORKLY; no prior pipeline user); `labor_supply_weights` sits after full_time_self and before deflator_merge (source_code_suffix stays last, D-36); weight column ASECWT, wgt_hrs_ft = ASECWT × hours; production-YAML test: pre-1976 and 999 hours give null weights. Mutations: hours_column ignored, null-warning branch disabled — each failed a test; null products follow from Polars null propagation and are asserted.

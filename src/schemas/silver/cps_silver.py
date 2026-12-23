@@ -90,6 +90,23 @@ class CpsSilverRow(pt.Model):
         description="Self-reported full time: FULLPART == 1 (D-49); "
         "null if unknown or FULLPART is not extracted",
     )
+    wgt_wks: float | None = pt.Field(
+        dtype=pl.Float64,
+        ge=0,
+        description="Weeks-weighted person weight, weight * weeks_worked (D-52); "
+        "null if weeks_worked is null",
+    )
+    wgt_hrs: float | None = pt.Field(
+        dtype=pl.Float64,
+        ge=0,
+        description="Hours-weighted person weight, weight * weeks_worked * usual_hours "
+        "(D-52); null if either is null",
+    )
+    wgt_hrs_ft: float | None = pt.Field(
+        dtype=pl.Float64,
+        ge=0,
+        description="Weight * usual_hours, no weeks term (D-52); null if usual_hours is null",
+    )
     cpi_deflator: float | None = pt.Field(
         gt=0, description="CPI deflator, base year 2008; null after 2008"
     )

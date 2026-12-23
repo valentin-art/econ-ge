@@ -195,6 +195,12 @@ steps:
     output_column: full_time_self
     absent_column: "null"
 
+  # D-52: weights on the cleaned weeks_worked / usual_hours; EP-82 bridges go before this.
+  - name: labor_supply_weights
+    type: DerivedWeightsStep
+    weeks_column: weeks_worked
+    hours_column: usual_hours
+
   - name: deflator_merge
     type: DeflatorMergeStep
     cpi_key: cpi

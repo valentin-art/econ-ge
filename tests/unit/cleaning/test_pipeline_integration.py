@@ -306,3 +306,36 @@ def test_production_ftfy_flags_run_from_pipeline_yaml() -> None:
     step = {s.step_name: s for s in report.steps}["full_time_self"]
     assert step.branches_taken["column_absent"] == 4
     assert len(step.warnings) == 1
+
+
+def test_production_labor_supply_weights_use_cleaned_columns() -> None:
+    # D-52: weights come from weeks_worked / usual_hours, so pre-1976 and 999 hours
+    # give null weights instead of ASECWT * raw code.
+    context = CleaningContext.from_config(
+        config_dir=PRODUCTION,
+        source="ipums_cps_asec",
+        crosswalks_dir=PRODUCTION_CROSSWALKS,
+    )
+    pipeline = Pipeline.from_config(PRODUCTION / "pipeline.yaml", STEP_BUILDERS)
+    df = pl.DataFrame(
+        {
+            "AGE": [40] * 3,
+            "SEX": [1] * 3,
+            "CLASSWLY": [22] * 3,
+            "EDUC": [73] * 3,
+            "RACE": [100] * 3,
+            "UHRSWORKLY": [40, 40, 999],
+            "WKSWORK1": [52] * 3,
+            "WKSWORK2": [6] * 3,
+            "POPSTAT": [1] * 3,
+            "ASECWT": [2.0] * 3,
+            "YEAR": [1975, 2001, 2001],
+            "INCWAGE": [1000.0] * 3,
+        }
+    )
+
+    result, _ = pipeline.apply(df, context)
+
+    assert result["wgt_wks"].to_list() == [None, 104.0, 104.0]  # 2 * 52
+    assert result["wgt_hrs"].to_list() == [None, 4160.0, None]  # 2 * 52 * 40
+    assert result["wgt_hrs_ft"].to_list() == [None, 80.0, None]  # 2 * 40

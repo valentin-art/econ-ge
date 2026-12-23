@@ -138,6 +138,12 @@ models:
         description: "Full time (D-49): True where usual_hours >= 35; null if usual_hours is null (incl. before 1976)."
       - name: full_time_self
         description: "Self-reported full time (D-49): True where FULLPART is 1, False for 0 and 2; null if FULLPART is missing or not extracted."
+      - name: wgt_wks
+        description: "Weight * weeks_worked (D-52); null if weeks_worked is null."
+      - name: wgt_hrs
+        description: "Weight * weeks_worked * usual_hours (D-52); null if either is null."
+      - name: wgt_hrs_ft
+        description: "Weight * usual_hours, no weeks term (D-52); null if usual_hours is null."
       - name: cpi_deflator
         description: "CPI deflator."
       - name: gdp_pce_deflator
