@@ -85,7 +85,8 @@ def test_production_pipeline_actually_runs_and_deflates_a_known_row() -> None:
     df = pl.DataFrame(
         {
             "AGE": [40, 40, 40],
-            "CLASSWLY": [22, 22, 22],
+            "POPSTAT": [1, 1, 1],
+            "ASECWT": [1.0, 1.0, 1.0],
             "YEAR": [1991, 2001, 2005],
             "INCWAGE": [30000.0, 37500.0, 50000.0],
         }
@@ -99,3 +100,42 @@ def test_production_pipeline_actually_runs_and_deflates_a_known_row() -> None:
     # Regression: 2000 was once transcribed as 215.3/215.3 == 1.0, which
     # understated every survey-year-2001 real wage by ~20%.
     assert deflators[1] > 1.2
+
+
+def test_production_universe_filters_at_every_boundary() -> None:
+    # D-30: AGE >= 17, POPSTAT == 1, ASECWT >= 0 non-null; no class-of-worker scope.
+    context = CleaningContext.from_config(
+        config_dir=PRODUCTION, source="ipums_cps_asec"
+    )
+    pipeline = Pipeline.from_config(PRODUCTION / "pipeline.yaml", STEP_BUILDERS)
+    # row0: AGE=16 -> below_min; row1: AGE=17 kept even with CLASSWLY=29
+    # row2: POPSTAT=2 -> not_in_allowed_values; row3: POPSTAT null -> missing
+    # row4: ASECWT=-1 -> below_min; row5: ASECWT null -> missing
+    # row6: ASECWT=0 kept
+    df = pl.DataFrame(
+        {
+            "AGE": [16, 17, 40, 40, 40, 40, 40],
+            "CLASSWLY": [22, 29, 22, 22, 22, 22, 22],
+            "POPSTAT": [1, 1, 2, None, 1, 1, 1],
+            "ASECWT": [1.0, 1.0, 1.0, 1.0, -1.0, None, 0.0],
+            "YEAR": [2001] * 7,
+            "INCWAGE": [1000.0] * 7,
+        }
+    )
+
+    result, report = pipeline.apply(df, context)
+
+    assert result["AGE"].to_list() == [17, 40]
+    assert result["CLASSWLY"].to_list() == [29, 22]
+    steps = {s.step_name: s for s in report.steps}
+    assert "wage_or_self_employed_filter" not in steps
+    assert steps["age_band_filter"].dropped_reason_counts == {"below_min": 1}
+    assert steps["civilian_filter"].dropped_reason_counts == {
+        "not_in_allowed_values": 1,
+        "missing": 1,
+    }
+    assert steps["valid_weight_filter"].dropped_reason_counts == {
+        "below_min": 1,
+        "missing": 1,
+    }
+    assert not [c for c in result.columns if c.startswith("_prov_")]

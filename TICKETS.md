@@ -42,7 +42,7 @@ size limits).
       (`_SRC` suffix). sqlfluff 3.2.0 default fires CP02 on mixed case; staging quotes source codes.
       No hand mutations (spike, no production rule).
 
-- [ ] **78.2** *(S)* Universe filters (D-30).
+- [x] **78.2** *(S)* Universe filters (D-30).
       Files: `config/cleaning/cps/pipeline.yaml`, `tests/unit/cleaning/test_pipeline_integration.py`,
       `tests/unit/cleaning/fixtures/config/cps/pipeline.yaml`.
       Rules:
@@ -55,6 +55,9 @@ size limits).
       - `known_input_columns`: add `POPSTAT`, `ASECWT`; remove `CLASSWLY` if nothing else needs it.
       Tests: production pipeline on synthetic rows at every boundary; StepReport counts per step.
       Methodology: updated: `config/cleaning/cps/pipeline.yaml` (D-30).
+      **Done (2026-12-23):** universe filters in production `pipeline.yaml`; `CLASSWLY` left
+      `known_input_columns`; the fixture pipeline is untouched (it tests the machinery, not production).
+      Mutations: age min 17→16, weight min 0→1, POPSTAT [1]→[1, 2]: each failed the boundary test.
 
 - [ ] **78.3** *(M)* Topcode steps keep the source column and flag the row (D-33).
       Files: `src/cleaning/steps/topcode_adjuster.py`, `src/cleaning/steps/topcode_cap.py`,

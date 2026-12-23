@@ -1,5 +1,5 @@
 name: cps_universe_and_topcode
-known_input_columns: [AGE, CLASSWLY, YEAR, INCWAGE]
+known_input_columns: [AGE, POPSTAT, ASECWT, YEAR, INCWAGE]
 validate_between_steps: true
 
 # Run-level strictness (separate from  `uncovered_years` methodology policy).
@@ -9,15 +9,21 @@ validate_between_steps: true
 fail_on_warning: false
 
 steps:
+  # D-30: universe is civilian, adult at the survey, valid weight. No class-of-worker scope.
   - name: age_band_filter
     type: BandFilter
     column: AGE
-    min_value: 16
+    min_value: 17
 
-  - name: wage_or_self_employed_filter
+  - name: civilian_filter
     type: MembershipFilter
-    column: CLASSWLY
-    allowed_values: [20, 22, 24, 25, 27, 28, 10, 13, 14]
+    column: POPSTAT
+    allowed_values: [1]
+
+  - name: valid_weight_filter
+    type: BandFilter
+    column: ASECWT
+    min_value: 0
 
   - name: age_topcode
     type: TopcodeCapStep
