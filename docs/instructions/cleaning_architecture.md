@@ -30,7 +30,9 @@ These principles were established through prior design discussion. Do not violat
 
 5. **Immutability of context.** `CleaningContext` is frozen after construction. Steps read it but cannot write to it. Inter-step communication happens through the DataFrame (flag columns) or step reports, never through the context.
 
-6. **Validate configuration at construction, not at use.** Errors in per-year tables, crosswalks, or missing keys must fail when `CleaningContext.from_config()` is called — before running the pipeline on millions of rows.
+6. **Silver drops rows only where the layer contract allows it (D-20).** A step may drop invalid or technical records and records outside the project-wide universe (Q-10), each counted in its `StepReport`. An analysis sample (wage sample, FTFY, hours bounds) is a step that adds a boolean flag; gold applies it. "Filter" steps below are flag producers unless they drop such records. Model input is a frozen Parquet snapshot of gold marts, never built from silver (D-22); `ARCHITECTURE.md` «Data flow» holds the full layer contract.
+
+7. **Validate configuration at construction, not at use.** Errors in per-year tables, crosswalks, or missing keys must fail when `CleaningContext.from_config()` is called — before running the pipeline on millions of rows.
 
 ---
 

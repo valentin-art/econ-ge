@@ -105,7 +105,8 @@ DuckDB — vectorized/streaming execution engine: обрабатывает да�
 Потоковое чтение результата в Python — вопрос API, не формата хранения:
 
 ```python
-result = con.execute("SELECT * FROM gold.features WHERE ...")
+# Model input is a frozen Parquet snapshot of gold marts (D-22), not a live query on silver.
+result = con.execute("SELECT * FROM gold.<mart> WHERE ...")
 reader = result.fetch_arrow_reader(batch_size=50_000)
 for batch in reader:
     df = batch.to_pandas()
