@@ -37,7 +37,7 @@ D-19 (null `YEAR` raises).
       Methodology: unchanged
       **Done (2026-12-23):** `_canonical`, `Step.fingerprint()` and `Pipeline.compute_hash()` in `base.py`; `source_hash` removed, `RunReport.pipeline_hash` is `str`, set on every run. Outside the Files list: `MembershipFilter.fingerprint()` sorts `allowed_values` (`key=repr`), so their order does not change the hash. Assumptions: `vars(self)` puts `name`, `required_columns` and `produced_columns` in the fingerprint; a non-serialisable attribute raises `TypeError` inside `apply()`. Landed through one gate run with 76.2: at this commit the three `FunctionStep` pipeline tests fail until 76.2. Hand mutations: `pipeline_hash=""` → `test_apply_sets_pipeline_hash_for_direct_pipeline`; steps sorted by name → `test_compute_hash_changes_with_kwarg_name_and_order`; no set sorting in `_canonical` → `test_fingerprint_turns_sets_into_sorted_lists` (killed under `PYTHONHASHSEED=1`; it survives by chance 1 in 120 seeds); no `allowed_values` sorting → `test_membership_filter_value_order_does_not_change_hash`; `str(value)` instead of raising → `test_fingerprint_rejects_unserialisable_attribute`.
 
-- [ ] **76.2** *(S)* `FunctionStep` fingerprint covers the function's module.
+- [x] **76.2** *(S)* `FunctionStep` fingerprint covers the function's module.
       Files: `src/cleaning/steps/function_step.py`; `tests/unit/cleaning/steps/test_function_step.py`
       Rules:
       - `FunctionStep.fingerprint()` replaces `fn` with `{"function": "<fn.__module__>.<fn.__qualname__>", "params": <partial.keywords, sorted>, "source_sha256": ...}`, after unwrapping `functools.partial` and `inspect.unwrap`. (D-18)
@@ -45,6 +45,7 @@ D-19 (null `YEAR` raises).
       - When the source file cannot be found (`OSError`/`TypeError`, or `None`), raise `ValueError` naming the step. (D-18)
       Tests: a module written to `tmp_path` and imported; editing the function body and reloading changes the hash; editing a helper in the same module changes it; changed `params` change it; a builtin function raises `ValueError`.
       Methodology: unchanged
+      **Done (2026-12-23):** `FunctionStep.fingerprint()` builds its own dict (the base one would raise on `fn`) with `fn` as dotted name, `partial` keywords (nested partials merged, the outer one wins) and the module file's sha256. Hand mutations: hash over empty bytes → `test_fingerprint_names_function_params_and_file_hash`, `test_fingerprint_changes_when_function_body_or_helper_is_edited`; partial keywords dropped → `test_fingerprint_changes_with_params`; `source_file is None` check off → `test_fingerprint_of_builtin_raises_value_error_naming_the_step`.
 
 - [ ] **76.3** *(S)* Null `YEAR` raises in `TopcodeAdjuster` and `DeflatorMergeStep`.
       Files: `src/cleaning/steps/topcode_adjuster.py`, `src/cleaning/steps/deflator_merge.py`; `tests/unit/cleaning/steps/test_topcode_adjuster.py`, `tests/unit/cleaning/steps/test_deflator_merge.py`
