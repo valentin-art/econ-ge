@@ -32,6 +32,7 @@ def test_five_step_pipeline_runs_end_to_end_against_fixture_config() -> None:
             "YEAR": [1970, 1970, 1995, 1970],
             "WKSWORK1": [None, None, 40, None],
             "WKSWORK2": [4, 4, 0, 4],
+            "EMPSTAT": [10] * 4,
             "FEMALE": [0, 0, 0, 0],
             "RACE": [1, 1, 1, 1],
         }
@@ -101,6 +102,7 @@ def test_production_pipeline_actually_runs_and_deflates_a_known_row() -> None:
             "UHRSWORKLY": [40, 40, 40],
             "WKSWORK1": [52, 52, 52],
             "WKSWORK2": [6, 6, 6],
+            "EMPSTAT": [10] * 3,
         }
     )
 
@@ -136,6 +138,7 @@ def test_production_universe_filters_at_every_boundary() -> None:
             "UHRSWORKLY": [40] * 7,
             "WKSWORK1": [52] * 7,
             "WKSWORK2": [6] * 7,
+            "EMPSTAT": [10] * 7,
             "POPSTAT": [1, 1, 2, None, 1, 1, 1],
             "ASECWT": [1.0, 1.0, 1.0, 1.0, -1.0, None, 0.0],
             "YEAR": [2001] * 7,
@@ -198,6 +201,7 @@ def test_production_pipeline_emits_core_columns_and_suffixed_source_codes() -> N
             "UHRSWORKLY": [40, 40],
             "WKSWORK1": [52, 52],
             "WKSWORK2": [6, 6],
+            "EMPSTAT": [10] * 2,
         }
     )
 
@@ -239,6 +243,7 @@ def test_production_class_of_worker_flags_run_from_pipeline_yaml() -> None:
             "UHRSWORKLY": [40] * n,
             "WKSWORK1": [52] * n,
             "WKSWORK2": [6] * n,
+            "EMPSTAT": [10] * n,
             "POPSTAT": [1] * n,
             "ASECWT": [1.0] * n,
             "YEAR": [2001] * n,
@@ -291,6 +296,7 @@ def test_production_ftfy_flags_run_from_pipeline_yaml() -> None:
             "UHRSWORKLY": [40, 34, 35, 40],
             "WKSWORK1": [52] * 4,
             "WKSWORK2": [4, 3, 9, 6],
+            "EMPSTAT": [10] * 4,
             "POPSTAT": [1] * 4,
             "ASECWT": [1.0] * 4,
             "YEAR": [1975, 2001, 2001, 2001],
@@ -327,6 +333,7 @@ def test_production_labor_supply_weights_use_cleaned_columns() -> None:
             "UHRSWORKLY": [40, 40, 999],
             "WKSWORK1": [52] * 3,
             "WKSWORK2": [6] * 3,
+            "EMPSTAT": [10] * 3,
             "POPSTAT": [1] * 3,
             "ASECWT": [2.0] * 3,
             "YEAR": [1975, 2001, 2001],

@@ -1,6 +1,6 @@
 name: cps_universe_and_topcode
 known_input_columns:
-  [AGE, POPSTAT, ASECWT, YEAR, INCWAGE, SEX, CLASSWLY, EDUC, RACE, UHRSWORKLY, WKSWORK1, WKSWORK2, FULLPART]
+  [AGE, POPSTAT, ASECWT, YEAR, INCWAGE, SEX, CLASSWLY, EDUC, RACE, UHRSWORKLY, WKSWORK1, WKSWORK2, FULLPART, EMPSTAT]
 validate_between_steps: true
 
 # Run-level strictness (separate from  `uncovered_years` methodology policy).
@@ -176,6 +176,16 @@ steps:
     false_values: [0, 1, 2, 3]
     missing_values: [9]
     output_column: full_year
+
+  # D-53, D-56: nilf is EMPSTAT 30-36; 0 is NIU (null); dropping NILF rows is a gold
+  # decision. A code outside the lists is False with a warning (D-44).
+  - name: nilf
+    type: MembershipFlag
+    column: EMPSTAT
+    true_values: [30, 31, 32, 33, 34, 35, 36]
+    false_values: [1, 10, 12, 20, 21, 22]
+    missing_values: [0]
+    output_column: nilf
 
   # full_time: usual hours >= 35 (AKK 2008); null before 1976, where usual_hours is null.
   - name: full_time

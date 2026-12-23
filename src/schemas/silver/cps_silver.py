@@ -81,6 +81,11 @@ class CpsSilverRow(pt.Model):
         dtype=pl.Boolean,
         description="Full year: WKSWORK2 in 4-6, i.e. 40+ weeks (D-49); null if unknown",
     )
+    nilf: bool | None = pt.Field(
+        dtype=pl.Boolean,
+        description="Not in labour force (EMPSTAT 30-36, D-53); null if unknown "
+        "(EMPSTAT 0); dropping NILF rows is a gold decision",
+    )
     full_time: bool | None = pt.Field(
         dtype=pl.Boolean,
         description="Full time: usual_hours >= 35 (D-49); null if usual_hours is null",

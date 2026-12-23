@@ -54,11 +54,12 @@ D-31, D-34, D-38, D-44, D-48, D-49.
       Methodology: unchanged.
       **Done (2026-12-23):** both contexts built through `from_config`; donors built earlier in the run pass via the in-memory report; stale reasons name the differing hashes (a missing donor bronze counts as `bronze_sha256`); `fits` stripped from every year's run-report steps, `_PRE1976_FITS.json` keeps only steps with fits; Dagster asset unchanged. Mutations: no bronze_sha256 check, donor-free context for pre-1976, ascending year order — each failed a test.
 
-- [ ] **82.4** *(S)* `nilf` flag.
+- [x] **82.4** *(S)* `nilf` flag.
       Files: `config/cleaning/cps/pipeline.yaml`, `src/schemas/silver/cps_silver.py`, `tests/unit/pipelines/test_cps_silver_pipeline.py`.
       Rules: `MembershipFlag` on `EMPSTAT` → `nilf`: True 30–36, False 1, 10, 12, 20, 21, 22, null 0, other codes False with a warning (D-53, D-56, D-44); after `full_year`; `EMPSTAT` in `known_input_columns`; schema field `nilf: bool | None` (dropping NILF rows is a gold decision).
       Tests: EMPSTAT 10, 36, 0, 22 by hand.
       Methodology: updated: `config/cleaning/cps/pipeline.yaml`, `src/schemas/silver/cps_silver.py` (D-53, D-56).
+      **Done (2026-12-23):** `MembershipFlag` already sends unlisted codes to False with a warning; `absent_column` stays `error` (EMPSTAT is in every bronze year). Fixtures running the production YAML gained `EMPSTAT` 10. Mutation: 36 dropped from `true_values` — the nilf test failed.
 
 - [ ] **82.5** *(M)* `bridge_weeks_aa_cell_means` replaces `bridge_weeks_pre_1976`.
       Files: `src/cleaning/pre1976.py` (new), `src/cleaning/custom_functions.py` (re-export), `config/cleaning/cps/pipeline.yaml`, `src/schemas/silver/cps_silver.py`, tests (`test_pre1976.py`, `test_custom_functions.py`, `test_cps_silver_pipeline.py`).

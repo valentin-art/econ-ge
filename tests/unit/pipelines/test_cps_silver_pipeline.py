@@ -32,6 +32,7 @@ def _bronze(year: int, ages: list[int], popstat: list[int]) -> pl.DataFrame:
             "UHRSWORKLY": [40, 999, 99, 0][:n],
             "WKSWORK1": [52, 0, 53, 10][:n],
             "WKSWORK2": [6, 3, 9, 4][:n],
+            "EMPSTAT": [10, 36, 0, 22][:n],
         }
     )
 
@@ -120,6 +121,18 @@ def test_ftfy_flags_from_real_config(bronze_dir: Path, tmp_path: Path) -> None:
     step = next(s for s in steps if s["step_name"] == "full_time_self")
     assert step["branches_taken"]["column_absent"] == 3
     assert any("FULLPART" in w for w in step["warnings"])
+
+
+def test_nilf_flag_from_empstat(bronze_dir: Path, tmp_path: Path) -> None:
+    # D-53. 2005 rows (ages 25, 95, 60): EMPSTAT 10, 36, 0 -> False, True, null.
+    # 2000 keeps rows 0 and 3: EMPSTAT 10, 22 -> False, False.
+    out = tmp_path / "silver"
+    run_cps_silver_pipeline(bronze_dir, CONFIG_DIR, out, crosswalks_dir=CROSSWALKS)
+
+    df = pl.read_parquet(out / "2005.parquet").sort("EMPSTAT", descending=True)
+    assert df["nilf"].to_list() == [True, False, None]
+    assert df["nilf"].dtype == pl.Boolean
+    assert pl.read_parquet(out / "2000.parquet")["nilf"].to_list() == [False, False]
 
 
 def test_sidecar_counts_drops_and_hashes(bronze_dir: Path, tmp_path: Path) -> None:
