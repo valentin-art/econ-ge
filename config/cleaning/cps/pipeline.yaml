@@ -1,5 +1,5 @@
 name: cps_universe_and_topcode
-known_input_columns: [AGE, POPSTAT, ASECWT, YEAR, INCWAGE, SEX, CLASSWLY]
+known_input_columns: [AGE, POPSTAT, ASECWT, YEAR, INCWAGE, SEX, CLASSWLY, EDUC]
 validate_between_steps: true
 
 # Run-level strictness (separate from  `uncovered_years` methodology policy).
@@ -37,6 +37,16 @@ steps:
     function: src.cleaning.custom_functions.asec_core_columns
     required_columns: [SEX, ASECWT]
     produced_columns: [sex, weight, _prov_core_demographics_sex_missing]
+
+  # D-45: EDUC to educ4 (1 < high school .. 4 bachelor's+); 1, 999 and null give null.
+  # Codes differ before and after 1992: crosswalks/cps_educ_educ4.csv.
+  - name: education_bridge
+    type: CrosswalkMap
+    crosswalk_key: cps_educ_educ4
+    code_column: EDUC
+    output_column: educ4
+    missing_values: [1, 999]
+    output_dtype: Int8
 
   # D-39: class-of-worker flags; 99 and null give null, 0 and 29 give False; no rows
   # dropped (D-20, D-30). Source: aa_clean/ §9.1 (wageworker/selfemp,

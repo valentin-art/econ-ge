@@ -38,7 +38,8 @@ Commit prefix: `EP-80`. Decisions: D-45 (four `educ4` levels from IPUMS `EDUC` a
       - Docstring names `_prov_{name}_missing`, its values and meaning.
       Tests: synthetic crosswalk with two ranges: both ends of each range; a code mapped in one era and unmapped in the other; missing, null and unmapped codes with branch counts and warning text; each validate_context issue; registry builds it from YAML. Hand mutations: exclusive range end, missing_values ignored, overlap check removed.
       Methodology: unchanged
-- [ ] **80.2** *(M)* Bridged CPS `EDUC` to `educ4` in silver.
+- [x] **80.2** *(M)* Bridged CPS `EDUC` to `educ4` in silver.
+      **Done (2026-12-23):** 38-row CSV with IPUMS labels; `education_bridge` step in pipeline.yaml; `crosswalks_dir` passed by the job and the `cps_silver` asset; `educ4` in the silver schema (66 src lines). Assumptions: `_prov_education_bridge_missing` passes the schema as a superfluous column; tests/unit/schemas/test_cps_silver.py also updated (educ4 in the valid frame, 0 and 5 rejected); pre-1992 code 70 (Grade 12) is not listed and would be unmapped (to check on real data, Q-I). Hand mutations: 1992+ 71 → 1 → test_71_is_high_school_and_0_is_below_high_school failed; boundary moved to 1993 → test_72_and_73_swap_at_1992 failed; EDUC dropped from known_input_columns → test_production_pipeline_config_builds_and_is_internally_consistent failed.
       Files: config/cleaning/crosswalks/cps_educ_educ4.csv (new), config/cleaning/cps/pipeline.yaml,
       src/pipelines/cps_silver_pipeline.py, src/jobs/clean_cps_silver.py, orchestration/assets/cps.py,
       src/schemas/silver/cps_silver.py, tests/unit/cleaning/test_education_crosswalk.py (new),

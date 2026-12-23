@@ -64,6 +64,8 @@ def run_cps_silver_pipeline(
     bronze_dir: Path,
     config_dir: Path,
     out_dir: Path,
+    *,
+    crosswalks_dir: Path,
     years: Sequence[int] | None = None,
 ) -> CpsSilverResult:
     """Clean every bronze CPS year (or only `years`) into `out_dir`.
@@ -74,7 +76,9 @@ def run_cps_silver_pipeline(
         FileNotFoundError: A requested year has no bronze file.
     """
     context = CleaningContext.from_config(
-        config_dir=config_dir, source="ipums_cps_asec"
+        config_dir=config_dir,
+        source="ipums_cps_asec",
+        crosswalks_dir=crosswalks_dir,
     )
     pipeline = Pipeline.from_config(config_dir / "pipeline.yaml", STEP_BUILDERS)
     issues = pipeline.validate_compatibility() + pipeline.validate_against_context(

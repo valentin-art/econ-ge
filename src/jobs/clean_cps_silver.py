@@ -19,6 +19,7 @@ def main(years: tuple[int, ...]) -> None:
     result = run_cps_silver_pipeline(
         bronze_dir=settings.paths.ipums_bronze_dir("cps"),
         config_dir=settings.cleaning_config_root / "cps",
+        crosswalks_dir=settings.cleaning_config_root / "crosswalks",
         out_dir=out_dir,
         years=list(years) or None,
     )

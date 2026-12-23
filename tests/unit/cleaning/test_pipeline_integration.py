@@ -9,6 +9,7 @@ from src.cleaning.steps.registry import STEP_BUILDERS
 
 FIXTURES = Path(__file__).parent / "fixtures" / "config"
 PRODUCTION = Path(__file__).parents[3] / "config" / "cleaning" / "cps"
+PRODUCTION_CROSSWALKS = PRODUCTION.parent / "crosswalks"
 
 
 def test_five_step_pipeline_runs_end_to_end_against_fixture_config() -> None:
@@ -66,7 +67,9 @@ def test_production_pipeline_config_builds_and_is_internally_consistent() -> Non
     # typo, an unknown `type:`, or a known_input_columns regression there
     # is caught here rather than shipping unnoticed.
     context = CleaningContext.from_config(
-        config_dir=PRODUCTION, source="ipums_cps_asec"
+        config_dir=PRODUCTION,
+        source="ipums_cps_asec",
+        crosswalks_dir=PRODUCTION_CROSSWALKS,
     )
     pipeline = Pipeline.from_config(PRODUCTION / "pipeline.yaml", STEP_BUILDERS)
 
@@ -79,7 +82,9 @@ def test_production_pipeline_actually_runs_and_deflates_a_known_row() -> None:
     # deflator table passes every structural check above. Run one row per
     # decade through it and pin the deflated wage.
     context = CleaningContext.from_config(
-        config_dir=PRODUCTION, source="ipums_cps_asec"
+        config_dir=PRODUCTION,
+        source="ipums_cps_asec",
+        crosswalks_dir=PRODUCTION_CROSSWALKS,
     )
     pipeline = Pipeline.from_config(PRODUCTION / "pipeline.yaml", STEP_BUILDERS)
     df = pl.DataFrame(
@@ -91,6 +96,7 @@ def test_production_pipeline_actually_runs_and_deflates_a_known_row() -> None:
             "YEAR": [1991, 2001, 2005],
             "INCWAGE": [30000.0, 37500.0, 50000.0],
             "CLASSWLY": [22, 22, 22],
+            "EDUC": [73, 73, 73],
         }
     )
 
@@ -107,7 +113,9 @@ def test_production_pipeline_actually_runs_and_deflates_a_known_row() -> None:
 def test_production_universe_filters_at_every_boundary() -> None:
     # D-30: AGE >= 17, POPSTAT == 1, ASECWT >= 0 non-null; no class-of-worker scope.
     context = CleaningContext.from_config(
-        config_dir=PRODUCTION, source="ipums_cps_asec"
+        config_dir=PRODUCTION,
+        source="ipums_cps_asec",
+        crosswalks_dir=PRODUCTION_CROSSWALKS,
     )
     pipeline = Pipeline.from_config(PRODUCTION / "pipeline.yaml", STEP_BUILDERS)
     # row0: AGE=16 -> below_min; row1: AGE=17 kept even with CLASSWLY=29
@@ -119,6 +127,7 @@ def test_production_universe_filters_at_every_boundary() -> None:
             "AGE": [16, 17, 40, 40, 40, 40, 40],
             "SEX": [1] * 7,
             "CLASSWLY": [22, 29, 22, 22, 22, 22, 22],
+            "EDUC": [73] * 7,
             "POPSTAT": [1, 1, 2, None, 1, 1, 1],
             "ASECWT": [1.0, 1.0, 1.0, 1.0, -1.0, None, 0.0],
             "YEAR": [2001] * 7,
@@ -145,6 +154,7 @@ def test_production_universe_filters_at_every_boundary() -> None:
     assert sorted(c for c in result.columns if c.startswith("_prov_")) == [
         "_prov_age_topcode_hit",
         "_prov_core_demographics_sex_missing",
+        "_prov_education_bridge_missing",
         "_prov_wage_allocation_allocated",
         "_prov_wage_topcode_hit",
     ]
@@ -153,7 +163,9 @@ def test_production_universe_filters_at_every_boundary() -> None:
 def test_production_pipeline_emits_core_columns_and_suffixed_source_codes() -> None:
     # D-31/D-32/D-36: core columns present; AGE/SEX renamed; no case-insensitive pair.
     context = CleaningContext.from_config(
-        config_dir=PRODUCTION, source="ipums_cps_asec"
+        config_dir=PRODUCTION,
+        source="ipums_cps_asec",
+        crosswalks_dir=PRODUCTION_CROSSWALKS,
     )
     pipeline = Pipeline.from_config(PRODUCTION / "pipeline.yaml", STEP_BUILDERS)
     df = pl.DataFrame(
@@ -165,6 +177,7 @@ def test_production_pipeline_emits_core_columns_and_suffixed_source_codes() -> N
             "YEAR": [1976, 1976],
             "INCWAGE": [1000.0, 2000.0],
             "CLASSWLY": [22, 22],
+            "EDUC": [73, 73],
         }
     )
 
@@ -189,7 +202,9 @@ def test_production_class_of_worker_flags_run_from_pipeline_yaml() -> None:
     # D-39/D-44: every CLASSWLY code through the production pipeline.yaml;
     # 29 and 0 are False for all three; 20 is null for government only.
     context = CleaningContext.from_config(
-        config_dir=PRODUCTION, source="ipums_cps_asec"
+        config_dir=PRODUCTION,
+        source="ipums_cps_asec",
+        crosswalks_dir=PRODUCTION_CROSSWALKS,
     )
     pipeline = Pipeline.from_config(PRODUCTION / "pipeline.yaml", STEP_BUILDERS)
     codes = [0, 10, 13, 14, 20, 22, 24, 25, 27, 28, 29, 99, None]
@@ -199,6 +214,7 @@ def test_production_class_of_worker_flags_run_from_pipeline_yaml() -> None:
             "AGE": [40] * n,
             "SEX": [1] * n,
             "CLASSWLY": codes,
+            "EDUC": [73] * n,
             "POPSTAT": [1] * n,
             "ASECWT": [1.0] * n,
             "YEAR": [2001] * n,
