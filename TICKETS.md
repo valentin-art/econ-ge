@@ -180,3 +180,16 @@ size limits).
       No hand mutations (dbt tests run only on real data).
       Manual (user): materialise `cps_silver`, then `dbt build`; count `INCWAGE` ≥ 99999998,
       `ASECFLAG` ≠ 1 and `HFLAG` by year.
+
+- [x] **78.R** *(S)* Review fixes of phase EP-78 (`reviews/EP-78-round-1.md`).
+      Files: `src/pipelines/cps_silver_pipeline.py`, `src/schemas/silver/cps_silver.py`, `dbt/models/sources.yml`,
+      `dbt/models/staging/stg_cps_asec.sql`, `dbt/models/staging/_stg__models.yml`, their tests.
+      Rules: per-year `_RUN_REPORT.json` entries with their own hashes, merged and written after each
+      year's file (D-38); null-safe YEAR mismatch error; only `NNNN.parquet` bronze files; `survey_year`
+      pinned to `Int16`; dbt descriptions after D-37 and D-35.
+      Tests updated: `test_cps_silver_pipeline.py` (sha256 against the file, merge across runs, failure
+      midway, YEAR [2000, None], stray `notes.parquet`), `test_cps_silver.py` (patito
+      `DataFrameValidationError`, Int16 `survey_year`).
+      Methodology: updated: `src/schemas/silver/cps_silver.py` (dtype only).
+      **Done (2026-12-23):** round 1 on Sonnet. Mutation: report merge replaced with an empty dict →
+      `test_report_keeps_per_year_hashes_across_runs` failed.

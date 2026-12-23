@@ -91,8 +91,8 @@ models:
   - name: stg_cps_asec
     description: >
       One-to-one staging pass over silver.cps_asec: core columns, provisional
-      wage, deflators, provenance flags and a selection of quoted UPPERCASE
-      source codes, plus transformed_at. One row per person-year.
+      wage, deflators, provenance flags and a selection of source
+      codes (lowercase names, D-37), plus transformed_at. One row per person-year.
     columns:
       - name: survey_year
         description: "ASEC survey year."

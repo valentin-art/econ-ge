@@ -146,7 +146,8 @@ sources:
             asset_key: ["cps_silver"]
         description: >
           CPS ASEC person-level silver, one parquet per survey year, written by
-          the CPS silver job. wage_annual_nom is provisional (D-35). Core columns
+          the CPS silver job. wage_annual_nom is provisional (D-35): INCWAGE
+          codes 99999998/99999999 are not yet excluded. Core columns
           are lowercase; bronze UPPERCASE source codes pass through, with AGE and
           SEX renamed AGE_SRC / SEX_SRC (D-36).
         columns:
@@ -162,7 +163,7 @@ sources:
             tests:
               - accepted_values: {arguments: {values: [1, 2]}}
           - name: age
-            description: "Age in years, topcoded at the source."
+            description: "Age in years, topcoded at 90 by the pipeline; AGE_SRC is the source code."
             tests:
               - not_null
               - dbt_utils.expression_is_true: {arguments: {expression: "between 17 and 90"}}

@@ -1,3 +1,4 @@
+import hashlib
 import json
 from pathlib import Path
 
@@ -71,8 +72,55 @@ def test_sidecar_counts_drops_and_hashes(bronze_dir: Path, tmp_path: Path) -> No
     assert dropped["age_band_filter"] == 1
     assert dropped["civilian_filter"] == 1
     assert report["years"]["2000"]["rows_out"] == 2
-    assert len(report["years"]["2005"]["bronze_sha256"]) == 64
+    expected = hashlib.sha256((bronze_dir / "2005.parquet").read_bytes()).hexdigest()
+    assert report["years"]["2005"]["bronze_sha256"] == expected
     assert (out / "cps_silver_columns.json").exists()
+
+
+def test_report_keeps_per_year_hashes_across_runs(
+    bronze_dir: Path, tmp_path: Path
+) -> None:
+    out = tmp_path / "silver"
+    first = run_cps_silver_pipeline(bronze_dir, CONFIG_DIR, out)
+    run_cps_silver_pipeline(bronze_dir, CONFIG_DIR, out, years=[2005])
+
+    years = json.loads((out / "_RUN_REPORT.json").read_text())["years"]
+    assert sorted(years) == ["2000", "2005"]
+    for entry in years.values():
+        assert entry["context_hash"] == first.context_hash
+        assert entry["pipeline_hash"] == first.pipeline_hash
+
+
+def test_failure_in_second_year_keeps_first_year_entry(
+    bronze_dir: Path, tmp_path: Path
+) -> None:
+    _bronze(1999, [30], [1]).write_parquet(bronze_dir / "2001.parquet")
+    out = tmp_path / "silver"
+    with pytest.raises(ValueError, match="2001.parquet"):
+        run_cps_silver_pipeline(bronze_dir, CONFIG_DIR, out, years=[2000, 2001])
+
+    years = json.loads((out / "_RUN_REPORT.json").read_text())["years"]
+    assert list(years) == ["2000"]
+    assert "pipeline_hash" in years["2000"]
+
+
+def test_null_year_raises_value_error_naming_file(
+    bronze_dir: Path, tmp_path: Path
+) -> None:
+    df = _bronze(2000, [30, 40], [1, 1]).with_columns(YEAR=pl.Series([2000, None]))
+    df.write_parquet(bronze_dir / "2002.parquet")
+    with pytest.raises(ValueError, match="2002.parquet"):
+        run_cps_silver_pipeline(
+            bronze_dir, CONFIG_DIR, tmp_path / "silver", years=[2002]
+        )
+
+
+def test_stray_files_in_bronze_dir_are_ignored(
+    bronze_dir: Path, tmp_path: Path
+) -> None:
+    (bronze_dir / "notes.parquet").write_bytes(b"")
+    result = run_cps_silver_pipeline(bronze_dir, CONFIG_DIR, tmp_path / "silver")
+    assert sorted(result.paths) == [2000, 2005]
 
 
 def test_years_selects_only_requested(bronze_dir: Path, tmp_path: Path) -> None:

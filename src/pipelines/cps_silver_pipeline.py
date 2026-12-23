@@ -49,7 +49,9 @@ def _sha256(path: Path) -> str:
 
 def _bronze_files(bronze_dir: Path, years: Sequence[int] | None) -> dict[int, Path]:
     if years is None:
-        files = {int(p.stem): p for p in bronze_dir.glob("*.parquet")}
+        files = {
+            int(p.stem): p for p in bronze_dir.glob("[0-9][0-9][0-9][0-9].parquet")
+        }
         return dict(sorted(files.items()))
     files = {year: bronze_dir / f"{year}.parquet" for year in sorted(set(years))}
     missing = [year for year, path in files.items() if not path.exists()]
@@ -88,14 +90,20 @@ def run_cps_silver_pipeline(
     paths: dict[int, Path] = {}
     rows: dict[int, int] = {}
     hashes: dict[int, str] = {}
-    per_year: dict[str, dict] = {}
+    report_path = out_dir / RUN_REPORT_NAME
+    # D-38: per-year hashes, merged with earlier runs, written after every file.
+    per_year: dict[str, dict] = (
+        json.loads(report_path.read_text()).get("years", {})
+        if report_path.exists()
+        else {}
+    )
 
     for year, bronze_file in files.items():
         bronze = pl.read_parquet(bronze_file)
         found = bronze["YEAR"].unique().to_list()
         if found != [year]:
             raise ValueError(
-                f"{bronze_file.name}: YEAR values {sorted(found)} differ from the file name"
+                f"{bronze_file.name}: YEAR values {found} differ from the file name"
             )
         silver, run_report = pipeline.apply(bronze, context)
         del bronze
@@ -104,22 +112,24 @@ def run_cps_silver_pipeline(
         rows[year] = silver.height
         hashes[year] = _sha256(bronze_file)
         per_year[str(year)] = {
+            "context_hash": context_hash,
+            "pipeline_hash": pipeline_hash,
             "bronze_sha256": hashes[year],
             "rows_out": silver.height,
             "steps": [asdict(step) for step in run_report.steps],
         }
+        report = {
+            "pipeline_name": pipeline.name,
+            "context_hash": context_hash,
+            "pipeline_hash": pipeline_hash,
+            "started_at": started_at.isoformat(),
+            "finished_at": datetime.now(tz=UTC).isoformat(),
+            "years": dict(sorted(per_year.items())),
+        }
+        report_path.write_text(json.dumps(report, indent=2) + "\n")
         log.info("cps_silver_year_written", year=year, rows=silver.height)
 
-    report = {
-        "pipeline_name": pipeline.name,
-        "context_hash": context_hash,
-        "pipeline_hash": pipeline_hash,
-        "started_at": started_at.isoformat(),
-        "finished_at": datetime.now(tz=UTC).isoformat(),
-        "years": per_year,
-    }
     out_dir.mkdir(parents=True, exist_ok=True)
-    (out_dir / RUN_REPORT_NAME).write_text(json.dumps(report, indent=2) + "\n")
     (out_dir / COLUMNS_NAME).write_text(
         json.dumps(column_descriptions(), indent=2) + "\n"
     )

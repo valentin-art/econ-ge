@@ -10,7 +10,9 @@ import polars as pl
 
 
 class CpsSilverRow(pt.Model):
-    survey_year: int = pt.Field(ge=1962, le=2100, description="ASEC survey year")
+    survey_year: int = pt.Field(
+        dtype=pl.Int16, ge=1962, le=2100, description="ASEC survey year"
+    )
     income_year: int = pt.Field(
         dtype=pl.Int16, description="Income reference year, = survey_year - 1"
     )

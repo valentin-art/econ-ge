@@ -1,7 +1,7 @@
 {{ config(materialized='view') }}
 
--- One-to-one with silver.cps_asec. UPPERCASE source codes are quoted (D-36),
--- so sqlfluff CP02 needs no config; AGE_SRC / SEX_SRC are the raw codes.
+-- One-to-one with silver.cps_asec. Source codes are read unquoted and come
+-- out lowercase (D-37); age_src / sex_src are the raw codes.
 
 select
     survey_year,

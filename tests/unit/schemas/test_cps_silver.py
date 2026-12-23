@@ -1,5 +1,6 @@
 import polars as pl
 import pytest
+from patito.exceptions import DataFrameValidationError
 
 from src.schemas.silver.cps_silver import column_descriptions, validate_cps_silver
 
@@ -17,6 +18,7 @@ def _valid_df() -> pl.DataFrame:
             "gdp_pce_deflator": [None, None],
         },
         schema_overrides={
+            "survey_year": pl.Int16,
             "income_year": pl.Int16,
             "sex": pl.Int8,
             "gdp_pce_deflator": pl.Float64,
@@ -61,7 +63,7 @@ def test_rejects_bad_value(column: str, value) -> None:
     df = df.with_columns(
         pl.Series(column, [value, df[column][1]], dtype=df[column].dtype)
     )
-    with pytest.raises(Exception):
+    with pytest.raises(DataFrameValidationError):
         validate_cps_silver(df)
 
 
