@@ -150,7 +150,7 @@ Full spec: `docs/instructions/cleaning_architecture.md`.
   earners) + `OINCWAGE`, each against aa_clean's MAXER/MAXWG; `INCWAGE` before. The 1.5
   multiplier only where the file holds the topcode itself, none from 2010; missing codes →
   null with `_prov_wage_topcode_missing`. Real wages use PCE, base 2008 = 1.0, one rebuilt
-  vintage for income years 1961–2024. A `gte` hit becomes threshold × multiplier (D-63). Rates for any row with wage and weeks > 0; rate flags and
+  vintage for income years 1961–2024. A `gte` hit becomes threshold × multiplier, or keeps its value where the multiplier is 1.0 (D-63, D-64). Rates for any row with wage and weeks > 0; rate flags and
   the hourly cap on survey-year bands in every year with the topcode's own multiplier;
   bottom-code flags null where the rate is null. aa_clean quirks are fixed, not replicated.
 - **CPS education (D-45, D-46).** `CrosswalkMap` step `education_bridge` maps `EDUC` to

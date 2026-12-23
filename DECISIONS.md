@@ -578,3 +578,10 @@ year and raises until the user's backfill; the phase merges with this gap record
 allocation flag stays on `QINCWAGE` for now; aa_clean's component flags for wage earners
 (`clean7909km.do:431-434`) are in BACKLOG, to settle before the wage marts phase. Rejected:
 value × multiplier on `gte`; holding the merge for the backfill; optional components.
+
+## D-64. A `gte` hit with multiplier 1.0 keeps its value
+
+2026-12-23 (EP-83 review round 2). Where the multiplier is 1.0 (survey years 2010+, and years
+whose file replaced topcoded values, D-59), a `gte` hit keeps the value as delivered; the hit
+flag is still True for a value ≥ the threshold. Only a multiplier other than 1.0 replaces the
+value with threshold × multiplier (amends D-63). Rejected: cutting the value to the threshold.
