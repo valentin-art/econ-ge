@@ -56,3 +56,15 @@ D-19 (null `YEAR` raises).
       Tests: null `YEAR` raises under `warning` and under `error` in both steps; non-null uncovered years behave as before. Rewrite `test_null_year_is_reported_separately_from_an_uncovered_year`, `test_null_year_raises_a_value_error_not_a_type_error_under_error_policy` and `test_null_year_is_reported_separately_from_a_missing_table_entry`.
       Methodology: unchanged
       **Done (2026-12-23):** both steps raise the D-19 `ValueError` before band matching, the coverage check and the year sort; the null-`YEAR` warnings and the subtraction are gone, `_check_coverage` takes `list[int]`, docstrings updated. The three old tests are replaced by raise tests under both policies. Assumptions: a reserved-column clash (`TopcodeAdjuster`) or a missing table (`DeflatorMergeStep`) raises before the null check; no other test or fixture feeds null `YEAR`. Hand mutation: both raises disabled → both topcode null-year tests and both deflator parametrizations failed (the deflator one with the old `TypeError`, so the raise-before-sort order is pinned).
+
+- [x] **76.R** *(S)* Review fixes of phase EP-76.
+      Files: `src/cleaning/base.py`, `src/cleaning/steps/function_step.py`, `docs/cleaning_known_issues.md`; `tests/unit/cleaning/test_cleaning_base.py`, `tests/unit/cleaning/steps/test_function_step.py`
+      Rules (round 1, `reviews/EP-76-round-1.md`):
+      - `Pipeline.apply` computes `pipeline_hash` once before the step loop, so a fingerprint error fails before any step runs (principle 5). (must-fix)
+      - `FunctionStep.fingerprint()` keeps positional `partial` args (`"args"`). (cheap-fix)
+      - A source path that does not exist on disk raises the D-18 `ValueError` naming the step, not `FileNotFoundError`. (cheap-fix)
+      - The set-sorting test uses a deterministic input. (cheap-fix)
+      - `docs/cleaning_known_issues.md` §2 and §3, resolved by D-18/D-19, are removed. (cheap-fix)
+      Tests: added `test_apply_computes_the_hash_before_running_any_step`, `test_fingerprint_changes_with_positional_partial_args`, `test_fingerprint_of_function_whose_source_file_is_missing_raises_value_error`; changed `test_fingerprint_turns_sets_into_sorted_lists` (`frozenset({8, 1})` with a premise check).
+      Methodology: unchanged
+      **Done (2026-12-23):** round 1 on Sonnet. Hand mutations: hash back at the `RunReport` build → `test_apply_computes_the_hash_before_running_any_step`; no `args` accumulation → `test_fingerprint_changes_with_positional_partial_args`; `read_bytes` outside the `try` → `test_fingerprint_of_function_whose_source_file_is_missing_raises_value_error`; no set sorting → `test_fingerprint_turns_sets_into_sorted_lists`.

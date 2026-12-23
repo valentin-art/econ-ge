@@ -1,6 +1,7 @@
 import functools
 import hashlib
 import importlib
+import linecache
 import sys
 
 import polars as pl
@@ -192,3 +193,29 @@ def test_fingerprint_changes_with_params(tmp_path, monkeypatch) -> None:
 def test_fingerprint_of_builtin_raises_value_error_naming_the_step() -> None:
     with pytest.raises(ValueError, match="my_step"):
         _step(len, name="my_step").fingerprint()
+
+
+def test_fingerprint_changes_with_positional_partial_args(
+    tmp_path, monkeypatch
+) -> None:
+    mod = _load(tmp_path, monkeypatch, "fp_mod_d")
+    one = _step(functools.partial(mod.fn, 1)).fingerprint()
+    two = _step(functools.partial(mod.fn, 2)).fingerprint()
+    nested = _step(functools.partial(functools.partial(mod.fn, 1), 2)).fingerprint()
+    assert one != two
+    assert nested["fn"]["args"] == [1, 2]
+
+
+def test_fingerprint_of_function_whose_source_file_is_missing_raises_value_error() -> (
+    None
+):
+    src = "def fn(df, context):\n    return df\n"
+    path = "/nonexistent/x.py"
+    namespace: dict = {"__name__": "ghost_mod"}
+    exec(compile(src, path, "exec"), namespace)
+    linecache.cache[path] = (len(src), None, src.splitlines(True), path)
+    try:
+        with pytest.raises(ValueError, match="my_step"):
+            _step(namespace["fn"], name="my_step").fingerprint()
+    finally:
+        linecache.cache.pop(path, None)

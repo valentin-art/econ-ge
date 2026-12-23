@@ -359,6 +359,7 @@ class Pipeline:
                 f"pipeline {self.name!r} is not compatible with the given "
                 f"context: {context_issues}"
             )
+        pipeline_hash = self.compute_hash()  # fail before any step runs
         started_at = datetime.now(tz=UTC)
         reports: list[StepReport] = []
         current = df.collect() if isinstance(df, pl.LazyFrame) else df
@@ -422,6 +423,6 @@ class Pipeline:
             context_hash=context.compute_hash(),
             started_at=started_at,
             finished_at=finished_at,
-            pipeline_hash=self.compute_hash(),
+            pipeline_hash=pipeline_hash,
         )
         return current, run_report

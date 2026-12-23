@@ -51,19 +51,22 @@ class FunctionStep(Step):
         """
         fn: Callable = self.fn
         params: dict[str, object] = {}
+        args: tuple = ()
         while isinstance(fn, functools.partial):
             params = {**fn.keywords, **params}
+            args = fn.args + args
             fn = fn.func
         fn = inspect.unwrap(fn)
         try:
             source_file = inspect.getsourcefile(fn)
+            if source_file is None:
+                raise TypeError("no source file")
+            source_bytes = Path(source_file).read_bytes()
         except (OSError, TypeError):
-            source_file = None
-        if source_file is None:
             raise ValueError(
                 f"FunctionStep {self.name!r}: no source file for {fn!r}, "
                 "cannot fingerprint it"
-            )
+            ) from None
         cls = type(self)
         fp = {
             "type": f"{cls.__module__}.{cls.__qualname__}",
@@ -71,8 +74,9 @@ class FunctionStep(Step):
         }
         fp["fn"] = {
             "function": f"{fn.__module__}.{fn.__qualname__}",
+            "args": _canonical(args),
             "params": _canonical(params),
-            "source_sha256": hashlib.sha256(Path(source_file).read_bytes()).hexdigest(),
+            "source_sha256": hashlib.sha256(source_bytes).hexdigest(),
         }
         return fp
 

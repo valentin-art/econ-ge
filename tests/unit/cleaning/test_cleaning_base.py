@@ -281,5 +281,23 @@ def test_apply_sets_pipeline_hash_for_direct_pipeline() -> None:
 
 def test_fingerprint_turns_sets_into_sorted_lists() -> None:
     step = NoOpStep("n")
-    step.cols = frozenset({"ZZ", "AA", "MM", "BB", "QQ"})  # type: ignore[attr-defined]
-    assert step.fingerprint()["cols"] == ["AA", "BB", "MM", "QQ", "ZZ"]
+    cols = frozenset({8, 1})
+    assert list(cols) != sorted(cols)  # premise: iteration order is not sorted
+    step.cols = cols  # type: ignore[attr-defined]
+    assert step.fingerprint()["cols"] == [1, 8]
+
+
+def test_apply_computes_the_hash_before_running_any_step() -> None:
+    class _Counting(NoOpStep):
+        calls = 0
+
+        def apply(self, df, context):
+            type(self).calls += 1
+            return super().apply(df, context)
+
+    bad = NoOpStep("bad")
+    bad.fn = lambda df: df  # type: ignore[attr-defined]
+    pipeline = Pipeline([_Counting("count"), bad], "p")
+    with pytest.raises(TypeError):
+        pipeline.apply(pl.DataFrame({"AGE": [20]}), _context())
+    assert _Counting.calls == 0

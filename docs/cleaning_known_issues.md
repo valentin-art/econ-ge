@@ -34,52 +34,13 @@ pickling while keeping the frozen mappings, or an explicit decision that immutab
 is by convention only — in which case the class docstring should say so rather than
 implying a guarantee the code does not provide.
 
-## 2. Two provenance holes
-
-`RunReport` carries two hashes that are meant to identify a run's inputs. Both have gaps.
-
-- **`pipeline_hash` is `None` for any directly-constructed `Pipeline`.** It is populated
-  from `self.source_hash`, which only `Pipeline.from_config` sets (`src/cleaning/base.py`,
-  in the `from_config` return). A `Pipeline(steps=[...], name=...)` built in a notebook or
-  a test reports no pipeline identity at all.
-- **Neither hash covers `FunctionStep` bodies.** `context_hash` covers the YAML
-  methodology and `pipeline_hash` covers the pipeline YAML text, but a `FunctionStep`
-  resolves a dotted path into `src/cleaning/custom_functions.py`. Editing a function there
-  — say the default in `bridge_weeks_pre_1976` — changes results while both hashes stay
-  byte-identical.
-
-**Why it was left.** Hashing function source is a design decision with real trade-offs
-(`inspect.getsource` is brittle under decorators and re-exports; hashing the module file
-makes every unrelated edit invalidate every run). It deserves its own change.
-
-**A fix would need** a decision on granularity — per-function source hash, module hash, or
-recording the resolved dotted path plus a package version — and then folding it into
-`compute_hash()` alongside the existing inputs.
-
-## 3. `TopcodeAdjuster`'s null-`YEAR` warning sits outside the policy
-
-A row with a null `YEAR` matches no threshold band, so it passes through unadjusted. It is
-always reported as a `StepReport` warning and **never raises — even under
-`uncovered_years: "error"`**, because the raise is guarded by the list of uncovered
-*non-null* years, which is empty when every uncovered row has a null year.
-
-Arguably it should raise: those rows do pass through unadjusted, which is exactly what the
-`error` policy exists to prevent.
-
-**Why it was left.** `DeflatorMergeStep` behaves identically — verified side by side — so
-the two steps are currently consistent, and consistency across the step family is the more
-valuable property. A one-sided change would make the two steps disagree about what `error`
-means.
-
-**A fix would need** to change **both** steps together, and to decide whether a null
-`YEAR` is a coverage problem (config's fault, so `uncovered_years` governs it) or a data
-quality problem (input's fault, so it belongs to a separate validation step). The current
-messages treat it as the latter.
-
 ---
 
 ## Lower priority
 
+- **Resolved by D-18 / D-19 (EP-76):** the two provenance holes (`pipeline_hash` for a
+  directly built `Pipeline`, `FunctionStep` bodies) and the null-`YEAR` warning outside the
+  `uncovered_years` policy in `TopcodeAdjuster` and `DeflatorMergeStep`.
 - **Resolved by D-17:** `cps_filters.py` and `cps_transformers.py` (dead pandas duplicates
   of the Polars cleaning layer) were deleted. `src/harmonization/cps_tables.py` remains as
   the transcription source of truth for `config/cleaning/cps/deflators/*.yaml` and
