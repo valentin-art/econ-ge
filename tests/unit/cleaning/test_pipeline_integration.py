@@ -4,7 +4,7 @@ import polars as pl
 import pytest
 
 from src.cleaning.base import Pipeline
-from src.cleaning.context import CleaningContext
+from src.cleaning.context import CleaningContext, DonorFrame
 from src.cleaning.steps.registry import STEP_BUILDERS
 
 FIXTURES = Path(__file__).parent / "fixtures" / "config"
@@ -23,17 +23,20 @@ def test_five_step_pipeline_runs_end_to_end_against_fixture_config() -> None:
     # row1: AGE=20, CLASSWLY=29 (unpaid family worker) dropped by wage_or_self_employed_filter
     # row2: AGE=95, CLASSWLY=10 (self-employed) survives both filters, agely derived
     #       from the pre-topcode AGE, then AGE itself topcoded to 90; YEAR=1995
-    #       so weeks_worked_bridge just passes WKSWORK1=40 through directly
+    #       so weeks_worked_bridge keeps weeks_worked=40 and needs no donors
     # row3: AGE=40, CLASSWLY=99 (missing) dropped by wage_or_self_employed_filter
     df = pl.DataFrame(
         {
             "AGE": [15, 20, 95, 40],
             "CLASSWLY": [22, 29, 10, 99],
-            "YEAR": [1970, 1970, 1995, 1970],
-            "WKSWORK1": [None, None, 40, None],
+            "survey_year": [1970, 1970, 1995, 1970],
+            "weeks_worked": [None, None, 40.0, None],
             "WKSWORK2": [4, 4, 0, 4],
-            "FEMALE": [0, 0, 0, 0],
-            "RACE": [1, 1, 1, 1],
+            "EMPSTAT": [10] * 4,
+            "AHRSWORKT": [40] * 4,
+            "FULLPART": [1] * 4,
+            "sex": [1, 1, 1, 1],
+            "race3": [1, 1, 1, 1],
         }
     )
 
@@ -101,6 +104,9 @@ def test_production_pipeline_actually_runs_and_deflates_a_known_row() -> None:
             "UHRSWORKLY": [40, 40, 40],
             "WKSWORK1": [52, 52, 52],
             "WKSWORK2": [6, 6, 6],
+            "EMPSTAT": [10] * 3,
+            "AHRSWORKT": [40] * 3,
+            "FULLPART": [1] * 3,
         }
     )
 
@@ -136,6 +142,9 @@ def test_production_universe_filters_at_every_boundary() -> None:
             "UHRSWORKLY": [40] * 7,
             "WKSWORK1": [52] * 7,
             "WKSWORK2": [6] * 7,
+            "EMPSTAT": [10] * 7,
+            "AHRSWORKT": [40] * 7,
+            "FULLPART": [1] * 7,
             "POPSTAT": [1, 1, 2, None, 1, 1, 1],
             "ASECWT": [1.0, 1.0, 1.0, 1.0, -1.0, None, 0.0],
             "YEAR": [2001] * 7,
@@ -164,6 +173,7 @@ def test_production_universe_filters_at_every_boundary() -> None:
         "_prov_core_demographics_sex_missing",
         "_prov_education_bridge_missing",
         "_prov_hours_allocation_allocated",
+        "_prov_hours_bridge_imputed",
         "_prov_race_bridge_missing",
         "_prov_schooling_years_missing",
         "_prov_usual_hours_missing",
@@ -171,6 +181,7 @@ def test_production_universe_filters_at_every_boundary() -> None:
         "_prov_wage_allocation_allocated",
         "_prov_wage_topcode_hit",
         "_prov_weeks_allocation_allocated",
+        "_prov_weeks_bridge_imputed",
         "_prov_weeks_worked_missing",
         "_prov_weeks_worked_out_of_bounds",
     ]
@@ -198,6 +209,9 @@ def test_production_pipeline_emits_core_columns_and_suffixed_source_codes() -> N
             "UHRSWORKLY": [40, 40],
             "WKSWORK1": [52, 52],
             "WKSWORK2": [6, 6],
+            "EMPSTAT": [10] * 2,
+            "AHRSWORKT": [40] * 2,
+            "FULLPART": [1] * 2,
         }
     )
 
@@ -239,6 +253,9 @@ def test_production_class_of_worker_flags_run_from_pipeline_yaml() -> None:
             "UHRSWORKLY": [40] * n,
             "WKSWORK1": [52] * n,
             "WKSWORK2": [6] * n,
+            "EMPSTAT": [10] * n,
+            "AHRSWORKT": [40] * n,
+            "FULLPART": [1] * n,
             "POPSTAT": [1] * n,
             "ASECWT": [1.0] * n,
             "YEAR": [2001] * n,
@@ -272,14 +289,34 @@ def test_production_class_of_worker_flags_run_from_pipeline_yaml() -> None:
     ]  # fmt: skip
 
 
-def test_production_ftfy_flags_run_from_pipeline_yaml() -> None:
-    # D-49: full_year from WKSWORK2 4-6 in every year; full_time needs usual_hours,
-    # null before 1976; full_time_self is null (warning) while FULLPART is absent.
-    context = CleaningContext.from_config(
+def _donor_context() -> CleaningContext:
+    # Donor cell (sex 1, race3 1, WKSWORK2 6): mean (50 + 52) / 2 = 51.
+    frame = pl.DataFrame(
+        {
+            "sex": [1, 1],
+            "race3": [1, 1],
+            "WKSWORK2": [6, 6],
+            "weeks_worked": [50.0, 52.0],
+            "usual_hours": [40.0, 40.0],
+            "AHRSWORKT": [40, 40],
+            "full_time_self": [True, True],
+            "nilf": [False, False],
+            "weight": [1.0, 1.0],
+        },
+        schema_overrides={"sex": pl.Int8, "race3": pl.Int8},
+    )
+    return CleaningContext.from_config(
         config_dir=PRODUCTION,
         source="ipums_cps_asec",
         crosswalks_dir=PRODUCTION_CROSSWALKS,
+        donors={"cps_1976_78": DonorFrame(frame=frame, sha256={1976: "x"})},
     )
+
+
+def test_production_ftfy_flags_run_from_pipeline_yaml() -> None:
+    # D-49: full_year from WKSWORK2 4-6 in every year; full_time needs usual_hours,
+    # null before 1976; full_time_self from FULLPART 1 (D-58).
+    context = _donor_context()
     pipeline = Pipeline.from_config(PRODUCTION / "pipeline.yaml", STEP_BUILDERS)
     df = pl.DataFrame(
         {
@@ -291,6 +328,9 @@ def test_production_ftfy_flags_run_from_pipeline_yaml() -> None:
             "UHRSWORKLY": [40, 34, 35, 40],
             "WKSWORK1": [52] * 4,
             "WKSWORK2": [4, 3, 9, 6],
+            "EMPSTAT": [10] * 4,
+            "AHRSWORKT": [40] * 4,
+            "FULLPART": [1] * 4,
             "POPSTAT": [1] * 4,
             "ASECWT": [1.0] * 4,
             "YEAR": [1975, 2001, 2001, 2001],
@@ -302,20 +342,42 @@ def test_production_ftfy_flags_run_from_pipeline_yaml() -> None:
 
     assert result["full_year"].to_list() == [True, False, None, True]
     assert result["full_time"].to_list() == [None, False, True, True]
-    assert result["full_time_self"].to_list() == [None] * 4
+    assert result["full_time_self"].to_list() == [True] * 4
     step = {s.step_name: s for s in report.steps}["full_time_self"]
-    assert step.branches_taken["column_absent"] == 4
-    assert len(step.warnings) == 1
+    assert step.warnings == []
+
+
+def test_production_pipeline_without_fullpart_raises() -> None:
+    # D-58: the hours bridge needs full_time_self, so a missing FULLPART is an error.
+    context = _donor_context()
+    pipeline = Pipeline.from_config(PRODUCTION / "pipeline.yaml", STEP_BUILDERS)
+    df = pl.DataFrame(
+        {
+            "AGE": [40],
+            "SEX": [1],
+            "CLASSWLY": [22],
+            "EDUC": [73],
+            "RACE": [100],
+            "UHRSWORKLY": [40],
+            "WKSWORK1": [52],
+            "WKSWORK2": [6],
+            "EMPSTAT": [10],
+            "AHRSWORKT": [40],
+            "POPSTAT": [1],
+            "ASECWT": [1.0],
+            "YEAR": [2001],
+            "INCWAGE": [1000.0],
+        }
+    )
+
+    with pytest.raises(ValueError, match=r"'full_time_self'.*\['FULLPART'\]"):
+        pipeline.apply(df, context)
 
 
 def test_production_labor_supply_weights_use_cleaned_columns() -> None:
-    # D-52: weights come from weeks_worked / usual_hours, so pre-1976 and 999 hours
-    # give null weights instead of ASECWT * raw code.
-    context = CleaningContext.from_config(
-        config_dir=PRODUCTION,
-        source="ipums_cps_asec",
-        crosswalks_dir=PRODUCTION_CROSSWALKS,
-    )
+    # D-52: weights come from weeks_worked / usual_hours, so pre-1976 weeks and hours are
+    # the donor bridges' values and 999 hours give null hour weights.
+    context = _donor_context()
     pipeline = Pipeline.from_config(PRODUCTION / "pipeline.yaml", STEP_BUILDERS)
     df = pl.DataFrame(
         {
@@ -327,6 +389,9 @@ def test_production_labor_supply_weights_use_cleaned_columns() -> None:
             "UHRSWORKLY": [40, 40, 999],
             "WKSWORK1": [52] * 3,
             "WKSWORK2": [6] * 3,
+            "EMPSTAT": [10] * 3,
+            "AHRSWORKT": [40] * 3,
+            "FULLPART": [1] * 3,
             "POPSTAT": [1] * 3,
             "ASECWT": [2.0] * 3,
             "YEAR": [1975, 2001, 2001],
@@ -336,6 +401,15 @@ def test_production_labor_supply_weights_use_cleaned_columns() -> None:
 
     result, _ = pipeline.apply(df, context)
 
-    assert result["wgt_wks"].to_list() == [None, 104.0, 104.0]  # 2 * 52
-    assert result["wgt_hrs"].to_list() == [None, 4160.0, None]  # 2 * 52 * 40
-    assert result["wgt_hrs_ft"].to_list() == [None, 80.0, None]  # 2 * 40
+    assert result["wgt_wks"].to_list() == [
+        102.0,
+        104.0,
+        104.0,
+    ]  # 2 * 51 (donor mean), 2 * 52
+    # 1975 hours are the donor regression's 40: 2 * 51 * 40; 999 hours give null.
+    assert result["wgt_hrs"].to_list() == [pytest.approx(4080.0), 4160.0, None]
+    assert result["wgt_hrs_ft"].to_list() == [
+        pytest.approx(80.0),
+        80.0,
+        None,
+    ]  # 2 * 40

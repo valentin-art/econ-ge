@@ -1,5 +1,6 @@
 import hashlib
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import polars as pl
@@ -31,6 +32,9 @@ def _bronze(year: int, ages: list[int], popstat: list[int]) -> pl.DataFrame:
             "UHRSWORKLY": [40, 999, 99, 0][:n],
             "WKSWORK1": [52, 0, 53, 10][:n],
             "WKSWORK2": [6, 3, 9, 4][:n],
+            "EMPSTAT": [10, 36, 0, 22][:n],
+            "AHRSWORKT": [40, 0, 99, 20][:n],
+            "FULLPART": [1, 2, 9, 0][:n],
         }
     )
 
@@ -105,20 +109,32 @@ def test_hours_and_weeks_are_range_checked_not_filtered(
 
 def test_ftfy_flags_from_real_config(bronze_dir: Path, tmp_path: Path) -> None:
     # D-49. 2005 rows (ages 25, 95, 60): WKSWORK2 6, 3, 9 -> True, False, null;
-    # hours 40, 999 (null), 99 (topcoded to 98) -> True, null, True; FULLPART absent.
+    # hours 40, 999 (null), 99 (topcoded to 98) -> True, null, True;
+    # FULLPART 1, 2, 9 -> True, False, null.
     out = tmp_path / "silver"
     run_cps_silver_pipeline(bronze_dir, CONFIG_DIR, out, crosswalks_dir=CROSSWALKS)
 
     df = pl.read_parquet(out / "2005.parquet").sort("WKSWORK2", descending=True)
     assert df["full_year"].to_list() == [None, True, False]
     assert df["full_time"].to_list() == [True, True, None]
-    assert df["full_time_self"].to_list() == [None] * 3
+    assert df["full_time_self"].to_list() == [None, True, False]
     for col in ("full_year", "full_time", "full_time_self"):
         assert df[col].dtype == pl.Boolean
     steps = json.loads((out / "_RUN_REPORT.json").read_text())["years"]["2005"]["steps"]
     step = next(s for s in steps if s["step_name"] == "full_time_self")
-    assert step["branches_taken"]["column_absent"] == 3
-    assert any("FULLPART" in w for w in step["warnings"])
+    assert step["warnings"] == []
+
+
+def test_nilf_flag_from_empstat(bronze_dir: Path, tmp_path: Path) -> None:
+    # D-53. 2005 rows (ages 25, 95, 60): EMPSTAT 10, 36, 0 -> False, True, null.
+    # 2000 keeps rows 0 and 3: EMPSTAT 10, 22 -> False, False.
+    out = tmp_path / "silver"
+    run_cps_silver_pipeline(bronze_dir, CONFIG_DIR, out, crosswalks_dir=CROSSWALKS)
+
+    df = pl.read_parquet(out / "2005.parquet").sort("EMPSTAT", descending=True)
+    assert df["nilf"].to_list() == [True, False, None]
+    assert df["nilf"].dtype == pl.Boolean
+    assert pl.read_parquet(out / "2000.parquet")["nilf"].to_list() == [False, False]
 
 
 def test_sidecar_counts_drops_and_hashes(bronze_dir: Path, tmp_path: Path) -> None:
@@ -296,3 +312,257 @@ def test_missing_requested_year_raises(bronze_dir: Path, tmp_path: Path) -> None
             bronze_dir, CONFIG_DIR, out, crosswalks_dir=CROSSWALKS, years=[2000, 2003]
         )
     assert not out.exists()  # raised before any year was processed
+
+
+@pytest.fixture
+def donor_bronze_dir(bronze_dir: Path) -> Path:
+    for year in (1970, 1976, 1977, 1978):
+        _bronze(year, [30, 40], [1, 1]).write_parquet(bronze_dir / f"{year}.parquet")
+    return bronze_dir
+
+
+def _build_donors(bronze: Path, out: Path) -> None:
+    run_cps_silver_pipeline(
+        bronze, CONFIG_DIR, out, crosswalks_dir=CROSSWALKS, years=[1976, 1977, 1978]
+    )
+
+
+def test_pre1976_builds_after_1976_with_donor_context(
+    donor_bronze_dir: Path, tmp_path: Path
+) -> None:
+    out = tmp_path / "silver"
+    result = run_cps_silver_pipeline(
+        donor_bronze_dir,
+        CONFIG_DIR,
+        out,
+        crosswalks_dir=CROSSWALKS,
+        years=[1970, 1976, 1977, 1978],
+    )
+    assert list(result.paths) == [1976, 1977, 1978, 1970]
+    years = json.loads((out / "_RUN_REPORT.json").read_text())["years"]
+    assert years["1970"]["context_hash"] == result.pre1976_context_hash
+    assert result.pre1976_context_hash != result.context_hash
+    assert years["1976"]["context_hash"] == result.context_hash
+
+
+def test_without_pre1976_year_no_donor_context(
+    donor_bronze_dir: Path, tmp_path: Path
+) -> None:
+    result = run_cps_silver_pipeline(
+        donor_bronze_dir,
+        CONFIG_DIR,
+        tmp_path / "silver",
+        crosswalks_dir=CROSSWALKS,
+        years=[2000],
+    )
+    assert result.pre1976_context_hash is None
+
+
+def test_pre1976_year_sees_donors_in_its_context(
+    donor_bronze_dir: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    original = Pipeline.apply
+    seen: dict[int, list[str]] = {}
+
+    def spy(self, df, context):
+        seen[df["YEAR"][0]] = sorted(context.donors)
+        return original(self, df, context)
+
+    monkeypatch.setattr(Pipeline, "apply", spy)
+    run_cps_silver_pipeline(
+        donor_bronze_dir,
+        CONFIG_DIR,
+        tmp_path / "silver",
+        crosswalks_dir=CROSSWALKS,
+        years=[1970, 1976, 1977, 1978],
+    )
+    assert seen[1970] == ["cps_1976_78"]
+    assert seen[1976] == []
+
+
+def test_pre1976_with_missing_donors_raises_naming_each_year(
+    donor_bronze_dir: Path, tmp_path: Path
+) -> None:
+    out = tmp_path / "silver"
+    _build_donors(donor_bronze_dir, out)
+    (out / "1977.parquet").unlink()
+    with pytest.raises(ValueError, match="1977: missing") as exc:
+        run_cps_silver_pipeline(
+            donor_bronze_dir,
+            CONFIG_DIR,
+            out,
+            crosswalks_dir=CROSSWALKS,
+            years=[1970],
+        )
+    assert str(exc.value).count("--with-donors") == 1
+    assert "clean_cps_silver --year 1970 --with-donors" in str(exc.value)
+    assert "1976: " not in str(exc.value)
+
+
+def test_pre1976_without_report_entry_is_missing(
+    donor_bronze_dir: Path, tmp_path: Path
+) -> None:
+    with pytest.raises(
+        ValueError, match=r"(?s)1976: missing.*1977: missing.*1978: missing"
+    ):
+        run_cps_silver_pipeline(
+            donor_bronze_dir,
+            CONFIG_DIR,
+            tmp_path / "silver",
+            crosswalks_dir=CROSSWALKS,
+            years=[1970],
+        )
+
+
+@pytest.mark.parametrize("field", ["pipeline_hash", "context_hash", "bronze_sha256"])
+def test_pre1976_with_stale_donor_hash_raises(
+    donor_bronze_dir: Path, tmp_path: Path, field: str
+) -> None:
+    out = tmp_path / "silver"
+    _build_donors(donor_bronze_dir, out)
+    report = json.loads((out / "_RUN_REPORT.json").read_text())
+    report["years"]["1978"][field] = "0" * 64  # pragma: allowlist secret
+    (out / "_RUN_REPORT.json").write_text(json.dumps(report))
+    with pytest.raises(ValueError, match=rf"1978: stale \({field} differ\)"):
+        run_cps_silver_pipeline(
+            donor_bronze_dir,
+            CONFIG_DIR,
+            out,
+            crosswalks_dir=CROSSWALKS,
+            years=[1970],
+        )
+
+
+def test_current_donors_pass_and_with_donors_rebuilds_them(
+    donor_bronze_dir: Path, tmp_path: Path
+) -> None:
+    out = tmp_path / "silver"
+    _build_donors(donor_bronze_dir, out)
+    ok = run_cps_silver_pipeline(
+        donor_bronze_dir, CONFIG_DIR, out, crosswalks_dir=CROSSWALKS, years=[1970]
+    )
+    assert list(ok.paths) == [1970]
+
+    fresh = tmp_path / "fresh"
+    result = run_cps_silver_pipeline(
+        donor_bronze_dir,
+        CONFIG_DIR,
+        fresh,
+        crosswalks_dir=CROSSWALKS,
+        years=[1970],
+        with_donors=True,
+    )
+    assert list(result.paths) == [1976, 1977, 1978, 1970]
+
+
+def test_pre1976_fits_go_to_their_own_file(
+    donor_bronze_dir: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    original = Pipeline.apply
+
+    def with_fits(self, df, context):
+        out, report = original(self, df, context)
+        first = report.steps[0]
+        steps = [replace(first, fits={"b": [1.5]}), *report.steps[1:]]
+        return out, replace(report, steps=steps)
+
+    monkeypatch.setattr(Pipeline, "apply", with_fits)
+    out = tmp_path / "silver"
+    _build_donors(donor_bronze_dir, out)
+    result = run_cps_silver_pipeline(
+        donor_bronze_dir, CONFIG_DIR, out, crosswalks_dir=CROSSWALKS, years=[1970]
+    )
+    fits = json.loads((out / "_PRE1976_FITS.json").read_text())["years"]
+    assert list(fits) == ["1970"]
+    entry = fits["1970"]
+    assert entry["context_hash"] == result.pre1976_context_hash
+    assert entry["pipeline_hash"] == result.pipeline_hash
+    assert sorted(entry["donors_sha256"]) == ["1976", "1977", "1978"]
+    sha_1977 = hashlib.sha256((out / "1977.parquet").read_bytes()).hexdigest()
+    assert entry["donors_sha256"]["1977"] == sha_1977
+    assert sorted(entry["steps"]) == [
+        "age_band_filter",
+        "hours_bridge",
+        "weeks_bridge",
+    ]
+    assert entry["steps"]["age_band_filter"] == {"b": [1.5]}
+    report = json.loads((out / "_RUN_REPORT.json").read_text())["years"]
+    assert all("fits" not in s for y in report.values() for s in y["steps"])
+
+    # A second year merges with the first.
+    _bronze(1971, [30], [1]).write_parquet(donor_bronze_dir / "1971.parquet")
+    run_cps_silver_pipeline(
+        donor_bronze_dir, CONFIG_DIR, out, crosswalks_dir=CROSSWALKS, years=[1971]
+    )
+    fits = json.loads((out / "_PRE1976_FITS.json").read_text())["years"]
+    assert list(fits) == ["1970", "1971"]
+
+
+def test_pre1976_weeks_are_the_donor_cell_mean(
+    bronze_dir: Path, tmp_path: Path
+) -> None:
+    # Donor cell (sex 1, race3 1, WKSWORK2 2): weeks 14, 20, 20 -> mean 54 / 3 = 18.
+    for year, weeks in ((1976, 14), (1977, 20), (1978, 20)):
+        _bronze(year, [30], [1]).with_columns(
+            pl.lit(2).alias("WKSWORK2"), pl.lit(weeks).alias("WKSWORK1")
+        ).write_parquet(bronze_dir / f"{year}.parquet")
+    _bronze(1970, [30], [1]).with_columns(pl.lit(2).alias("WKSWORK2")).write_parquet(
+        bronze_dir / "1970.parquet"
+    )
+    out = tmp_path / "silver"
+    run_cps_silver_pipeline(
+        bronze_dir,
+        CONFIG_DIR,
+        out,
+        crosswalks_dir=CROSSWALKS,
+        years=[1970, 1976, 1977, 1978],
+    )
+    old = pl.read_parquet(out / "1970.parquet")
+    assert old["weeks_worked"].to_list() == [18.0]
+    assert old["_prov_weeks_bridge_imputed"].to_list() == [True]
+    new = pl.read_parquet(out / "1977.parquet")
+    assert new["weeks_worked"].to_list() == [20.0]
+    assert new["_prov_weeks_bridge_imputed"].to_list() == [False]
+
+
+def test_pre1976_row_gets_bridged_weeks_and_regression_hours(
+    bronze_dir: Path, tmp_path: Path
+) -> None:
+    # Donors (sex 1, race3 1, WKSWORK2 2, AHRSWORKT 40, FULLPART 1, EMPSTAT 10):
+    # weeks 14, 20, 20 -> 18; hours 40, 44, 48 with weights 1, 1, 2 ->
+    # (40 + 44 + 96) / 4 = 45. All donors share one design cell, so the fit is the
+    # constant and the 1970 row gets the weighted mean.
+    for year, weeks, hours, weight in (
+        (1976, 14, 40, 100.0),
+        (1977, 20, 44, 100.0),
+        (1978, 20, 48, 200.0),
+    ):
+        _bronze(year, [30], [1]).with_columns(
+            pl.lit(2).alias("WKSWORK2"),
+            pl.lit(weeks).alias("WKSWORK1"),
+            pl.lit(hours).alias("UHRSWORKLY"),
+            pl.lit(weight).alias("ASECWT"),
+            pl.lit(1).alias("FULLPART"),
+        ).write_parquet(bronze_dir / f"{year}.parquet")
+    _bronze(1970, [30], [1]).with_columns(
+        pl.lit(2).alias("WKSWORK2"), pl.lit(1).alias("FULLPART")
+    ).write_parquet(bronze_dir / "1970.parquet")
+    out = tmp_path / "silver"
+    run_cps_silver_pipeline(
+        bronze_dir,
+        CONFIG_DIR,
+        out,
+        crosswalks_dir=CROSSWALKS,
+        years=[1970, 1976, 1977, 1978],
+    )
+    old = pl.read_parquet(out / "1970.parquet")
+    assert old["weeks_worked"].to_list() == [18.0]
+    assert old["usual_hours"].to_list() == [45.0]
+    assert old["_prov_hours_bridge_imputed"].to_list() == [True]
+    assert old["full_time"].to_list() == [None]  # 45 >= 35, but imputed
+    assert old["full_time_self"].to_list() == [True]
+    assert old["wgt_hrs_ft"].to_list() == [4500.0]  # weight 100 * 45
+    new = pl.read_parquet(out / "1977.parquet")
+    assert new["usual_hours"].to_list() == [44.0]
+    assert new["_prov_hours_bridge_imputed"].to_list() == [False]
+    assert new["full_time"].to_list() == [True]

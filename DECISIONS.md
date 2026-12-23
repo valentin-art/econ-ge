@@ -496,3 +496,35 @@ Q-7 go to a phase "CPS real wages" before the wage marts.
 2026-12-23 (EP-81, ticket 81.3). `RACE` 999 ("Blank") gives null `race3` with
 `_prov_race_bridge_missing`, so `educ_years` and `pexp` are null for such rows. Provisional:
 revisited in Q-9. Rejected for now: 999 → 3 (other).
+
+## D-56. Pre-1976 bridge details
+
+2026-12-23 (EP-82, Q-A..Q-H). `AHRSWORKT` 999 (NIU, not at work) is 0 hours and 99 falls in
+the 60+ bracket in every year; other codes above 99 are null with a warning. Pre-1976
+`WKSWORK2` 0 gives `weeks_worked` 0, not flagged as imputed; 9 gives null. A row with a null
+hours input (`full_time_self`, `nilf`, `AHRSWORKT`) is not imputed (branch `missing_input`)
+and such donors leave the fit. An imputed `usual_hours` outside [1, 98] is clipped to the
+band. Donors are stale when their `pipeline_hash`, donor-free `context_hash` or
+`bronze_sha256` differs from the current run; a missing file or report entry is "missing".
+`nilf`: True for `EMPSTAT` 30–36, False for 1, 10, 12, 20, 21, 22, null for 0, other codes
+False with a warning. The weeks cell is the `WKSWORK2` code, with a `donor_bracket_mismatch`
+count. The bronze columns are already extracted for every year, so no re-extract is needed.
+Rejected: 99 → 0 in 1964–67; 999 → null; Stata's missing-as-0 indicators; null or a schema
+change for out-of-band hours; staleness by `pipeline_hash` alone.
+
+## D-57. The NILF-men double constant is not kept; one hours method
+
+2026-12-23 (EP-82). `clean7678km.do:201` adds the constant twice for NILF men, about 10–20
+hours a week; treated as an aa_clean error. `impute_hours_aa_regression` uses `b_NILF` for
+both sexes. Since the design is saturated, its predictions equal weighted cell means, so
+`impute_hours_cell_means` is not built (BACKLOG). This amends D-53. Rejected: keeping the
+quirk as the default; keeping it as an option.
+
+## D-58. NILF rows need no last-week hours; FULLPART is required
+
+2026-12-23 (EP-82 review). A row with `nilf` True has 0 hours last week whatever its
+`AHRSWORKT` (`clean7678km.do:54`), so a null or invalid `AHRSWORKT` there is not a missing
+input: the row is imputed and such donors stay in the fit. This narrows D-56. `full_time_self`
+raises when `FULLPART` is absent (`absent_column: error`), since the hours bridge depends on
+it and the column is in every bronze year. Rejected: `missing_input` for NILF rows; a null
+flag for an absent `FULLPART`.

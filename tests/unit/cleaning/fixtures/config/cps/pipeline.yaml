@@ -1,5 +1,5 @@
 name: cps_universe_and_topcode
-known_input_columns: [AGE, CLASSWLY, YEAR, WKSWORK1, WKSWORK2, FEMALE, RACE]
+known_input_columns: [AGE, CLASSWLY, survey_year, weeks_worked, WKSWORK2, sex, race3]
 validate_between_steps: true
 steps:
   - name: age_band_filter
@@ -25,6 +25,7 @@ steps:
 
   - name: weeks_worked_bridge
     type: FunctionStep
-    function: src.cleaning.custom_functions.bridge_weeks_pre_1976
-    required_columns: [YEAR, WKSWORK1, WKSWORK2, FEMALE, RACE]
-    produced_columns: [weeks_worked]
+    function: src.cleaning.custom_functions.bridge_weeks_aa_cell_means
+    required_columns: [survey_year, sex, race3, WKSWORK2, weeks_worked]
+    produced_columns: [weeks_worked, _prov_weeks_bridge_imputed]
+    params: {donor_key: cps_1976_78, first_observed_year: 1976}

@@ -13,6 +13,7 @@ from src.cleaning.context import (
     AllocationConfig,
     CleaningContext,
     DeflatorTableConfig,
+    DonorFrame,
     SourceProfile,
     TopcodeConfig,
     YearBandThreshold,
@@ -585,3 +586,63 @@ def test_allocation_enters_hash() -> None:
     assert build(2025).compute_hash() == build(2025).compute_hash()
     assert build(2025).compute_hash() != build(2024).compute_hash()
     assert build(2025).compute_hash() != build(2025, (1, 2)).compute_hash()
+
+
+def _donor_context(sha: dict[int, str] | None) -> CleaningContext:
+    donors = (
+        None
+        if sha is None
+        else {"cps_1976_78": DonorFrame(frame=pl.DataFrame({"a": [1, 2]}), sha256=sha)}
+    )
+    return CleaningContext(
+        source_profile=SourceProfile(kind="ipums_cps_asec"),
+        donors=donors or {},
+    )
+
+
+def test_context_without_donors_hashes_as_before_donors_existed() -> None:
+    assert (
+        _donor_context(None).compute_hash()
+        == "07b35f92d2a73183770f32334d1f2590105fc45b158dad9f956e5e508e4a2368"  # pragma: allowlist secret
+    )
+
+
+def test_donor_sha256_enters_hash() -> None:
+    base = {1976: "a", 1977: "b"}
+    assert _donor_context(base).compute_hash() != _donor_context(None).compute_hash()
+    assert (
+        _donor_context(base).compute_hash()
+        == _donor_context({1977: "b", 1976: "a"}).compute_hash()
+    )
+    assert (
+        _donor_context(base).compute_hash()
+        != _donor_context({1976: "a", 1977: "c"}).compute_hash()
+    )
+
+
+def test_donor_rows_do_not_enter_hash() -> None:
+    other = CleaningContext(
+        source_profile=SourceProfile(kind="ipums_cps_asec"),
+        donors={
+            "cps_1976_78": DonorFrame(
+                frame=pl.DataFrame({"a": [9]}), sha256={1976: "a", 1977: "b"}
+            )
+        },
+    )
+    assert other.compute_hash() == _donor_context({1976: "a", 1977: "b"}).compute_hash()
+
+
+def test_donors_dump_as_sha256_and_height_and_view_is_read_only() -> None:
+    ctx = _donor_context({1976: "a"})
+    dumped = ctx.model_dump(mode="json", by_alias=True)
+    assert dumped["donors"] == {"cps_1976_78": {"sha256": {"1976": "a"}, "height": 2}}
+    with pytest.raises(TypeError):
+        ctx.donors["x"] = ctx.donors["cps_1976_78"]  # type: ignore[index]
+
+
+def test_from_config_passes_donors_through() -> None:
+    donor = DonorFrame(frame=pl.DataFrame({"a": [1]}), sha256={1976: "a"})
+    ctx = CleaningContext.from_config(
+        config_dir=FIXTURES / "cps", source="ipums_cps_asec", donors={"d": donor}
+    )
+    assert ctx.donors["d"] is donor

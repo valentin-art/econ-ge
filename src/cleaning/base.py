@@ -46,6 +46,7 @@ class StepReport:
     branches_taken: dict[str, int] = field(default_factory=dict)
     warnings: list[str] = field(default_factory=list)
     duration_seconds: float | None = None
+    fits: dict = field(default_factory=dict)
 
 
 @dataclass(frozen=True)

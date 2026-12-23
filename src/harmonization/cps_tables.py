@@ -307,7 +307,7 @@ CLASSWLY_SELFEMP_CODES: tuple[int, ...] = (10, 13, 14)
 
 # WKSWORK2 (IPUMS "weeks worked last year, intervalled") bridge: the
 # pre-1976 case (WKSWORK1 missing) is handled by
-# `src.cleaning.custom_functions.bridge_weeks_pre_1976`, which fits
+# `src.cleaning.custom_functions.bridge_weeks_aa_cell_means`, which fits
 # sex/race/bracket group means from WKSWORK1 at runtime (aa_clean's own
 # method, clean7678km.do:132-140) rather than a fixed midpoint table - no
 # constant needed here.

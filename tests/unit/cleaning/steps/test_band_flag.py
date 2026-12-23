@@ -23,6 +23,29 @@ def test_min_value_is_inclusive_and_null_stays_null() -> None:
     assert report.branches_taken == {"true": 2, "false": 1, "missing": 1}
 
 
+def test_null_where_nulls_flag_and_counts_nulled() -> None:
+    df = pl.DataFrame(
+        {
+            "h": [40.0, 30.0, 40.0, None, 40.0],
+            "imp": [True, True, False, True, None],
+        }
+    )
+
+    step = BandFlag("ft", "h", "ft", min_value=35, null_where="imp")
+    result, report = step.apply(df, _context())
+
+    assert result["ft"].to_list() == [None, None, True, None, True]
+    assert report.branches_taken == {"true": 2, "false": 0, "nulled": 2, "missing": 1}
+    assert step.required_columns == {"h", "imp"}
+
+
+def test_null_where_is_in_the_fingerprint() -> None:
+    plain = BandFlag("ft", "h", "ft", min_value=35)
+    nulling = BandFlag("ft", "h", "ft", min_value=35, null_where="imp")
+    assert plain.fingerprint() != nulling.fingerprint()
+    assert nulling.fingerprint()["null_where"] == "imp"
+
+
 def test_max_value_is_inclusive() -> None:
     df = pl.DataFrame({"h": [10.0, 20.0, 21.0]})
 

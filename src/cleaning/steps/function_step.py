@@ -5,6 +5,7 @@ import hashlib
 import importlib
 import inspect
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import polars as pl
@@ -14,19 +15,27 @@ from src.cleaning.context import CleaningContext
 
 _ALLOWED_FUNCTION_PREFIX = "src.cleaning.custom_functions."
 
-# A wrapped function may return either a bare DataFrame, or (df, warnings) so
-# it can surface a silent-failure risk (e.g. an empty fit population) through
-# the same StepReport.warnings channel every other step uses.
-FunctionStepResult = pl.DataFrame | tuple[pl.DataFrame, Sequence[str]]
+
+# A wrapped function returns a bare DataFrame, (df, warnings) to surface a
+# silent-failure risk through StepReport.warnings, or a FunctionResult.
+@dataclass(frozen=True)
+class FunctionResult:
+    """Full return shape: `branches` go to `StepReport.branches_taken`,
+    `fits` (JSON-serializable) to `StepReport.fits`.
+    """
+
+    df: pl.DataFrame
+    warnings: Sequence[str] = ()
+    branches: Mapping[str, int] = field(default_factory=dict)
+    fits: Mapping[str, object] = field(default_factory=dict)
+
+
+FunctionStepResult = pl.DataFrame | tuple[pl.DataFrame, Sequence[str]] | FunctionResult
 
 
 class FunctionStep(Step):
-    """Wraps a plain `(df, context) -> df` (or `-> (df, warnings)`) function
-    as a `Step`, so a one-off transformation doesn't need its own `Step`
-    subclass. `dropped_reason_counts`/`warnings` are inferred generically
-    from the row-count delta and any warnings the function returns - a
-    function that needs a more specific report should still get its own
-    `Step` subclass instead.
+    """Wraps a plain `(df, context)` function returning a DataFrame, `(df, warnings)`
+    or a `FunctionResult` as a `Step`; dropped rows come from the row-count delta.
     """
 
     def __init__(
@@ -85,9 +94,14 @@ class FunctionStep(Step):
     ) -> tuple[pl.DataFrame, StepReport]:
         n_in = len(df)
         returned = self.fn(df, context)
-        result, fn_warnings = (
-            returned if isinstance(returned, tuple) else (returned, [])
-        )
+        if isinstance(returned, FunctionResult):
+            result, fn_warnings = returned.df, returned.warnings
+            branches, fits = dict(returned.branches), dict(returned.fits)
+        else:
+            result, fn_warnings = (
+                returned if isinstance(returned, tuple) else (returned, [])
+            )
+            branches, fits = {}, {}
         if not isinstance(result, pl.DataFrame):
             raise TypeError(
                 f"FunctionStep {self.name!r}: {self.fn} returned "
@@ -109,7 +123,9 @@ class FunctionStep(Step):
             n_in=n_in,
             n_out=n_out,
             dropped_reason_counts=dropped_reason_counts,
+            branches_taken=branches,
             warnings=warnings,
+            fits=fits,
         )
 
 

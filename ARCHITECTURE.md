@@ -83,7 +83,7 @@ parsing — `docs/ipums_cps_parsing.md`, `docs/ipums_bronze_cli.md`; BEA silver 
 | `src/extractors/` | download and cache raw data; `base.py`, `manifest.py`, one subpackage per source |
 | `src/parsers/` | raw → bronze per source; `cps/dictionary_lookup.py` resolves code meanings from saved dictionaries |
 | `src/schemas/` | bronze and silver column contracts |
-| `src/cleaning/` | CPS cleaning layer: `base.py` (`Step`, `Pipeline`, reports), `context.py` (`CleaningContext`), `steps/`, `custom_functions.py` |
+| `src/cleaning/` | CPS cleaning layer: `base.py` (`Step`, `Pipeline`, reports), `context.py` (`CleaningContext`), `steps/`, `custom_functions.py`, `pre1976.py` (donor-based bridges) |
 | `src/harmonization/` | `cps_tables.py` only: transcribed constants, the transcription source for `config/cleaning/cps/*.yaml`; no cleaning logic (D-17) |
 | `src/transforms/bea/` | BEA capital services, rental prices, deflators, diagnostics |
 | `src/input_output/` | the IO boundary: csv, parquet |
@@ -162,9 +162,22 @@ Full spec: `docs/instructions/cleaning_architecture.md`.
   (bands in `pipeline.yaml`), hours topcoded 98; flags `full_year` (`WKSWORK2` 4–6),
   `full_time` (`BandFlag`, hours ≥ 35), `full_time_self` (`FULLPART` 1); allocation flags for
   weeks and hours; `race3`, `educ_years` (`EDUC` × `sex` × `race3`), `pexp`; weights from the
-  cleaned columns. No FTFY column: gold combines the flags. Planned in EP-82, not built:
-  the `nilf` flag, and the pre-1976 bridges of weeks and hours from silver 1976–78 donors,
-  which the runner would build first.
+  cleaned columns. No FTFY column: gold combines the flags. `nilf` (`MembershipFlag`, `EMPSTAT`
+  30–36, D-53) and `full_time_self` (`absent_column: error`, so a missing `FULLPART` raises,
+  D-58) are computed first because the hours bridge regresses on them. Before 1976 `weeks_worked`
+  and `usual_hours` are imputed from the 1976–78 donors by `bridge_weeks_aa_cell_means`
+  (cell means) and `impute_hours_aa_regression` (weighted OLS per `sex` × `race3`), both in
+  `src/cleaning/pre1976.py` and re-exported from `custom_functions.py`; they write
+  `_prov_weeks_bridge_imputed` / `_prov_hours_bridge_imputed`, and `full_time` is null where
+  hours are imputed (`BandFlag.null_where`). Imputed hours are clipped to [1, 98] with no
+  NILF-men double constant (D-56, D-57); NILF rows need no `AHRSWORKT` (D-58).
+- **CPS pre-1976 donors (D-53, D-56).** The runner cleans years from 1976 first; each earlier
+  year gets a `CleaningContext` with `donors={"cps_1976_78": DonorFrame}` (silver 1976–78
+  reduced to the columns the bridges read, plus the files' sha256). It raises, with the
+  command to run, if a donor year is missing or its record in `_RUN_REPORT.json` differs in
+  `pipeline_hash`, donor-free `context_hash` or `bronze_sha256`; `--with-donors` rebuilds
+  1976–78 in the same run. Fits are reported through `FunctionResult` and `StepReport.fits`
+  and written to `silver/cps/_PRE1976_FITS.json` (pre-1976 years only).
 - **Pipeline hash (D-18).** `Pipeline.compute_hash()` hashes each step's class, name and
   parameters in order, however the pipeline was built, and runs before the first step, so
   `RunReport.pipeline_hash` is always a `str`. A `FunctionStep` adds the sha256 of its

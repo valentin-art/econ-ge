@@ -26,6 +26,7 @@ def _valid_df() -> pl.DataFrame:
             "full_year": [True, None],
             "full_time": [None, False],
             "full_time_self": [None, None],
+            "nilf": [False, None],
             "wgt_wks": [0.0, 78026.0],
             "wgt_hrs": [None, None],
             "wgt_hrs_ft": [None, None],
@@ -41,6 +42,7 @@ def _valid_df() -> pl.DataFrame:
             "full_year": pl.Boolean,
             "full_time": pl.Boolean,
             "full_time_self": pl.Boolean,
+            "nilf": pl.Boolean,
             "survey_year": pl.Int16,
             "income_year": pl.Int16,
             "sex": pl.Int8,
@@ -68,6 +70,7 @@ def test_valid_frame_passes() -> None:
         "full_year",
         "full_time",
         "full_time_self",
+        "nilf",
     ],
 )
 def test_rejects_non_boolean_class_flag(column: str) -> None:

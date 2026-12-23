@@ -21,6 +21,7 @@ dependencies = [
     "ruff>=0.15.12",
     "structlog>=24.0",
     "types-requests>=2.33.0.20260518",
+    "numpy>=2.0",
 ]
 [project.optional-dependencies]
 dev = ["pytest", "pytest-cov>=7.1.0", "ruff", "mypy>=1.19.1", "ipykernel", "jupyterlab"]
