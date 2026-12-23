@@ -33,11 +33,12 @@ Commit prefix: `EP-81`. Decisions: D-48..D-52, D-54 (D-53 for EP-82). Shared fil
       Methodology: updated: `config/cleaning/cps/pipeline.yaml`, `src/schemas/silver/cps_silver.py` (D-48).
       **Done (2026-12-23):** `RangeCheck` in `src/cleaning/steps/range_check.py`, registered; `usual_hours`, `weeks_worked`, `hours_topcode` wired before `deflator_merge`; schema bounds `usual_hours` [1, 98], `weeks_worked` [0, 52]; dbt staging gains the two columns and four `_prov_` flags. Assumptions: the topcode runs in place with no `_hit` flag; `validate_context` also rejects a bad `uncovered_years`, a non-Polars dtype and malformed band keys; fixtures of `test_pipeline_integration.py` and `tests/unit/jobs/test_clean_cps_silver.py` gained `UHRSWORKLY`/`WKSWORK1`, no expected value changed. Mutations: `missing_values` ignored, exclusive band end, weakened overlap check, `error` not raising, out_of_bounds True for missing — each failed a test.
 
-- [ ] **81.2** *(S)* Weeks and hours allocation flags.
+- [x] **81.2** *(S)* Weeks and hours allocation flags.
       Files: `config/cleaning/cps/allocation/weeks.yaml`, `config/cleaning/cps/allocation/hours.yaml` (new), `pipeline.yaml`, dbt staging + yml, `test_cps_silver_pipeline.py`.
       Rules: `weeks_allocation` (`AllocationFlag`, `flag_column: QWKSWORK`, `allocation_key: weeks`) → `_prov_weeks_allocation_allocated`; `hours_allocation` (`QUHRSWORKLY`, `allocation_key: hours`) → `_prov_hours_allocation_allocated`; `not_allocated_codes: [0]`, one band 1962–2025 `allocated_codes: [1]`, `uncovered_years: error`; absent column → null flag + warning (D-42).
       Tests: from the real YAML, 1 → True, 0 → False, 7 → null with warning, absent column → all null.
       Methodology: updated: the two allocation YAMLs, `config/cleaning/cps/pipeline.yaml` (D-50).
+      **Done (2026-12-23):** Steps `weeks_allocation` and `hours_allocation` after `wage_allocation`, reading `allocation/weeks.yaml` and `allocation/hours.yaml`; dbt staging carries both flags. Assumptions: `QWKSWORK`/`QUHRSWORKLY` stay out of `known_input_columns` (as `QINCWAGE`); the silver schema lists no `_prov_` columns; `source_profile.yaml` `available_flags` unchanged. Mutations: code 7 added to `allocated_codes`, hours step pointed at `QWKSWORK` — each failed a test.
 
 - [ ] **81.3** *(S)* `race3` from `RACE`.
       Files: `config/cleaning/crosswalks/cps_race_race3.csv` (new), `pipeline.yaml`, `cps_silver.py`, dbt staging + yml, `tests/unit/cleaning/test_race_crosswalk.py` (new), `test_cps_silver_pipeline.py`.

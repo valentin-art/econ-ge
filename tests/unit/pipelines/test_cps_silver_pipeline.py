@@ -145,6 +145,33 @@ def test_wage_allocation_branches_differ_by_year_and_absent_column_is_null(
     assert pl.read_parquet(out / "2005.parquet")[flag].null_count() == 3
 
 
+@pytest.mark.parametrize(
+    ("column", "flag"),
+    [
+        ("QWKSWORK", "_prov_weeks_allocation_allocated"),
+        ("QUHRSWORKLY", "_prov_hours_allocation_allocated"),
+    ],
+)
+def test_weeks_and_hours_allocation_flags_from_real_config(
+    bronze_dir: Path, tmp_path: Path, column: str, flag: str
+) -> None:
+    # D-50: 1 allocated, 0 not, 7 in neither list -> null with a warning.
+    # Kept 2005 rows (ages 25, 95, 60) carry codes 1, 0, 7; 2000 has no column.
+    _bronze(2005, [25, 95, 60], [1, 1, 1]).with_columns(
+        pl.Series(column, [1, 0, 7])
+    ).write_parquet(bronze_dir / "2005.parquet")
+    out = tmp_path / "silver"
+    run_cps_silver_pipeline(bronze_dir, CONFIG_DIR, out, crosswalks_dir=CROSSWALKS)
+
+    df = pl.read_parquet(out / "2005.parquet").sort(column)
+    assert df[flag].to_list() == [False, True, None]
+    assert pl.read_parquet(out / "2000.parquet")[flag].null_count() == 2
+    steps = json.loads((out / "_RUN_REPORT.json").read_text())["years"]["2005"]["steps"]
+    step = next(s for s in steps if s["step_name"] == flag.split("_prov_")[1][:-10])
+    assert step["branches_taken"]["unknown_code"] == 1
+    assert any(column in w for w in step["warnings"])
+
+
 def test_report_keeps_per_year_hashes_across_runs(
     bronze_dir: Path, tmp_path: Path
 ) -> None:

@@ -27,6 +27,8 @@ select
     _prov_age_topcode_hit,
     _prov_wage_topcode_hit,
     _prov_wage_allocation_allocated,
+    _prov_weeks_allocation_allocated,
+    _prov_hours_allocation_allocated,
 
     incwage,
     age_src,

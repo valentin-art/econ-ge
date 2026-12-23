@@ -144,6 +144,10 @@ models:
         description: "True where the wage topcode was applied."
       - name: _prov_wage_allocation_allocated
         description: "True where QINCWAGE marks the wage as allocated (1-3), False for 0; null if QINCWAGE is absent, null or another code."
+      - name: _prov_weeks_allocation_allocated
+        description: "True where QWKSWORK marks the weeks as allocated (1), False for 0; null if QWKSWORK is absent, null or another code."
+      - name: _prov_hours_allocation_allocated
+        description: "True where QUHRSWORKLY marks the hours as allocated (1), False for 0; null if QUHRSWORKLY is absent, null or another code."
       - name: incwage
         description: "Source wage and salary income."
       - name: age_src

@@ -97,6 +97,17 @@ steps:
     flag_column: QINCWAGE
     allocation_key: wage
 
+  # D-50: weeks and hours allocation flags, same contract as the wage flag.
+  - name: weeks_allocation
+    type: AllocationFlag
+    flag_column: QWKSWORK
+    allocation_key: weeks
+
+  - name: hours_allocation
+    type: AllocationFlag
+    flag_column: QUHRSWORKLY
+    allocation_key: hours
+
   # D-48: hours and weeks are range-checked values, not a filter. Outside the band is
   # null with _out_of_bounds; 999 is NIU (_missing); no rows dropped (D-20).
   - name: usual_hours
