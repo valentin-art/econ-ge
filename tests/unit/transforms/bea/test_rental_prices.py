@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from src.features.bea.rental_prices import (
+from src.transforms.bea.rental_prices import (
     compute_net_cost_rate,
     compute_rental_income,
     compute_rental_prices,

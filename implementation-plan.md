@@ -11,7 +11,7 @@ number after the highest `EP-` in `git log --all`.
 
 Rules for every phase:
 - one phase at a time; the next starts only when the previous one's tests are green;
-- a rule goes into `src/cleaning/` (or `features/`) with its tests first, then the
+- a rule goes into `src/cleaning/` (or `transforms/`) with its tests first, then the
   pipeline/job, then dbt;
 - a methodology change (`config/cleaning/**`, `config/parsing/**`, `src/config/sources.py`)
   is named in its ticket and backed by a `DECISIONS.md` entry.

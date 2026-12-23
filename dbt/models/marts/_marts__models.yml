@@ -6,7 +6,7 @@ models:
       Final BEA capital-services mart: IT / non-IT capital, rental prices,
       output-value aggregate, and year-over-year real growth rates. One row
       per year (1977-2024). Ad-hoc-queryable and the intended input for
-      Python feature engineering (src/features/*).
+      Python feature engineering (src/transforms/*).
     columns:
       - name: year
         description: "Calendar year, EFF_START (1977) through YEAR_END (2024)."

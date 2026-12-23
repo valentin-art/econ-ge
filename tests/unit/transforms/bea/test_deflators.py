@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from src.features.bea.deflators import (
+from src.transforms.bea.deflators import (
     investment_deflator,
     real_net_stock,
     smooth_capital_gains,

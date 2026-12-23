@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from src.features.bea.output_value import build_output_value_aggregate
+from src.transforms.bea.output_value import build_output_value_aggregate
 
 
 def _va_table(years: list[int], values: list[float], line: int = 3) -> pd.DataFrame:

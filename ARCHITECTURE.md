@@ -26,7 +26,7 @@ hold the long-form detail and are linked from each section.
 ## Data flow
 
 ```
- BEA API ─┐                                        ┌─ features/bea ─ silver BEA panel (parquet)
+ BEA API ─┐                                        ┌─ transforms/bea silver BEA panel (parquet)
  IPUMS API┼─ extractors ─ raw ─ parsers ─ bronze ──┤
  CPS files┘  (manifest,         (schema-  (parquet,└─ cleaning ─ silver CPS (parquet)
               sha256)            checked)  by year)                     │
@@ -44,7 +44,7 @@ Layers (D-20, D-23). Each layer drops only what its row allows.
 |---|---|---|---|---|---|
 | raw | downloads as delivered, `_MANIFEST.yaml` with sha256 | — | change or drop anything | file | `src/extractors/`; `Settings.paths.raw` (`data/raw/`, D-23); manifest paths relative to their directory (D-29) |
 | bronze | parsed, typed raw | split a file by record type | rename, recode, drop rows or columns; missing codes stay | source × extract × year | `src/parsers/`, `src/schemas/bronze/`; Parquet by year |
-| silver | one source, cleaned and harmonized to the core contract | drop invalid/technical records and records outside the project-wide universe (counted in `StepReport`); row-level methodology (missing codes, topcodes, allocation, deflation, bridges, experience, crosswalks) with `_prov_*` flags; analysis samples as boolean flags | change grain, combine sources, apply an analysis sample | source record (CPS person × survey year, PSID person × wave) | `src/cleaning/` (CPS), `src/features/bea/` (BEA, D-24), `src/schemas/silver/`; Parquet |
+| silver | one source, cleaned and harmonized to the core contract | drop invalid/technical records and records outside the project-wide universe (counted in `StepReport`); row-level methodology (missing codes, topcodes, allocation, deflation, bridges, experience, crosswalks) with `_prov_*` flags; analysis samples as boolean flags | change grain, combine sources, apply an analysis sample | source record (CPS person × survey year, PSID person × wave) | `src/cleaning/` (CPS), `src/transforms/bea/` (BEA, D-24), `src/schemas/silver/`; Parquet |
 | gold | model concepts | dbt staging (views one-to-one over silver: rename, cast), intermediate (apply sample flags, assign cells, union sources), marts (cell × year and year series) | — | cell × year, year | `dbt/models/{staging,intermediate,marts}/`; DuckDB file `data/warehouse/econ_ge.duckdb`, no load step |
 | model input | the marts one model version reads, with a manifest of upstream hashes | select and export | hold any logic | as the mart | `Settings.paths.model_input` (`data/model_input/`, D-23); Parquet |
 | outputs | model results | — | — | — | `Settings.paths.outputs`; read back by dbt as a source |
@@ -85,7 +85,7 @@ parsing — `docs/ipums_cps_parsing.md`, `docs/ipums_bronze_cli.md`; BEA silver 
 | `src/schemas/` | bronze and silver column contracts |
 | `src/cleaning/` | CPS cleaning layer: `base.py` (`Step`, `Pipeline`, reports), `context.py` (`CleaningContext`), `steps/`, `custom_functions.py` |
 | `src/harmonization/` | `cps_tables.py` only: transcribed constants, the transcription source for `config/cleaning/cps/*.yaml`; no cleaning logic (D-17) |
-| `src/features/bea/` | BEA capital services, rental prices, deflators, diagnostics |
+| `src/transforms/bea/` | BEA capital services, rental prices, deflators, diagnostics |
 | `src/input_output/` | the IO boundary: csv, parquet |
 | `src/pipelines/` | stage orchestration in plain Python |
 | `src/jobs/` | thin `click` CLIs over pipelines (`uv run python -m src.jobs.<name>`) |
@@ -143,7 +143,7 @@ Full spec: `docs/instructions/cleaning_architecture.md`.
 
 ## BEA silver
 
-`src/features/bea/` builds the yearly BEA silver panel in pandas: asset dimension and wide
+`src/transforms/bea/` builds the yearly BEA silver panel in pandas: asset dimension and wide
 matrices, investment deflators, real net stock, internal rate of return, rental prices,
 Tornqvist capital services, output value; `diagnostics.run_sanity_checks` logs consistency
 checks. Derivations: `docs/bea_silver_derivations.md`.

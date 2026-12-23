@@ -54,7 +54,7 @@ Order: 77.1 → 77.2 → the user moves `data/external` → `data/raw` by hand �
       Methodology: unchanged
       **Done (2026-12-23):** renamed as specified, no aliases; `import orchestration.definitions` succeeds. Assumptions: "external API"/"external resources"/"external JSON" wording in docstrings kept (it names the source, not the layer); test tmp dirs named `external` kept; the default `storage_dir` test monkeypatches the module-level `settings.paths`. Hand mutations: `raw` back to "external" → 2 tests failed; source segment dropped from `cps_raw_dir` → 1 test failed. Docs: CLAUDE.md data flow, ARCHITECTURE layer table, IPUMS extraction/parsing/bronze CLI docs.
 
-- [ ] **77.3** *(L by count, a pure move)* Move the BEA silver package `src/features/bea/` → `src/transforms/bea/`.
+- [x] **77.3** *(L by count, a pure move)* Move the BEA silver package `src/features/bea/` → `src/transforms/bea/`.
       Files: `src/features/bea/*.py` → `src/transforms/bea/` (contents unchanged); new `src/transforms/__init__.py`; `src/features/` deleted whole; `src/pipelines/bea_silver_pipeline.py` (imports, docstring); `tests/unit/features/test_*.py` → `tests/unit/transforms/bea/`; `dbt/models/marts/_marts__models.yml`; `dbt/tests/singular/bea_shares_sum_plausible.sql`. Docs (orchestrator): `ARCHITECTURE.md`, `implementation-plan.md`, `docs/bea_silver_derivations.md`, `docs/harmonization_cleaning_plan.md`, `audit-plan.md`.
       Rules:
       - Module contents byte-identical; every package keeps an `__init__.py` (D-14).
@@ -62,6 +62,7 @@ Order: 77.1 → 77.2 → the user moves `data/external` → `data/raw` by hand �
       - Over `MAX_FILES` and `MAX_SRC_LINES` because `diff_check.py` counts renames as delete plus add; the overage is accepted by the user (D-23).
       Tests: the moved tests pass with only the import changed; `importlib.util.find_spec("src.features") is None`.
       Methodology: unchanged
+      **Done (2026-12-23):** moved; module files byte-identical (checked against HEAD). Assumptions: the tests tree has no `__init__.py` files, so none were added under `tests/unit/transforms/`; new `test_package_layout.py` checks `src.features` is gone and `src.transforms.bea` imports. Hand mutation: recreated `src/features/__init__.py` → `test_src_features_package_is_gone` failed. Size: 30 files and 1276 lines under `--no-renames`, accepted (D-23).
 
 - [ ] **77.4** *(S)* Drafts name their layer.
       Files: `implementation-plan.md` (docs, orchestrator).

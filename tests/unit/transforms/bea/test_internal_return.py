@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from src.features.bea.internal_return import solve_r_t
+from src.transforms.bea.internal_return import solve_r_t
 
 
 def test_solve_r_t_closed_form_two_assets() -> None:

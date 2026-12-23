@@ -12,7 +12,7 @@ Built by `src/pipelines/bea_silver_pipeline.py::run_bea_silver_pipeline`, a
 and does no network I/O. It is an alternative to
 `src/pipelines/bea_pipeline.py`, which additionally does the BEA API
 extraction and produces the narrower CES-model input panel (`ces_data`). Both
-pipelines call the same `src/features/bea/*` functions, so methodology never
+pipelines call the same `src/transforms/bea/*` functions, so methodology never
 diverges between them.
 
 Notation: $j$ indexes a BEA Fixed-Assets `LineNumber` (one detailed asset

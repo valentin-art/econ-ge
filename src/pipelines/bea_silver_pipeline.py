@@ -5,7 +5,7 @@ Alternative to `pipelines.bea_pipeline`: that module runs the *full* ETL
 model input). This module skips extraction entirely and is a pure function
 of already-bronzed parquet (`data/bronze/bea/{FixedAssets,NIPA}/*.parquet`)
 — no BEA API key, no network call. It reuses the same feature functions
-(`features.bea.*`) so the two pipelines never disagree on methodology.
+(`transforms.bea.*`) so the two pipelines never disagree on methodology.
 
 Produces one row per year with nominal/real levels *and* indices for the
 IT / non-IT capital buckets, rental prices, investment, the internal rate of
@@ -19,15 +19,15 @@ import pandas as pd
 import structlog
 
 from src.config import sources
-from src.features.bea.capital_services import effective_depreciation, tornqvist_index
-from src.features.bea.deflators import (
+from src.transforms.bea.capital_services import effective_depreciation, tornqvist_index
+from src.transforms.bea.deflators import (
     investment_deflator,
     real_net_stock,
     smooth_capital_gains,
 )
-from src.features.bea.internal_return import solve_r_t
-from src.features.bea.output_value import build_output_value_aggregate
-from src.features.bea.rental_prices import (
+from src.transforms.bea.internal_return import solve_r_t
+from src.transforms.bea.output_value import build_output_value_aggregate
+from src.transforms.bea.rental_prices import (
     compute_net_cost_rate,
     compute_rental_income,
     compute_rental_prices,
