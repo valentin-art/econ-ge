@@ -151,8 +151,16 @@ Full spec: `docs/instructions/cleaning_architecture.md`.
   pre-1992 rows also list the group codes 10, 20, 30, 70 (D-47).
 - **Provenance columns:** `_prov_{step_name}_{aspect}`; each step's docstring documents the
   columns it produces, their values and meaning. The silver schema accepts them.
-- **Statistical fits from the DataFrame itself** are allowed when the switch is a
-  structural fact about the source, not a tunable policy (e.g. `bridge_weeks_pre_1976`).
+- **Statistical fits** come from the DataFrame itself when the switch is a structural fact
+  about the source, or from donors the pipeline passes into `CleaningContext.donors` (D-53),
+  never from committed tables. A fitted method is a `FunctionStep` function, one per option,
+  that fits and applies in one call; simple rules are generic steps.
+- **CPS labour supply (D-48..D-53).** `RangeCheck` writes `usual_hours`/`weeks_worked`
+  (bands in `pipeline.yaml`), hours topcoded 98; flags `full_year` (`WKSWORK2` 4–6),
+  `full_time` (hours ≥ 35), `full_time_self` (`FULLPART` 1), `nilf`; allocation flags for
+  weeks and hours; `race3`, `educ_years` (`EDUC` × `sex` × `race3`), `pexp`; weights from the
+  cleaned columns. No FTFY column: gold combines the flags. Before 1976 weeks and hours are
+  bridged from silver 1976–78 donors, which the runner builds first.
 - **Pipeline hash (D-18).** `Pipeline.compute_hash()` hashes each step's class, name and
   parameters in order, however the pipeline was built, and runs before the first step, so
   `RunReport.pipeline_hash` is always a `str`. A `FunctionStep` adds the sha256 of its
@@ -161,8 +169,7 @@ Full spec: `docs/instructions/cleaning_architecture.md`.
   hash.
 - **Null `YEAR` (D-19)** is an input fault: `TopcodeAdjuster`, `DeflatorMergeStep` and `AllocationFlag` raise
   `ValueError` whatever `uncovered_years` says.
-- **Known gaps:** `QUESTIONS.md` (topcode multiplier for IPUMS `INCWAGE`, pre-1976 weeks
-  bridge, Q-7, Q-8).
+- **Known gaps:** `QUESTIONS.md` (topcode multiplier for IPUMS `INCWAGE`, Q-7).
 
 ## BEA silver
 

@@ -27,15 +27,3 @@ treating IPUMS-adjusted top codes twice, while `config/cleaning/cps/topcode/wage
 - B: 1.5 on, as aa_clean does for the original CPS files.
 
 No recommendation before IPUMS's `INCWAGE` top-code documentation is checked year by year.
-
-### Q-8. Which method bridges pre-1976 interval weeks worked?
-
-The doc's rule assigns interval midpoints (7/20/33/43.5/48.5/51); the code
-(`custom_functions.py:bridge_weeks_pre_1976`) fits cell means from 1976–78 (aa_clean
-`clean7678km.do`, `clean6275km.do`). Which method is the project's?
-
-- A: interval midpoints, the doc's rule.
-- B: cell means fit from 1976–78, as aa_clean and the code do.
-
-Recommendation: B (ported from aa_clean and tested; a fit from the data is allowed for a
-structural fact about the source).
