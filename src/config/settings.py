@@ -45,6 +45,15 @@ class DataPaths(BaseSettings):
     def outputs(self) -> Path:
         return self.root / "outputs"
 
+    @property
+    def warehouse(self) -> Path:
+        return self.root / "warehouse"
+
+    @property
+    def duckdb_path(self) -> Path:
+        """The DuckDB warehouse file. One writer at a time — see CLAUDE.md."""
+        return self.warehouse / "econ_ge.duckdb"
+
     def cps_external_dir(self, source: str) -> Path:
         """Raw zip/SPS storage for a CPS source, e.g. data/external/cps/basic/."""
         return self.external / "cps" / source
@@ -97,20 +106,6 @@ class Settings(BaseSettings):
         default="https://data.nber.org/cps-basic3/programs/",
         alias="CPS_BASIC_SPS_BASE_URL",
     )
-    postgres_user: str = Field(default="", alias="POSTGRES_USER")
-    postgres_password: str = Field(default="", alias="POSTGRES_PASSWORD")
-    postgres_db: str = Field(default="", alias="POSTGRES_DB")
-    postgres_host_port: int = Field(default=5432, alias="POSTGRES_HOST_PORT")
-
-    @property
-    def postgres_connection_params(self) -> dict:
-        return {
-            "host": "localhost",
-            "port": self.postgres_host_port,
-            "dbname": self.postgres_db,
-            "user": self.postgres_user,
-            "password": self.postgres_password,
-        }
 
 
 settings = Settings()

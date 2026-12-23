@@ -45,7 +45,7 @@ only).
       **Done (2026-12-23):** the six dbt files taken from `stash@{0}` as they were (none changed
       on main since); no `loaded_at` left; gate green incl. `dbt parse`. Left for the user:
       `dbt run` and `dbt test` against real silver Parquet. No hand mutation: config only.
-- [ ] **68.3** *(M)* Remove the Postgres load path.
+- [x] **68.3** *(M)* Remove the Postgres load path.
       Files: `src/config/settings.py`, `src/input_output/sqldb.py`,
       `src/pipelines/bea_load_to_db.py`, `src/jobs/load_bea_to_db.py`,
       `tests/integration/test_db_connection.py`, `docker-compose.yaml`, `docker/postgres/`,
@@ -55,6 +55,10 @@ only).
       - `psycopg` is replaced by `duckdb`.
       Tests: `tests/unit` green; nothing imports `psycopg` or `sqldb`.
       Methodology: unchanged.
+      **Done (2026-12-23):** `settings.py`, `pyproject.toml` and `uv.lock` taken from `stash@{0}`
+      (no drift on main); the load path, docker files and the integration test deleted. Gate
+      green apart from the protected dependency files. The only remaining Postgres reference,
+      `orchestration/assets/bea.py`, goes in 68.4. No hand mutation: removal only.
 - [ ] **68.4** *(S)* Keep one Dagster lineage graph without the load asset.
       Files: `dbt/dagster_defs.py`, `orchestration/assets/bea.py`, `orchestration/jobs.py`,
       `orchestration/uv.lock`, `workspace.yaml`.
