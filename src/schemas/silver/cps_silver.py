@@ -132,6 +132,26 @@ class CpsSilverRow(pt.Model):
     gdp_pce_deflator: float | None = pt.Field(
         gt=0, description="GDP PCE deflator, base year 2008; null after 2008"
     )
+    wage_nom_wk: float | None = pt.Field(
+        dtype=pl.Float64,
+        gt=0,
+        description="Weekly wage, nominal USD = wage_annual_nom / weeks_worked; null if the wage or weeks_worked is not > 0",
+    )
+    wage_nom_hr: float | None = pt.Field(
+        dtype=pl.Float64,
+        gt=0,
+        description="Hourly wage, nominal USD = wage_nom_wk / usual_hours; null if wage_nom_wk or usual_hours is not > 0",
+    )
+    wage_real_wk: float | None = pt.Field(
+        dtype=pl.Float64,
+        gt=0,
+        description="Weekly wage, real USD (PCE deflator, base year 2008); null if the nominal wage or the deflator is null",
+    )
+    wage_real_hr: float | None = pt.Field(
+        dtype=pl.Float64,
+        gt=0,
+        description="Hourly wage, real USD (PCE deflator, base year 2008); null if the nominal wage or the deflator is null",
+    )
 
 
 def validate_cps_silver(df: pl.DataFrame) -> pl.DataFrame:

@@ -37,6 +37,10 @@ def _valid_df() -> pl.DataFrame:
             "wgt_hrs_ft": [None, None],
             "cpi_deflator": [0.6, None],
             "gdp_pce_deflator": [None, None],
+            "wage_nom_wk": [500.0, None],
+            "wage_nom_hr": [12.5, None],
+            "wage_real_wk": [None, None],
+            "wage_real_hr": [None, None],
         },
         schema_overrides={
             "wgt_wks": pl.Float64,
@@ -60,6 +64,10 @@ def _valid_df() -> pl.DataFrame:
             "wage_annual_nom": pl.Float64,
             "wage_longest_job_nom": pl.Float64,
             "wage_other_nom": pl.Float64,
+            "wage_nom_wk": pl.Float64,
+            "wage_nom_hr": pl.Float64,
+            "wage_real_wk": pl.Float64,
+            "wage_real_hr": pl.Float64,
         },
     )
 
@@ -126,6 +134,10 @@ def test_extra_source_and_prov_columns_pass() -> None:
         ("sex", 9),
         ("survey_year", 1961),
         ("wage_annual_nom", -5.0),
+        ("wage_nom_wk", 0.0),
+        ("wage_nom_hr", -1.0),
+        ("wage_real_wk", 0.0),
+        ("wage_real_hr", -1.0),
     ],
 )
 def test_rejects_bad_value(column: str, value) -> None:

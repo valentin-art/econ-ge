@@ -280,6 +280,14 @@ steps:
     cpi_key: cpi
     gdp_key: gdp_pce
 
+  # D-60, D-61: PCE-deflated rates for any class of worker; weeks/hours are bridged above.
+  - name: wage_rates
+    type: FunctionStep
+    function: src.cleaning.custom_functions.wage_rates
+    required_columns: [wage_annual_nom, weeks_worked, usual_hours, gdp_pce_deflator]
+    produced_columns: [wage_nom_wk, wage_nom_hr, wage_real_wk, wage_real_hr]
+    params: {deflator_column: gdp_pce_deflator}
+
   # D-36: last, so earlier steps still read AGE/SEX.
   - name: source_code_suffix
     type: FunctionStep

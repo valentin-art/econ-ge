@@ -1,4 +1,4 @@
-"""Annual wage from its components, survey year 1988 onwards (D-59)."""
+"""Annual wage from its components (D-59); weekly and hourly wage rates (D-60, D-61)."""
 
 import polars as pl
 
@@ -46,4 +46,34 @@ def wage_annual_from_components(
         .then(missing)
         .otherwise(pl.col("_prov_wage_topcode_missing"))
         .alias("_prov_wage_topcode_missing"),
+    )
+
+
+def wage_rates(
+    df: pl.DataFrame, context: CleaningContext, *, deflator_column: str
+) -> pl.DataFrame:
+    """Weekly and hourly wages, nominal and real (D-60: real = nominal x
+    `deflator_column`, base 2008, no rounding). Any class of worker: gold
+    filters on wage_worker (D-61).
+
+    wage_nom_wk = wage_annual_nom / weeks_worked where both are > 0, else null;
+    wage_nom_hr = wage_nom_wk / usual_hours where usual_hours > 0, else null.
+    A null deflator gives null real wages.
+    """
+    weekly = (
+        pl.when((pl.col("wage_annual_nom") > 0) & (pl.col("weeks_worked") > 0))
+        .then(pl.col("wage_annual_nom") / pl.col("weeks_worked"))
+        .otherwise(None)
+    )
+    df = df.with_columns(weekly.alias("wage_nom_wk"))
+    hourly = (
+        pl.when(pl.col("usual_hours") > 0)
+        .then(pl.col("wage_nom_wk") / pl.col("usual_hours"))
+        .otherwise(None)
+    )
+    df = df.with_columns(hourly.alias("wage_nom_hr"))
+    deflator = pl.col(deflator_column)
+    return df.with_columns(
+        (pl.col("wage_nom_wk") * deflator).alias("wage_real_wk"),
+        (pl.col("wage_nom_hr") * deflator).alias("wage_real_hr"),
     )

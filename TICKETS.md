@@ -72,7 +72,7 @@ backfill (83.1), per-year multiplier on/off lists and thresholds (83.2, 83.3), c
       Methodology: updated: config/cleaning/cps/deflators/cpi.yaml, config/cleaning/cps/deflators/gdp_pce.yaml, src/schemas/silver/cps_silver.py (D-26, D-60).
       **Done (2026-12-23):** `DeflatorTableConfig.base_year` is required and `values[base_year]` must be 1.0; both yamls have `base_year: 2008`. The values stay as they were, with `uncovered_years: warning` and a TODO for the user's one-vintage 1961–2024 values (user's call); then `uncovered_years: error` and "null after 2008" leaves the descriptions. Tests pin the validator, the description against `base_year` and the 1982 PCE value. Mutations: validator disabled, yaml `base_year` 2009 — each failed a test; the required field is pydantic's and was not mutated.
 
-- [ ] **83.5** *(M)* Nominal and real weekly and hourly wages.
+- [x] **83.5** *(M)* Nominal and real weekly and hourly wages.
       Files: src/cleaning/wages.py, src/cleaning/custom_functions.py, config/cleaning/cps/pipeline.yaml, src/schemas/silver/cps_silver.py
       Rules:
       - FunctionStep `wage_rates` after `deflator_merge`, before `source_code_suffix`; params `{deflator_column: gdp_pce_deflator}` (D-60).
@@ -80,6 +80,7 @@ backfill (83.1), per-year multiplier on/off lists and thresholds (83.2, 83.3), c
       - `wage_real_wk`, `wage_real_hr` = nominal × deflator, no rounding. New columns Float64 > 0, nullable.
       Tests: hand-worked values; weeks 0 → null; null hours → weekly but no hourly; a pre-1976 row with bridged weeks and hours; a self-employed row with a wage.
       Methodology: updated: config/cleaning/cps/pipeline.yaml, src/schemas/silver/cps_silver.py (D-26, D-61).
+      **Done (2026-12-23):** FunctionStep `wage_rates` in `src/cleaning/wages.py` after `deflator_merge`; schema columns `wage_nom_wk`, `wage_nom_hr`, `wage_real_wk`, `wage_real_hr` (Float64 > 0, nullable). Assumptions: hours null or ≤ 0 give no hourly wage but keep the weekly; a null deflator (income years after 2008 until the user's values) gives null real wages with no warning from this step; class of worker is not read. Mutations: wage > 0 dropped, hours > 0 → not null, real hourly without the deflator — each failed a test.
 
 - [ ] **83.6** *(M)* Rate topcode flags and the hourly cap (aa_clean §12.2, §12.4).
       Files: src/cleaning/wages.py, config/cleaning/cps/pipeline.yaml, src/schemas/silver/cps_silver.py

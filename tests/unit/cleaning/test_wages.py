@@ -3,7 +3,7 @@ from pathlib import Path
 import polars as pl
 
 from src.cleaning.context import CleaningContext
-from src.cleaning.custom_functions import wage_annual_from_components
+from src.cleaning.custom_functions import wage_annual_from_components, wage_rates
 from src.cleaning.steps.topcode_adjuster import TopcodeAdjuster
 
 PRODUCTION = Path(__file__).parents[3] / "config" / "cleaning" / "cps"
@@ -149,3 +149,79 @@ def test_rows_before_first_year_are_unchanged() -> None:
     assert result["wage_annual_nom"].to_list() == [1234.0]
     assert result["_prov_wage_topcode_hit"].to_list() == [True]
     assert result["_prov_wage_topcode_missing"].to_list() == [False]
+
+
+def _rates(rows: list[tuple]) -> pl.DataFrame:
+    """Rows are (wage_annual_nom, weeks_worked, usual_hours, deflator)."""
+    wage, weeks, hours, defl = zip(*rows, strict=True)
+    df = pl.DataFrame(
+        {
+            "wage_annual_nom": wage,
+            "weeks_worked": weeks,
+            "usual_hours": hours,
+            "gdp_pce_deflator": defl,
+        },
+        schema={
+            c: pl.Float64
+            for c in [
+                "wage_annual_nom",
+                "weeks_worked",
+                "usual_hours",
+                "gdp_pce_deflator",
+            ]
+        },
+    )
+    return wage_rates(df, None, deflator_column="gdp_pce_deflator")  # type: ignore[arg-type]
+
+
+def test_rates_nominal_and_real_values() -> None:
+    row = _rates([(26000.0, 52.0, 40.0, 1.5)]).row(0, named=True)
+    assert row["wage_nom_wk"] == 500.0  # 26000 / 52
+    assert row["wage_nom_hr"] == 12.5  # 500 / 40
+    assert row["wage_real_wk"] == 750.0  # 500 * 1.5
+    assert row["wage_real_hr"] == 18.75  # 12.5 * 1.5
+
+
+def test_rates_zero_weeks_or_zero_wage_give_null() -> None:
+    out = _rates([(26000.0, 0.0, 40.0, 1.0), (0.0, 52.0, 40.0, 1.0)])
+    for column in ["wage_nom_wk", "wage_nom_hr", "wage_real_wk", "wage_real_hr"]:
+        assert out[column].to_list() == [None, None]
+
+
+def test_rates_null_or_zero_hours_give_weekly_only() -> None:
+    out = _rates([(26000.0, 52.0, None, 2.0), (26000.0, 52.0, 0.0, 2.0)])
+    assert out["wage_nom_wk"].to_list() == [500.0, 500.0]
+    assert out["wage_real_wk"].to_list() == [1000.0, 1000.0]  # 500 * 2
+    assert out["wage_nom_hr"].to_list() == [None, None]
+    assert out["wage_real_hr"].to_list() == [None, None]
+
+
+def test_rates_bridged_weeks_and_imputed_hours_pre_1976() -> None:
+    # Fractional bridged weeks 40.5 and imputed hours 37.5 are used as they are.
+    row = _rates([(8100.0, 40.5, 37.5, 0.5)]).row(0, named=True)
+    assert row["wage_nom_wk"] == 200.0  # 8100 / 40.5
+    assert row["wage_nom_hr"] == 200.0 / 37.5
+    assert row["wage_real_wk"] == 100.0  # 200 * 0.5
+
+
+def test_rates_null_deflator_keeps_nominal_nulls_real() -> None:
+    row = _rates([(26000.0, 52.0, 40.0, None)]).row(0, named=True)
+    assert row["wage_nom_wk"] == 500.0
+    assert row["wage_nom_hr"] == 12.5
+    assert row["wage_real_wk"] is None
+    assert row["wage_real_hr"] is None
+
+
+def test_rates_self_employed_row_gets_a_rate() -> None:
+    df = pl.DataFrame(
+        {
+            "self_employed": [True],
+            "wage_annual_nom": [10400.0],
+            "weeks_worked": [52.0],
+            "usual_hours": [40.0],
+            "gdp_pce_deflator": [1.0],
+        }
+    )
+    out = wage_rates(df, None, deflator_column="gdp_pce_deflator")  # type: ignore[arg-type]
+    assert out["wage_nom_wk"].to_list() == [200.0]  # 10400 / 52
+    assert out["wage_nom_hr"].to_list() == [5.0]  # 200 / 40
