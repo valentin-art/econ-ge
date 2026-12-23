@@ -112,7 +112,7 @@ size limits).
       (tables, not columns). `docs/instructions/cleaning_architecture.md` still uses the old names (for
       docs-keeper). No hand mutations (rename, no new rule).
 
-- [ ] **78.6** *(M)* CPS silver schema.
+- [x] **78.6** *(M)* CPS silver schema.
       Files: `src/schemas/silver/cps_silver.py` (new), `tests/unit/schemas/test_cps_silver.py`.
       Rules:
       - patito `CpsSilverRow`: `survey_year` int in [1962, 2100]; `income_year` = `survey_year − 1`;
@@ -124,7 +124,12 @@ size limits).
       - Names follow the 78.1 result (Q-15).
       Tests: a valid frame passes; age 91, `income_year` ≠ `survey_year − 1`, negative weight, `sex` 9
       each fail; extra `QINCWAGE` and `_prov_x_hit` pass.
-      Methodology: updated: `src/schemas/silver/cps_silver.py` (D-28, D-32, D-33).
+      Methodology: updated: `src/schemas/silver/cps_silver.py` (D-28, D-32, D-33, D-36).
+      **Done (2026-12-23):** patito `CpsSilverRow` with superfluous columns allowed (`_prov_*` and
+      source codes are not type-checked); the case-insensitive name guard (D-36) and the
+      `income_year` check are plain `ValueError` checks in `validate_cps_silver`; null weight is
+      rejected. Mutations: case guard off, `income_year` check always true, age `le=90`→`91`: each
+      failed its test.
 
 - [ ] **78.7** *(M)* CPS silver pipeline and job (D-34).
       Files: `src/pipelines/cps_silver_pipeline.py` (new), `src/jobs/clean_cps_silver.py` (new),

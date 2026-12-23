@@ -1,0 +1,83 @@
+import polars as pl
+import pytest
+
+from src.schemas.silver.cps_silver import column_descriptions, validate_cps_silver
+
+
+def _valid_df() -> pl.DataFrame:
+    return pl.DataFrame(
+        {
+            "survey_year": [1990, 2015],
+            "income_year": [1989, 2014],
+            "sex": [1, 2],
+            "age": [17, 90],
+            "weight": [0.0, 1500.5],
+            "wage_annual_nom": [None, 30000.0],
+            "cpi_deflator": [0.6, None],
+            "gdp_pce_deflator": [None, None],
+        },
+        schema_overrides={
+            "income_year": pl.Int16,
+            "sex": pl.Int8,
+            "gdp_pce_deflator": pl.Float64,
+            "cpi_deflator": pl.Float64,
+            "wage_annual_nom": pl.Float64,
+        },
+    )
+
+
+def test_valid_frame_passes() -> None:
+    validate_cps_silver(_valid_df())
+
+
+def test_null_deflators_and_sex_pass() -> None:
+    df = _valid_df().with_columns(
+        cpi_deflator=pl.lit(None, dtype=pl.Float64),
+        sex=pl.lit(None, dtype=pl.Int8),
+    )
+    validate_cps_silver(df)
+
+
+def test_extra_source_and_prov_columns_pass() -> None:
+    df = _valid_df().with_columns(
+        QINCWAGE=pl.lit(0), _prov_x_hit=pl.lit(False), AGE_SRC=pl.lit(40)
+    )
+    validate_cps_silver(df)
+
+
+@pytest.mark.parametrize(
+    "column, value",
+    [
+        ("age", 91),
+        ("weight", -1.0),
+        ("weight", None),
+        ("sex", 9),
+        ("survey_year", 1961),
+        ("wage_annual_nom", -5.0),
+    ],
+)
+def test_rejects_bad_value(column: str, value) -> None:
+    df = _valid_df()
+    df = df.with_columns(
+        pl.Series(column, [value, df[column][1]], dtype=df[column].dtype)
+    )
+    with pytest.raises(Exception):
+        validate_cps_silver(df)
+
+
+def test_rejects_income_year_not_survey_year_minus_one() -> None:
+    df = _valid_df().with_columns(income_year=pl.Series([1990, 2014], dtype=pl.Int16))
+    with pytest.raises(ValueError, match="income_year"):
+        validate_cps_silver(df)
+
+
+def test_rejects_case_insensitive_column_pair() -> None:
+    df = _valid_df().with_columns(AGE=pl.lit(40))
+    with pytest.raises(ValueError, match="case-insensitively"):
+        validate_cps_silver(df)
+
+
+def test_column_descriptions_mark_wage_provisional() -> None:
+    descriptions = column_descriptions()
+    assert "D-35" in descriptions["wage_annual_nom"]
+    assert set(descriptions) >= {"survey_year", "income_year", "sex", "age", "weight"}
