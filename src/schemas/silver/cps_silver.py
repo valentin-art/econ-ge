@@ -23,8 +23,7 @@ class CpsSilverRow(pt.Model):
     weight: float = pt.Field(ge=0, description="ASEC person weight (ASECWT)")
     wage_annual_nom: float | None = pt.Field(
         ge=0,
-        description="Annual wage and salary income, nominal USD; "
-        "provisional while Q-7 is open (D-35)",
+        description="Annual wage and salary income, nominal USD; null where missing",
     )
     wage_worker: bool | None = pt.Field(
         dtype=pl.Boolean,

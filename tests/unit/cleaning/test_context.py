@@ -184,13 +184,9 @@ def test_from_config_loads_real_production_config() -> None:
 
     wage = context.topcode["wage"]
     assert wage.multiplier == 1.5
-    # 5 pre-1988 bands + 22 individual 1988-2009 years, folded into one
-    # canonical `thresholds` list (see TopcodeConfig._fold_threshold_blocks).
-    assert len(wage.thresholds) == 27
-    band_2009 = next(b for b in wage.thresholds if b.start_year == 2009)
-    assert band_2009.end_year == 2009
-    assert band_2009.threshold == 35000
-    assert band_2009.match_mode == "gte"
+    # D-59: 5 pre-1988 bands only; the 1988+ per-year block moved out.
+    assert len(wage.thresholds) == 5
+    assert all(b.start_year <= 1987 for b in wage.thresholds)
     band_1962 = next(b for b in wage.thresholds if b.start_year == 1962)
     assert band_1962.match_mode == "exact"
 
@@ -481,29 +477,17 @@ def test_stale_skip_in_a_config_file_names_the_file(tmp_path: Path) -> None:
     assert "renamed to 'warning'" in message
 
 
-def test_wage_topcode_has_no_unexplained_threshold_collapse() -> None:
-    # FAILS TODAY, deliberately. wage.yaml drops 99999 (1995) -> 25000 (1996),
-    # a 4x fall with no documented CPS methodology change, and holds it through
-    # 2002. Against real bronze data that flags 1.6% of wage records in 1995 but
-    # 37.3% in 1996 and 47.3% in 2001 - and each flagged row is multiplied by
-    # 1.5, so the step is inflating the middle of the wage distribution rather
-    # than the censored top tail. Verify the block against
-    # aa_clean/clean7909km.do and correct it; this turns green then.
+def test_wage_topcode_covers_1962_to_1987_only() -> None:
+    # D-59: INCWAGE bands stop at survey year 1987; the 1988+ MAXWG block (with
+    # its unexplained 1996-2002 collapse) moved to the component configs.
     context = CleaningContext.from_config(
         config_dir=PRODUCTION_CONFIG, source="ipums_cps_asec"
     )
-    by_year = {
-        year: band.threshold
-        for band in context.topcode["wage"].thresholds
-        for year in range(band.start_year, band.end_year + 1)
-    }
-    collapses = [
-        (year, by_year[year - 1], by_year[year])
-        for year in sorted(by_year)
-        if year - 1 in by_year and by_year[year] * 2 < by_year[year - 1]
-    ]
+    thresholds = context.topcode["wage"].thresholds
 
-    assert collapses == []
+    assert min(t.start_year for t in thresholds) == 1962
+    assert max(t.end_year for t in thresholds) == 1987
+    assert {t.match_mode for t in thresholds} == {"exact"}
 
 
 def _band(start: int, end: int, codes: tuple[int, ...] = (1,)) -> AllocationBand:

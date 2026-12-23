@@ -38,7 +38,7 @@ backfill (83.1), per-year multiplier on/off lists and thresholds (83.2, 83.3), c
       Methodology: updated: src/config/sources.py, config/parsing/ipums/cps.yaml (D-59).
       **Part 1 done (2026-12-23):** `INCLONGJ`, `OINCWAGE` added to `CPS_VARS`; `INCLONGJ` was already in `expected_columns`. Test tests/unit/config/test_sources.py; mutation: removing `OINCWAGE` from `CPS_VARS` fails it. Open: `OINCWAGE` in `expected_columns` after the user's backfill.
 
-- [ ] **83.2** *(M)* Topcode mechanics: missing codes, year range, multiplier per year; `INCWAGE` before 1988.
+- [x] **83.2** *(M)* Topcode mechanics: missing codes, year range, multiplier per year; `INCWAGE` before 1988.
       Files: src/cleaning/steps/topcode_adjuster.py, src/cleaning/context.py, config/cleaning/cps/topcode/wage.yaml, config/cleaning/cps/pipeline.yaml, src/schemas/silver/cps_silver.py
       Rules:
       - `TopcodeConfig`: a `bands` entry may carry `multiplier`; a `per_year` value is a threshold or `{threshold, multiplier}`; the top-level `multiplier` is the default.
@@ -48,6 +48,7 @@ backfill (83.1), per-year multiplier on/off lists and thresholds (83.2, 83.3), c
       - The `wage_annual_nom` description loses "provisional (D-35)".
       Tests: a missing code under `exact` and `gte`; the 1987/1988 edge; a band with multiplier 1.0 hits but keeps the value; a malformed `per_year` rejected; the collapse test in tests/unit/cleaning/test_context.py replaced.
       Methodology: updated: config/cleaning/cps/topcode/wage.yaml, config/cleaning/cps/pipeline.yaml, src/schemas/silver/cps_silver.py (D-59).
+      **Done (2026-12-23):** `TopcodeAdjuster` gained `missing_values` and `year_range` (branches `missing_code`, `outside_year_range`, always reported); bands and `per_year` entries carry an optional multiplier; unknown `per_year` keys are rejected. `wage_topcode` covers 1962–1987 with missing codes 99999998/99999999; the 1988+ MAXWG block left `wage.yaml`. Assumptions: `_prov_{name}_missing` is written only with both `output_column` and `missing_values`; it is not a schema field (`_prov_*` pass through); a missing code never matches; out-of-range rows have `_missing` False. The 1.5 stays on every pre-1988 band until the user's IPUMS check (user's call). The deliberate-failure collapse test was replaced by `test_wage_topcode_covers_1962_to_1987_only`, since the MAXWG anomaly came from applying MAXWG to all of `INCWAGE` (D-59). Mutations: missing match off, year range off, band multiplier ignored, unknown-key check removed, per_year multiplier ignored — each failed its test.
 
 - [ ] **83.3** *(M)* Annual wage from components from survey year 1988.
       Files: src/cleaning/wages.py (new), src/cleaning/custom_functions.py, config/cleaning/cps/topcode/wage_longest_job.yaml (new), config/cleaning/cps/topcode/wage_other.yaml (new), config/cleaning/cps/pipeline.yaml, src/schemas/silver/cps_silver.py

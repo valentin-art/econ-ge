@@ -142,7 +142,7 @@ def test_rejects_case_insensitive_column_pair() -> None:
         validate_cps_silver(df)
 
 
-def test_column_descriptions_mark_wage_provisional() -> None:
+def test_column_descriptions_cover_wage_without_provisional_mark() -> None:
     descriptions = column_descriptions()
-    assert "D-35" in descriptions["wage_annual_nom"]
+    assert "D-35" not in descriptions["wage_annual_nom"]
     assert set(descriptions) >= {"survey_year", "income_year", "sex", "age", "weight"}

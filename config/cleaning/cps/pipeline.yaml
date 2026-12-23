@@ -116,11 +116,14 @@ steps:
     produced_columns: [pexp]
     params: {school_offset: 7, earliest_work_age: 17}
 
+  # D-59: INCWAGE only through survey year 1987 (83.3 fills 1988+ from components).
   - name: wage_topcode
     type: TopcodeAdjuster
     column: INCWAGE
     topcode_key: wage
     output_column: wage_annual_nom
+    year_range: {start_year: 1962, end_year: 1987}
+    missing_values: [99999998, 99999999]
 
   # D-40..D-42: QINCWAGE absent in a frame gives a null flag, not an error.
   - name: wage_allocation

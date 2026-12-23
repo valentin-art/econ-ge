@@ -180,6 +180,7 @@ def test_production_universe_filters_at_every_boundary() -> None:
         "_prov_usual_hours_out_of_bounds",
         "_prov_wage_allocation_allocated",
         "_prov_wage_topcode_hit",
+        "_prov_wage_topcode_missing",
         "_prov_weeks_allocation_allocated",
         "_prov_weeks_bridge_imputed",
         "_prov_weeks_worked_missing",

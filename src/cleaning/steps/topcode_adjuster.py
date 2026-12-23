@@ -25,8 +25,15 @@ class TopcodeAdjuster(Step):
 
     With `output_column` (D-33) `column` stays unchanged and the adjusted value
     goes to `output_column`, plus Boolean `_prov_{name}_hit`: True when the band
-    rule hit, False when checked and not hit, null when the income is null or no
-    band covers the year. Without it the column is adjusted in place, no flag.
+    rule hit, False when checked and not hit, null when the income is null,
+    no band covers the year, or the row is missing or outside `year_range`.
+    Without it the column is adjusted in place, no flag.
+
+    The multiplier is the band's own, else the config default (D-59).
+    `missing_values` are source missing codes: the output and hit are null and
+    `_prov_{name}_missing` is True (only with `output_column`). `year_range`
+    nulls output and hit outside `{start_year, end_year}` (survey year) without
+    an uncovered-year warning.
 
     Attributes:
         name (str):
@@ -56,16 +63,21 @@ class TopcodeAdjuster(Step):
         column: str = "INCWAGE",
         topcode_key: str = "wage",
         output_column: str | None = None,
+        missing_values: list[int] | None = None,
+        year_range: dict[str, int] | None = None,
     ) -> None:
         super().__init__(name)
         self.column = column
         self.topcode_key = topcode_key
         self.output_column = output_column
+        self.missing_values = list(missing_values or [])
+        self.year_range = year_range
         self.required_columns = frozenset({column, "YEAR"})
         self.produced_columns = (
             frozenset({column})
             if output_column is None
             else frozenset({output_column, f"_prov_{name}_hit"})
+            | (frozenset({f"_prov_{name}_missing"}) if self.missing_values else set())
         )
 
     def validate_context(self, context: CleaningContext) -> list[str]:
@@ -79,7 +91,13 @@ class TopcodeAdjuster(Step):
             )
         ]
 
-    _RESERVED_COLUMNS = ("_topcode_hit", "_topcode_mode")
+    _RESERVED_COLUMNS = (
+        "_topcode_hit",
+        "_topcode_mode",
+        "_topcode_mult",
+        "_topcode_out",
+        "_topcode_missing",
+    )
 
     def apply(
         self, df: pl.DataFrame, context: CleaningContext
@@ -108,6 +126,13 @@ class TopcodeAdjuster(Step):
         income = pl.col(self.column)
         hit_expr = pl.lit(False)
         mode_expr = pl.lit(None, dtype=pl.Utf8)
+        mult_expr = pl.lit(cfg.multiplier, dtype=pl.Float64)
+        out_expr = pl.lit(False)
+        if self.year_range is not None:
+            out_expr = ~pl.col("YEAR").is_between(
+                self.year_range["start_year"], self.year_range["end_year"]
+            )
+        missing_expr = income.is_in(self.missing_values).fill_null(False) & ~out_expr
 
         # For each row, set a dummy if a threshold (topcode) is reached.
         for band in cfg.thresholds:
@@ -122,11 +147,26 @@ class TopcodeAdjuster(Step):
             mode_expr = (
                 pl.when(band_match).then(pl.lit(band.match_mode)).otherwise(mode_expr)
             )
+            band_mult = cfg.multiplier if band.multiplier is None else band.multiplier
+            mult_expr = pl.when(band_match).then(pl.lit(band_mult)).otherwise(mult_expr)
 
         df = df.with_columns(
-            hit_expr.alias("_topcode_hit"), mode_expr.alias("_topcode_mode")
+            hit_expr.alias("_topcode_hit"),
+            mode_expr.alias("_topcode_mode"),
+            mult_expr.alias("_topcode_mult"),
+            out_expr.alias("_topcode_out"),
+            missing_expr.alias("_topcode_missing"),
         )
-        uncovered = df.filter(pl.col("_topcode_mode").is_null())
+        skipped = pl.col("_topcode_out") | pl.col("_topcode_missing")
+        df = df.with_columns(
+            pl.when(skipped)
+            .then(False)
+            .otherwise(pl.col("_topcode_hit"))
+            .alias("_topcode_hit")
+        )
+        n_out_of_range = df.filter(pl.col("_topcode_out")).height
+        n_missing = df.filter(pl.col("_topcode_missing")).height
+        uncovered = df.filter(pl.col("_topcode_mode").is_null() & ~skipped)
 
         # Count topcode modes
         hit = pl.col("_topcode_hit").fill_null(False)
@@ -134,8 +174,8 @@ class TopcodeAdjuster(Step):
         income_is_null = income.is_null()
         exact_adjusted = df.filter(hit & (pl.col("_topcode_mode") == "exact")).height
         gte_adjusted = df.filter(hit & (pl.col("_topcode_mode") == "gte")).height
-        null_income = df.filter(in_band & income_is_null).height
-        in_band_not_hit = df.filter(~hit & in_band & ~income_is_null).height
+        null_income = df.filter(in_band & income_is_null & ~skipped).height
+        in_band_not_hit = df.filter(~hit & in_band & ~income_is_null & ~skipped).height
         no_threshold = uncovered.height
 
         years = sorted(uncovered["YEAR"].unique().to_list())
@@ -157,14 +197,15 @@ class TopcodeAdjuster(Step):
         # Apply multiplier
         adjusted = (
             pl.when(pl.col("_topcode_hit"))
-            .then(income.cast(pl.Float64) * cfg.multiplier)
+            .then(income.cast(pl.Float64) * pl.col("_topcode_mult"))
             .otherwise(income.cast(pl.Float64))
         )
+        adjusted = pl.when(skipped).then(None).otherwise(adjusted)
         if self.output_column is None:
             result = df.with_columns(adjusted.alias(self.column))
         else:
             flag = (
-                pl.when(pl.col("_topcode_mode").is_null())
+                pl.when(pl.col("_topcode_mode").is_null() | skipped)
                 .then(None)
                 .otherwise(pl.col("_topcode_hit"))
             )
@@ -172,6 +213,10 @@ class TopcodeAdjuster(Step):
                 adjusted.alias(self.output_column),
                 flag.alias(f"_prov_{self.name}_hit"),
             )
+            if self.missing_values:
+                result = result.with_columns(
+                    pl.col("_topcode_missing").alias(f"_prov_{self.name}_missing")
+                )
         result = result.drop(list(self._RESERVED_COLUMNS))
 
         return result, StepReport(
@@ -183,6 +228,8 @@ class TopcodeAdjuster(Step):
                 "gte_match": gte_adjusted,
                 "in_band_not_hit": in_band_not_hit,
                 "null_income": null_income,
+                "missing_code": n_missing,
+                "outside_year_range": n_out_of_range,
                 "no_threshold_for_year": no_threshold,
             },
             warnings=warnings,

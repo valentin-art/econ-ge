@@ -70,6 +70,8 @@ def test_applies_multiplier_across_pre_and_post_1988_eras() -> None:
         "in_band_not_hit": 2,
         "null_income": 0,
         "no_threshold_for_year": 1,
+        "missing_code": 0,
+        "outside_year_range": 0,
     }
 
 
@@ -297,39 +299,169 @@ def _production_context() -> CleaningContext:
 
 
 def test_output_column_keeps_source_and_flags_per_wage_yaml_bands() -> None:
-    # wage.yaml: 1985-87 exact 99999; 1988 gte 99999; 2015 has no band.
-    # 1987: 99999 -> 99999 * 1.5 = 149998.5 hit; 99998 not equal -> unchanged.
-    # 1988: 100000 >= 99999 -> 150000.0 hit. Null income -> null flag.
-    # 2015: uncovered -> value unchanged, flag null.
+    # wage.yaml: 1985-87 exact 99999 x1.5 (D-59); year_range 1962-1987 as in
+    # pipeline.yaml. 1987: 99999 -> 149998.5 hit; 99998 not equal -> unchanged.
+    # Null income -> null flag. 1988 is outside the range: null value, null flag.
     df = pl.DataFrame(
         {
-            "YEAR": [1987, 1987, 1988, 1988, 2015],
-            "INCWAGE": [99999.0, 99998.0, 100000.0, None, 99999.0],
+            "YEAR": [1987, 1987, 1987, 1988],
+            "INCWAGE": [99999.0, 99998.0, None, 100000.0],
         }
     )
-    step = TopcodeAdjuster("wage_topcode", output_column="wage_annual_nom")
+    step = TopcodeAdjuster(
+        "wage_topcode",
+        output_column="wage_annual_nom",
+        year_range={"start_year": 1962, "end_year": 1987},
+        missing_values=[99999998, 99999999],
+    )
 
-    result, _ = step.apply(df, _production_context())
+    result, report = step.apply(df, _production_context())
 
     assert result["INCWAGE"].to_list() == df["INCWAGE"].to_list()
-    assert result["wage_annual_nom"].to_list() == [
-        149998.5,
-        99998.0,
-        150000.0,
-        None,
-        99999.0,
-    ]
+    assert result["wage_annual_nom"].to_list() == [149998.5, 99998.0, None, None]
     assert result["wage_annual_nom"].dtype == pl.Float64
-    assert result["_prov_wage_topcode_hit"].to_list() == [
-        True,
-        False,
-        True,
-        None,
-        None,
-    ]
+    assert result["_prov_wage_topcode_hit"].to_list() == [True, False, None, None]
     assert result["_prov_wage_topcode_hit"].dtype == pl.Boolean
-    assert step.produced_columns == {"wage_annual_nom", "_prov_wage_topcode_hit"}
+    assert result["_prov_wage_topcode_missing"].to_list() == [False] * 4
+    assert step.produced_columns == {
+        "wage_annual_nom",
+        "_prov_wage_topcode_hit",
+        "_prov_wage_topcode_missing",
+    }
+    assert report.warnings == []
+    assert report.branches_taken["outside_year_range"] == 1
     assert "_topcode_hit" not in result.columns
+
+
+def _step_ctx(
+    thresholds: list[YearBandThreshold], multiplier: float = 1.5
+) -> CleaningContext:
+    return CleaningContext(
+        source_profile=SourceProfile(kind="ipums_cps_asec"),
+        topcode={
+            "wage": TopcodeConfig(
+                multiplier=multiplier,
+                uncovered_years="error",
+                thresholds=thresholds,
+            )
+        },
+    )
+
+
+@pytest.mark.parametrize("mode", ["exact", "gte"])
+def test_missing_code_gives_null_value_null_hit_and_missing_flag(mode: str) -> None:
+    # D-59: 99999999 would pass `gte` (>= 50000) and 99999999 == threshold under
+    # exact; either way it is a missing code, not a topcode hit.
+    threshold = 50000 if mode == "gte" else 99999999
+    ctx = _step_ctx(
+        [
+            YearBandThreshold(
+                start_year=1970, end_year=1970, threshold=threshold, match_mode=mode
+            )
+        ]
+    )
+    df = pl.DataFrame(
+        {"YEAR": [1970, 1970, 1970], "INCWAGE": [99999999.0, 99999998.0, 60000.0]}
+    )
+    step = TopcodeAdjuster(
+        "wage_topcode",
+        output_column="wage_annual_nom",
+        missing_values=[99999998, 99999999],
+    )
+
+    result, report = step.apply(df, ctx)
+
+    expected = [None, None, 90000.0] if mode == "gte" else [None, None, 60000.0]
+    assert result["wage_annual_nom"].to_list() == expected
+    assert result["_prov_wage_topcode_hit"].to_list()[:2] == [None, None]
+    assert result["_prov_wage_topcode_missing"].to_list() == [True, True, False]
+    assert report.branches_taken["missing_code"] == 2
+    assert report.branches_taken["gte_match"] == (1 if mode == "gte" else 0)
+    assert report.branches_taken["exact_match"] == 0
+
+
+def test_without_missing_values_no_missing_column() -> None:
+    df = pl.DataFrame({"YEAR": [1970], "INCWAGE": [50000.0]})
+    step = TopcodeAdjuster("wage_topcode", output_column="wage_annual_nom")
+
+    result, _ = step.apply(df, _context())
+
+    assert "_prov_wage_topcode_missing" not in result.columns
+    assert step.produced_columns == {"wage_annual_nom", "_prov_wage_topcode_hit"}
+
+
+def test_year_range_edge_1987_in_1988_out_without_uncovered_warning() -> None:
+    # Bands cover 1987 only (uncovered_years=error): 1988 must not raise.
+    ctx = _step_ctx(
+        [
+            YearBandThreshold(
+                start_year=1985, end_year=1987, threshold=99999, match_mode="exact"
+            )
+        ]
+    )
+    df = pl.DataFrame({"YEAR": [1987, 1988], "INCWAGE": [99999.0, 99999.0]})
+    step = TopcodeAdjuster(
+        "wage_topcode",
+        output_column="wage_annual_nom",
+        year_range={"start_year": 1962, "end_year": 1987},
+    )
+
+    result, report = step.apply(df, ctx)
+
+    assert result["wage_annual_nom"].to_list() == [149998.5, None]
+    assert result["_prov_wage_topcode_hit"].to_list() == [True, None]
+    assert report.branches_taken["outside_year_range"] == 1
+    assert report.branches_taken["no_threshold_for_year"] == 0
+
+
+def test_band_multiplier_one_hits_but_keeps_value() -> None:
+    ctx = _step_ctx(
+        [
+            YearBandThreshold(
+                start_year=1970,
+                end_year=1970,
+                threshold=50000,
+                match_mode="exact",
+                multiplier=1.0,
+            ),
+            YearBandThreshold(
+                start_year=1971, end_year=1971, threshold=50000, match_mode="exact"
+            ),
+        ]
+    )
+    df = pl.DataFrame({"YEAR": [1970, 1971], "INCWAGE": [50000.0, 50000.0]})
+    step = TopcodeAdjuster("wage_topcode", output_column="wage_annual_nom")
+
+    result, _ = step.apply(df, ctx)
+
+    # 1970: own multiplier 1.0 -> 50000; 1971: default 1.5 -> 75000.
+    assert result["wage_annual_nom"].to_list() == [50000.0, 75000.0]
+    assert result["_prov_wage_topcode_hit"].to_list() == [True, True]
+
+
+def test_per_year_threshold_and_multiplier_entry_folds_into_band() -> None:
+    cfg = TopcodeConfig.model_validate(
+        {
+            "multiplier": 1.5,
+            "uncovered_years": "warning",
+            "per_year": {1990: 99999, 1991: {"threshold": 90000, "multiplier": 1.0}},
+        }
+    )
+
+    by_year = {t.start_year: (t.threshold, t.multiplier) for t in cfg.thresholds}
+    assert by_year == {1990: (99999, None), 1991: (90000, 1.0)}
+    assert all(t.match_mode == "gte" for t in cfg.thresholds)
+
+
+@pytest.mark.parametrize(
+    "entry",
+    [{"multiplier": 1.0}, {"threshold": 1, "start_year": 5}, {"threshold": "x"}],
+)
+def test_malformed_per_year_entry_is_rejected(entry: dict) -> None:
+    with pytest.raises(ValueError):
+        TopcodeConfig.model_validate(
+            {"uncovered_years": "warning", "per_year": {1990: entry}}
+        )
 
 
 def test_without_output_column_adjusts_in_place_and_adds_no_flag() -> None:

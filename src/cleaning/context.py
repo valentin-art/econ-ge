@@ -146,6 +146,7 @@ class YearBandThreshold(BaseModel):
     end_year: int
     threshold: float
     match_mode: Literal["exact", "gte"]
+    multiplier: float | None = None  # None: the config's default multiplier
 
 
 class TopcodeConfig(BaseModel):
@@ -154,7 +155,9 @@ class TopcodeConfig(BaseModel):
 
     Raw subcontext YAML file should have one of two block/field types:
      - Bands: {start_year, end_year, threshold}-blocks (match_mode="exact")
-     - Per-year records:{year: value} mapping (match_mode="gte").
+     - Per-year records:{year: value} mapping (match_mode="gte"); a value is a
+       threshold or `{threshold, multiplier}`.
+    A band's own `multiplier` overrides the top-level default (D-59).
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -183,12 +186,18 @@ class TopcodeConfig(BaseModel):
                 )
             thresholds.append({**band, "match_mode": "exact"})
         for year, value in (per_year or {}).items():
+            entry = value if isinstance(value, dict) else {"threshold": value}
+            if set(entry) - {"threshold", "multiplier"}:
+                raise ValueError(
+                    f"TopcodeConfig: per_year {year} takes a threshold or "
+                    f"{{threshold, multiplier}}; got {value!r}"
+                )
             thresholds.append(
                 {
                     "start_year": year,
                     "end_year": year,
-                    "threshold": value,
                     "match_mode": "gte",
+                    **entry,
                 }
             )
         data["thresholds"] = thresholds
