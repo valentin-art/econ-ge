@@ -567,3 +567,14 @@ bands match on survey year everywhere (as `clean7909km.do:620-625`); the cap app
 year, 1962 and 1964–67 included; the 1962–64 rate-flag threshold is that years' topcode 90000.
 Rate-flag and cap thresholds use the same multiplier as the annual topcode in that year.
 Rejected: replicating each quirk; a fixed T×1.5.
+
+## D-63. A `gte` topcode hit takes the threshold times the multiplier; PCE is line 2
+
+2026-12-23 (EP-83 review). A `gte` hit is replaced by threshold × multiplier, as aa_clean
+does (`replace incer1=MAXER*1.5 if incer1>=MAXER`, `clean7909km.do:575-576`); an `exact` hit
+still multiplies the value, which equals the threshold. Correction to D-60: the PCE price index
+is BEA NIPA T1.1.4 line 2 (line 1 is GDP). The silver run needs `OINCWAGE` in every bronze
+year and raises until the user's backfill; the phase merges with this gap recorded. The 1988+
+allocation flag stays on `QINCWAGE` for now; aa_clean's component flags for wage earners
+(`clean7909km.do:431-434`) are in BACKLOG, to settle before the wage marts phase. Rejected:
+value × multiplier on `gte`; holding the merge for the backfill; optional components.

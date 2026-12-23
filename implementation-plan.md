@@ -164,8 +164,8 @@ Drafts, in the order agreed with the user on 2026-12-23; each is one PR under th
   CPI, Q-7, aa_clean §12.2–12.4 wage flags, `INCWAGE` vs `incer1+incwg1`.
 - **Decisions:** D-26, D-54; the answers to this phase's questions.
 - **Done when:** a synthetic year comes out of `pipeline.yaml` with real wages and wage flags
-  over the full sample window, pinned by tests. Manual (user): a full silver rebuild and a
-  read of real wage means by year.
+  over the full sample window, pinned by tests. Manual (user): after the `OINCWAGE` backfill, a full silver rebuild
+  and a read of real wage means by year.
 
 ## Phase draft: CPS wage marts
 
