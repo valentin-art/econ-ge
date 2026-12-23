@@ -46,6 +46,7 @@ from pydantic import (
     ValidationError,
     ValidationInfo,
     field_serializer,
+    model_serializer,
     model_validator,
 )
 
@@ -288,6 +289,22 @@ class DeflatorTableConfig(BaseModel):
         return MappingProxyType(self.values_)
 
 
+class DonorFrame(BaseModel):
+    """A side-input frame (D-53) and the sha256 of each source year's bronze/silver file.
+
+    The hash and the dump carry the sha256 and height, never the rows.
+    """
+
+    model_config = ConfigDict(frozen=True, arbitrary_types_allowed=True)
+
+    frame: pl.DataFrame
+    sha256: dict[int, str]
+
+    @model_serializer
+    def _dump(self) -> dict[str, object]:
+        return {"sha256": self.sha256, "height": self.frame.height}
+
+
 class CleaningContext(BaseModel):
     """Versioned methodology configuration for one cleaning run.
 
@@ -320,6 +337,9 @@ class CleaningContext(BaseModel):
             Named crosswalk tables, loaded from `crosswalks_dir/*.csv`,
             keyed by filename stem. Empty when `crosswalks_dir` is not
             given or doesn't exist.
+        donors (dict[str, DonorFrame]):
+            Side-input frames the pipeline passes in (D-53), e.g. `cps_1976_78`.
+            Empty by default; only their sha256 enters `compute_hash()`.
 
     Methods:
         from_config(...):
@@ -351,6 +371,7 @@ class CleaningContext(BaseModel):
     crosswalks_: dict[str, pl.DataFrame] = Field(
         default_factory=dict, alias="crosswalks"
     )
+    donors_: dict[str, DonorFrame] = Field(default_factory=dict, alias="donors")
 
     @classmethod
     def from_config(
@@ -359,6 +380,7 @@ class CleaningContext(BaseModel):
         source: SourceKind,
         crosswalks_dir: Path | None = None,
         overrides: dict[str, object] | None = None,
+        donors: dict[str, DonorFrame] | None = None,
     ) -> CleaningContext:
         """Build a CleaningContext for given data source from YAML config.
 
@@ -375,6 +397,8 @@ class CleaningContext(BaseModel):
             overrides (dict[str, object] | None):
                 Deep-merged onto `source_profile.yaml` before validation -
                 reaches only `source_profile`, not `topcode` or `crosswalks`.
+            donors (dict[str, DonorFrame] | None):
+                Side-input frames, already read by the caller (no paths here).
 
         Raises:
             ValueError if `config_dir/source_profile.yaml` is missing or
@@ -399,6 +423,7 @@ class CleaningContext(BaseModel):
             deflators=deflators,
             allocation=allocation,
             crosswalks=crosswalks,
+            donors=donors or {},
         )
 
     def compute_hash(self) -> str:
@@ -438,6 +463,11 @@ class CleaningContext(BaseModel):
                 for name in sorted(self.crosswalks)
             },
         }
+        if self.donors:
+            payload["donors"] = {
+                key: sorted(donor.sha256.items())
+                for key, donor in sorted(self.donors.items())
+            }
         digest = hashlib.sha256(
             json.dumps(payload, sort_keys=True, default=str).encode("utf-8")
         )
@@ -457,6 +487,10 @@ class CleaningContext(BaseModel):
     def allocation(self) -> Mapping[str, AllocationConfig]:
         """Read-only view; the model itself stays pydantic-serializable."""
         return MappingProxyType(self.allocation_)
+
+    @property
+    def donors(self) -> Mapping[str, DonorFrame]:
+        return MappingProxyType(self.donors_)
 
     @field_serializer("crosswalks_")
     def _serialize_crosswalks(

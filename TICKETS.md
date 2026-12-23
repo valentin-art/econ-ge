@@ -24,7 +24,7 @@ After the work: **Done (YYYY-MM-DD):** what was done, assumptions, the hand muta
 Commit prefix: `EP-82`. Decisions: D-53 (amends D-6, D-16), D-56, D-57; also D-18, D-20,
 D-31, D-34, D-38, D-44, D-48, D-49.
 
-- [ ] **82.1** *(S)* `CleaningContext.donors`.
+- [x] **82.1** *(S)* `CleaningContext.donors`.
       Files: `src/cleaning/context.py`, `tests/unit/cleaning/test_context.py`.
       Rules:
       - Field `donors_` (alias `donors`, default `{}`): key → frozen `DonorFrame(frame: pl.DataFrame, sha256: dict[int, str])`; read-only property `donors`; `from_config(..., donors=None)`. `cleaning/` never sees a path.
@@ -32,6 +32,7 @@ D-31, D-34, D-38, D-44, D-48, D-49.
       - `model_dump(mode="json")` serializes donors as sha256 + height.
       Tests: hash with/without donors; one sha256 changed → new hash; no-donor hash unchanged; dump.
       Methodology: unchanged.
+      **Done (2026-12-23):** `DonorFrame` and `donors_`; the `donors` hash key is added only when donors exist (no-donor hash pinned); `DonorFrame` dumps as `{sha256, height}` and does not round-trip through `model_validate`. Mutations: donors dropped from hash, unsorted years, dump height 0 — each failed a test.
 
 - [ ] **82.2** *(S)* `FunctionStep` functions can report branches and fits.
       Files: `src/cleaning/steps/function_step.py`, `src/cleaning/base.py`, `tests/unit/cleaning/steps/test_function_step.py`.
