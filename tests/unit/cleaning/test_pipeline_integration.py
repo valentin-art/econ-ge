@@ -20,7 +20,7 @@ def test_five_step_pipeline_runs_end_to_end_against_fixture_config() -> None:
     pipeline = Pipeline.from_config(FIXTURES / "cps" / "pipeline.yaml", STEP_BUILDERS)
     # row0: AGE=15 dropped by BandFilter (below min_value)
     # row1: AGE=20, CLASSWLY=29 (unpaid family worker) dropped by wage_or_self_employed_filter
-    # row2: AGE=95, CLASSWLY=10 (self-employed) survives both filters, AGELY derived
+    # row2: AGE=95, CLASSWLY=10 (self-employed) survives both filters, agely derived
     #       from the pre-topcode AGE, then AGE itself topcoded to 90; YEAR=1995
     #       so weeks_worked_bridge just passes WKSWORK1=40 through directly
     # row3: AGE=40, CLASSWLY=99 (missing) dropped by wage_or_self_employed_filter
@@ -42,8 +42,8 @@ def test_five_step_pipeline_runs_end_to_end_against_fixture_config() -> None:
 
     assert result["AGE"].to_list() == [90]
     assert result["CLASSWLY"].to_list() == [10]
-    assert result["AGELY"].to_list() == [71]
-    assert result["WEEKS_WORKED"].to_list() == [40.0]
+    assert result["agely"].to_list() == [71]
+    assert result["weeks_worked"].to_list() == [40.0]
 
     assert run_report.pipeline_name == "cps_universe_and_topcode"
     assert [step.step_name for step in run_report.steps] == [
@@ -85,7 +85,9 @@ def test_production_pipeline_actually_runs_and_deflates_a_known_row() -> None:
     df = pl.DataFrame(
         {
             "AGE": [40, 40, 40],
-            "CLASSWLY": [22, 22, 22],
+            "SEX": [1, 2, 1],
+            "POPSTAT": [1, 1, 1],
+            "ASECWT": [1.0, 1.0, 1.0],
             "YEAR": [1991, 2001, 2005],
             "INCWAGE": [30000.0, 37500.0, 50000.0],
         }
@@ -94,8 +96,87 @@ def test_production_pipeline_actually_runs_and_deflates_a_known_row() -> None:
     result, _ = pipeline.apply(df, context)
 
     # Income year 1990/2000/2004 against config/cleaning/cps/deflators/cpi.yaml.
-    deflators = result["CPI_DEFLATOR"].to_list()
+    deflators = result["cpi_deflator"].to_list()
     assert deflators == pytest.approx([215.3 / 130.7, 215.3 / 172.2, 215.3 / 188.9])
     # Regression: 2000 was once transcribed as 215.3/215.3 == 1.0, which
     # understated every survey-year-2001 real wage by ~20%.
     assert deflators[1] > 1.2
+
+
+def test_production_universe_filters_at_every_boundary() -> None:
+    # D-30: AGE >= 17, POPSTAT == 1, ASECWT >= 0 non-null; no class-of-worker scope.
+    context = CleaningContext.from_config(
+        config_dir=PRODUCTION, source="ipums_cps_asec"
+    )
+    pipeline = Pipeline.from_config(PRODUCTION / "pipeline.yaml", STEP_BUILDERS)
+    # row0: AGE=16 -> below_min; row1: AGE=17 kept even with CLASSWLY=29
+    # row2: POPSTAT=2 -> not_in_allowed_values; row3: POPSTAT null -> missing
+    # row4: ASECWT=-1 -> below_min; row5: ASECWT null -> missing
+    # row6: ASECWT=0 kept
+    df = pl.DataFrame(
+        {
+            "AGE": [16, 17, 40, 40, 40, 40, 40],
+            "SEX": [1] * 7,
+            "CLASSWLY": [22, 29, 22, 22, 22, 22, 22],
+            "POPSTAT": [1, 1, 2, None, 1, 1, 1],
+            "ASECWT": [1.0, 1.0, 1.0, 1.0, -1.0, None, 0.0],
+            "YEAR": [2001] * 7,
+            "INCWAGE": [1000.0] * 7,
+        }
+    )
+
+    result, report = pipeline.apply(df, context)
+
+    assert result["AGE_SRC"].to_list() == [17, 40]
+    assert result["CLASSWLY"].to_list() == [29, 22]
+    steps = {s.step_name: s for s in report.steps}
+    assert "wage_or_self_employed_filter" not in steps
+    assert steps["age_band_filter"].dropped_reason_counts == {"below_min": 1}
+    assert steps["civilian_filter"].dropped_reason_counts == {
+        "not_in_allowed_values": 1,
+        "missing": 1,
+    }
+    assert steps["valid_weight_filter"].dropped_reason_counts == {
+        "below_min": 1,
+        "missing": 1,
+    }
+    # D-33: the topcode steps write age / wage_annual_nom and their hit flags.
+    assert sorted(c for c in result.columns if c.startswith("_prov_")) == [
+        "_prov_age_topcode_hit",
+        "_prov_core_demographics_sex_missing",
+        "_prov_wage_topcode_hit",
+    ]
+
+
+def test_production_pipeline_emits_core_columns_and_suffixed_source_codes() -> None:
+    # D-31/D-32/D-36: core columns present; AGE/SEX renamed; no case-insensitive pair.
+    context = CleaningContext.from_config(
+        config_dir=PRODUCTION, source="ipums_cps_asec"
+    )
+    pipeline = Pipeline.from_config(PRODUCTION / "pipeline.yaml", STEP_BUILDERS)
+    df = pl.DataFrame(
+        {
+            "AGE": [40, 95],
+            "SEX": [1, 9],
+            "POPSTAT": [1, 1],
+            "ASECWT": [1.5, 2.5],
+            "YEAR": [1976, 1976],
+            "INCWAGE": [1000.0, 2000.0],
+        }
+    )
+
+    result, _ = pipeline.apply(df, context)
+
+    for col in ["survey_year", "income_year", "sex", "weight", "age"]:
+        assert col in result.columns
+    assert result["survey_year"].to_list() == [1976, 1976]
+    assert result["income_year"].to_list() == [1975, 1975]
+    assert result["sex"].to_list() == [1, None]
+    assert result["weight"].to_list() == [1.5, 2.5]
+    assert result["age"].to_list() == [40, 90]
+    assert result["AGE_SRC"].to_list() == [40, 95]
+    assert result["SEX_SRC"].to_list() == [1, 9]
+    assert "AGE" not in result.columns
+    assert "SEX" not in result.columns
+    lowered = [c.lower() for c in result.columns]
+    assert len(lowered) == len(set(lowered))

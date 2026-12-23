@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import polars as pl
 import pytest
 
@@ -285,3 +287,55 @@ def test_uncovered_year_raises_when_configured_to_error() -> None:
 
     with pytest.raises(ValueError, match=r"no threshold band.*\[2015\]"):
         TopcodeAdjuster("topcode_adjuster").apply(df, context)
+
+
+def _production_context() -> CleaningContext:
+    return CleaningContext.from_config(
+        config_dir=Path(__file__).parents[4] / "config" / "cleaning" / "cps",
+        source="ipums_cps_asec",
+    )
+
+
+def test_output_column_keeps_source_and_flags_per_wage_yaml_bands() -> None:
+    # wage.yaml: 1985-87 exact 99999; 1988 gte 99999; 2015 has no band.
+    # 1987: 99999 -> 99999 * 1.5 = 149998.5 hit; 99998 not equal -> unchanged.
+    # 1988: 100000 >= 99999 -> 150000.0 hit. Null income -> null flag.
+    # 2015: uncovered -> value unchanged, flag null.
+    df = pl.DataFrame(
+        {
+            "YEAR": [1987, 1987, 1988, 1988, 2015],
+            "INCWAGE": [99999.0, 99998.0, 100000.0, None, 99999.0],
+        }
+    )
+    step = TopcodeAdjuster("wage_topcode", output_column="wage_annual_nom")
+
+    result, _ = step.apply(df, _production_context())
+
+    assert result["INCWAGE"].to_list() == df["INCWAGE"].to_list()
+    assert result["wage_annual_nom"].to_list() == [
+        149998.5,
+        99998.0,
+        150000.0,
+        None,
+        99999.0,
+    ]
+    assert result["wage_annual_nom"].dtype == pl.Float64
+    assert result["_prov_wage_topcode_hit"].to_list() == [
+        True,
+        False,
+        True,
+        None,
+        None,
+    ]
+    assert result["_prov_wage_topcode_hit"].dtype == pl.Boolean
+    assert step.produced_columns == {"wage_annual_nom", "_prov_wage_topcode_hit"}
+    assert "_topcode_hit" not in result.columns
+
+
+def test_without_output_column_adjusts_in_place_and_adds_no_flag() -> None:
+    df = pl.DataFrame({"YEAR": [1970], "INCWAGE": [50000.0]})
+
+    result, _ = TopcodeAdjuster("wage_topcode").apply(df, _context())
+
+    assert result.columns == ["YEAR", "INCWAGE"]
+    assert result["INCWAGE"].to_list() == [75000.0]

@@ -44,3 +44,26 @@ def test_dtype_mismatch_raises_a_clear_error_naming_the_step_and_column() -> Non
 
     with pytest.raises(ValueError, match="CLASSWLY"):
         TopcodeCapStep("test", column="CLASSWLY", ceiling=90).apply(df, _context())
+
+
+def test_output_column_leaves_source_unchanged_and_flags_the_hit() -> None:
+    # D-33: 95 > 90 -> age 90, True; 90 not above the ceiling -> False; null -> null.
+    df = pl.DataFrame({"AGE": [95, 90, None]})
+    step = TopcodeCapStep("age_topcode", column="AGE", ceiling=90, output_column="age")
+
+    result, _ = step.apply(df, _context())
+
+    assert result["AGE"].to_list() == [95, 90, None]
+    assert result["age"].to_list() == [90, 90, None]
+    assert result["_prov_age_topcode_hit"].to_list() == [True, False, None]
+    assert result["_prov_age_topcode_hit"].dtype == pl.Boolean
+    assert step.produced_columns == {"age", "_prov_age_topcode_hit"}
+
+
+def test_without_output_column_clips_in_place_and_adds_no_flag() -> None:
+    df = pl.DataFrame({"AGE": [95, 40]})
+
+    result, _ = TopcodeCapStep("t", column="AGE", ceiling=90).apply(df, _context())
+
+    assert result.columns == ["AGE"]
+    assert result["AGE"].to_list() == [90, 40]

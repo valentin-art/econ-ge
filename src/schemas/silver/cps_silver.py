@@ -1,0 +1,52 @@
+"""Schema for the CPS silver table built by the CPS production pipeline.
+
+Lowercase columns are harmonized (D-28); bronze UPPERCASE source codes and
+`_prov_*` Boolean flags pass through as superfluous columns. Case-insensitive
+name pairs are rejected: DuckDB would silently read one for the other (D-36).
+"""
+
+import patito as pt
+import polars as pl
+
+
+class CpsSilverRow(pt.Model):
+    survey_year: int = pt.Field(
+        dtype=pl.Int16, ge=1962, le=2100, description="ASEC survey year"
+    )
+    income_year: int = pt.Field(
+        dtype=pl.Int16, description="Income reference year, = survey_year - 1"
+    )
+    sex: int | None = pt.Field(
+        dtype=pl.Int8, ge=1, le=2, description="Sex: 1 = male, 2 = female; else null"
+    )
+    age: int = pt.Field(ge=17, le=90, description="Age in years, topcoded at 90")
+    weight: float = pt.Field(ge=0, description="ASEC person weight (ASECWT)")
+    wage_annual_nom: float | None = pt.Field(
+        ge=0,
+        description="Annual wage and salary income, nominal USD; "
+        "provisional while Q-7 is open (D-35)",
+    )
+    cpi_deflator: float | None = pt.Field(
+        gt=0, description="CPI deflator, base year 2008; null after 2008"
+    )
+    gdp_pce_deflator: float | None = pt.Field(
+        gt=0, description="GDP PCE deflator, base year 2008; null after 2008"
+    )
+
+
+def validate_cps_silver(df: pl.DataFrame) -> pl.DataFrame:
+    """Validate the CPS silver table; raises on failure."""
+    lowered = [c.lower() for c in df.columns]
+    clashes = sorted({c for c in lowered if lowered.count(c) > 1})
+    if clashes:
+        raise ValueError(f"columns equal case-insensitively: {clashes}")
+    CpsSilverRow.validate(df, allow_superfluous_columns=True)
+    if df.filter(pl.col("income_year") != pl.col("survey_year") - 1).height:
+        raise ValueError("income_year must equal survey_year - 1")
+    return df
+
+
+def column_descriptions() -> dict[str, str]:
+    """Short-name -> one-line description, derived from the field `description=`s above."""
+    properties = CpsSilverRow.model_json_schema()["properties"]
+    return {name: info["description"] for name, info in properties.items()}

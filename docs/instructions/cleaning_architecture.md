@@ -278,7 +278,7 @@ steps:
     type: FunctionStep
     function: src.cleaning.custom_functions.bridge_weeks_pre_1976
     required_columns: [YEAR, WKSWORK1, WKSWORK2, FEMALE, RACE]
-    produced_columns: [WEEKS_WORKED]
+    produced_columns: [weeks_worked]
 ```
 
 Conventions:
@@ -370,7 +370,7 @@ To keep v1 tractable, explicitly defer:
 
 ## 10. Coordination with the rest of the project
 
-- **Dagster assets** (existing under orchestration environment): the asset function is where `Settings` and `CleaningContext` meet. Asset reads paths from `Settings`, constructs `CleaningContext.from_config(...)`, calls `Pipeline.apply(df, context)`, returns the resulting DataFrame. Provenance columns propagate into the Parquet asset naturally. `src/pipelines/ipums_cleaning_example.py::run_cps_cleaning_example()` is the first real (non-test) caller of `CleaningContext`/`Pipeline`, following this same shape ahead of any Dagster asset existing yet - it's what proved the YAML-only edit loop (`config/cleaning/cps/pipeline.yaml`) actually works end-to-end against real bronze data.
+- **Dagster assets** (existing under orchestration environment): the asset function is where `Settings` and `CleaningContext` meet. Asset reads paths from `Settings`, constructs `CleaningContext.from_config(...)`, calls `Pipeline.apply(df, context)`, returns the resulting DataFrame. Provenance columns propagate into the Parquet asset naturally. `src/pipelines/cps_silver_pipeline.py::run_cps_silver_pipeline()` is the production caller of `CleaningContext`/`Pipeline` in this shape (CLI `src/jobs/clean_cps_silver.py`, Dagster asset `orchestration/assets/cps.py::cps_silver`); it applies the pipeline per survey-year bronze file and writes `silver/cps/{survey_year}.parquet`.
 - **CLI jobs** under `src/jobs/`: same pattern. Read settings, build context, run pipeline. Job is a thin click wrapper.
 - **patito Silver schema**: extend to include `_prov_` columns. Consider a helper that generates the provenance-column portion of the schema from the Pipeline's step list (each step declares produced_columns and their types) — but this is an optimization; hand-writing them in v1 is fine.
 - **MLflow / experiment tracking** (existing): log `context_hash`, `pipeline_hash` and key elements of `RunReport` (branches taken counts, drop reason counts) as run parameters/metrics. Code/config versioning (what `git_commit` would have covered, §4.3) is this integration's job, not `RunReport`'s.

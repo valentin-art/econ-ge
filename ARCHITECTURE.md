@@ -65,8 +65,8 @@ meaning in every source; UPPERCASE columns are source codes as delivered (`INCWA
 `CLASSWLY`), and the codes behind a harmonized variable stay beside it. Every source's silver
 carries: `survey_year`, `income_year`, `sex`, `age`, `educ4`, `pexp` (potential experience),
 `wage_real_wk`, `wage_real_hr`, `weight` (the source's cross-section person weight, e.g.
-`ASECWT`), `occ_quadrant`. Types, units and codes go into `src/schemas/silver/` with the CPS
-silver phase.
+`ASECWT`), `occ_quadrant`. Types, units and codes live in `src/schemas/silver/`; CPS silver
+(`cps_silver.py`) so far carries `survey_year`, `income_year`, `sex`, `age`, `weight`.
 
 **Provenance chain (D-27).** raw sha256 in `_MANIFEST.yaml` → bronze → silver
 `context_hash` and `pipeline_hash` → dbt `manifest.json` → model-input manifest.
@@ -87,7 +87,7 @@ parsing — `docs/ipums_cps_parsing.md`, `docs/ipums_bronze_cli.md`; BEA silver 
 | `src/harmonization/` | `cps_tables.py` only: transcribed constants, the transcription source for `config/cleaning/cps/*.yaml`; no cleaning logic (D-17) |
 | `src/transforms/bea/` | BEA capital services, rental prices, deflators, diagnostics |
 | `src/input_output/` | the IO boundary: csv, parquet |
-| `src/pipelines/` | stage orchestration in plain Python |
+| `src/pipelines/` | stage orchestration in plain Python (`cps_silver_pipeline.py`) |
 | `src/jobs/` | thin `click` CLIs over pipelines (`uv run python -m src.jobs.<name>`) |
 | `config/cleaning/<source>/`, `config/parsing/<source>/` | versioned methodology YAML (`pipeline.yaml`, `source_profile.yaml`, `topcode/`, `deflators/`) |
 | `dbt/`, `orchestration/` | separate environments (CLAUDE.md, «Environments») |
@@ -123,9 +123,21 @@ Full spec: `docs/instructions/cleaning_architecture.md`.
   `type: FunctionStep` with a dotted `function:` path into `custom_functions.py` — an import
   path, not a DSL.
 - **Current steps:** `BandFilter`, `MembershipFilter`, `TopcodeCapStep`, `TopcodeAdjuster`,
-  `DeflatorMergeStep`, `DerivedWeightsStep`, `FunctionStep`. The two filters in
-  `pipeline.yaml` drop rows today; under D-20 they become the universe filter (Q-10) or
-  sample flags (Q-6).
+  `DeflatorMergeStep`, `DerivedWeightsStep`, `FunctionStep`. A phase "without new steps"
+  may add `custom_functions.py` functions and optional step parameters, not `Step`
+  classes (D-31).
+- **CPS universe (D-30).** Silver drops only rows outside `POPSTAT` = 1, `AGE` ≥ 17 at the
+  survey and non-null `ASECWT` ≥ 0; class of worker and age caps are gold flags.
+- **CPS silver columns (D-32, D-33, D-35).** Core `survey_year`, `income_year`, `sex`
+  (`Int8` 1/2, else null + flag), `age`, `weight`; derived columns lowercase; bronze
+  UPPERCASE columns pass through unchanged, except those equal to a core name
+  case-insensitively, which take `_SRC` (`AGE_SRC`, `SEX_SRC`; DuckDB is case-insensitive,
+  D-36). dbt models name every column in lowercase, source codes included (D-37). Topcode steps write `wage_annual_nom` (provisional
+  while Q-7 is open) and `age` beside the source, with a Boolean `_prov_{step}_hit`.
+- **CPS silver run (D-34).** One apply per survey-year bronze file, all years, into
+  `silver/cps/{survey_year}.parquet` (`uv run python -m src.jobs.clean_cps_silver [--year N]`,
+  Dagster asset `cps_silver`, job `cps_silver_refresh`) with `_RUN_REPORT.json` (hashes, bronze
+  sha256, StepReports) and `cps_silver_columns.json`, one report record per year merged in as each file is written (D-38).
 - **Provenance columns:** `_prov_{step_name}_{aspect}`; each step's docstring documents the
   columns it produces, their values and meaning. The silver schema accepts them.
 - **Statistical fits from the DataFrame itself** are allowed when the switch is a
@@ -139,7 +151,7 @@ Full spec: `docs/instructions/cleaning_architecture.md`.
 - **Null `YEAR` (D-19)** is an input fault: `TopcodeAdjuster` and `DeflatorMergeStep` raise
   `ValueError` whatever `uncovered_years` says.
 - **Known gaps:** `QUESTIONS.md` (wage-sample flag, topcode multiplier for IPUMS `INCWAGE`,
-  pre-1976 weeks bridge, legacy porting source, CPS universe: Q-6..Q-10).
+  pre-1976 weeks bridge, legacy porting source, Q-6..Q-9).
 
 ## BEA silver
 

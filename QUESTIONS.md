@@ -25,14 +25,6 @@ CPS wage sample phase. `docs/harmonization_cleaning_plan.md` records the legacy 
 `config/cleaning/cps/pipeline.yaml` keeps wage *and* self-employed workers including
 government. Does the flag follow the legacy rule, or was the rule changed?
 
-### Q-10. What is the project-wide CPS universe that silver may drop rows outside?
-
-Under D-20 silver drops rows only outside one universe shared by every analysis. Asked at the
-start of the CPS silver end to end phase. Today `age_band_filter` keeps `AGE` ≥ 16 with no
-upper bound and `wage_or_self_employed_filter` keeps wage and self-employed workers; the
-working-age bound in `docs/harmonization_cleaning_plan.md` is 16–64. Which age bounds and
-which class-of-worker scope (if any) make the universe, and do the armed forces belong to it?
-
 ### Q-7. Does the topcode multiplier apply to IPUMS `INCWAGE`?
 
 `docs/harmonization_cleaning_plan.md` gap #1 keeps the multiplier off by default, for fear of
