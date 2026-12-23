@@ -164,7 +164,8 @@ Full spec: `docs/instructions/cleaning_architecture.md`.
   weeks and hours; `race3`, `educ_years` (`EDUC` × `sex` × `race3`), `pexp`; weights from the
   cleaned columns. No FTFY column: gold combines the flags. Planned in EP-82, not built:
   the `nilf` flag, and the pre-1976 bridges of weeks and hours from silver 1976–78 donors,
-  which the runner would build first.
+  which the runner would build first (D-56, D-57: no NILF-men double constant, imputed
+  hours clipped to [1, 98], donors stale on any of the three hashes).
 - **Pipeline hash (D-18).** `Pipeline.compute_hash()` hashes each step's class, name and
   parameters in order, however the pipeline was built, and runs before the first step, so
   `RunReport.pipeline_hash` is always a `str`. A `FunctionStep` adds the sha256 of its

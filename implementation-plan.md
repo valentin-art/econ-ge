@@ -149,13 +149,12 @@ Drafts, in the order agreed with the user on 2026-12-23; each is one PR under th
 - **Layer:** silver; weeks and hours for survey years 1962–75 from 1976–78 donors.
 - **Goal:** aa_clean's pre-1976 weeks bridge and hours imputation under D-34.
 - **Scope:** `CleaningContext.donors` and the runner's year order, stale-donor error and
-  `--with-donors`; `nilf`; `bridge_weeks_aa_cell_means`; `impute_hours_aa_regression`
-  (default) and `impute_hours_cell_means`; `full_time` option (`BandFlag.null_where`);
+  `--with-donors`; `nilf`; `bridge_weeks_aa_cell_means`; `impute_hours_aa_regression`; `full_time` option (`BandFlag.null_where`);
   `_PRE1976_FITS.json`.
-- **Decisions:** D-53.
+- **Decisions:** D-53, D-56, D-57.
 - **Done when:** a synthetic pre-1976 year comes out of `pipeline.yaml` with bridged weeks
-  and hours. Manual (user): a re-extract with `AHRSWORKT`/`FULLPART`, bronze, silver, a count
-  of `AHRSWORKT` by year.
+  and hours. Manual (user): bronze check, a full silver rebuild, a count of `AHRSWORKT` by
+  year, a read of `_PRE1976_FITS.json`.
 
 ## Phase draft: CPS real wages
 
