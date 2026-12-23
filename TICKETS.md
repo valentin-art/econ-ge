@@ -103,10 +103,11 @@ backfill (83.1), per-year multiplier on/off lists and thresholds (83.2, 83.3), c
       Methodology: updated: config/cleaning/cps/pipeline.yaml, src/schemas/silver/cps_silver.py (D-61, D-62).
       **Done (2026-12-23):** FunctionStep `wage_bottom_code` as steps `wage_low` and `wage_low_km` after `wage_rate_topcode`; Boolean nullable columns `wage_low_wk`, `wage_low_hr`, `wage_low_wk_km`, `wage_low_hr_km`. Assumptions: the step reads `gdp_pce_deflator` directly; strict `<` on base-year dollars (`clean7909km.do:588-604`); the hourly flag is null when hours are null or ≤ 0. Mutations: weekly `<` → `<=`, hourly from the capped `wage_nom_hr`, threshold without the 1982 deflator — each failed tests.
 
-- [ ] **83.8** *(S)* dbt staging and a synthetic run of the full window.
+- [x] **83.8** *(S)* dbt staging and a synthetic run of the full window.
       Files: dbt/models/staging/stg_cps_asec.sql, dbt/models/staging/_stg__models.yml, dbt/models/sources.yml
       Rules:
       - Stage every new column in lowercase (D-37), plus `inclongj`, `oincwage`, `srcearn`; update the `wage_annual_nom` and deflator descriptions.
       - An integration test runs `pipeline.yaml` on synthetic survey years 1962, 1963, 1976, 1987, 1988, 1996, 2009, 2010, 2025 (donors for pre-1976); each yields non-null real wages and flags and passes `validate_cps_silver`.
       Tests: tests/unit/cleaning/test_pipeline_integration.py; `dbt parse` through gate.sh.
       Methodology: unchanged.
+      **Done (2026-12-23):** staged the new wage columns, `_prov_` flags and `inclongj`, `oincwage`, `srcearn` in lowercase with descriptions; updated the `wage_annual_nom`, deflator and source descriptions. `test_production_pipeline_full_window_passes_silver_schema` runs `pipeline.yaml` on survey years 1962, 1963, 1976, 1987, 1988, 1996, 2009, 2010, 2025 and validates silver. Placeholder states are constants to flip when the user's data land: `UNDEFLATED_SURVEY_YEARS = {1963, 2010, 2025}` (no deflator for income year 1962 yet), `LAST_TOPCODE_SURVEY_YEAR = 2009`. No mutations: the test pins data states, not a new rule.

@@ -146,8 +146,8 @@ sources:
             asset_key: ["cps_silver"]
         description: >
           CPS ASEC person-level silver, one parquet per survey year, written by
-          the CPS silver job. wage_annual_nom is provisional (D-35): INCWAGE
-          codes 99999998/99999999 are not yet excluded. Core columns
+          the CPS silver job. wage_annual_nom is INCWAGE through survey
+          year 1987 and INCLONGJ + OINCWAGE from 1988 (D-59). Core columns
           are lowercase; bronze UPPERCASE source codes pass through, with AGE and
           SEX renamed AGE_SRC / SEX_SRC (D-36).
         columns:

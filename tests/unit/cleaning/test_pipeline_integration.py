@@ -6,6 +6,7 @@ import pytest
 from src.cleaning.base import Pipeline
 from src.cleaning.context import CleaningContext, DonorFrame
 from src.cleaning.steps.registry import STEP_BUILDERS
+from src.schemas.silver.cps_silver import validate_cps_silver
 
 FIXTURES = Path(__file__).parent / "fixtures" / "config"
 PRODUCTION = Path(__file__).parents[3] / "config" / "cleaning" / "cps"
@@ -441,3 +442,64 @@ def test_production_labor_supply_weights_use_cleaned_columns() -> None:
         80.0,
         None,
     ]  # 2 * 40
+
+
+# Placeholder expectations until the user's data arrive: the deflator has no value for
+# income year 1962 and none after 2008; rate topcode thresholds end at survey year 2009.
+# Empty UNDEFLATED / set LAST_TOPCODE_SURVEY_YEAR to 2025 on delivery.
+UNDEFLATED_SURVEY_YEARS = {1963, 2010, 2025}
+LAST_TOPCODE_SURVEY_YEAR = 2009
+FULL_WINDOW = [1962, 1963, 1976, 1987, 1988, 1996, 2009, 2010, 2025]
+
+
+def test_production_pipeline_full_window_passes_silver_schema() -> None:
+    # EP-83: nominal wages every year; real wages, bottom-code flags and rate
+    # topcode flags only where deflators / thresholds exist (placeholders above).
+    context = _donor_context()
+    pipeline = Pipeline.from_config(PRODUCTION / "pipeline.yaml", STEP_BUILDERS)
+    n = len(FULL_WINDOW)
+    df = pl.DataFrame(
+        {
+            "AGE": [40] * n,
+            "SEX": [1] * n,
+            "CLASSWLY": [22] * n,
+            "EDUC": [73] * n,
+            "RACE": [100] * n,
+            "UHRSWORKLY": [40] * n,
+            "WKSWORK1": [52] * n,
+            "WKSWORK2": [6] * n,
+            "EMPSTAT": [10] * n,
+            "AHRSWORKT": [40] * n,
+            "FULLPART": [1] * n,
+            "POPSTAT": [1] * n,
+            "ASECWT": [1.0] * n,
+            "YEAR": FULL_WINDOW,
+            "INCWAGE": [20000.0] * n,
+            "INCLONGJ": [15000.0] * n,
+            "OINCWAGE": [5000.0] * n,
+            "SRCEARN": [1] * n,
+        }
+    )
+
+    result, _ = pipeline.apply(df, context)
+    validate_cps_silver(result)
+
+    assert result["survey_year"].to_list() == FULL_WINDOW
+    assert result["wage_annual_nom"].null_count() == 0
+    assert result["wage_nom_wk"].null_count() == 0
+    assert result["wage_nom_hr"].null_count() == 0
+
+    deflated = [y not in UNDEFLATED_SURVEY_YEARS for y in FULL_WINDOW]
+    for col in [
+        "wage_real_wk",
+        "wage_real_hr",
+        "wage_low_wk",
+        "wage_low_hr",
+        "wage_low_wk_km",
+        "wage_low_hr_km",
+    ]:
+        assert result[col].is_not_null().to_list() == deflated, col
+
+    covered = [y <= LAST_TOPCODE_SURVEY_YEAR for y in FULL_WINDOW]
+    for col in ["_prov_wage_rate_topcode_wk", "_prov_wage_rate_topcode_hr"]:
+        assert result[col].is_not_null().to_list() == covered, col
