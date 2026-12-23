@@ -26,6 +26,18 @@ class CpsSilverRow(pt.Model):
         description="Annual wage and salary income, nominal USD; "
         "provisional while Q-7 is open (D-35)",
     )
+    wage_worker: bool | None = pt.Field(
+        dtype=pl.Boolean,
+        description="Private wage and salary worker (CLASSWLY); null if unknown",
+    )
+    self_employed: bool | None = pt.Field(
+        dtype=pl.Boolean,
+        description="Self-employed (CLASSWLY); null if unknown",
+    )
+    government_worker: bool | None = pt.Field(
+        dtype=pl.Boolean,
+        description="Government worker (CLASSWLY); null if unknown or sector unstated",
+    )
     cpi_deflator: float | None = pt.Field(
         gt=0, description="CPI deflator, base year 2008; null after 2008"
     )

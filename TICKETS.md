@@ -61,7 +61,7 @@ Commit prefix: `EP-79`. Decisions: D-20, D-27, D-28, D-33, D-39..D-43 (79.0 reco
       Done when: the flags run from `pipeline.yaml` on synthetic data and each code's value is pinned by a test.
       **Done (2026-12-23):** `MembershipFlag` in `membership_flag.py`, registered; three `CLASSWLY` flags after `core_demographics`, `CLASSWLY` in `known_input_columns`. Tests (TESTS=agent): `test_membership_flag.py` (7), a registry assertion, a production flag test in `test_pipeline_integration.py`; synthetic frames in `test_pipeline_integration.py`, `test_cps_silver_pipeline.py` and `tests/unit/jobs/test_clean_cps_silver.py` gained `CLASSWLY`. Assumption: the `missing` branch counts null and `missing_values` together. Hand mutations, each failing a test: `missing_values` ignored; empty `true_values` check off; overlap check off; `fingerprint` unsorted; `government_worker` missing `[99]` only. Dropping the explicit null test is an equivalent mutant (Polars `is_in` on null gives null).
 
-- [ ] **79.4** *(S)* Silver schema and dbt staging carry the new flags.
+- [x] **79.4** *(S)* Silver schema and dbt staging carry the new flags.
       Files: `src/schemas/silver/cps_silver.py`, `dbt/models/staging/stg_cps_asec.sql`, `dbt/models/staging/_stg__models.yml`
       Rules:
       - `CpsSilverRow` gains `wage_worker`, `self_employed`, `government_worker`: `bool | None`, `pl.Boolean`, each with a one-line description.
@@ -70,3 +70,4 @@ Commit prefix: `EP-79`. Decisions: D-20, D-27, D-28, D-33, D-39..D-43 (79.0 reco
       Tests: `tests/unit/schemas/test_cps_silver.py` (valid frame passes; string `wage_worker` fails); `dbt parse` in the gate.
       Methodology: updated: `src/schemas/silver/cps_silver.py` (D-40, D-28, D-32)
       Done when: `dbt parse` passes; the user materialises `cps_silver` and staging once on real data and records `QINCWAGE` counts by survey year (D-41).
+      **Done (2026-12-23):** `CpsSilverRow` gained the three Boolean flags; staging selects them and `_prov_wage_allocation_allocated` with descriptions; `qincwage` kept. Tests (TESTS=agent): `_valid_df` carries the flags, `test_rejects_non_boolean_class_flag`. Assumptions: `_prov_` columns already pass as superfluous, so the allocation flag stays out of `CpsSilverRow`; `dbt/models/sources.yml` untouched. Hand mutation: `wage_worker` as `str` failed 5 schema tests. Left for the user: materialise `cps_silver` and staging on real data and count `QINCWAGE` by survey year.
