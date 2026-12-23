@@ -4,15 +4,6 @@ Questions only the user decides, grouped by phase (`## Phase EP-n`, questions `Q
 answer becomes a `DECISIONS.md` entry, its rule goes to `ARCHITECTURE.md`, and the question
 is removed from here. Numbers are never reused.
 
-## Phase EP-78
-
-### Q-15. Can DuckDB hold `age` and `AGE` in one silver Parquet?
-
-DuckDB identifiers are case-insensitive, and D-28 puts harmonized `age`/`sex` beside the
-source `AGE`/`SEX`. Ticket 78.1 tests it. If it fails: A, give the colliding source copies a
-marker (`AGE_SRC`), amending D-28 (recommended); B, rename the core columns; C, drop the
-source copy.
-
 ## Unassigned
 
 Seeded on 2026-12-23 from `docs/cleaning_known_issues.md` and

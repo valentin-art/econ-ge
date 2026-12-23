@@ -130,7 +130,9 @@ Full spec: `docs/instructions/cleaning_architecture.md`.
   survey and non-null `ASECWT` ≥ 0; class of worker and age caps are gold flags.
 - **CPS silver columns (D-32, D-33, D-35).** Core `survey_year`, `income_year`, `sex`
   (`Int8` 1/2, else null + flag), `age`, `weight`; derived columns lowercase; bronze
-  UPPERCASE columns pass through unchanged. Topcode steps write `wage_annual_nom` (provisional
+  UPPERCASE columns pass through unchanged, except those equal to a core name
+  case-insensitively, which take `_SRC` (`AGE_SRC`, `SEX_SRC`; DuckDB is case-insensitive,
+  D-36). dbt models quote UPPERCASE source codes. Topcode steps write `wage_annual_nom` (provisional
   while Q-7 is open) and `age` beside the source, with a Boolean `_prov_{step}_hit`.
 - **CPS silver run (D-34).** One apply per survey-year bronze file, all years, into
   `silver/cps/{survey_year}.parquet` with `_RUN_REPORT.json` (hashes, bronze sha256,

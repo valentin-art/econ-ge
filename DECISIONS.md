@@ -308,3 +308,13 @@ in one apply; Parquet key-value metadata.
 schema describes `wage_annual_nom` as provisional and `INCWAGE` stays beside it. The user's
 real-data run counts `INCWAGE` ≥ 99999998 per year; if any occur, the missing codes are
 excluded from a hit. Rejected: removing the step until Q-7; handling missing codes now.
+
+## D-36. Source codes that collide with a core name take a `_SRC` suffix in silver
+
+2026-12-23 (EP-78, Q-15). DuckDB resolves identifiers case-insensitively: in a Parquet with
+`age` and `AGE`, `select *` renames one to `age_1` and `"age"` silently reads `AGE` (ticket
+78.1). So a bronze UPPERCASE column whose name equals a core column case-insensitively is
+renamed in silver with a `_SRC` suffix (`AGE` → `AGE_SRC`, `SEX` → `SEX_SRC`); other source
+codes keep their names (amends D-28). dbt models quote UPPERCASE source codes, so sqlfluff
+CP02 needs no config. Rejected: renaming the core columns; dropping the source copies; a
+`.sqlfluff` policy.
