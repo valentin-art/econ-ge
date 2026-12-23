@@ -19,4 +19,46 @@ After the work: **Done (YYYY-MM-DD):** what was done, assumptions, the hand muta
 
 ---
 
-No open phases.
+## Phase EP-68 — DuckDB warehouse over Parquet silver
+
+Commit prefix: `EP-68`. Decisions: D-7. Source: commit 3222d60 and `stash@{0}` (DuckDB files
+only).
+
+- [ ] **68.1** *(S)* Swap the dbt adapter to DuckDB.
+      Files: `dbt/pyproject.toml`, `dbt/uv.lock`, `dbt/profiles.yml`, `.pre-commit-config.yaml`.
+      Rules:
+      - `profiles.yml` points at `DUCKDB_PATH`, schema `main`;
+      - sqlfluff lints with the `duckdb` dialect.
+      Tests: `dbt parse`.
+      Methodology: unchanged.
+- [ ] **68.2** *(M)* Read silver Parquet in place from dbt.
+      Files: `dbt/models/sources.yml`, `dbt/models/staging/*`, `dbt/models/marts/*`,
+      `dbt/macros/_generate_schema_name.sql`.
+      Rules:
+      - `silver.bea_nipa` is `read_parquet` on `DATA_ROOT/silver/bea/bea_silver.parquet`;
+      - `loaded_at` and its freshness check go; no Postgres-only config (indexes).
+      Tests: `dbt parse`; `dbt run` and `dbt test` by the user.
+      Methodology: unchanged.
+- [ ] **68.3** *(M)* Remove the Postgres load path.
+      Files: `src/config/settings.py`, `src/input_output/sqldb.py`,
+      `src/pipelines/bea_load_to_db.py`, `src/jobs/load_bea_to_db.py`,
+      `tests/integration/test_db_connection.py`, `docker-compose.yaml`, `docker/postgres/`,
+      `pyproject.toml`, `uv.lock`.
+      Rules:
+      - `Settings.paths` gains `warehouse` and `duckdb_path`; the `postgres_*` fields go;
+      - `psycopg` is replaced by `duckdb`.
+      Tests: `tests/unit` green; nothing imports `psycopg` or `sqldb`.
+      Methodology: unchanged.
+- [ ] **68.4** *(S)* Keep one Dagster lineage graph without the load asset.
+      Files: `dbt/dagster_defs.py`, `orchestration/assets/bea.py`, `orchestration/jobs.py`,
+      `orchestration/uv.lock`, `workspace.yaml`.
+      Rules:
+      - the `silver.bea_nipa` source maps onto the `bea_silver` asset key;
+      - the BEA job ends at silver Parquet.
+      Tests: definitions load (`dagster definitions validate`) by the user.
+      Methodology: unchanged.
+- [ ] **68.5** *(S)* Bring the documents to DuckDB.
+      Files: `DECISIONS.md` (D-7 status), `ARCHITECTURE.md`, `CLAUDE.md`, `README.md`,
+      `docs/instructions/postgres_vs_duckdb.md` if needed.
+      Tests: none.
+      Methodology: unchanged.
