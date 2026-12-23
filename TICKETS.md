@@ -154,13 +154,16 @@ size limits).
       per-step `n_in`/`n_out`. `cleaning_architecture.md` still names the deleted example (for
       docs-keeper). Mutations: YEAR/file check off, requested-year check off: each failed its test.
 
-- [ ] **78.8** *(S)* Dagster asset `cps_silver`.
+- [x] **78.8** *(S)* Dagster asset `cps_silver`.
       Files: `orchestration/assets/cps.py` (new), `orchestration/definitions.py`, `orchestration/jobs.py`.
       Rules: `@asset(group_name="silver_cps", compute_kind="polars")` wraps
       `run_cps_silver_pipeline` with `Settings` paths; metadata `n_years`, `n_rows`, `context_hash`,
       `pipeline_hash`, `path`; no `deps`; job `cps_silver_refresh`; definitions load `[bea, cps]`.
       Tests: none in `tests/unit`; manual import of `orchestration.definitions` in `orchestration/.venv`.
       Methodology: unchanged.
+      **Done (2026-12-23):** asset returns `Output(None, metadata=...)` like `bea_silver`, always all
+      years; `path` is `silver/cps`. `import orchestration.definitions` passes in `orchestration/.venv`.
+      No hand mutations (no unit tests for Dagster).
 
 - [ ] **78.9** *(M)* dbt source and staging model for CPS silver.
       Files: `dbt/models/sources.yml`, `dbt/models/staging/stg_cps_asec.sql` (new),
