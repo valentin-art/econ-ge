@@ -207,25 +207,21 @@ Drafts, in the order agreed with the user on 2026-12-23; each is one PR under th
   crosswalks and the guard against a wrong grouping, and the user has rebuilt silver and the
   marts on `educ5` and reviewed the new `college_gap`.
 
-## Phase draft: Trial Katz-Murphy model
+## Phase EP-87. Trial Katz-Murphy model
 
-- **Layer:** model, on the EP-85 connector.
-- **Goal:** estimate the Katz-Murphy equation on the EP-84 marts.
-- **Scope:** relative supply in efficiency units, OLS with trend variants and sample windows,
-  YAML files, dbt views, comparison with published numbers. The GE model is not in scope.
-- **Decisions:** D-67, D-69, D-73, D-74; the user's choices at the start: equation, trend form,
-  sample windows, weekly or hourly price, composition weights, efficiency units, the split of
-  some college. Five education groups are the default since EP-86.
-- **To check against the papers (from EP-86):** the fixed shares of D-81 (hours of all workers or
-  the mart's weights, which years, predicted wages or cell means, four experience groups); the
-  17-year boundary before 1992, group 4 as in `aa_clean` or 5 as "17+" in the appendix of Autor,
-  Goldin and Katz (2020); `EDUC` 120, now unmapped in `educ5`.
-- **Why five groups:** the EP-85 `college_gap` grows faster than Autor, Goldin and Katz (2020,
-  table A2), who fix the weights of the two groups: 26.0 against 23.8 log points in 1979-1999,
-  6.5 against 3.6 in 1999-2017. That the pooled `educ4` = 4 explains it is a guess to test.
-- **Benchmark:** Acemoglu and Autor (2011, table 8), 1963-1987: supply -0.61, trend 0.027.
-- **Done when:** tests pin supply and the regression on hand-computed data, and the user reviews
-  one real run against the published estimates.
+- **Layer:** dbt marts and the model layer, on the EP-85 connector.
+- **Goal:** estimate the Katz-Murphy equation on our marts as close to the literature as the data
+  allow, with the methodological variants as YAML settings.
+- **Scope:** experience to 48 years in the marts and a wage-cell mart; predicted wages and hours
+  weights in `college_gap`; relative supply in efficiency units; OLS with trend variants and
+  windows; runs `katz_murphy_aa` and `katz_murphy_akk` with the published numbers beside ours;
+  a dbt view. No silver rebuild. Region and the GE model are not in scope.
+- **Decisions:** D-67, D-69, D-73, D-74, D-79, D-81, D-82..D-86.
+- **Benchmark:** Acemoglu and Autor (2011, table 8), 1963-1987: supply -0.612, trend 0.027; Autor,
+  Katz and Kearney (table 2), 1963-1987: supply -0.638, trend 0.026.
+- **Done when:** tests pin the predicted wages, supply and the regression on hand-computed data; a
+  variant is an edit of YAML only; the wage marts keep their values; and the user reviews one real
+  run against the published estimates and the year-by-year series of Acemoglu and Autor.
 
 ## Phase draft: Model specification
 
