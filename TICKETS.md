@@ -87,7 +87,7 @@ Decisions: D-82 (gap settings), D-83 (experience to 48, wage cells), D-84 (relat
       Methodology: unchanged (function only, D-84)
       **Done (2026-12-25):** as ticketed. Assumptions: `college_share` must match the codes present in the data; an unknown `efficiency` or a limit other than 39 or 48 raises; the share without a wage is of the hours within the experience limit. Hand mutations, each caught by a test: the last value in place of the mean; `wage_years` not applied; no experience cut; no base-wage check; extra codes accepted.
 
-- [ ] **87.6** *(M)* Estimate the Katz-Murphy equation and add the two runs.
+- [x] **87.6** *(M)* Estimate the Katz-Murphy equation and add the two runs.
       Files: src/models/katz_murphy.py (new), config/models/katz_murphy_aa.yaml (new), config/models/katz_murphy_akk.yaml (new), tests/unit/models/test_katz_murphy.py (new)
       Rules:
       - `run(data, *, max_experience, gap, supply, regressions)`: `gap` holds the other params of `college_gap.run`, `supply` those of `relative_supply`; the one `max_experience` goes to both, and the two series join on income_year. Each regression has `name`, `years: [first, last]`, `trend`, optional `published` (term -> number). A year of the window absent from either series, a repeated name, or an unknown trend or term raises ValueError.
@@ -97,6 +97,7 @@ Decisions: D-82 (gap settings), D-83 (experience to 48, wage cells), D-84 (relat
       - Published numbers, in the order supply, time, further trend terms, constant. AA (replication package, 5 digits): 1963-1987 linear -0.61153, 0.02676, -0.21661; 1963-2008 linear -0.33902, 0.01645, 0.05936; post1992 -0.64425, 0.02848, -0.01014, -0.25435; quadratic -0.56227, 0.02908, -0.01278, -0.18890; cubic -0.55643, 0.01957, 0.03595, -0.00687, -0.14460. AKK Table 2: 1963-1987 linear -0.638, 0.026, -0.165; 1963-2003 linear -0.462, 0.020, -0.004; post1992 -0.612, 0.025, -0.007, -0.142.
       Tests: years 1963-1966, ln_supply (1,-1,-1,1), gap = 0.5 + 0.02t - 0.6s + 0.01 x (-1,3,-3,1): estimates 0.5, 0.02, -0.6; standard errors 0.054772, 0.02, 0.022361; R-squared 0.998615. Also `time_post_1992` is 0 in 1992 and 1 in 1993; the scaling of the square and cube; fitted values outside the window; `max_experience` reaches both the gap and the supply; each ValueError; both YAMLs load and pin their settings and published numbers.
       Methodology: updated: config/models/katz_murphy_aa.yaml, config/models/katz_murphy_akk.yaml (D-85)
+      **Done (2026-12-25):** as ticketed. On the series of the Acemoglu-Autor package the regression returns all five published columns of table 8 (largest difference 4e-6, checked by the orchestrator outside the repository). Assumption: `max_hours_share_no_wage` is over the years with both series. Hand mutations, each caught by a test: the post-1992 term from 1991; the square scaled by 10; 39 hardcoded for the supply; no missing-year check; errors with n in place of n - k.
 
 - [ ] **87.7** *(S)* Read the estimates back in dbt.
       Files: dbt/models/sources.yml, dbt/models/model_outputs/katz_murphy_estimates.sql (new), dbt/models/model_outputs/_model_outputs__models.yml, tests/unit/dbt/test_katz_murphy_view.py (new), docs/models.md
