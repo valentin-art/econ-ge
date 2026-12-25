@@ -163,10 +163,10 @@ def test_person_weight_applies_to_prices(cells):
 
 
 @pytest.mark.parametrize(
-    ("labor_sample", "hours"),
-    [("wage_and_self_employed", 2080.0), ("all_workers", 6240.0)],
+    ("labor_sample", "hours", "n_obs"),
+    [("wage_and_self_employed", 2080.0, 1), ("all_workers", 6240.0, 2)],
 )
-def test_unpaid_family_hours(cells, labor_sample, hours):
+def test_unpaid_family_hours(cells, labor_sample, hours, n_obs):
     rows = [
         {"wgt_hrs": 2080.0},
         UNPAID_FAMILY | {"wgt_hrs": 4160.0, "wage_real_wk": None, "wage_real_hr": None},
@@ -174,7 +174,7 @@ def test_unpaid_family_hours(cells, labor_sample, hours):
 
     (cell,) = cells(rows, cps_labor_sample=labor_sample)
 
-    assert cell["hours_total"] == hours
+    assert (cell["hours_total"], cell["n_obs_hours"]) == (hours, n_obs)
     assert (cell["n_obs_wk"], cell["n_obs_hr"]) == (1, 1)
 
 
