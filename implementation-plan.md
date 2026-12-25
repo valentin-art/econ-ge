@@ -199,7 +199,15 @@ Drafts, in the order agreed with the user on 2026-12-23; each is one PR under th
   YAML files, dbt views, comparison with published numbers. The GE model is not in scope.
 - **Decisions:** D-67, D-69, D-73, D-74; the user's choices at the start: equation, trend form,
   sample windows, weekly or hourly price, composition weights, efficiency units, the split of
-  some college, the college definition (`educ4` = 4 includes post-college).
+  some college. Decided by the user (2026-12-25): five education groups, bachelor's apart from
+  post-college, become the new default. `educ5` does not exist yet: D-45 rejected it, so the
+  phase starts by revising D-45 and changes the crosswalk, the silver schema and the marts. To
+  settle there: how to split survey years before 1992, where `EDUC` counts years of college (110
+  is 4 years, 120-122 are 5 and more) and not degrees.
+- **Why five groups:** the EP-85 `college_gap` grows faster than Autor, Goldin and Katz (2020,
+  table A2), who fix the weights of the two groups: 26.0 against 23.8 log points in 1979-1999,
+  6.5 against 3.6 in 1999-2017. That the pooled `educ4` = 4 explains it is a guess to test.
+- **Benchmark:** Acemoglu and Autor (2011, table 8), 1963-1987: supply -0.61, trend 0.027.
 - **Done when:** tests pin supply and the regression on hand-computed data, and the user reviews
   one real run against the published estimates.
 
