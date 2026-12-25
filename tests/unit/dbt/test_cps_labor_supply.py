@@ -118,6 +118,9 @@ def test_row_adds_hours_but_no_wage(cells, extra):
     assert (cell["hours_total"], cell["n_obs_hours"]) == (6240.0, 2)
     assert (cell["wage_real_wk_mean"], cell["n_obs_wk"]) == (500.0, 1)
     assert (cell["wage_real_hr_mean"], cell["n_obs_hr"]) == (12.5, 1)
+    assert cell["ln_wage_real_wk_mean"] == pytest.approx(log(500))
+    assert cell["ln_wage_real_hr_mean"] == pytest.approx(log(12.5))
+    assert (cell["weight_sum_wk"], cell["weight_sum_hr"]) == (5000.0, 2080.0)
 
 
 def test_each_price_reads_its_own_sample(cells):
@@ -129,6 +132,34 @@ def test_each_price_reads_its_own_sample(cells):
     assert (cell["wage_real_wk_mean"], cell["n_obs_wk"]) == (500.0, 1)
     # (12.5 + 37.5) / 2 at equal wgt_hrs
     assert (cell["wage_real_hr_mean"], cell["n_obs_hr"]) == (25.0, 2)
+    assert cell["ln_wage_real_wk_mean"] == pytest.approx(log(500))
+    assert cell["ln_wage_real_hr_mean"] == pytest.approx((log(12.5) + log(37.5)) / 2)
+    assert (cell["weight_sum_wk"], cell["weight_sum_hr"]) == (5000.0, 400000.0)
+
+
+def test_person_weight_applies_to_prices(cells):
+    rows = [
+        {"weight": 10.0, "wgt_hrs": 2080.0, "wage_real_hr": 10.0},
+        {
+            "weight": 30.0,
+            "wgt_hrs": 4160.0,
+            "wage_real_wk": 1000.0,
+            "wage_real_hr": 25.0,
+        },
+    ]
+
+    (cell,) = cells(rows, cps_weights="person")
+
+    # (10 * 500 + 30 * 1000) / 40 and (10 * 10 + 30 * 25) / 40
+    assert cell["wage_real_wk_mean"] == pytest.approx(875.0)
+    assert cell["wage_real_hr_mean"] == pytest.approx(21.25)
+    assert cell["ln_wage_real_wk_mean"] == pytest.approx(
+        (10 * log(500) + 30 * log(1000)) / 40
+    )
+    assert cell["ln_wage_real_hr_mean"] == pytest.approx(
+        (10 * log(10) + 30 * log(25)) / 40
+    )
+    assert (cell["weight_sum_wk"], cell["weight_sum_hr"]) == (40.0, 40.0)
 
 
 @pytest.mark.parametrize(
@@ -165,6 +196,7 @@ def test_settings_and_hours(cells, setting, hours):
     (cell,) = cells(rows, **setting)
 
     assert cell["hours_total"] == hours
+    assert cell["ftfy_equivalent"] == pytest.approx(hours / 2080)
 
 
 def test_cell_without_wage_keeps_its_row(cells):

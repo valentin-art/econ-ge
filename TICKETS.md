@@ -97,3 +97,4 @@ D-69 (labour supply).
       Methodology: unchanged
       **Done (2026-12-25):** first review: grade B, 3 must-fix (all tests), 1 cheap-fix, 3 deferred. Every mart already raised on an unknown setting, so no model changed.
       Mutations: `in_hourly_sample` to `in_weekly_sample`, `hours_total` on `hourly_weight`, the `cps_worker_class` enum cast removed; each failed a new test.
+      **Second round (2026-12-25, Opus):** the second review found 1 must-fix and 1 cheap-fix, again in the tests: the log means, weight sums and `ftfy_equivalent` were not pinned to their own sample and weight. A sweep swapped every filter and weight of `cps_labor_supply.sql` one at a time: all 68 swaps fail a test.
