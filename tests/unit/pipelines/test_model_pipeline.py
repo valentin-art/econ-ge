@@ -8,7 +8,12 @@ import polars as pl
 import pytest
 from polars.testing import assert_frame_equal
 
-from src.pipelines.model_pipeline import load_model_spec, run_model
+from src.pipelines.model_pipeline import (
+    UnknownRunError,
+    load_model_spec,
+    run_model,
+    run_model_pipeline,
+)
 
 FIXTURES = "tests.unit.pipelines.fixtures."
 
@@ -170,3 +175,22 @@ def test_run_model_writes_nothing_when_the_model_fails(
         run_model(_function_spec(tmp_path, name), input_dir, out_dir)
 
     assert {p.name: p.read_bytes() for p in out_dir.iterdir()} == before
+
+
+@pytest.mark.parametrize("name", ["absent", "../toy_run"])
+def test_run_model_pipeline_only_runs_a_yaml_of_the_config_folder(tmp_path, name):
+    config_dir = tmp_path / "models"
+    config_dir.mkdir()
+    for run_name in ("b_run", "a_run"):
+        (config_dir / f"{run_name}.yaml").write_text(SPEC)
+    (tmp_path / "toy_run.yaml").write_text(SPEC)
+
+    with pytest.raises(UnknownRunError, match=r"available: \['a_run', 'b_run'\]"):
+        run_model_pipeline(
+            name,
+            config_dir=config_dir,
+            duckdb_path=tmp_path / "warehouse.duckdb",
+            silver_dir=tmp_path / "silver",
+            input_root=tmp_path / "input",
+            out_root=tmp_path / "out",
+        )

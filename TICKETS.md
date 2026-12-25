@@ -55,7 +55,7 @@ D-77 (read-back through dbt), D-78 (Dagster assets).
       **Done (2026-12-25):** as written. Manifest keys: `files`, `views`, `silver_hashes` (per silver folder), `untraced_silver`; BEA silver writes no run report, so `bea` is listed there. The view SQL holds absolute `read_parquet` paths. One test exports and then runs the connector's fixture model on the result. Read-only mode is not pinned by a test.
       Mutations: the sort, the removal of old Parquet, the missing-mart check and the untraced list each taken out; each failed its test in `test_model_input_pipeline.py`.
 
-- [ ] **85.3** *(M, ~180 lines)* `college_gap`, end to end with one command.
+- [x] **85.3** *(M, ~180 lines)* `college_gap`, end to end with one command.
       Files: src/models/college_gap.py, config/models/college_gap.yaml, src/jobs/run_model.py, src/pipelines/model_pipeline.py, src/config/settings.py, tests for the model, the job and the pipeline
       Rules:
       - Fixed weight of a `sex` × `pexp_bin` cell = its share of the year's `weight_sum` over all `educ4`, averaged over all years in the data.
@@ -68,6 +68,8 @@ D-77 (read-back through dbt), D-78 (Dagster assets).
       - 2001: cell gaps .3 and .6: gap = .12 + .36 = 0.48.
       - Missing cell: in 2001 college-B replaced by an `educ4` = 1 row of weight 25 (shares unchanged); HS 1.1/1.6, C in A 1.4: gap = 1.4 − (.44 + .96) = 0.0, `n_missing_cells` = 1.
       Methodology: updated: config/models/college_gap.yaml (D-74)
+      **Done (2026-12-25):** as written. As in the notebook, a cell absent from a whole year counts as a zero share in that year's average, and `n_missing_cells` counts group × cell pairs, so a cell absent for both groups counts 2. The CLI turns only an unknown run name into a click error; other failures keep their traceback. Not run on real data.
+      Mutations: weights shared within sex; the average over only the years that have the cell; no rescaling; no error for a year without one group; the job ignoring `--no-export`; each failed its test.
 
 - [ ] **85.4** *(S, ~90 lines)* dbt reads the results back.
       Files: dbt/models/sources.yml, dbt/models/model_outputs/{college_gap.sql,_model_outputs__models.yml}, dbt/selectors.yml, tests/unit/dbt/conftest.py (support `source()`), tests/unit/dbt/test_college_gap.py

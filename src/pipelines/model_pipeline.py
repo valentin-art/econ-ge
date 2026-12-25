@@ -17,6 +17,7 @@ import structlog
 import yaml
 
 from src.input_output.parquet import write_polars_parquet
+from src.pipelines.model_input_pipeline import export_model_input
 
 logger = structlog.get_logger(__name__)
 
@@ -197,3 +198,39 @@ def run_model(spec: ModelSpec, input_dir: Path, out_dir: Path) -> dict:
     (out_dir / _RUN_NAME).write_text(json.dumps(record, indent=2, default=str))
     logger.info("model_run_finished", run_name=spec.run_name, tables=list(written))
     return record
+
+
+class UnknownRunError(ValueError):
+    """No YAML of that name in the models config folder."""
+
+
+def run_model_pipeline(
+    run_name: str,
+    *,
+    config_dir: Path,
+    duckdb_path: Path,
+    silver_dir: Path,
+    input_root: Path,
+    out_root: Path,
+    export: bool = True,
+) -> dict:
+    """Export the marts of `config_dir/<run_name>.yaml`, then run its model.
+
+    With `export=False` the model runs on the existing snapshot.
+
+    Raises:
+        UnknownRunError: no such YAML; the message lists the available runs.
+    """
+    available = sorted(path.stem for path in config_dir.glob("*.yaml"))
+    if run_name not in available:
+        raise UnknownRunError(f"unknown run {run_name!r}; available: {available}")
+    spec = load_model_spec(config_dir / f"{run_name}.yaml")
+    input_dir = input_root / run_name
+    if export:
+        export_model_input(
+            list(spec.inputs.values()),
+            duckdb_path=duckdb_path,
+            silver_dir=silver_dir,
+            out_dir=input_dir,
+        )
+    return run_model(spec, input_dir, out_root / run_name)
