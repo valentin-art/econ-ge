@@ -111,6 +111,15 @@ def test_row_from_40_years_adds_no_cell(cells, mart):
     assert [(cell["pexp_bin"], cell["n_obs"]) for cell in result] == [(30, 1)]
 
 
+@pytest.mark.parametrize(
+    ("rounding", "pexp_bin"), [("nearest", 10), ("floor", 0)], ids=["nearest", "floor"]
+)
+def test_row_at_half_a_year_below_10(cells, rounding, pexp_bin):
+    result = cells(WEEKLY, [{"pexp": 9.5}], cps_experience_rounding=rounding)
+
+    assert [(cell["pexp_bin"], cell["n_obs"]) for cell in result] == [(pexp_bin, 1)]
+
+
 @pytest.mark.parametrize("mart", [WEEKLY, HOURLY, "cps_labor_supply"])
 def test_mart_carries_the_scheme_of_its_rows(cells, mart):
     (cell,) = cells(mart, [{"educ_scheme": "cps_educ_educ5", "educ_group": 5}])

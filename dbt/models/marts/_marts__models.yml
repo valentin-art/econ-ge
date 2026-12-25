@@ -148,7 +148,7 @@ models:
               config:
                 severity: error
       - name: pexp_bin
-        description: "Lower bound of the ten-year potential experience bin, [0,10) to [30,40)."
+        description: "Lower bound of the ten-year bin of whole-year potential experience (D-88), [0,10) to [30,40)."
         tests:
           - not_null:
               config:
@@ -250,7 +250,7 @@ models:
               config:
                 severity: error
       - name: pexp_bin
-        description: "Lower bound of the ten-year potential experience bin, [0,10) to [30,40)."
+        description: "Lower bound of the ten-year bin of whole-year potential experience (D-88), [0,10) to [30,40)."
         tests:
           - not_null:
               config:
@@ -373,7 +373,7 @@ models:
               config:
                 severity: error
       - name: pexp_year
-        description: "Potential experience rounded down to whole years, 0 to 48 (D-83)."
+        description: "Whole years of potential experience, rounded by cps_experience_rounding (D-88), 0 to 48 (D-83)."
         tests:
           - not_null:
               config:
@@ -508,7 +508,7 @@ models:
               config:
                 severity: error
       - name: pexp_year
-        description: "Potential experience rounded down to whole years, 0 to 48 (D-83)."
+        description: "Whole years of potential experience, rounded by cps_experience_rounding (D-88), 0 to 48 (D-83)."
         tests:
           - not_null:
               config:

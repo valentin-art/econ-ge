@@ -39,6 +39,7 @@ vars:
   cps_allocated: drop_earnings  # drop_earnings | drop_earnings_weeks_hours | keep
   cps_weights: akk  # akk | person
   cps_labor_sample: wage_and_self_employed  # wage_and_self_employed | all_workers
+  cps_experience_rounding: nearest  # nearest | floor (D-88)
 
 tests:
   +severity: warn

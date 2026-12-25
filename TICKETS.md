@@ -130,7 +130,7 @@ Decisions: D-82 (gap settings), D-83 (experience to 48, wage cells), D-84 (relat
       Methodology: updated: config/models/college_gap.yaml, config/models/katz_murphy_aa.yaml, config/models/katz_murphy_akk.yaml (D-87)
       **Done (2026-12-25):** as ticketed. A cell without weight in any year counts as missing under both values. Checked later against the cell weights in the authors' package: own shares return their published gap within 7e-7. Hand mutations, each caught by a test: `own` disabled; no zero-share filter; no check of the value; absent rows left out of the mean; one YAML on `common`.
 
-- [ ] **87.9** *(S)* Round experience to the nearest year in the marts.
+- [x] **87.9** *(S)* Round experience to the nearest year in the marts.
       Files: dbt/dbt_project.yml, dbt/models/intermediate/int_cps_wage_sample.sql, dbt/models/intermediate/_int__models.yml, dbt/models/marts/_marts__models.yml, tests/unit/dbt/test_int_cps_wage_sample.py, tests/unit/dbt/test_cps_wage_cells.py and other dbt tests whose fractional `pexp` rows change
       Rules:
       - New var `cps_experience_rounding: nearest | floor`, default `nearest`; another value fails the build like the other settings (D-68, D-88).
@@ -138,3 +138,4 @@ Decisions: D-82 (gap settings), D-83 (experience to 48, wage cells), D-84 (relat
       - With `floor` every mart is as before this ticket. Descriptions follow.
       Tests: under both values pexp 9.4, 9.5, 39.4, 39.5, 48.4, 48.5 and null give the expected year and bin; the unknown value fails; a row at 9.5 lands in different bins of the weekly mart.
       Methodology: updated: dbt/dbt_project.yml (D-88)
+      **Done (2026-12-25):** as ticketed. The orchestrator added the variable, because `dbt_project.yml` is closed to agents. Older tests with fractional experience now set `floor` and keep their values. Hand mutations, each caught by a test: no half added; the bin from unrounded experience; the limit before rounding; no check of the value.

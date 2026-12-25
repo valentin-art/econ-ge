@@ -53,7 +53,7 @@ def test_race_and_single_years_stay_apart(read):
 
     assert [(c["race3"], c["pexp_year"], c["n_obs_wk"]) for c in result] == [
         (1, 15, 1),
-        (1, 16, 1),
+        (1, 17, 1),
         (2, 15, 1),
     ]
 

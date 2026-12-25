@@ -7,7 +7,7 @@ models:
       cps_* vars (D-67, D-68, D-69). One row per person-year, none dropped.
     columns:
       - name: pexp_bin
-        description: "Ten-year potential experience bin: 0, 10, 20 or 30 for [0,10) to [30,40); null for 40+ or unknown pexp."
+        description: "Ten-year bin of pexp_year: 0, 10, 20 or 30 for [0,10) to [30,40); null for 40+ or unknown pexp."
         tests:
           - accepted_values:
               arguments:
@@ -15,7 +15,7 @@ models:
               config:
                 severity: error
       - name: pexp_year
-        description: "Potential experience rounded down to whole years, 0 to 48; null for 49+ or unknown pexp (D-83)."
+        description: "Whole years of potential experience, rounded by cps_experience_rounding (D-88), 0 to 48; null for 49+ or unknown pexp (D-83)."
         tests:
           - dbt_utils.accepted_range:
               arguments:

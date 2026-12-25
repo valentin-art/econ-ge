@@ -4,19 +4,34 @@
 -- An unknown setting fails on read by `case cast(.. as enum)`: DuckDB skips
 -- an `else error()` or a bare cast on rows it never evaluates.
 
-with binned as (
+with rounded as (
 
     select
         *,
+        case cast(
+            '{{ var("cps_experience_rounding") }}' as enum ('nearest', 'floor')
+        )
+            -- halves up, as the authors' round() (D-88)
+            when 'nearest' then floor(pexp + 0.5)
+            when 'floor' then floor(pexp)
+        end as pexp_whole
+    from {{ ref('stg_cps_asec') }}
+
+),
+
+binned as (
+
+    select
+        * exclude (pexp_whole),
         case
-            when pexp < 10 then 0
-            when pexp < 20 then 10
-            when pexp < 30 then 20
-            when pexp < 40 then 30
-        end as pexp_bin,
-        case
-            when pexp >= 0 and pexp < 49 then cast(floor(pexp) as integer)
+            when pexp_whole between 0 and 48 then cast(pexp_whole as integer)
         end as pexp_year,
+        case
+            when pexp_year < 10 then 0
+            when pexp_year < 20 then 10
+            when pexp_year < 30 then 20
+            when pexp_year < 40 then 30
+        end as pexp_bin,
         full_year and case '{{ var("cps_full_time_flag") }}'
             when 'self' then full_time_self
             when 'hours_from_1976'
@@ -27,7 +42,7 @@ with binned as (
                     end
             when 'hours' then full_time
         end as is_ftfy
-    from {{ ref('stg_cps_asec') }}
+    from rounded
 
 ),
 
