@@ -102,9 +102,10 @@ models:
   - name: cps_wages_weekly
     description: >
       CPS weighted mean real weekly wage in 2008 dollars, one row per income_year x sex
-      x educ_group x pexp_bin over the rows of int_cps_wage_sample with in_weekly_sample,
-      weighted by weekly_weight. The sample and the weight follow the cps_* vars
-      (D-67, D-68). A thin cell stays with its n_obs; an empty cell has no row.
+      x educ_group x pexp_bin over the rows of int_cps_wage_sample with in_weekly_sample and
+      experience under 40 (D-83), weighted by weekly_weight. The sample and the weight
+      follow the cps_* vars (D-67, D-68). A thin cell stays with its n_obs; an empty
+      cell has no row.
     tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
@@ -203,9 +204,10 @@ models:
   - name: cps_wages_hourly
     description: >
       CPS weighted mean real hourly wage in 2008 dollars, one row per income_year x sex
-      x educ_group x pexp_bin over the rows of int_cps_wage_sample with in_hourly_sample,
-      weighted by hourly_weight. The sample and the weight follow the cps_* vars
-      (D-67, D-68). A thin cell stays with its n_obs; an empty cell has no row.
+      x educ_group x pexp_bin over the rows of int_cps_wage_sample with in_hourly_sample and
+      experience under 40 (D-83), weighted by hourly_weight. The sample and the weight
+      follow the cps_* vars (D-67, D-68). A thin cell stays with its n_obs; an empty
+      cell has no row.
     tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
@@ -371,7 +373,7 @@ models:
               config:
                 severity: error
       - name: pexp_year
-        description: "Potential experience rounded down to whole years, 0 to 39."
+        description: "Potential experience rounded down to whole years, 0 to 48 (D-83)."
         tests:
           - not_null:
               config:
@@ -379,7 +381,7 @@ models:
           - dbt_utils.accepted_range:
               arguments:
                 min_value: 0
-                max_value: 39
+                max_value: 48
               config:
                 severity: error
       - name: hours_total

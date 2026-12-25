@@ -212,10 +212,13 @@ def test_cell_without_wage_keeps_its_row(cells):
 
 def test_one_row_per_single_year_of_pexp(cells):
     rows = [{"pexp": 9.0}, {"pexp": 9.7}, {"pexp": 10.0}, {"pexp": 40.0}]
+    rows += [{"pexp": 48.9}, {"pexp": 49.0}]
 
     assert [(c["pexp_year"], c["n_obs_hours"]) for c in cells(rows)] == [
         (9, 2),
         (10, 1),
+        (40, 1),
+        (48, 1),
     ]
 
 

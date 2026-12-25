@@ -15,12 +15,12 @@ models:
               config:
                 severity: error
       - name: pexp_year
-        description: "Potential experience rounded down to whole years, 0 to 39; null for 40+ or unknown pexp."
+        description: "Potential experience rounded down to whole years, 0 to 48; null for 49+ or unknown pexp (D-83)."
         tests:
           - dbt_utils.accepted_range:
               arguments:
                 min_value: 0
-                max_value: 39
+                max_value: 48
               config:
                 severity: error
       - name: in_labor_sample

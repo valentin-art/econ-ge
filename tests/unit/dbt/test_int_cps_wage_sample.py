@@ -81,7 +81,8 @@ def test_no_row_is_dropped(build_models):
         ({}, IN),
         ({"sex": None}, OUT),
         ({"educ_group": None}, OUT),
-        ({"pexp": 40.0}, OUT),
+        ({"pexp": 40.0}, IN),
+        ({"pexp": 49.0}, OUT),
         ({"pexp": None}, OUT),
         ({"weight": 0.0}, OUT),
         ({"weight": None}, OUT),
@@ -222,7 +223,8 @@ def test_unknown_value_raises_on_read(build_models, setting, column, rows):
 
 @pytest.mark.parametrize(
     ("pexp", "expected"),
-    [(0, 0), (9.7, 9), (10, 10), (39.9, 39), (40, None), (None, None)],
+    [(0, 0), (9.7, 9), (10, 10), (39.9, 39), (40, 40), (48.9, 48), (49, None)]
+    + [(None, None)],
 )
 def test_pexp_year(build_models, pexp, expected):
     con = build_models([{"pexp": pexp}], MODEL)
@@ -246,7 +248,8 @@ UNKNOWN_CLASS = {"wage_worker": None, "self_employed": None, "classwly": 99}
         (UNKNOWN_CLASS, False),
         ({"sex": None}, False),
         ({"educ_group": None}, False),
-        ({"pexp": 40.0}, False),
+        ({"pexp": 40.0}, True),
+        ({"pexp": 49.0}, False),
         ({"pexp": None}, False),
         ({"wgt_hrs": 0.0}, False),
         ({"wgt_hrs": None}, False),

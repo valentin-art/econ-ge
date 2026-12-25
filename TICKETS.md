@@ -32,7 +32,7 @@ Decisions: D-82 (gap settings), D-83 (experience to 48, wage cells), D-84 (relat
       - The same claim is removed from docs/reports/EP-86.md (lines 61 and 81) and from the phase draft in implementation-plan.md (line 220).
       Methodology: unchanged
 
-- [ ] **87.1** *(S)* Carry experience up to 48 years in the wage sample and the labour-supply mart.
+- [x] **87.1** *(S)* Carry experience up to 48 years in the wage sample and the labour-supply mart.
       Files: dbt/models/intermediate/int_cps_wage_sample.sql, dbt/models/intermediate/_int__models.yml, dbt/models/marts/labor/cps_wages_weekly.sql, dbt/models/marts/labor/cps_wages_hourly.sql, dbt/models/marts/_marts__models.yml, tests/unit/dbt/test_int_cps_wage_sample.py, tests/unit/dbt/test_cps_wage_marts.py, tests/unit/dbt/test_cps_labor_supply.py
       Rules:
       - `pexp_year` is floor(pexp) for 0 <= pexp < 49, else null. `pexp_bin` does not change: null from 40.
@@ -41,6 +41,7 @@ Decisions: D-82 (gap settings), D-83 (experience to 48, wage cells), D-84 (relat
       - `cps_labor_supply` has rows for 0 to 48; rows 0 to 39 keep their values (D-83, amends D-69). The accepted range and the descriptions follow.
       Tests: pexp 39.9, 40, 48.9, 49 and null give pexp_year 39, 40, 48, null, null; a row at 40 is in all three samples and at 49 in none; a row at 40 adds nothing to either wage mart; the supply mart has a row for 40.
       Methodology: unchanged (no config/ file; samples to 48, D-83; the cps_* vars keep their values)
+      **Done (2026-12-25):** as ticketed. Assumption: `pexp` is never negative, because the cleaning step clips it at 0; a negative value would now leave the wage samples. Hand mutations, each caught by a test: limit back to 40; `<= 49`; samples back on `pexp_bin`; the `pexp_bin` filter removed from each wage mart.
 
 - [ ] **87.2** *(S)* Add the wage-cell mart the regression reads.
       Files: dbt/models/marts/labor/cps_wage_cells.sql (new), dbt/models/marts/_marts__models.yml, tests/unit/dbt/conftest.py (`race3` in STG_COLUMNS and BASE_ROW), tests/unit/dbt/test_cps_wage_cells.py (new)

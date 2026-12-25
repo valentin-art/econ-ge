@@ -103,6 +103,14 @@ def test_row_outside_the_sample_does_not_count(
     assert (cell[column], cell["n_obs"]) == (pytest.approx(expected), 1)
 
 
+# D-83: the sample reaches 48 years, the ten-year bins stop below 40
+@pytest.mark.parametrize("mart", [WEEKLY, HOURLY])
+def test_row_from_40_years_adds_no_cell(cells, mart):
+    result = cells(mart, [{"pexp": 39.0}, {"pexp": 40.0}])
+
+    assert [(cell["pexp_bin"], cell["n_obs"]) for cell in result] == [(30, 1)]
+
+
 @pytest.mark.parametrize("mart", [WEEKLY, HOURLY, "cps_labor_supply"])
 def test_mart_carries_the_scheme_of_its_rows(cells, mart):
     (cell,) = cells(mart, [{"educ_scheme": "cps_educ_educ5", "educ_group": 5}])

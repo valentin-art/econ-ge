@@ -15,7 +15,7 @@ with binned as (
             when pexp < 40 then 30
         end as pexp_bin,
         case
-            when pexp >= 0 and pexp < 40 then cast(floor(pexp) as integer)
+            when pexp >= 0 and pexp < 49 then cast(floor(pexp) as integer)
         end as pexp_year,
         full_year and case '{{ var("cps_full_time_flag") }}'
             when 'self' then full_time_self
@@ -37,7 +37,7 @@ common as (
         *,
         sex is not null
         and educ_group is not null
-        and pexp_bin is not null
+        and pexp_year is not null
         and weight > 0
         and age between {{ var("cps_age_min") }} and {{ var("cps_age_max") }}
         and wage_worker
