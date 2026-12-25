@@ -20,6 +20,9 @@ params:
   weights: hours
   # [first, last] the shares are averaged over, or null for all years of that source.
   weight_years: null
+  # `own`: each education group at its own sex x experience shares (D-87); `common`: both
+  # sides of the gap at the same ones.
+  cell_shares: own
   # 39, or 48 for a fifth experience group (`predicted` only).
   max_experience: 39
 schemes:

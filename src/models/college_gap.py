@@ -9,11 +9,13 @@ from src.models.predicted_wages import predict_wages
 _CELL = ["sex", "pexp_bin"]
 
 
-def _fixed_weights(source: pl.DataFrame, codes: list[int]) -> pl.DataFrame:
-    """Weight of each `educ_group` x cell of `codes`: the cell's share over all
-    `educ_group`, split among `codes` by their own shares. A share is of the year's
-    `weight_sum`, averaged over the years of `source`; an absent row counts as
-    zero."""
+def _fixed_weights(
+    source: pl.DataFrame, codes: list[int], cell_shares: str
+) -> pl.DataFrame:
+    """Weight of each `educ_group` x cell of `codes`: its own share (`own`), or the
+    cell's share over all `educ_group` split among `codes` by their own (`common`).
+    A share is of the year's `weight_sum`, averaged over the years of `source`; an
+    absent row counts as zero."""
     shares = (
         source.with_columns(
             share=pl.col("weight_sum") / pl.col("weight_sum").sum().over("income_year")
@@ -21,22 +23,27 @@ def _fixed_weights(source: pl.DataFrame, codes: list[int]) -> pl.DataFrame:
         .group_by("educ_group", *_CELL)
         .agg(share=pl.col("share").sum() / source["income_year"].n_unique())
     )
+    # A predicted bin can be empty in every year; 0 / 0 would spoil the `common` split,
+    # and both settings count such a cell as missing.
+    side = shares.filter(pl.col("educ_group").is_in(codes)).filter(
+        pl.col("share").sum().over(_CELL) > 0
+    )
+    if cell_shares == "own":
+        return side.select("educ_group", *_CELL, weight="share")
     cells = shares.group_by(_CELL).agg(cell=pl.col("share").sum())
-    return (
-        shares.filter(pl.col("educ_group").is_in(codes))
-        # A predicted bin can be empty in every year; 0 / 0 would spoil the mean.
-        .filter(pl.col("share").sum().over(_CELL) > 0)
-        .join(cells, on=_CELL)
-        .select(
-            "educ_group",
-            *_CELL,
-            weight=pl.col("cell") * pl.col("share") / pl.col("share").sum().over(_CELL),
-        )
+    return side.join(cells, on=_CELL).select(
+        "educ_group",
+        *_CELL,
+        weight=pl.col("cell") * pl.col("share") / pl.col("share").sum().over(_CELL),
     )
 
 
 def _group_means(
-    wages: pl.DataFrame, source: pl.DataFrame, ln_column: str, codes: list[int]
+    wages: pl.DataFrame,
+    source: pl.DataFrame,
+    ln_column: str,
+    codes: list[int],
+    cell_shares: str,
 ) -> pl.DataFrame:
     """The codes taken together, by year; `fixed` rescales the weights to the rows
     with a wage."""
@@ -44,7 +51,7 @@ def _group_means(
     return (
         # A null wage is a missing cell; polars would sum it as zero.
         wages.filter(ln_wage.is_not_null())
-        .join(_fixed_weights(source, codes), on=["educ_group", *_CELL])
+        .join(_fixed_weights(source, codes, cell_shares), on=["educ_group", *_CELL])
         .group_by("income_year")
         .agg(
             fixed=(pl.col("weight") * ln_wage).sum() / pl.col("weight").sum(),
@@ -54,13 +61,17 @@ def _group_means(
     )
 
 
-def _check_settings(wage_method: str, weights: str, max_experience: int) -> None:
+def _check_settings(
+    wage_method: str, weights: str, cell_shares: str, max_experience: int
+) -> None:
     if wage_method not in ("cell_means", "predicted"):
         raise ValueError(
             f"wage_method must be cell_means or predicted, got {wage_method!r}"
         )
     if weights not in ("wage_sample", "hours"):
         raise ValueError(f"weights must be wage_sample or hours, got {weights!r}")
+    if cell_shares not in ("common", "own"):
+        raise ValueError(f"cell_shares must be common or own, got {cell_shares!r}")
     if max_experience not in (39, 48):
         raise ValueError(f"max_experience must be 39 or 48, got {max_experience}")
     if wage_method == "cell_means" and max_experience == 48:
@@ -116,6 +127,7 @@ def run(
     wage_method: str = "cell_means",
     weights: str = "wage_sample",
     weight_years: list[int] | None = None,
+    cell_shares: str = "common",
     max_experience: int = 39,
     weight_column: str | None = None,
     quartic_groups: list[list[int]] | None = None,
@@ -133,6 +145,8 @@ def run(
         wage_method: `cell_means` or `predicted` (D-82).
         weights: the fixed shares come from the `wage_sample` or from `hours`.
         weight_years: `[first, last]` the shares are averaged over; None is all.
+        cell_shares: `common`, both sides at the same sex x experience shares, or
+            `own`, each at its own (D-87).
         max_experience: 39 or 48; 48 needs `predicted`.
         weight_column: the cell's weight in the regression of `predicted`.
         quartic_groups: codes that share a quartic in experience in `predicted`.
@@ -143,7 +157,7 @@ def run(
             repeats a code, a year has no wage for one of the codes, or
             `predict_wages` rejects its input.
     """
-    _check_settings(wage_method, weights, max_experience)
+    _check_settings(wage_method, weights, cell_shares, max_experience)
     if not college or len(set(college)) != len(college):
         raise ValueError(f"college must list distinct codes, got {college}")
 
@@ -169,9 +183,9 @@ def run(
     source = _in_years(source, weight_years)
 
     joined = (
-        _group_means(wages, source, ln_column, college)
+        _group_means(wages, source, ln_column, college, cell_shares)
         .join(
-            _group_means(wages, source, ln_column, [high_school]),
+            _group_means(wages, source, ln_column, [high_school], cell_shares),
             on="income_year",
             suffix="_hs",
         )

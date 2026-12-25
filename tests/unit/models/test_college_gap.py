@@ -1,4 +1,4 @@
-"""`college_gap` on hand-computed cells (D-74, D-81)."""
+"""`college_gap` on hand-computed cells (D-74, D-81, D-87)."""
 
 from pathlib import Path
 
@@ -243,6 +243,96 @@ def test_college_must_list_distinct_codes(college):
         _run(*ROWS_2000, college=college)
 
 
+@pytest.mark.parametrize(
+    # Mean shares: HS .3125/.1875 by sex, college the reverse, so own weights are
+    # 5/8, 3/8 and 3/8, 5/8: 1.9375 - 1.375. Common cells are .5/.5: 1.85 - 1.5.
+    ("cell_shares", "gap"),
+    [("own", 0.5625), ("common", 0.35)],
+)
+def test_own_shares_keep_each_groups_sex_mix(cell_shares, gap):
+    wages = {(1, HS): 1.0, (1, COLLEGE): 1.5, (2, HS): 2.0, (2, COLLEGE): 2.2}
+    sizes = {2000: [30.0, 10.0, 10.0, 30.0], 2001: [20.0, 20.0, 20.0, 20.0]}
+    rows = [
+        (year, sex, code, A, size, ln_wage)
+        for year, by_cell in sizes.items()
+        for ((sex, code), ln_wage), size in zip(wages.items(), by_cell, strict=True)
+    ]
+
+    tables, _ = run({"wages": _wages(*rows)}, **PARAMS, cell_shares=cell_shares)
+
+    # gap_raw is the year's own under both: 2.025 - 1.25, then 1.85 - 1.5.
+    assert_frame_equal(
+        tables["college_gap"],
+        _table((2000, gap, 0.775, 0), (2001, gap, 0.35, 0)),
+        check_exact=False,
+    )
+
+
+@pytest.mark.parametrize("cell_shares", ["common", "own"])
+def test_equal_mixes_give_one_gap_under_both_settings(cell_shares):
+    data = {
+        "wages": _wages(
+            (2000, 1, HS, A, 10.0, 1.0),
+            (2000, 1, COLLEGE, A, 20.0, 1.2),
+            (2000, 1, HS, B, 30.0, 1.0),
+            (2000, 1, COLLEGE, B, 60.0, 1.6),
+        )
+    }
+
+    tables, _ = run(data, **PARAMS, cell_shares=cell_shares)
+
+    # .25 * .2 + .75 * .6
+    assert tables["college_gap"]["gap"].to_list() == pytest.approx([0.5])
+
+
+def test_own_shares_count_an_absent_row_as_zero():
+    data = {
+        "wages": _wages(
+            (2000, 1, HS, A, 25.0, 1.0),
+            (2000, 1, COLLEGE, A, 25.0, 1.2),
+            (2000, 1, HS, B, 25.0, 1.0),
+            (2000, 1, COLLEGE, B, 25.0, 1.6),
+            (2001, 1, HS, A, 25.0, 1.0),
+            (2001, 1, COLLEGE, A, 50.0, 1.2),
+            (2001, 1, HS, B, 25.0, 1.0),
+        )
+    }
+
+    tables, _ = run(data, **PARAMS, cell_shares="own")
+
+    # College shares: A (.25 + .5) / 2, B (.25 + 0) / 2, so .75/.25: 1.3 - 1.
+    # Only A is left in 2001.
+    assert tables["college_gap"]["gap"].to_list() == pytest.approx([0.3, 0.2])
+    assert tables["college_gap"]["n_missing_cells"].to_list() == [0, 1]
+
+
+def test_own_shares_weight_each_college_code_by_its_own_cell():
+    tables, _ = run(
+        {"wages": _wages(*[(2000, *row) for row in TWO_CELLS])},
+        **PARAMS | {"college": [COLLEGE, POST]},
+        cell_shares="own",
+    )
+
+    # (30 * 1.4 + 10 * 1.8 + 10 * 1.2 + 30 * 2) / 80 - 1
+    assert tables["college_gap"]["gap"].to_list() == pytest.approx([0.65])
+
+
+def test_own_shares_come_from_the_hours_of_the_weight_years():
+    supply = _supply(*_uneven_hours(2000), (2001, 1, COLLEGE, 10, 500.0))
+    data = {"wages": _wages(*_even_wages(2000)), "supply": supply}
+
+    tables, _ = run(
+        data,
+        **PARAMS,
+        weights="hours",
+        weight_years=[2000, 2000],
+        cell_shares="own",
+    )
+
+    # College hours .8/.2, high school 2/3, 1/3: .8 * 1.2 + .2 * 1.6 - 1.
+    assert tables["college_gap"]["gap"].to_list() == pytest.approx([0.28])
+
+
 def _wages(*rows):
     """`rows` are (income_year, sex, educ_group, pexp_bin, weight_sum, ln_wage)."""
     columns = ["income_year", "sex", "educ_group", "pexp_bin", "weight_sum", "ln_wage"]
@@ -396,13 +486,20 @@ def test_only_48_counts_the_fifth_experience_group(max_experience, gap):
     assert diagnostics["n_missing_cells"] == 0
 
 
-def test_a_predicted_bin_without_college_workers_is_left_out_of_college():
+@pytest.mark.parametrize(
+    # Cells .5, .2, .2, .1 (`common`) or college's own .3, .1, .1; no one in 30:
+    # (.025 + .03 + .05) / .9 and (.015 + .015 + .025) / .5.
+    ("cell_shares", "gap"),
+    [("common", 7 / 60), ("own", 0.11)],
+)
+def test_a_predicted_bin_without_college_workers_is_left_out_of_college(
+    cell_shares, gap
+):
     data = {"wages": _cells({HS: [0, 5, 15, 25, 35], COLLEGE: [0, 2, 5, 15, 25]})}
 
-    tables, diagnostics = run(data, **PREDICTED)
+    tables, diagnostics = run(data, **PREDICTED, cell_shares=cell_shares)
 
-    # Cells .5, .2, .2, .1; college has no one in 30: (.025 + .03 + .05) / .9.
-    assert tables["college_gap"]["gap"].to_list() == pytest.approx([7 / 60] * 2)
+    assert tables["college_gap"]["gap"].to_list() == pytest.approx([gap] * 2)
     assert diagnostics["n_missing_cells"] == 2
 
 
@@ -411,6 +508,7 @@ def test_a_predicted_bin_without_college_workers_is_left_out_of_college():
     [
         ({"wage_method": "regression"}, "wage_method must be"),
         ({"weights": "persons"}, "weights must be"),
+        ({"cell_shares": "joint"}, "cell_shares must be"),
         ({"max_experience": 40}, "must be 39 or 48"),
         ({"max_experience": 48}, "needs wage_method predicted"),
         ({"weights": "hours"}, "'supply'"),
@@ -449,5 +547,6 @@ def test_shipped_yaml_loads():
         "quartic_groups": [[1], [2], [3], [4], [5]],
         "weights": "hours",
         "weight_years": None,
+        "cell_shares": "own",
         "max_experience": 39,
     }

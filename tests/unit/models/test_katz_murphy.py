@@ -283,6 +283,7 @@ def test_yaml_settings_and_published_numbers(name, pinned):
         "quartic_groups": pinned["quartic_groups"],
         "weights": "hours",
         "weight_years": pinned["weight_years"],
+        "cell_shares": "own",
     }
     assert params["supply"] == {
         "wage_column": "wage_real_wk_mean",

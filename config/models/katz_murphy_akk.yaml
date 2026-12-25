@@ -1,6 +1,5 @@
 # Autor, Katz and Kearney, table 2 (D-85). Known differences: no region in the wage
-# regression, experience rounded down (the AA code rounds to nearest), the source's
-# topcodes, the labour sample, and `average` relative wages in place of the text's
+# regression, the source's topcodes, the labour sample, and `average` relative wages in place of the text's
 # yearly ones (D-84). Windows past 2008 are provisional: the source's topcoding changes.
 # `weight_years` and `wage_years` take null for all years, so the run extends to the
 # full period in this file only.
@@ -20,6 +19,8 @@ params:
     quartic_groups: [[1], [2], [3], [4, 5]]
     weights: hours
     weight_years: [1967, 2002]
+    # `own`: each education group at its own cell shares; `common`: both at the same (D-87).
+    cell_shares: own
   # Params of relative_supply (D-84).
   supply:
     wage_column: wage_real_wk_mean

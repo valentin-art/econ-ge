@@ -10,13 +10,14 @@ Katz-Murphy files say what differs from the papers.
 
 ### `college_gap`
 
-The college / high-school log wage gap by year, at fixed sex × experience weights (D-82).
+The college / high-school log wage gap by year, at fixed weights of the sex × experience cells (D-82).
 
 | Setting | Meaning |
 |---|---|
 | `wage_method` | `predicted`: cell wages from a regression per year and sex; `cell_means`: the mart's means (set `wages` to `cps_wages_weekly`) |
 | `weights` | the fixed weights come from the hours of all workers (`hours`, input `supply`) or from the `wage_sample` |
 | `weight_years` | `[first, last]`, the years the weights are averaged over; null means all |
+| `cell_shares` | `own`: each education group is averaged with its own shares of the cells; `common`: both sides of the gap with the same ones (D-87) |
 | `max_experience` | 39 or 48; 48 adds a fifth experience group and needs `predicted` |
 | `quartic_groups` | education codes that share a quartic in experience; `predicted` only |
 
@@ -36,6 +37,9 @@ table 8) and Autor, Katz and Kearney (table 2) (D-85).
 | `supply.wage_years` | `[first, last]`, or null for all years; ignored by `annual` |
 | `supply.college_share` | college part of each `educ_group` code; the rest counts as high school |
 | `regressions` | a list: `name` (unique), `years: [first, last]`, `trend` (`linear`, `post1992`, `quadratic`, `cubic`) and optionally `published`, the paper's coefficient by term |
+
+Experience is rounded in the marts, for every model: `cps_experience_rounding` in
+`dbt/dbt_project.yml` (D-88).
 
 To extend a run to all years, set `weight_years` and `wage_years` to null and add a regression with
 the `years` you want. Each run writes `katz_murphy_estimates` and `katz_murphy_fit` (actual and fitted

@@ -119,7 +119,7 @@ Decisions: D-82 (gap settings), D-83 (experience to 48, wage cells), D-84 (relat
       Methodology: unchanged
       **Done (2026-12-25):** as listed. The review expected that removing an integer cast would break a real run; it does not, because polars joins integer keys of different widths.
 
-- [ ] **87.8** *(S)* Let `college_gap` average each education group with its own cell shares.
+- [x] **87.8** *(S)* Let `college_gap` average each education group with its own cell shares.
       Files: src/models/college_gap.py, config/models/college_gap.yaml, config/models/katz_murphy_aa.yaml, config/models/katz_murphy_akk.yaml, tests/unit/models/test_college_gap.py, tests/unit/models/test_katz_murphy.py
       Rules:
       - New param `cell_shares: common | own` of `college_gap.run`, function default `common`: every result as today. An unknown value raises ValueError.
@@ -128,6 +128,7 @@ Decisions: D-82 (gap settings), D-83 (experience to 48, wage cells), D-84 (relat
       - All three YAMLs set `cell_shares: own`; the comments name both values.
       Tests: a hand-computed gap where college and high school have different sex mixes, so `own` and `common` differ; with equal mixes they agree; an absent row counts as zero; the unknown value; the YAMLs pin `own`.
       Methodology: updated: config/models/college_gap.yaml, config/models/katz_murphy_aa.yaml, config/models/katz_murphy_akk.yaml (D-87)
+      **Done (2026-12-25):** as ticketed. A cell without weight in any year counts as missing under both values. Checked later against the cell weights in the authors' package: own shares return their published gap within 7e-7. Hand mutations, each caught by a test: `own` disabled; no zero-share filter; no check of the value; absent rows left out of the mean; one YAML on `common`.
 
 - [ ] **87.9** *(S)* Round experience to the nearest year in the marts.
       Files: dbt/dbt_project.yml, dbt/models/intermediate/int_cps_wage_sample.sql, dbt/models/intermediate/_int__models.yml, dbt/models/marts/_marts__models.yml, tests/unit/dbt/test_int_cps_wage_sample.py, tests/unit/dbt/test_cps_wage_cells.py and other dbt tests whose fractional `pexp` rows change
