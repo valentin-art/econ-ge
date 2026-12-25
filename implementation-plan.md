@@ -167,15 +167,16 @@ Drafts, in the order agreed with the user on 2026-12-23; each is one PR under th
   over the full sample window, pinned by tests. Manual (user): after the `OINCWAGE` backfill, a full silver rebuild
   and a read of real wage means by year.
 
-## Phase draft: CPS wage marts
+## Phase EP-84. CPS wage marts
 
 - **Layer:** gold: intermediate models apply the silver flags, marts aggregate with the source weights (D-20, D-27).
-- **Goal:** the model's wage inputs as dbt marts.
-- **Scope:** real weekly and hourly wages; weighted cell means by year × sex × education ×
-  experience.
-- **Decisions:** D-7; needs the cell definition (asked at the start); whether gold drops `nilf` (D-53).
-- **Done when:** `dbt parse` passes, the marts have schema tests, and the user runs them once
-  on real data.
+- **Goal:** the wage and labour-supply inputs of a Katz-Murphy type model as dbt marts.
+- **Scope:** real weekly and hourly wages, weighted cell means by year × sex × education ×
+  experience; hours by single year of experience; sample settings in dbt `vars`. In silver: the
+  PCE table and the 1988+ wage allocation flag.
+- **Decisions:** D-7, D-20, D-49, D-65..D-69.
+- **Done when:** `dbt parse` passes, the marts have schema tests and pinned SQL tests, and the
+  user runs them once on real data, before the PR.
 
 ## Phase draft: Occupation mapping
 

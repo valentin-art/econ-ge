@@ -18,3 +18,65 @@ Ticket format:
 After the work: **Done (YYYY-MM-DD):** what was done, assumptions, the hand mutations.
 
 ---
+
+## Phase EP-84 — CPS wage marts
+
+Commit prefix: `EP-84`. Tests: written by the agent (`TESTS=agent`).
+
+Decisions: D-65 (PCE vintage), D-66 (1988+ allocation flag), D-67 (wage marts), D-68 (settings),
+D-69 (labour supply).
+
+- [ ] **84.1** *(S)* PCE deflator for income years 1961–2024.
+      Files: config/cleaning/cps/deflators/gdp_pce.yaml, config/cleaning/cps/pipeline.yaml (comment), src/schemas/silver/cps_silver.py (description), dbt/models/staging/_stg__models.yml (description), tests/unit/cleaning/{test_context,test_wages,test_pipeline_integration}.py
+      Rules:
+      - All values are index[2008] / index[year] from FRED DPCERG3A086NBEA, 1961–2024, 1962 included, unrounded; 2008 = 1.0. The header names series, source and download date; the TODO goes.
+      - `uncovered_years: error`: an income year outside the table raises.
+      - The `gdp_pce_deflator` descriptions no longer say "null after 2008". The CPI table is unchanged.
+      Tests: 1962 = 89.170/15.886 = 5.613118; 1982 = 89.170/44.771 = 1.991691; 2024 = 89.170/123.662 = 0.721078; exactly the 64 years; survey year 2026 raises. The yaml-equals-cps_tables assert is dropped for PCE only.
+      Hand mutations: drop 1962; invert one tested ratio; policy back to `warning`.
+      Methodology: updated: config/cleaning/cps/deflators/gdp_pce.yaml, config/cleaning/cps/pipeline.yaml (comment), src/schemas/silver/cps_silver.py (description) (D-60, D-63, D-65)
+
+- [ ] **84.2** *(M)* Wage allocation flag from the components, survey year 1988+.
+      Files: src/cleaning/{wages,custom_functions}.py, config/cleaning/cps/{pipeline,source_profile}.yaml, config/cleaning/cps/allocation/{wage,wage_longest_job,wage_other}.yaml, config/parsing/ipums/cps.yaml, dbt/models/staging/{stg_cps_asec.sql,_stg__models.yml}, tests/unit/cleaning/{test_wages,test_pipeline_integration}.py, tests/unit/config/test_parsing.py
+      Rules:
+      - Two `AllocationFlag` steps after `wage_allocation`: `longest_job_allocation` (`QINCLONG`, allocated [1, 2, 3]) and `other_wage_allocation` (`QOINCWAGE`, allocated [1]); not allocated [0], one band 1962–2025, `uncovered_years: error`.
+      - A FunctionStep `wage_allocation_from_components` (`first_year: 1988`, `wage_srcearn_codes: [1]`) overwrites `_prov_wage_allocation_allocated` from survey year 1988. `SRCEARN` = 1: True if either component is True, else null if either is null, else False. `SRCEARN` other than 1 or null: False. Earlier years keep the `QINCWAGE` flag.
+      - `expected_columns` gains `OINCWAGE`, `QOINCWAGE`, `QOINCWAGED` (present in all 64 bronze years, checked 2026-12-25; closes 83.1). `available_flags` gains `QINCLONG`, `QOINCWAGE`.
+      - Staging exposes the two new flags, `qinclong` and `qoincwage`; the wage flag's description is updated.
+      Tests: `SRCEARN` 1 with (QINCLONG, QOINCWAGE) = (0,0) False, (1,0) (2,0) (3,0) (0,1) True, (null,1) True, (null,0) null; `SRCEARN` 2 and null with (3,1) False; survey 1987 with `QINCWAGE` 1 stays True, survey 1988 ignores `QINCWAGE`; the full-window run has a non-null flag in 1988+; the parsing contract holds the new columns.
+      Hand mutations: `first_year` 1989; drop code 3; `|` to `&`; remove the `SRCEARN` condition; null filled with False.
+      Methodology: updated: config/cleaning/cps/{pipeline,source_profile}.yaml, config/cleaning/cps/allocation/{wage,wage_longest_job,wage_other}.yaml, config/parsing/ipums/cps.yaml (D-66; D-41, D-42, D-59, D-63); src/schemas/silver/cps_silver.py if a description needs it
+
+- [ ] **84.3** *(M)* Sample model with settings, and the SQL test harness.
+      Files: dbt/dbt_project.yml (`vars:`, protected, by the orchestrator, D-68), dbt/models/intermediate/{int_cps_wage_sample.sql,_int__models.yml}, dbt/models/staging/_stg__models.yml, tests/unit/dbt/{conftest,test_int_cps_wage_sample}.py
+      Rules:
+      - View, `schema='intermediate'`, one row per `stg_cps_asec` row, none dropped. `pexp_bin` (integer) = 0/10/20/30 for [0,10)/[10,20)/[20,30)/[30,40); 40+ or null gives null.
+      - `in_weekly_sample`, `in_hourly_sample` (Boolean, never null; an unknown condition gives False, except allocation). Common: `sex`, `educ4`, `pexp_bin` not null; `weight` > 0; age range; `wage_worker`, and for `private` also `government_worker` is false; `cps_allocated`, null flags stay in. Weekly: `wage_real_wk` not null, `wage_low_wk_km` false. Hourly: `wage_real_hr` not null, `wage_low_hr_km` false. `ftfy` adds `full_year` and the full-time flag of `cps_full_time_flag`.
+      - `weekly_weight`, `hourly_weight` by `cps_weights`. `nilf`, topcode and imputation flags are not read.
+      - Every text setting raises on an unknown value: `case ... else error(...)`, proved first; fallback: cast to an enum of the allowed names. Jinja: only `config`, `ref`, `var`.
+      - Description fix: `usual_hours` and `weeks_worked` are bridged before 1976 (D-53).
+      Tests: the harness runs the SQL in in-memory DuckDB, takes defaults from dbt_project.yml with overrides, and fails if any `{{` or `{%` is left. `pexp` 0, 9.7, 10, 39.9, 40, null; a passing base row and one row per condition that breaks only it; `nilf` True stays in; every value of every setting changes some row; unknown values raise; the defaults equal D-68; fixture columns exist in stg_cps_asec.sql.
+      Hand mutations: bin edge `<` to `<=`; "not True" to `= false` for allocation; 1976 to 1977; swap the low-wage flags; remove one `else error(...)`.
+      Methodology: unchanged (settings: D-68; D-20, D-39, D-49, D-67)
+
+- [ ] **84.4** *(S)* Weekly and hourly wage marts.
+      Files: dbt/models/marts/labor/{cps_wages_weekly,cps_wages_hourly}.sql, dbt/models/marts/_marts__models.yml, tests/unit/dbt/test_cps_wage_marts.py
+      Rules:
+      - Tables, one row per `income_year` × `sex` × `educ4` × `pexp_bin` over the mart's sample; an empty cell has no row, a thin cell stays.
+      - Weekly: `wage_real_wk_mean` = sum(weekly_weight × wage_real_wk) / sum(weekly_weight); `ln_wage_real_wk_mean`, the same on ln(wage_real_wk); `n_obs`; `weight_sum`. Hourly: the same with `_hr` and `hourly_weight`. No rounding.
+      - Schema tests, `severity: error`: unique key, not_null, accepted_values for `sex`, `educ4`, `pexp_bin`, > 0 for the mean, `n_obs`, `weight_sum`.
+      Tests: weekly 500 and 1000 with weights 10 and 30 give 875 and (10 ln 500 + 30 ln 1000)/40; hourly 10 and 20 with weights 1 and 3 give 17.5; `person` gives another hand-worked mean; a row outside the sample does not count; two survey years give two income years.
+      Hand mutations: unweighted avg; ln of the mean; hourly mart on `weekly_weight`; drop the sample filter.
+      Methodology: unchanged (D-67)
+
+- [ ] **84.5** *(M)* Labour-supply mart and the coverage test.
+      Files: dbt/models/intermediate/{int_cps_wage_sample.sql,_int__models.yml}, dbt/models/marts/labor/cps_labor_supply.sql, dbt/models/marts/_marts__models.yml, dbt/tests/singular/cps_marts_cover_silver_years.sql, tests/unit/dbt/{test_int_cps_wage_sample,test_cps_labor_supply}.py
+      Rules:
+      - Sample model gains `pexp_year` = floor(pexp), 0–39, else null, and `in_labor_sample` (never null): by `cps_labor_sample`, `wage_worker` or `self_employed`, or every worker with a class of work, unpaid family included; `wgt_hrs` > 0; age range; `sex`, `educ4`, `pexp_year` not null. The other settings, wage, low-wage and allocation conditions do not apply.
+      - `cps_labor_supply`: one row per `income_year` × `sex` × `educ4` × `pexp_year` with at least one `in_labor_sample` row. `hours_total` = sum(wgt_hrs); `ftfy_equivalent` = hours_total / 2080 (D-49); `n_obs_hours`.
+      - Prices in the same cell from `in_weekly_sample` and `in_hourly_sample` with their weights: `wage_real_wk_mean`, `ln_wage_real_wk_mean`, `n_obs_wk`, `weight_sum_wk`, and the same with `_hr`. A cell with hours but no wage keeps its row: means and weight sum null, count 0.
+      - `cps_marts_cover_silver_years`: each (mart, `income_year`) in staging with no row in one of the three marts; `severity: warn`.
+      - Schema tests, `severity: error`: unique key; `hours_total` > 0; `pexp_year` 0–39; a mean is null exactly when its count is 0.
+      Tests: `wgt_hrs` 2080 and 4160 give 6240 and 3.0; a self-employed row adds hours but no wage; an unpaid family row adds hours only under `all_workers`; allocated and low-wage rows add hours only; `pexp` 9.7 goes to 9 and 40 is out; `private` leaves hours unchanged and a narrower age range does not; the coverage SQL returns exactly the missing year.
+      Hand mutations: drop `self_employed`; `wgt_hrs` to `wgt_wks`; 2080 to 2000; round for floor; allocation condition added to the labour sample.
+      Methodology: unchanged (D-69, D-49)
