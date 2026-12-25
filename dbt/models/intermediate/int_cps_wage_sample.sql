@@ -1,6 +1,6 @@
 {{ config(materialized='view', schema='intermediate') }}
 
--- Sample flags and weights of the CPS wage marts (D-67, D-68); no rows dropped.
+-- Sample flags and weights of the CPS marts (D-67 to D-69); no rows dropped.
 -- An unknown setting fails on read by `case cast(.. as enum)`: DuckDB skips
 -- an `else error()` or a bare cast on rows it never evaluates.
 
@@ -14,6 +14,9 @@ with binned as (
             when pexp < 30 then 20
             when pexp < 40 then 30
         end as pexp_bin,
+        case
+            when pexp >= 0 and pexp < 40 then cast(floor(pexp) as integer)
+        end as pexp_year,
         full_year and case '{{ var("cps_full_time_flag") }}'
             when 'self' then full_time_self
             when 'hours_from_1976'
@@ -105,6 +108,28 @@ select
         end,
         false
     ) as in_hourly_sample,
+
+    -- hours, not prices: no wage, low-wage or allocation condition (D-69);
+    -- 29 is CLASSWLY's unpaid family worker, False in both flags like a
+    -- non-worker (D-39)
+    coalesce(
+        sex is not null
+        and educ4 is not null
+        and pexp_year is not null
+        and wgt_hrs > 0
+        and age between {{ var("cps_age_min") }} and {{ var("cps_age_max") }}
+        and case cast(
+            '{{ var("cps_labor_sample") }}' as enum (
+                'wage_and_self_employed', 'all_workers'
+            )
+        )
+            when 'wage_and_self_employed' then wage_worker or self_employed
+            when
+                'all_workers'
+                then wage_worker or self_employed or classwly = 29
+        end,
+        false
+    ) as in_labor_sample,
 
     case cast('{{ var("cps_weights") }}' as enum ('akk', 'person'))
         when 'akk' then wgt_wks

@@ -3,8 +3,8 @@ version: 2
 models:
   - name: int_cps_wage_sample
     description: >
-      stg_cps_asec with the sample flags and weights of the CPS wage marts, set by
-      the cps_* vars (D-67, D-68). One row per person-year, none dropped.
+      stg_cps_asec with the sample flags and weights of the CPS marts, set by the
+      cps_* vars (D-67, D-68, D-69). One row per person-year, none dropped.
     columns:
       - name: pexp_bin
         description: "Ten-year potential experience bin: 0, 10, 20 or 30 for [0,10) to [30,40); null for 40+ or unknown pexp."
@@ -12,6 +12,21 @@ models:
           - accepted_values:
               arguments:
                 values: [0, 10, 20, 30]
+              config:
+                severity: error
+      - name: pexp_year
+        description: "Potential experience rounded down to whole years, 0 to 39; null for 40+ or unknown pexp."
+        tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 39
+              config:
+                severity: error
+      - name: in_labor_sample
+        description: "True where the row's hours count in cps_labor_supply; never null."
+        tests:
+          - not_null:
               config:
                 severity: error
       - name: in_weekly_sample

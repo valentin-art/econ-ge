@@ -1,4 +1,4 @@
-"""Runs dbt model SQL in in-memory DuckDB, without dbt or Jinja.
+"""Runs dbt model and singular test SQL in in-memory DuckDB, without dbt or Jinja.
 
 Only `config`, `ref` and `var` are replaced, so a model using more Jinja fails here.
 """
@@ -28,6 +28,8 @@ STG_COLUMNS = {
     "wage_low_wk_km": "boolean",
     "wage_low_hr_km": "boolean",
     "wage_worker": "boolean",
+    "self_employed": "boolean",
+    "classwly": "integer",
     "government_worker": "boolean",
     "full_year": "boolean",
     "full_time": "boolean",
@@ -54,6 +56,8 @@ BASE_ROW = {
     "wage_low_wk_km": False,
     "wage_low_hr_km": False,
     "wage_worker": True,
+    "self_employed": False,
+    "classwly": 22,
     "government_worker": False,
     "full_year": True,
     "full_time": True,
@@ -76,7 +80,11 @@ def render_model(model: str, **overrides: Any) -> str:
     assert set(overrides) <= set(settings), "override of a var the project lacks"
     settings |= overrides
 
-    (path,) = (DBT_DIR / "models").rglob(f"{model}.sql")
+    (path,) = (
+        path
+        for folder in ("models", "tests")
+        for path in (DBT_DIR / folder).rglob(f"{model}.sql")
+    )
     sql = path.read_text()
     sql = re.sub(r"\{\{\s*config\(.*?\)\s*\}\}", "", sql, flags=re.DOTALL)
     sql = re.sub(r"\{\{\s*ref\(['\"](\w+)['\"]\)\s*\}\}", r"\1", sql)

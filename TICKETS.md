@@ -77,7 +77,7 @@ D-69 (labour supply).
       **Done (2026-12-25):** the unique key and the > 0 checks use `dbt_utils`, already installed. The marts filter on the sample flag only; a null or zero mart weight would still count in `n_obs` (not expected where the wage is non-null, not checked on data). No `domain:labor` tag. Not built on real data.
       Mutations: unweighted avg, ln of the mean, the hourly mart on `weekly_weight`, the sample filter dropped; each failed a test in `test_cps_wage_marts.py`.
 
-- [ ] **84.5** *(M)* Labour-supply mart and the coverage test.
+- [x] **84.5** *(M)* Labour-supply mart and the coverage test.
       Files: dbt/models/intermediate/{int_cps_wage_sample.sql,_int__models.yml}, dbt/models/marts/labor/cps_labor_supply.sql, dbt/models/marts/_marts__models.yml, dbt/tests/singular/cps_marts_cover_silver_years.sql, tests/unit/dbt/{test_int_cps_wage_sample,test_cps_labor_supply}.py
       Rules:
       - Sample model gains `pexp_year` = floor(pexp), 0–39, else null, and `in_labor_sample` (never null): by `cps_labor_sample`, `wage_worker` or `self_employed`, or every worker with a class of work, unpaid family included; `wgt_hrs` > 0; age range; `sex`, `educ4`, `pexp_year` not null. The other settings, wage, low-wage and allocation conditions do not apply.
@@ -88,3 +88,5 @@ D-69 (labour supply).
       Tests: `wgt_hrs` 2080 and 4160 give 6240 and 3.0; a self-employed row adds hours but no wage; an unpaid family row adds hours only under `all_workers`; allocated and low-wage rows add hours only; `pexp` 9.7 goes to 9 and 40 is out; `private` leaves hours unchanged and a narrower age range does not; the coverage SQL returns exactly the missing year.
       Hand mutations: drop `self_employed`; `wgt_hrs` to `wgt_wks`; 2080 to 2000; round for floor; allocation condition added to the labour sample.
       Methodology: unchanged (D-69, D-49)
+      **Done (2026-12-25):** an unpaid family worker is read from raw `classwly` = 29, because every harmonized flag is False for both 29 and a non-worker. Class 99 (unknown) stays out; codes 21/23/26 do not occur in any CPS file on disk. `weight_sum_*` has no schema test. The harness also renders singular tests from `dbt/tests`. Not built on real data.
+      Mutations: `self_employed` dropped, `wgt_hrs` to `wgt_wks`, 2080 to 2000, round for floor, an allocation condition in the labour sample, the coverage anti join turned into a semi join; each failed a test in `test_int_cps_wage_sample.py` or `test_cps_labor_supply.py`.

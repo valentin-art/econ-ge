@@ -1,4 +1,4 @@
-"""int_cps_wage_sample against D-67 and D-68.
+"""int_cps_wage_sample against D-67, D-68 and D-69.
 
 (True, True) below reads as (in_weekly_sample, in_hourly_sample).
 """
@@ -209,6 +209,7 @@ def test_weights(build_models, weights, expected):
         ("cps_allocated", "in_hourly_sample"),
         ("cps_weights", "weekly_weight"),
         ("cps_weights", "hourly_weight"),
+        ("cps_labor_sample", "in_labor_sample"),
     ],
 )
 def test_unknown_value_raises_on_read(build_models, setting, column, rows):
@@ -217,3 +218,80 @@ def test_unknown_value_raises_on_read(build_models, setting, column, rows):
     with pytest.raises(duckdb.ConversionException, match="bogus"):
         con = build_models(rows, MODEL, **overrides)
         con.execute(f"select {column} from {MODEL}").fetchall()
+
+
+@pytest.mark.parametrize(
+    ("pexp", "expected"),
+    [(0, 0), (9.7, 9), (10, 10), (39.9, 39), (40, None), (None, None)],
+)
+def test_pexp_year(build_models, pexp, expected):
+    con = build_models([{"pexp": pexp}], MODEL)
+
+    assert con.execute(f"select pexp_year from {MODEL}").fetchone() == (expected,)
+
+
+SELF_EMPLOYED = {"wage_worker": False, "self_employed": True, "classwly": 13}
+UNPAID_FAMILY = {"wage_worker": False, "classwly": 29}
+NON_WORKER = {"wage_worker": False, "classwly": 0}
+UNKNOWN_CLASS = {"wage_worker": None, "self_employed": None, "classwly": 99}
+
+
+@pytest.mark.parametrize(
+    ("row", "expected"),
+    [
+        ({}, True),
+        (SELF_EMPLOYED, True),
+        (UNPAID_FAMILY, False),
+        (NON_WORKER, False),
+        (UNKNOWN_CLASS, False),
+        ({"sex": None}, False),
+        ({"educ4": None}, False),
+        ({"pexp": 40.0}, False),
+        ({"pexp": None}, False),
+        ({"wgt_hrs": 0.0}, False),
+        ({"wgt_hrs": None}, False),
+        ({"age": 16}, False),
+        ({"age": 17}, True),
+        ({"age": 65}, True),
+        ({"age": 66}, False),
+        ({"age": None}, False),
+        # the wage sample conditions do not apply to hours
+        ({"weight": 0.0}, True),
+        ({"wage_real_wk": None, "wage_real_hr": None}, True),
+        ({"wage_low_wk_km": True, "wage_low_hr_km": True}, True),
+        ({"_prov_wage_allocation_allocated": True}, True),
+        ({"full_year": False, "full_time_self": False}, True),
+        ({"government_worker": True}, True),
+    ],
+)
+def test_default_labor_sample(build_models, row, expected):
+    con = build_models([row], MODEL)
+
+    query = f"select in_labor_sample from {MODEL}"
+    assert con.execute(query).fetchone() == (expected,)
+
+
+@pytest.mark.parametrize(
+    ("setting", "row", "expected"),
+    [
+        ({"cps_labor_sample": "all_workers"}, {}, True),
+        ({"cps_labor_sample": "all_workers"}, SELF_EMPLOYED, True),
+        ({"cps_labor_sample": "all_workers"}, UNPAID_FAMILY, True),
+        ({"cps_labor_sample": "all_workers"}, NON_WORKER, False),
+        ({"cps_labor_sample": "all_workers"}, UNKNOWN_CLASS, False),
+        ({"cps_worker_class": "private"}, {"government_worker": True}, True),
+        ({"cps_allocated": "drop_earnings_weeks_hours"}, {}, True),
+        (
+            {"cps_allocated": "drop_earnings_weeks_hours"},
+            {"_prov_hours_allocation_allocated": True},
+            True,
+        ),
+        ({"cps_age_min": 25}, {"age": 24}, False),
+        ({"cps_age_max": 60}, {"age": 61}, False),
+    ],
+)
+def test_setting_and_labor_sample(build_models, setting, row, expected):
+    con = build_models([row], MODEL, **setting)
+
+    query = f"select in_labor_sample from {MODEL}"
+    assert con.execute(query).fetchone() == (expected,)
