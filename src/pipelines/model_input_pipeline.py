@@ -16,7 +16,7 @@ from src.pipelines.cps_silver_pipeline import RUN_REPORT_NAME
 
 logger = structlog.get_logger(__name__)
 
-_MANIFEST_NAME = "_MANIFEST.json"
+MANIFEST_NAME = "_MANIFEST.json"
 
 _VIEWS_QUERY = """
     select schema_name || '.' || view_name, sql
@@ -87,6 +87,6 @@ def export_model_input(
         "silver_hashes": silver_hashes,
         "untraced_silver": untraced,
     }
-    (out_dir / _MANIFEST_NAME).write_text(json.dumps(manifest, indent=2) + "\n")
+    (out_dir / MANIFEST_NAME).write_text(json.dumps(manifest, indent=2) + "\n")
     logger.info("model_input_exported", out_dir=str(out_dir), files=list(files))
     return manifest

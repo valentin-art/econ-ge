@@ -8,6 +8,8 @@ import polars as pl
 import pytest
 from polars.testing import assert_frame_equal
 
+from src.input_output.parquet import write_polars_parquet
+from src.pipelines import model_pipeline
 from src.pipelines.model_pipeline import (
     UnknownRunError,
     load_model_spec,
@@ -16,6 +18,7 @@ from src.pipelines.model_pipeline import (
 )
 
 FIXTURES = "tests.unit.pipelines.fixtures."
+SHIPPED_YAMLS = sorted((Path(__file__).parents[3] / "config" / "models").glob("*.yaml"))
 
 SPEC = f"""\
 function: {FIXTURES}toy_models.double
@@ -162,6 +165,9 @@ def test_run_model_removes_tables_of_an_earlier_run(tmp_path, input_dir):
         ("fails", RuntimeError, "model failed"),
         ("has_run_name", ValueError, "'bad' already has a 'run_name'"),
         ("not_a_frame", TypeError, "'bad' is list"),
+        ("two_tables_only", TypeError, "two_tables_only: returned dict"),
+        ("bare_frame", TypeError, "bare_frame: returned DataFrame"),
+        ("numpy_diagnostic", TypeError, "numpy_diagnostic: diagnostics are not JSON"),
     ],
 )
 def test_run_model_writes_nothing_when_the_model_fails(
@@ -175,6 +181,57 @@ def test_run_model_writes_nothing_when_the_model_fails(
         run_model(_function_spec(tmp_path, name), input_dir, out_dir)
 
     assert {p.name: p.read_bytes() for p in out_dir.iterdir()} == before
+
+
+def test_a_crash_between_tables_leaves_no_run_record(tmp_path, input_dir, monkeypatch):
+    out_dir = tmp_path / "out"
+    spec = _spec(tmp_path, SPEC + "  tables: [a, b]\n")
+    run_model(spec, input_dir, out_dir)
+
+    def write(frame, path):
+        if path.stem == "b":
+            raise OSError("disk full")
+        return write_polars_parquet(frame, path)
+
+    monkeypatch.setattr(model_pipeline, "write_polars_parquet", write)
+    with pytest.raises(OSError, match="disk full"):
+        run_model(spec, input_dir, out_dir)
+
+    assert not (out_dir / "_RUN.json").exists()
+
+
+def test_run_record_follows_a_helper_file_of_src_models(
+    tmp_path, input_dir, monkeypatch
+):
+    models_dir = tmp_path / "models"
+    (models_dir / "shared").mkdir(parents=True)
+    helper = models_dir / "shared" / "helper.py"
+    helper.write_text("A = 1\n")
+    monkeypatch.setattr(model_pipeline, "_MODELS_DIR", models_dir)
+
+    first = run_model(_spec(tmp_path), input_dir, tmp_path / "out")
+    assert first["models_sha256"] == {"shared/helper.py": _sha(helper)}
+    helper.write_text("A = 2\n")
+    second = run_model(_spec(tmp_path), input_dir, tmp_path / "out")
+
+    assert second["models_sha256"] == {"shared/helper.py": _sha(helper)}
+    assert second["models_sha256"] != first["models_sha256"]
+    assert second["module_sha256"] == first["module_sha256"]
+
+
+def test_models_sha256_covers_src_models_by_default(tmp_path, input_dir):
+    record = run_model(_spec(tmp_path), input_dir, tmp_path / "out")
+
+    assert {"__init__.py", "college_gap.py"} <= set(record["models_sha256"])
+
+
+def test_there_are_shipped_model_yamls():
+    assert SHIPPED_YAMLS
+
+
+@pytest.mark.parametrize("path", SHIPPED_YAMLS, ids=lambda path: path.name)
+def test_every_shipped_model_yaml_loads(path):
+    assert load_model_spec(path).run_name == path.stem
 
 
 @pytest.mark.parametrize("name", ["absent", "../toy_run"])

@@ -83,6 +83,26 @@ def test_missing_cell_rescales_that_groups_weights_and_is_counted():
     assert diagnostics == {"n_years": 2, "n_missing_cells": 1}
 
 
+def test_a_null_wage_cell_counts_as_missing_but_keeps_its_share():
+    rows_2001 = [
+        (2001, 1, HS, A, 25.0, 1.1),
+        (2001, 1, COLLEGE, A, 25.0, 1.4),
+        (2001, 1, HS, B, 25.0, 1.6),
+        (2001, 1, COLLEGE, B, 25.0, None),
+    ]
+
+    tables, diagnostics = _run(*ROWS_2000, *rows_2001)
+
+    # Shares of 2001 stay .5/.5. 1.4 - (.4 * 1.1 + .6 * 1.6); 1.4 - 1.35
+    assert_frame_equal(
+        tables["college_gap"].filter(income_year=2001),
+        _table((2001, 0.0, 0.05, 1)),
+        check_exact=False,
+        abs_tol=1e-12,
+    )
+    assert diagnostics == {"n_years": 2, "n_missing_cells": 1}
+
+
 def test_weights_are_shares_of_the_whole_year_not_of_one_sex():
     # Sex shares of the year: .2/.8 in 2000, .6/.4 in 2001, so .4/.6 fixed.
     tables, _ = _run(

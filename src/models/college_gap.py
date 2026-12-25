@@ -24,10 +24,12 @@ def _fixed_weights(wages: pl.DataFrame) -> pl.DataFrame:
 def _group_means(
     wages: pl.DataFrame, weights: pl.DataFrame, ln_column: str, educ4: int
 ) -> pl.DataFrame:
-    """One education group by year; `fixed` rescales the weights to the cells present."""
+    """One education group by year; `fixed` rescales the weights to the cells with a
+    wage."""
     ln_wage = pl.col(ln_column)
     return (
-        wages.filter(pl.col("educ4") == educ4)
+        # A null wage is a missing cell; polars would sum it as zero.
+        wages.filter(pl.col("educ4") == educ4, ln_wage.is_not_null())
         .join(weights, on=_CELL)
         .group_by("income_year")
         .agg(
@@ -50,7 +52,7 @@ def run(
         high_school: `educ4` code of the high-school group.
 
     Raises:
-        ValueError: a year has no row of one of the two groups.
+        ValueError: a year has no wage for one of the two groups.
     """
     wages = data["wages"]
     weights = _fixed_weights(wages)
@@ -73,7 +75,7 @@ def run(
         pl.col("n_cells").is_null() | pl.col("n_cells_hs").is_null()
     )["income_year"].to_list()
     if incomplete:
-        raise ValueError(f"no college or no high-school rows in {incomplete}")
+        raise ValueError(f"no college or no high-school wage in {incomplete}")
 
     table = joined.select(
         "income_year",

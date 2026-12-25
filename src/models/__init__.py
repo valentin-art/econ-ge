@@ -9,7 +9,9 @@ A model is
 the diagnostics. The connector (`src/pipelines/model_pipeline.py`) does all reading
 and writing and adds the `run_name` column, so a result table must not have one.
 
-It is run from a YAML file, whose name is the run name:
+It is run from `config/models/<run>.yaml`, whose file name is the run name, by
+`uv run python -m src.jobs.run_model <run>`; the results go to
+`outputs/models/<run>/` under the data root. The YAML:
 
     function: src.models.<module>.run
     inputs:

@@ -17,14 +17,14 @@ import structlog
 import yaml
 
 from src.input_output.parquet import write_polars_parquet
-from src.pipelines.model_input_pipeline import export_model_input
+from src.pipelines.model_input_pipeline import MANIFEST_NAME, export_model_input
 
 logger = structlog.get_logger(__name__)
 
 _ALLOWED_FUNCTION_PREFIX = "src.models."
 _SPEC_KEYS = ("function", "inputs", "params")
-_MANIFEST_NAME = "_MANIFEST.json"
 _RUN_NAME = "_RUN.json"
+_MODELS_DIR = Path(__file__).resolve().parents[1] / "models"
 
 
 @dataclass(frozen=True)
@@ -111,7 +111,7 @@ def load_model_spec(
 def _read_inputs(spec: ModelSpec, input_dir: Path) -> tuple[dict, str]:
     """Frames by alias and the manifest's sha256; each file is parsed from the
     same bytes that were checked against the manifest (D-75)."""
-    manifest_path = input_dir / _MANIFEST_NAME
+    manifest_path = input_dir / MANIFEST_NAME
     manifest = manifest_path.read_bytes()
     files = json.loads(manifest)["files"]
 
@@ -130,6 +130,33 @@ def _read_inputs(spec: ModelSpec, input_dir: Path) -> tuple[dict, str]:
             )
         data[alias] = pl.read_parquet(io.BytesIO(content))
     return data, hashlib.sha256(manifest).hexdigest()
+
+
+def _models_sha256() -> dict[str, str]:
+    """A model may import helpers from `src.models`, so every file there counts."""
+    return {
+        path.relative_to(_MODELS_DIR).as_posix(): hashlib.sha256(
+            path.read_bytes()
+        ).hexdigest()
+        for path in sorted(_MODELS_DIR.rglob("*.py"))
+    }
+
+
+def _split_result(spec: ModelSpec, result: object) -> tuple[Mapping, object]:
+    """`(tables, diagnostics)`; a two-table dict would otherwise unpack as its keys."""
+    if not isinstance(result, tuple) or len(result) != 2:
+        raise TypeError(
+            f"{spec.function}: returned {type(result).__name__}, "
+            "expected a tuple (tables, diagnostics)"
+        )
+    tables, diagnostics = result
+    try:
+        json.dumps(diagnostics)
+    except (TypeError, ValueError) as exc:
+        raise TypeError(
+            f"{spec.function}: diagnostics are not JSON-serialisable: {exc}"
+        ) from exc
+    return tables, diagnostics
 
 
 def _check_tables(spec: ModelSpec, tables: Mapping[str, object]) -> None:
@@ -153,18 +180,21 @@ def run_model(spec: ModelSpec, input_dir: Path, out_dir: Path) -> dict:
         FileNotFoundError: no manifest, or an input file is missing.
         ValueError: an input is unlisted or changed, or a result table already
             has `run_name`.
-        TypeError: a result table is not a `pl.DataFrame`.
+        TypeError: the model does not return `(tables, diagnostics)`, a table is not
+            a `pl.DataFrame`, or the diagnostics are not JSON-serialisable.
     """
     started_at = datetime.now(UTC)
     data, manifest_sha256 = _read_inputs(spec, input_dir)
     source = Path(inspect.getfile(inspect.unwrap(spec.fn)))
     module_sha256 = hashlib.sha256(source.read_bytes()).hexdigest()
 
-    tables, diagnostics = spec.fn(data, **spec.params)
-    _check_tables(spec, tables)
-    # Unserializable diagnostics must fail before any table is written.
-    json.dumps(diagnostics)
+    models_sha256 = _models_sha256()
 
+    tables, diagnostics = _split_result(spec, spec.fn(data, **spec.params))
+    _check_tables(spec, tables)
+
+    # A crash between tables must not leave the folder with a record.
+    (out_dir / _RUN_NAME).unlink(missing_ok=True)
     written = {}
     for name, table in tables.items():
         path = write_polars_parquet(
@@ -183,6 +213,7 @@ def run_model(spec: ModelSpec, input_dir: Path, out_dir: Path) -> dict:
         "run_name": spec.run_name,
         "function": spec.function,
         "module_sha256": module_sha256,
+        "models_sha256": models_sha256,
         "yaml_sha256": spec.yaml_sha256,
         "params": dict(spec.params),
         "manifest_sha256": manifest_sha256,

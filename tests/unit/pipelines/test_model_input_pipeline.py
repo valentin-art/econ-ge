@@ -146,6 +146,12 @@ def test_export_leaves_the_warehouse_closed(paths):
     duckdb.connect(str(paths["duckdb_path"])).close()
 
 
+def test_export_opens_the_warehouse_read_only(paths):
+    # DuckDB refuses a second connection in one process whose mode differs.
+    with duckdb.connect(str(paths["duckdb_path"]), read_only=True):
+        export_model_input(["toy_mart"], **paths)
+
+
 def test_connector_runs_a_model_on_the_snapshot(paths, tmp_path):
     export_model_input(["toy_mart"], **paths)
     config = tmp_path / "toy_run.yaml"
