@@ -11,3 +11,9 @@ cps_silver_refresh = define_asset_job(
     selection=AssetSelection.groups("silver_cps"),
     description="Clean IPUMS CPS bronze into silver parquet, one file per survey year.",
 )
+
+models_run = define_asset_job(
+    name="models_run",
+    selection=AssetSelection.groups("models"),
+    description="Run every model on a fresh export of its marts; build the marts first.",
+)

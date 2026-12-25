@@ -175,7 +175,9 @@ sources:
 
   - name: model_outputs
     description: "Results of the models in src/models/, written by the connector (D-77)."
-    schema: model_outputs
+    # Not `model_outputs`: Dagster also resolves deps by relation name, and would
+    # take the view of the same name for this source (a self-dependency).
+    schema: outputs
 
     tables:
       - name: college_gap

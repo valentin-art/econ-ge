@@ -82,7 +82,7 @@ D-77 (read-back through dbt), D-78 (Dagster assets).
       **Done (2026-12-25):** as written; the test file is `test_college_gap_view.py`, because `tests/unit/models/test_college_gap.py` has the other name. `dbt ls` confirms the selector: the default leaves the view out, `--select tag:model_outputs` lists only it. The Dagster dbt assets pass their own `--select`, so 85.5 must exclude the tag there.
       Mutation: `n_missing_cells` dropped from the view; failed the view test. The selector has no unit test.
 
-- [ ] **85.5** *(S, ~90 lines)* Dagster assets for models.
+- [x] **85.5** *(S, ~90 lines)* Dagster assets for models.
       Files: orchestration/assets/models.py, orchestration/definitions.py, orchestration/jobs.py, dbt/dagster_defs.py
       Rules:
       - One asset `["models", <run_name>]` per YAML in `models_config_root`, group `models`, `deps` = `["marts", <mart>]` per input. It calls `run_model_pipeline` and shows rows, diagnostics and path as metadata.
@@ -90,6 +90,8 @@ D-77 (read-back through dbt), D-78 (Dagster assets).
       - `dagster_defs.py`: the existing dbt assets exclude `tag:model_outputs`; a second set selects it, with job `dbt_model_outputs`.
       Tests: none automatic (Dagster is not in the root environment); the user checks.
       Methodology: unchanged
+      **Done (2026-12-25):** as written, plus dbt/models/sources.yml: the source `model_outputs` has `schema: outputs`, because Dagster matches assets by table name and took the view of the same name for its own input. A later model's source needs the same. The orchestrator loaded both code locations without running anything: marts/cps_wages_weekly → models/college_gap → model_outputs/college_gap; `dbt_build` leaves the view out, `dbt_model_outputs` and `models_run` hold one asset each. A broken model YAML stops the whole `bea_python` location from loading.
+      Mutations: none, there are no tests.
 
 - [ ] **85.D** *(S)* Documents: `ARCHITECTURE.md`, `CLAUDE.md`, «how to add a model», `docs/reports/EP-85.md`.
 
