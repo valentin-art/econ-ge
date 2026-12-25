@@ -65,7 +65,7 @@ D-69 (labour supply).
       **Done (2026-12-25):** with the enum fallback: in DuckDB 1.5.5 `else error(...)` does not raise on an empty table, a pruned column or a branch not taken; `case cast('<value>' as enum (...))` at the top level of a condition does, on read. So an unknown value fails when a schema test or a mart table reads the column, not when the view is created, and the error names the bad value, not the setting. `cps_labor_sample` is not checked until 84.5. Age bounds are inclusive. The view passes through every staging column. The `full_time` description was fixed too.
       Mutations: `pexp < 10` to `<= 10`, `is not true` to `= false`, 1976 to 1977, the low-wage flags swapped, one enum cast removed; each failed a test in `test_int_cps_wage_sample.py`.
 
-- [ ] **84.4** *(S)* Weekly and hourly wage marts.
+- [x] **84.4** *(S)* Weekly and hourly wage marts.
       Files: dbt/models/marts/labor/{cps_wages_weekly,cps_wages_hourly}.sql, dbt/models/marts/_marts__models.yml, tests/unit/dbt/test_cps_wage_marts.py
       Rules:
       - Tables, one row per `income_year` × `sex` × `educ4` × `pexp_bin` over the mart's sample; an empty cell has no row, a thin cell stays.
@@ -74,6 +74,8 @@ D-69 (labour supply).
       Tests: weekly 500 and 1000 with weights 10 and 30 give 875 and (10 ln 500 + 30 ln 1000)/40; hourly 10 and 20 with weights 1 and 3 give 17.5; `person` gives another hand-worked mean; a row outside the sample does not count; two survey years give two income years.
       Hand mutations: unweighted avg; ln of the mean; hourly mart on `weekly_weight`; drop the sample filter.
       Methodology: unchanged (D-67)
+      **Done (2026-12-25):** the unique key and the > 0 checks use `dbt_utils`, already installed. The marts filter on the sample flag only; a null or zero mart weight would still count in `n_obs` (not expected where the wage is non-null, not checked on data). No `domain:labor` tag. Not built on real data.
+      Mutations: unweighted avg, ln of the mean, the hourly mart on `weekly_weight`, the sample filter dropped; each failed a test in `test_cps_wage_marts.py`.
 
 - [ ] **84.5** *(M)* Labour-supply mart and the coverage test.
       Files: dbt/models/intermediate/{int_cps_wage_sample.sql,_int__models.yml}, dbt/models/marts/labor/cps_labor_supply.sql, dbt/models/marts/_marts__models.yml, dbt/tests/singular/cps_marts_cover_silver_years.sql, tests/unit/dbt/{test_int_cps_wage_sample,test_cps_labor_supply}.py

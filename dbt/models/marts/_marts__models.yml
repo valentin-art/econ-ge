@@ -98,3 +98,193 @@ models:
         description: "YoY growth of real IT capital. Null in the first year of the panel."
       - name: cap_nonit_real_growth
         description: "YoY growth of real non-IT capital. Null in the first year of the panel."
+
+  - name: cps_wages_weekly
+    description: >
+      CPS weighted mean real weekly wage in 2008 dollars, one row per income_year x sex
+      x educ4 x pexp_bin over the rows of int_cps_wage_sample with in_weekly_sample,
+      weighted by weekly_weight. The sample and the weight follow the cps_* vars
+      (D-67, D-68). A thin cell stays with its n_obs; an empty cell has no row.
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [income_year, sex, educ4, pexp_bin]
+          config:
+            severity: error
+    columns:
+      - name: income_year
+        description: "Year the wage was earned."
+        tests:
+          - not_null:
+              config:
+                severity: error
+      - name: sex
+        description: "1 = male, 2 = female."
+        tests:
+          - not_null:
+              config:
+                severity: error
+          - accepted_values:
+              arguments:
+                values: [1, 2]
+              config:
+                severity: error
+      - name: educ4
+        description: "1 = less than high school, 2 = high school, 3 = some college, 4 = college+."
+        tests:
+          - not_null:
+              config:
+                severity: error
+          - accepted_values:
+              arguments:
+                values: [1, 2, 3, 4]
+              config:
+                severity: error
+      - name: pexp_bin
+        description: "Lower bound of the ten-year potential experience bin, [0,10) to [30,40)."
+        tests:
+          - not_null:
+              config:
+                severity: error
+          - accepted_values:
+              arguments:
+                values: [0, 10, 20, 30]
+              config:
+                severity: error
+      - name: wage_real_wk_mean
+        description: "Weighted arithmetic mean of the real weekly wage, 2008 dollars."
+        tests:
+          - not_null:
+              config:
+                severity: error
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                inclusive: false
+              config:
+                severity: error
+      - name: ln_wage_real_wk_mean
+        description: "Weighted mean of the natural log of the real weekly wage in 2008 dollars."
+        tests:
+          - not_null:
+              config:
+                severity: error
+      - name: n_obs
+        description: "Number of sample rows in the cell."
+        tests:
+          - not_null:
+              config:
+                severity: error
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                inclusive: false
+              config:
+                severity: error
+      - name: weight_sum
+        description: "Sum of weekly_weight over the cell."
+        tests:
+          - not_null:
+              config:
+                severity: error
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                inclusive: false
+              config:
+                severity: error
+
+  - name: cps_wages_hourly
+    description: >
+      CPS weighted mean real hourly wage in 2008 dollars, one row per income_year x sex
+      x educ4 x pexp_bin over the rows of int_cps_wage_sample with in_hourly_sample,
+      weighted by hourly_weight. The sample and the weight follow the cps_* vars
+      (D-67, D-68). A thin cell stays with its n_obs; an empty cell has no row.
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [income_year, sex, educ4, pexp_bin]
+          config:
+            severity: error
+    columns:
+      - name: income_year
+        description: "Year the wage was earned."
+        tests:
+          - not_null:
+              config:
+                severity: error
+      - name: sex
+        description: "1 = male, 2 = female."
+        tests:
+          - not_null:
+              config:
+                severity: error
+          - accepted_values:
+              arguments:
+                values: [1, 2]
+              config:
+                severity: error
+      - name: educ4
+        description: "1 = less than high school, 2 = high school, 3 = some college, 4 = college+."
+        tests:
+          - not_null:
+              config:
+                severity: error
+          - accepted_values:
+              arguments:
+                values: [1, 2, 3, 4]
+              config:
+                severity: error
+      - name: pexp_bin
+        description: "Lower bound of the ten-year potential experience bin, [0,10) to [30,40)."
+        tests:
+          - not_null:
+              config:
+                severity: error
+          - accepted_values:
+              arguments:
+                values: [0, 10, 20, 30]
+              config:
+                severity: error
+      - name: wage_real_hr_mean
+        description: "Weighted arithmetic mean of the real hourly wage, 2008 dollars."
+        tests:
+          - not_null:
+              config:
+                severity: error
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                inclusive: false
+              config:
+                severity: error
+      - name: ln_wage_real_hr_mean
+        description: "Weighted mean of the natural log of the real hourly wage in 2008 dollars."
+        tests:
+          - not_null:
+              config:
+                severity: error
+      - name: n_obs
+        description: "Number of sample rows in the cell."
+        tests:
+          - not_null:
+              config:
+                severity: error
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                inclusive: false
+              config:
+                severity: error
+      - name: weight_sum
+        description: "Sum of hourly_weight over the cell."
+        tests:
+          - not_null:
+              config:
+                severity: error
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                inclusive: false
+              config:
+                severity: error
