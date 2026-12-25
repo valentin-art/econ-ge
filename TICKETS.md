@@ -53,7 +53,7 @@ Decisions: D-82 (gap settings), D-83 (experience to 48, wage cells), D-84 (relat
       Methodology: unchanged (new mart, D-83)
       **Done (2026-12-25):** as ticketed. Added to the file list: the year-coverage test `dbt/tests/singular/cps_marts_cover_silver_years.sql` checks the new mart (known gap 1962 only), with its cases in `tests/unit/dbt/test_cps_labor_supply.py`. The unique key leaves out `educ_scheme`, as in the other marts. Hand mutations, each caught by a test: no sample filter; race left out of the key; `n_obs_wk` counted over all rows.
 
-- [ ] **87.3** *(M)* Predict composition-adjusted wages by regression.
+- [x] **87.3** *(M)* Predict composition-adjusted wages by regression.
       Files: src/models/predicted_wages.py (new), tests/unit/models/test_predicted_wages.py (new)
       Rules:
       - `predict_wages(cells, *, ln_column, weight_column, quartic_groups, max_experience)`: for each income_year x sex, weighted least squares of the cell's mean log wage, weighted by `weight_column`, on cells with pexp_year <= `max_experience`; null wages are left out. Regressors: a dummy per educ_group, a quartic in `pexp_year` per group of `quartic_groups`, dummies for race3 = 2 and 3; a race absent from that year and sex gets no dummy (AA 2011 fig. 1; AKK 2005 app. D; no region, D-82). Experience may be rescaled for precision.
@@ -62,6 +62,7 @@ Decisions: D-82 (gap settings), D-83 (experience to 48, wage cells), D-84 (relat
       - A rank-deficient regression raises ValueError naming the year and sex.
       Tests: cells built from known coefficients return the hand-computed value at each point; with 39 there is no bin 40 and cells at 40+ do not move the result; a black-white difference does not move the prediction; one row per person and the aggregated cells give equal predictions (1e-9); the AA and AKK groupings differ when groups 4 and 5 have different profiles; a missing education code, a code listed twice, an unlisted code and a limit of 45 raise.
       Methodology: unchanged (function only, D-82)
+      **Done (2026-12-25):** as ticketed. Experience is scaled by 48, because a quartic in years looks rank-deficient to the solver. Assumptions: the coverage check reads the codes before the experience cut; a year and sex without any wage raises the rank error. Hand mutations, each caught by a test: unit weights; no race dummies; no experience cut; a weaker coverage check; no rank check.
 
 - [ ] **87.4** *(M)* Give `college_gap` settings for wages, weights and the experience limit.
       Files: src/models/college_gap.py, config/models/college_gap.yaml, tests/unit/models/test_college_gap.py, tests/unit/jobs/test_run_model.py
