@@ -51,7 +51,7 @@ D-69 (labour supply).
       **Done (2026-12-25):** as specified; `wage.yaml` and `cps_silver.py` needed no change. The `wage_allocation` step report still counts the `QINCWAGE` branches, so from 1988 it shows nulls, not the final flag. Outside the file list: `tests/unit/pipelines/test_cps_silver_pipeline.py`, whose survey-2000 fixture gained the two flags with the expected values unchanged. Not run on real data: silver has to be rebuilt.
       Mutations: `first_year` 1989, code 3 dropped, `|` to `&`, the `SRCEARN` condition removed, null filled with False; each failed a test in `test_wages.py`.
 
-- [ ] **84.3** *(M)* Sample model with settings, and the SQL test harness.
+- [x] **84.3** *(M)* Sample model with settings, and the SQL test harness.
       Files: dbt/dbt_project.yml (`vars:`, protected, by the orchestrator, D-68), dbt/models/intermediate/{int_cps_wage_sample.sql,_int__models.yml}, dbt/models/staging/_stg__models.yml, tests/unit/dbt/{conftest,test_int_cps_wage_sample}.py
       Rules:
       - View, `schema='intermediate'`, one row per `stg_cps_asec` row, none dropped. `pexp_bin` (integer) = 0/10/20/30 for [0,10)/[10,20)/[20,30)/[30,40); 40+ or null gives null.
@@ -62,6 +62,8 @@ D-69 (labour supply).
       Tests: the harness runs the SQL in in-memory DuckDB, takes defaults from dbt_project.yml with overrides, and fails if any `{{` or `{%` is left. `pexp` 0, 9.7, 10, 39.9, 40, null; a passing base row and one row per condition that breaks only it; `nilf` True stays in; every value of every setting changes some row; unknown values raise; the defaults equal D-68; fixture columns exist in stg_cps_asec.sql.
       Hand mutations: bin edge `<` to `<=`; "not True" to `= false` for allocation; 1976 to 1977; swap the low-wage flags; remove one `else error(...)`.
       Methodology: unchanged (settings: D-68; D-20, D-39, D-49, D-67)
+      **Done (2026-12-25):** with the enum fallback: in DuckDB 1.5.5 `else error(...)` does not raise on an empty table, a pruned column or a branch not taken; `case cast('<value>' as enum (...))` at the top level of a condition does, on read. So an unknown value fails when a schema test or a mart table reads the column, not when the view is created, and the error names the bad value, not the setting. `cps_labor_sample` is not checked until 84.5. Age bounds are inclusive. The view passes through every staging column. The `full_time` description was fixed too.
+      Mutations: `pexp < 10` to `<= 10`, `is not true` to `= false`, 1976 to 1977, the low-wage flags swapped, one enum cast removed; each failed a test in `test_int_cps_wage_sample.py`.
 
 - [ ] **84.4** *(S)* Weekly and hourly wage marts.
       Files: dbt/models/marts/labor/{cps_wages_weekly,cps_wages_hourly}.sql, dbt/models/marts/_marts__models.yml, tests/unit/dbt/test_cps_wage_marts.py

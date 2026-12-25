@@ -1,0 +1,119 @@
+{{ config(materialized='view', schema='intermediate') }}
+
+-- Sample flags and weights of the CPS wage marts (D-67, D-68); no rows dropped.
+-- An unknown setting fails on read by `case cast(.. as enum)`: DuckDB skips
+-- an `else error()` or a bare cast on rows it never evaluates.
+
+with binned as (
+
+    select
+        *,
+        case
+            when pexp < 10 then 0
+            when pexp < 20 then 10
+            when pexp < 30 then 20
+            when pexp < 40 then 30
+        end as pexp_bin,
+        full_year and case '{{ var("cps_full_time_flag") }}'
+            when 'self' then full_time_self
+            when 'hours_from_1976'
+                then
+                    case
+                        when survey_year >= 1976 then full_time else
+                            full_time_self
+                    end
+            when 'hours' then full_time
+        end as is_ftfy
+    from {{ ref('stg_cps_asec') }}
+
+),
+
+common as (
+
+    select
+        *,
+        sex is not null
+        and educ4 is not null
+        and pexp_bin is not null
+        and weight > 0
+        and age between {{ var("cps_age_min") }} and {{ var("cps_age_max") }}
+        and wage_worker
+        and case cast(
+            '{{ var("cps_worker_class") }}' as enum (
+                'private_and_government', 'private'
+            )
+        )
+            when 'private_and_government' then true
+            when 'private' then not government_worker
+        end
+        -- a null allocation flag keeps the row
+        and case cast(
+            '{{ var("cps_allocated") }}' as enum (
+                'drop_earnings', 'drop_earnings_weeks_hours', 'keep'
+            )
+        )
+            when
+                'drop_earnings'
+                then _prov_wage_allocation_allocated is not true
+            when 'drop_earnings_weeks_hours'
+                then
+                    _prov_wage_allocation_allocated is not true
+                    and _prov_weeks_allocation_allocated is not true
+                    and _prov_hours_allocation_allocated is not true
+            when 'keep' then true
+        end
+        -- checked here because no FTFY branch may be taken at all
+        and case cast(
+            '{{ var("cps_full_time_flag") }}' as enum (
+                'self', 'hours_from_1976', 'hours'
+            )
+        )
+            when 'self' then true
+            when 'hours_from_1976' then true
+            when 'hours' then true
+        end
+            as in_common
+    from binned
+
+)
+
+select
+    * exclude (is_ftfy, in_common),
+
+    coalesce(
+        in_common
+        and wage_real_wk is not null
+        and not wage_low_wk_km
+        and case cast(
+            '{{ var("cps_weekly_sample") }}' as enum ('ftfy', 'all_workers')
+        )
+            when 'ftfy' then is_ftfy
+            when 'all_workers' then true
+        end,
+        false
+    ) as in_weekly_sample,
+
+    coalesce(
+        in_common
+        and wage_real_hr is not null
+        and not wage_low_hr_km
+        and case cast(
+            '{{ var("cps_hourly_sample") }}' as enum ('all_workers', 'ftfy')
+        )
+            when 'all_workers' then true
+            when 'ftfy' then is_ftfy
+        end,
+        false
+    ) as in_hourly_sample,
+
+    case cast('{{ var("cps_weights") }}' as enum ('akk', 'person'))
+        when 'akk' then wgt_wks
+        when 'person' then weight
+    end as weekly_weight,
+
+    case cast('{{ var("cps_weights") }}' as enum ('akk', 'person'))
+        when 'akk' then wgt_hrs
+        when 'person' then weight
+    end as hourly_weight
+
+from common

@@ -149,13 +149,13 @@ models:
       - name: pexp
         description: "Potential experience (D-51): max(min(age - educ_years - 7, age - 17), 0) on topcoded survey age; null if educ_years is null."
       - name: usual_hours
-        description: "Usual weekly hours last year, topcoded at 98; null if missing, out of bounds or before 1976."
+        description: "Usual weekly hours last year, topcoded at 98; null if missing or out of bounds; before 1976 imputed from 1976-78 donors (D-53)."
       - name: weeks_worked
-        description: "Weeks worked last year (0-52); null if missing, out of bounds or before 1976."
+        description: "Weeks worked last year (0-52); null if missing or out of bounds; before 1976 the 1976-78 donor cell mean (D-53)."
       - name: full_year
         description: "Full year (D-49): True where WKSWORK2 is 4-6 (40+ weeks), False for 0-3; null if WKSWORK2 is missing."
       - name: full_time
-        description: "Full time (D-49): True where usual_hours >= 35; null if usual_hours is null (incl. before 1976)."
+        description: "Full time (D-49): True where usual_hours >= 35; null if usual_hours is null, and where hours are imputed before 1976 (D-53)."
       - name: full_time_self
         description: "Self-reported full time (D-49): True where FULLPART is 1, False for 0 and 2; null if FULLPART is missing or not extracted."
       - name: nilf
