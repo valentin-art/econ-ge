@@ -142,6 +142,15 @@ def test_a_year_without_one_group_raises(present):
         _run(*ROWS_2000, (2001, 1, present, A, 25.0, 1.0))
 
 
+def test_a_year_with_only_null_wages_raises():
+    with pytest.raises(ValueError, match=r"\[2001\]"):
+        _run(
+            *ROWS_2000,
+            (2001, 1, HS, A, 25.0, None),
+            (2001, 1, COLLEGE, A, 25.0, None),
+        )
+
+
 def test_shipped_yaml_loads():
     spec = load_model_spec(CONFIG)
 

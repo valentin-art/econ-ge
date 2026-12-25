@@ -167,6 +167,7 @@ def test_run_model_removes_tables_of_an_earlier_run(tmp_path, input_dir):
         ("not_a_frame", TypeError, "'bad' is list"),
         ("two_tables_only", TypeError, "two_tables_only: returned dict"),
         ("bare_frame", TypeError, "bare_frame: returned DataFrame"),
+        ("frame_outside_dict", TypeError, "frame_outside_dict: tables is DataFrame"),
         ("numpy_diagnostic", TypeError, "numpy_diagnostic: diagnostics are not JSON"),
     ],
 )

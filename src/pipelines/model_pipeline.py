@@ -150,6 +150,11 @@ def _split_result(spec: ModelSpec, result: object) -> tuple[Mapping, object]:
             "expected a tuple (tables, diagnostics)"
         )
     tables, diagnostics = result
+    if not isinstance(tables, Mapping):
+        raise TypeError(
+            f"{spec.function}: tables is {type(tables).__name__}, "
+            "expected a mapping of name to pl.DataFrame"
+        )
     try:
         json.dumps(diagnostics)
     except (TypeError, ValueError) as exc:

@@ -31,5 +31,9 @@ def bare_frame(data):
     return data["numbers"]
 
 
+def frame_outside_dict(data):
+    return data["numbers"], {}
+
+
 def numpy_diagnostic(data):
     return {"ok": data["numbers"]}, {"n": np.int64(1)}

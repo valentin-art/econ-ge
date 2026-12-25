@@ -93,7 +93,7 @@ D-77 (read-back through dbt), D-78 (Dagster assets).
       **Done (2026-12-25):** as written, plus dbt/models/sources.yml: the source `model_outputs` has `schema: outputs`, because Dagster matches assets by table name and took the view of the same name for its own input. A later model's source needs the same. The orchestrator loaded both code locations without running anything: marts/cps_wages_weekly → models/college_gap → model_outputs/college_gap; `dbt_build` leaves the view out, `dbt_model_outputs` and `models_run` hold one asset each. A broken model YAML stops the whole `bea_python` location from loading.
       Mutations: none, there are no tests.
 
-- [x] **85.R** *(S, 63 lines)* Review fixes of phase EP-85 (first review: B+, one must-fix).
+- [x] **85.R** *(S, 63 lines)* Review fixes of phase EP-85 (first review: B+, one must-fix; second: A-, two).
       Files: src/models/__init__.py, src/models/college_gap.py, src/pipelines/model_pipeline.py, src/pipelines/model_input_pipeline.py
       Rules:
       - The export opens DuckDB read-only: now held by a test (must-fix).
@@ -104,8 +104,8 @@ D-77 (read-back through dbt), D-78 (Dagster assets).
       - Every `config/models/*.yaml` is load-checked by a test.
       Tests: tests/unit/models/test_college_gap.py, tests/unit/pipelines/{test_model_pipeline,test_model_input_pipeline}.py, tests/unit/pipelines/fixtures/toy_models.py
       Methodology: null wage cells (above); numbers without nulls do not change.
-      **Done (2026-12-25):** as written. NaN is not treated as missing. No test of its own for a group-year whose wages are all null.
-      Mutations, each failed its test: `read_only` removed; the `_RUN.json` deletion removed; nested helpers left out of the hash; the null filter removed; the 2-tuple check disabled; the JSON check removed; a parameter renamed so that the shipped YAML no longer fits.
+      **Done (2026-12-25):** as written. NaN is not treated as missing. The second round added a test for a year whose wages are all null, and the named error for a table returned outside a dict.
+      Mutations, each failed its test: `read_only` removed; the `_RUN.json` deletion removed; nested helpers left out of the hash; the null filter removed; the 2-tuple check disabled; the JSON check removed; a parameter renamed so that the shipped YAML no longer fits; null wages dropped before the years are listed; the mapping check left out.
 
 - [ ] **85.D** *(S)* Documents: `ARCHITECTURE.md`, `CLAUDE.md`, «how to add a model», `docs/reports/EP-85.md`.
 
