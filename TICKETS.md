@@ -43,7 +43,7 @@ Decisions: D-82 (gap settings), D-83 (experience to 48, wage cells), D-84 (relat
       Methodology: unchanged (no config/ file; samples to 48, D-83; the cps_* vars keep their values)
       **Done (2026-12-25):** as ticketed. Assumption: `pexp` is never negative, because the cleaning step clips it at 0; a negative value would now leave the wage samples. Hand mutations, each caught by a test: limit back to 40; `<= 49`; samples back on `pexp_bin`; the `pexp_bin` filter removed from each wage mart.
 
-- [ ] **87.2** *(S)* Add the wage-cell mart the regression reads.
+- [x] **87.2** *(S)* Add the wage-cell mart the regression reads.
       Files: dbt/models/marts/labor/cps_wage_cells.sql (new), dbt/models/marts/_marts__models.yml, tests/unit/dbt/conftest.py (`race3` in STG_COLUMNS and BASE_ROW), tests/unit/dbt/test_cps_wage_cells.py (new)
       Rules:
       - One row per income_year x sex x educ_group x educ_scheme x race3 x pexp_year (0-48) of `int_cps_wage_sample` with at least one row in the weekly or hourly sample (D-83).
@@ -51,6 +51,7 @@ Decisions: D-82 (gap settings), D-83 (experience to 48, wage cells), D-84 (relat
       - dbt tests, severity error: unique key; key columns not_null; race3 in 1-3; pexp_year 0-48; mean null exactly when the count is 0.
       Tests: hand-computed means of logs; two races and two pexp values inside one ten-year bin stay apart; pexp 16.83 falls in year 16; a row only in the hourly sample; weekly rows below 40 years, aggregated over race and pexp_year, reproduce `cps_wages_weekly`.
       Methodology: unchanged (new mart, D-83)
+      **Done (2026-12-25):** as ticketed. Added to the file list: the year-coverage test `dbt/tests/singular/cps_marts_cover_silver_years.sql` checks the new mart (known gap 1962 only), with its cases in `tests/unit/dbt/test_cps_labor_supply.py`. The unique key leaves out `educ_scheme`, as in the other marts. Hand mutations, each caught by a test: no sample filter; race left out of the key; `n_obs_wk` counted over all rows.
 
 - [ ] **87.3** *(M)* Predict composition-adjusted wages by regression.
       Files: src/models/predicted_wages.py (new), tests/unit/models/test_predicted_wages.py (new)

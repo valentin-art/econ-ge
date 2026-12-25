@@ -438,3 +438,104 @@ models:
                 severity: error
       - name: weight_sum_hr
         description: "Sum of hourly_weight over the hourly wage sample."
+
+  - name: cps_wage_cells
+    description: >
+      CPS mean log wages for the wage regression (D-83), one row per income_year x sex x
+      educ_group x race3 x pexp_year with at least one row of int_cps_wage_sample in
+      in_weekly_sample or in_hourly_sample. Each mean has its own sample and weight, null
+      with a count of 0 where that sample is empty in the cell (D-68).
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [income_year, sex, educ_group, race3, pexp_year]
+          config:
+            severity: error
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "(ln_wage_real_wk_mean is null) = (n_obs_wk = 0)"
+          config:
+            severity: error
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "(ln_wage_real_hr_mean is null) = (n_obs_hr = 0)"
+          config:
+            severity: error
+    columns:
+      - name: income_year
+        description: "Year the wage was earned."
+        tests:
+          - not_null:
+              config:
+                severity: error
+      - name: sex
+        description: "1 = male, 2 = female."
+        tests:
+          - not_null:
+              config:
+                severity: error
+          - accepted_values:
+              arguments:
+                values: [1, 2]
+              config:
+                severity: error
+      - name: educ_group
+        description: "Education group, codes of the crosswalk named in educ_scheme."
+        tests:
+          - not_null:
+              config:
+                severity: error
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 1
+              config:
+                severity: error
+      - name: educ_scheme
+        description: "Crosswalk that defines the educ_group codes (D-79)."
+        tests:
+          - not_null:
+              config:
+                severity: error
+      - name: race3
+        description: "1 = white, 2 = black, 3 = other."
+        tests:
+          - not_null:
+              config:
+                severity: error
+          - accepted_values:
+              arguments:
+                values: [1, 2, 3]
+              config:
+                severity: error
+      - name: pexp_year
+        description: "Potential experience rounded down to whole years, 0 to 48 (D-83)."
+        tests:
+          - not_null:
+              config:
+                severity: error
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 48
+              config:
+                severity: error
+      - name: ln_wage_real_wk_mean
+        description: "Weighted mean of the natural log of the real weekly wage in 2008 dollars."
+      - name: n_obs_wk
+        description: "Number of weekly wage sample rows in the cell."
+        tests:
+          - not_null:
+              config:
+                severity: error
+      - name: weight_sum_wk
+        description: "Sum of weekly_weight over the weekly wage sample."
+      - name: ln_wage_real_hr_mean
+        description: "Weighted mean of the natural log of the real hourly wage in 2008 dollars."
+      - name: n_obs_hr
+        description: "Number of hourly wage sample rows in the cell."
+        tests:
+          - not_null:
+              config:
+                severity: error
+      - name: weight_sum_hr
+        description: "Sum of hourly_weight over the hourly wage sample."

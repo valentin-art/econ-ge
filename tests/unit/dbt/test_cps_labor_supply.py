@@ -8,7 +8,8 @@ from conftest import render_model
 
 SAMPLE = "int_cps_wage_sample"
 SUPPLY = "cps_labor_supply"
-MARTS = ("cps_wages_weekly", "cps_wages_hourly", SUPPLY)
+CELLS = "cps_wage_cells"
+MARTS = ("cps_wages_weekly", "cps_wages_hourly", SUPPLY, CELLS)
 
 SHARED_SETTINGS = (
     "cps_full_time_flag",
@@ -25,6 +26,7 @@ MART_SETTINGS = {
         "cps_labor_sample",
         *SHARED_SETTINGS,
     ),
+    CELLS: ("cps_weekly_sample", "cps_hourly_sample", *SHARED_SETTINGS),
 }
 BOGUS_BUILDS = [
     (mart, {setting: "bogus"})
@@ -241,6 +243,8 @@ def test_coverage_returns_the_missing_years(build_models):
 
     assert sorted(result.fetchall()) == [
         ("cps_labor_supply", 1991),
+        ("cps_wage_cells", 1990),
+        ("cps_wage_cells", 1991),
         ("cps_wages_hourly", 1990),
         ("cps_wages_hourly", 1991),
         ("cps_wages_weekly", 1990),
@@ -264,6 +268,7 @@ def test_coverage_skips_only_the_known_gaps(build_models):
 
     assert sorted(result.fetchall()) == [
         ("cps_labor_supply", 1964),
+        ("cps_wage_cells", 1964),
         ("cps_wages_hourly", 1964),
         ("cps_wages_weekly", 1964),
     ]
@@ -275,6 +280,7 @@ def test_coverage_reports_1961_missing_from_a_wage_mart(build_models):
     result = con.execute(render_model("cps_marts_cover_silver_years"))
 
     assert sorted(result.fetchall()) == [
+        ("cps_wage_cells", 1961),
         ("cps_wages_hourly", 1961),
         ("cps_wages_weekly", 1961),
     ]
