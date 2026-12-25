@@ -1,6 +1,9 @@
+from pathlib import Path
+
 import polars as pl
 import pytest
 
+from src.cleaning.base import Pipeline
 from src.cleaning.context import CleaningContext, SourceProfile
 from src.cleaning.custom_functions import (
     asec_core_columns,
@@ -8,6 +11,9 @@ from src.cleaning.custom_functions import (
     suffix_colliding_source_codes,
     survey_and_income_year,
 )
+from src.cleaning.steps.registry import STEP_BUILDERS
+
+PIPELINE = Path(__file__).parents[3] / "config" / "cleaning" / "cps" / "pipeline.yaml"
 
 
 def _context() -> CleaningContext:
@@ -62,6 +68,78 @@ def test_asec_core_columns_weight_is_unnormalized_asecwt() -> None:
 
     assert result["weight"].dtype == pl.Float64
     assert result["weight"].sum() == pytest.approx(4000.0)
+
+
+def _split(df: pl.DataFrame) -> pl.DataFrame:
+    """The production step, so the year and shares of pipeline.yaml are pinned."""
+    pipeline = Pipeline.from_config(PIPELINE, STEP_BUILDERS)
+    step = next(s for s in pipeline.steps if s.name == "split_sample_weight")
+    return step.apply(df, _context())[0]
+
+
+def _halves(year: int, hflag: list[int | None]) -> pl.DataFrame:
+    return pl.DataFrame(
+        {
+            "survey_year": [year] * len(hflag),
+            "HFLAG": hflag,
+            "ASECWT": [800.0] * len(hflag),
+            "weight": [800.0] * len(hflag),
+        },
+        schema_overrides={"HFLAG": pl.Int64, "survey_year": pl.Int16},
+    )
+
+
+def test_2014_halves_weigh_five_and_three_eighths() -> None:
+    df = _halves(2014, [0, 1])
+
+    result = _split(df)
+
+    # D-71: 800 * 5/8 = 500, 800 * 3/8 = 300
+    assert result["weight"].to_list() == [500.0, 300.0]
+    assert result.drop("weight").equals(df.drop("weight"))
+
+
+@pytest.mark.parametrize("year", [2013, 2015])
+def test_other_years_keep_the_weight(year: int) -> None:
+    result = _split(_halves(year, [None, None]))
+
+    assert result["weight"].to_list() == [800.0, 800.0]
+
+
+def test_only_2014_rows_of_a_mixed_frame_are_scaled() -> None:
+    df = pl.concat([_halves(2013, [None]), _halves(2014, [1])])
+
+    assert _split(df)["weight"].to_list() == [800.0, 300.0]
+
+
+def test_hflag_column_may_be_absent_outside_2014() -> None:
+    result = _split(_halves(2013, [None]).drop("HFLAG"))
+
+    assert result["weight"].to_list() == [800.0]
+
+
+@pytest.mark.parametrize(
+    "df",
+    [
+        _halves(2014, [0, 1]).drop("HFLAG"),
+        _halves(2014, [0, None]),
+        _halves(2014, [0, 2]),
+    ],
+    ids=["no_column", "null", "other_value"],
+)
+def test_2014_without_a_known_half_raises(df: pl.DataFrame) -> None:
+    with pytest.raises(ValueError, match="HFLAG"):
+        _split(df)
+
+
+def test_split_sample_weight_comes_before_every_reader_of_weight() -> None:
+    steps = Pipeline.from_config(PIPELINE, STEP_BUILDERS).steps
+    names = [s.name for s in steps]
+    readers = [s.name for s in steps if "weight" in s.required_columns]
+
+    assert "labor_supply_weights" in readers
+    assert names.index("core_demographics") + 1 == names.index("split_sample_weight")
+    assert readers[0] == "split_sample_weight"
 
 
 def test_suffix_colliding_source_codes_renames_with_values_intact() -> None:

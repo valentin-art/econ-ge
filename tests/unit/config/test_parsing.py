@@ -95,6 +95,8 @@ def test_shipped_cps_config_matches_what_the_pipeline_expects() -> None:
     columns = load_collection_expected_columns(PARSING_CONFIG_ROOT, "ipums", "cps")
     assert columns is not None
     assert {"YEAR", "AGE", "SEX", "INCWAGE"} <= columns
+    # D-66: the other-wage component and its allocation flags.
+    assert {"OINCWAGE", "QOINCWAGE", "QOINCWAGED", "QINCLONG"} <= columns
 
 
 def test_settings_default_points_at_the_shipped_parsing_config(

@@ -45,4 +45,8 @@ Ideas outside phases. They become a phase or a ticket when they are needed.
 - **Check the `AHRSWORKT` coding on real data.** Count `AHRSWORKT` by year; a spike of 99 and few 999 in 1964–67 would argue for aa_clean's 99 → 0 there (D-56).
 - **Check null hours inputs on real data.** Count pre-1976 rows not imputed for a null `full_time_self`/`nilf`/`AHRSWORKT` (branch `missing_input`, D-56).
 - **`impute_hours_cell_means` option.** Not built: equal to the regression without the NILF-men quirk except in empty cells (D-57).
-- **1988+ wage allocation flag from the components.** aa_clean flags `allocated` from the component flags for wage earners (`(aincwg1==1 | aincer1==1) & ernsrc==1`, `clean7909km.do:431-434`); silver still uses `QINCWAGE`. Needs the IPUMS quality-flag names and likely another extract; settle before the wage marts phase (D-63, EP-83 review).
+
+## Gold
+
+- **Interface for the CPS mart settings.** Today they are `vars` in `dbt/dbt_project.yml` (D-68), changed in the file or with `dbt build --vars`. Give the user a convenient way to choose them (a small settings file with allowed values, a CLI or a form) and keep the results of different settings apart: today a new run overwrites the same marts. After the first model runs.
+- **CPI deflator table.** Rebuild `cpi.yaml` for income years 1961–2024 from one CPI-U vintage (D-60) and set `uncovered_years: error`; no mart reads it yet (D-65).

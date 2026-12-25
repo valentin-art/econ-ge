@@ -9,7 +9,7 @@ def _context() -> CleaningContext:
 
 
 def test_derives_all_three_weighted_products() -> None:
-    df = pl.DataFrame({"ASECWT": [100.0], "WKSWORK1": [50.0], "UHRSWORKLY": [40.0]})
+    df = pl.DataFrame({"weight": [100.0], "WKSWORK1": [50.0], "UHRSWORKLY": [40.0]})
 
     result, report = DerivedWeightsStep(
         "derived_weights", weeks_column="WKSWORK1", hours_column="UHRSWORKLY"
@@ -28,7 +28,7 @@ def test_default_weeks_column_reads_the_bridged_column_not_wkswork1() -> None:
     # WKSWORK1 null but a bridged, non-null weeks_worked.
     df = pl.DataFrame(
         {
-            "ASECWT": [100.0],
+            "weight": [100.0],
             "WKSWORK1": [None],
             "weeks_worked": [45.0],
             "usual_hours": [40.0],
@@ -44,7 +44,7 @@ def test_default_weeks_column_reads_the_bridged_column_not_wkswork1() -> None:
 def test_hours_column_replaces_uhrsworkly() -> None:
     df = pl.DataFrame(
         {
-            "ASECWT": [100.0, 100.0],
+            "weight": [100.0, 100.0],
             "weeks_worked": [50.0, 50.0],
             "usual_hours": [40.0, None],
             "UHRSWORKLY": [999.0, 999.0],
@@ -68,4 +68,22 @@ def test_default_hours_column_is_usual_hours() -> None:
     step = DerivedWeightsStep("derived_weights")
 
     assert step.hours_column == "usual_hours"
-    assert step.required_columns == frozenset({"ASECWT", "weeks_worked", "usual_hours"})
+    assert step.required_columns == frozenset({"weight", "weeks_worked", "usual_hours"})
+
+
+def test_weights_follow_weight_not_the_source_asecwt() -> None:
+    # D-71: the 2014 scaling lives in `weight` only.
+    df = pl.DataFrame(
+        {"ASECWT": [800.0], "weight": [500.0], "weeks": [10], "hours": [40]}
+    )
+
+    result, _ = DerivedWeightsStep(
+        "derived_weights", weeks_column="weeks", hours_column="hours"
+    ).apply(df, _context())
+
+    assert result.select("ASECWT", "wgt_wks", "wgt_hrs", "wgt_hrs_ft").row(0) == (
+        800.0,
+        5000.0,
+        200000.0,
+        20000.0,
+    )

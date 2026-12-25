@@ -10,7 +10,7 @@ select
     age,
     weight,
     wage_annual_nom,
-    wage_longest_job_nom,
+    earn_longest_job_nom,
     wage_other_nom,
     wage_nom_wk,
     wage_nom_hr,
@@ -56,6 +56,8 @@ select
     _prov_wage_rate_topcode_wk,
     _prov_wage_rate_topcode_hr,
     _prov_wage_allocation_allocated,
+    _prov_longest_job_allocation_allocated,
+    _prov_other_wage_allocation_allocated,
     _prov_weeks_allocation_allocated,
     _prov_hours_allocation_allocated,
     _prov_weeks_bridge_imputed,
@@ -79,6 +81,8 @@ select
     educ,
     occly,
     qincwage,
+    qinclong,
+    qoincwage,
 
     current_timestamp as transformed_at
 

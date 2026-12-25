@@ -5,6 +5,7 @@ import pytest
 
 from src.cleaning.base import Pipeline
 from src.cleaning.context import CleaningContext, DonorFrame
+from src.cleaning.steps.deflator_merge import DeflatorMergeStep
 from src.cleaning.steps.registry import STEP_BUILDERS
 from src.schemas.silver.cps_silver import validate_cps_silver
 
@@ -181,8 +182,10 @@ def test_production_universe_filters_at_every_boundary() -> None:
         "_prov_education_bridge_missing",
         "_prov_hours_allocation_allocated",
         "_prov_hours_bridge_imputed",
+        "_prov_longest_job_allocation_allocated",
         "_prov_longest_job_topcode_hit",
         "_prov_longest_job_topcode_missing",
+        "_prov_other_wage_allocation_allocated",
         "_prov_other_wage_topcode_hit",
         "_prov_other_wage_topcode_missing",
         "_prov_race_bridge_missing",
@@ -444,17 +447,52 @@ def test_production_labor_supply_weights_use_cleaned_columns() -> None:
     ]  # 2 * 40
 
 
-# Placeholder expectations until the user's data arrive: the deflator has no value for
-# income year 1962 and none after 2008; rate topcode thresholds end at survey year 2009.
-# Empty UNDEFLATED / set LAST_TOPCODE_SURVEY_YEAR to 2025 on delivery.
-UNDEFLATED_SURVEY_YEARS = {1963, 2010, 2025}
+def test_production_2014_halves_scale_the_labor_supply_weights() -> None:
+    # D-71: ASECWT 800 is scaled by 5/8 (HFLAG 0) and 3/8 (HFLAG 1) before the
+    # labour supply weights: 500 * 52 = 26000 and 300 * 52 = 15600, times 40 hours.
+    context = _donor_context()
+    pipeline = Pipeline.from_config(PRODUCTION / "pipeline.yaml", STEP_BUILDERS)
+    df = pl.DataFrame(
+        {
+            "AGE": [40] * 2,
+            "SEX": [1] * 2,
+            "CLASSWLY": [22] * 2,
+            "EDUC": [73] * 2,
+            "RACE": [100] * 2,
+            "UHRSWORKLY": [40] * 2,
+            "WKSWORK1": [52] * 2,
+            "WKSWORK2": [6] * 2,
+            "EMPSTAT": [10] * 2,
+            "AHRSWORKT": [40] * 2,
+            "FULLPART": [1] * 2,
+            "POPSTAT": [1] * 2,
+            "ASECWT": [800.0] * 2,
+            "HFLAG": [0, 1],
+            "YEAR": [2014] * 2,
+            "INCWAGE": [1000.0] * 2,
+            "INCLONGJ": [0.0] * 2,
+            "OINCWAGE": [0.0] * 2,
+            "SRCEARN": [1] * 2,
+        }
+    )
+
+    result, _ = pipeline.apply(df, context)
+
+    assert result["weight"].to_list() == [500.0, 300.0]
+    assert result["wgt_wks"].to_list() == [26000.0, 15600.0]
+    assert result["wgt_hrs"].to_list() == [1040000.0, 624000.0]
+    assert result["ASECWT"].to_list() == [800.0, 800.0]
+
+
+# Placeholder expectation until the user's data arrive: rate topcode thresholds end at
+# survey year 2009. Set LAST_TOPCODE_SURVEY_YEAR to 2025 on delivery.
 LAST_TOPCODE_SURVEY_YEAR = 2009
 FULL_WINDOW = [1962, 1963, 1976, 1987, 1988, 1996, 2009, 2010, 2025]
 
 
 def test_production_pipeline_full_window_passes_silver_schema() -> None:
-    # EP-83: nominal wages every year; real wages, bottom-code flags and rate
-    # topcode flags only where deflators / thresholds exist (placeholders above).
+    # EP-83: nominal wages every year; D-65: real wages and bottom-code flags too;
+    # rate topcode flags only where thresholds exist (placeholder above).
     context = _donor_context()
     pipeline = Pipeline.from_config(PRODUCTION / "pipeline.yaml", STEP_BUILDERS)
     n = len(FULL_WINDOW)
@@ -478,6 +516,10 @@ def test_production_pipeline_full_window_passes_silver_schema() -> None:
             "INCLONGJ": [15000.0] * n,
             "OINCWAGE": [5000.0] * n,
             "SRCEARN": [1] * n,
+            # As bronze: components null before 1988, QINCWAGE null from 1988.
+            "QINCWAGE": [1 if y < 1988 else None for y in FULL_WINDOW],
+            "QINCLONG": [None if y < 1988 else 0 for y in FULL_WINDOW],
+            "QOINCWAGE": [None if y < 1988 else 0 for y in FULL_WINDOW],
         }
     )
 
@@ -493,11 +535,14 @@ def test_production_pipeline_full_window_passes_silver_schema() -> None:
     )
 
     assert result["survey_year"].to_list() == FULL_WINDOW
+    # D-66: QINCWAGE (1) through 1987, the component flags (0, 0) from 1988.
+    assert result["_prov_wage_allocation_allocated"].to_list() == [
+        y < 1988 for y in FULL_WINDOW
+    ]
     assert result["wage_annual_nom"].null_count() == 0
     assert result["wage_nom_wk"].null_count() == 0
     assert result["wage_nom_hr"].null_count() == 0
 
-    deflated = [y not in UNDEFLATED_SURVEY_YEARS for y in FULL_WINDOW]
     for col in [
         "wage_real_wk",
         "wage_real_hr",
@@ -506,8 +551,52 @@ def test_production_pipeline_full_window_passes_silver_schema() -> None:
         "wage_low_wk_km",
         "wage_low_hr_km",
     ]:
-        assert result[col].is_not_null().to_list() == deflated, col
+        assert result[col].null_count() == 0, col
 
     covered = [y <= LAST_TOPCODE_SURVEY_YEAR for y in FULL_WINDOW]
     for col in ["_prov_wage_rate_topcode_wk", "_prov_wage_rate_topcode_hr"]:
         assert result[col].is_not_null().to_list() == covered, col
+
+
+def test_longest_job_loss_passes_silver_and_enters_only_a_wage_code_wage() -> None:
+    # D-70, D-59. SRCEARN 2 (self-employed): wage = OINCWAGE = 0, the loss is kept.
+    # SRCEARN 1: -9999 + 20000 = 10001 (a 1998 row).
+    pipeline = Pipeline.from_config(PRODUCTION / "pipeline.yaml", STEP_BUILDERS)
+    df = pl.DataFrame(
+        {
+            "AGE": [40] * 2,
+            "SEX": [1] * 2,
+            "CLASSWLY": [13, 22],
+            "EDUC": [73] * 2,
+            "RACE": [100] * 2,
+            "UHRSWORKLY": [40] * 2,
+            "WKSWORK1": [52] * 2,
+            "WKSWORK2": [6] * 2,
+            "EMPSTAT": [10] * 2,
+            "AHRSWORKT": [40] * 2,
+            "FULLPART": [1] * 2,
+            "POPSTAT": [1] * 2,
+            "ASECWT": [1.0] * 2,
+            "YEAR": [1998] * 2,
+            "INCWAGE": [0.0, 10001.0],
+            "INCLONGJ": [-5085.0, -9999.0],
+            "OINCWAGE": [0.0, 20000.0],
+            "SRCEARN": [2, 1],
+            "QINCWAGE": pl.Series([None, None], dtype=pl.Int64),
+            "QINCLONG": [0] * 2,
+            "QOINCWAGE": [0] * 2,
+        }
+    )
+
+    result, _ = pipeline.apply(df, _donor_context())
+    validate_cps_silver(result)
+
+    assert result["earn_longest_job_nom"].to_list() == [-5085.0, -9999.0]
+    assert result["wage_annual_nom"].to_list() == [0.0, 10001.0]
+
+
+def test_income_year_outside_the_pce_table_raises() -> None:
+    # D-65: the table ends at income year 2024, so survey year 2026 is an error.
+    step = DeflatorMergeStep("deflators")
+    with pytest.raises(ValueError, match=r"'gdp_pce' has no entry.*\[2025\]"):
+        step.apply(pl.DataFrame({"YEAR": [2026]}), _donor_context())

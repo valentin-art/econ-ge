@@ -10,6 +10,9 @@ from src.cleaning.pre1976 import (
     impute_hours_aa_regression as impute_hours_aa_regression,
 )
 from src.cleaning.wages import (
+    wage_allocation_from_components as wage_allocation_from_components,
+)
+from src.cleaning.wages import (
     wage_annual_from_components as wage_annual_from_components,
 )
 from src.cleaning.wages import wage_bottom_code as wage_bottom_code
@@ -81,6 +84,40 @@ def asec_core_columns(df: pl.DataFrame, context: CleaningContext) -> pl.DataFram
         (~valid_sex).alias("_prov_core_demographics_sex_missing"),
         pl.col("ASECWT").cast(pl.Float64).alias("weight"),
     )
+
+
+def split_sample_weight(
+    df: pl.DataFrame,
+    context: CleaningContext,
+    year: int,
+    share_hflag_0: float,
+    share_hflag_1: float,
+) -> pl.DataFrame:
+    """Scales `weight` in survey `year` by the design share of each HFLAG part,
+    since both parts carry weights for the whole population (D-71).
+
+    Raises:
+        ValueError: rows of `year` without an HFLAG column, or with HFLAG null
+            or not 0/1.
+    """
+    in_year = pl.col("survey_year") == year
+    if not df.select(in_year.any()).item():
+        return df
+    if "HFLAG" not in df.columns:
+        raise ValueError(f"split_sample_weight: no HFLAG column in {year}")
+    bad = df.filter(in_year & ~pl.col("HFLAG").is_in([0, 1]).fill_null(False))
+    if len(bad):
+        raise ValueError(
+            f"split_sample_weight: {len(bad)} rows of {year} have HFLAG null or not 0/1"
+        )
+    share = (
+        pl.when(~in_year)
+        .then(1.0)
+        .when(pl.col("HFLAG") == 0)
+        .then(share_hflag_0)
+        .otherwise(share_hflag_1)
+    )
+    return df.with_columns(pl.col("weight") * share)
 
 
 def suffix_colliding_source_codes(

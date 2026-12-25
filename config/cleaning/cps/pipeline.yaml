@@ -4,8 +4,8 @@ known_input_columns:
 validate_between_steps: true
 
 # Run-level strictness (separate from  `uncovered_years` methodology policy).
-#  - false is the gaps this pipeline are documented  (e.g., CPI/GDP-PCE tables
-#    have no 1962 entry and stop at 2008.
+#  - false is the gaps this pipeline are documented  (e.g., the CPI table
+#    has no 1962 entry and stops at 2008).
 #  - true for a run that should abort on any step warning.
 fail_on_warning: false
 
@@ -38,6 +38,15 @@ steps:
     function: src.cleaning.custom_functions.asec_core_columns
     required_columns: [SEX, ASECWT]
     produced_columns: [sex, weight, _prov_core_demographics_sex_missing]
+
+  # D-71: both 2014 parts (HFLAG 0 the 5/8 file, 1 the 3/8 file) weigh the whole
+  # population. Keep it before every step that reads `weight`.
+  - name: split_sample_weight
+    type: FunctionStep
+    function: src.cleaning.custom_functions.split_sample_weight
+    required_columns: [survey_year, weight]
+    produced_columns: [weight]
+    params: {year: 2014, share_hflag_0: 0.625, share_hflag_1: 0.375}
 
   # D-45: EDUC to educ4 (1 < high school .. 4 bachelor's+); 1, 999 and null give null.
   # Codes differ before and after 1992: crosswalks/cps_educ_educ4.csv.
@@ -133,7 +142,7 @@ steps:
     type: TopcodeAdjuster
     column: INCLONGJ
     topcode_key: wage_longest_job
-    output_column: wage_longest_job_nom
+    output_column: earn_longest_job_nom  # D-70: negative for self-employed losses
     year_range: {start_year: 1988, end_year: 2025}
     missing_values: [99999998, 99999999]
 
@@ -152,7 +161,7 @@ steps:
       - survey_year
       - SRCEARN
       - wage_annual_nom
-      - wage_longest_job_nom
+      - earn_longest_job_nom
       - wage_other_nom
       - _prov_wage_topcode_hit
       - _prov_wage_topcode_missing
@@ -168,6 +177,30 @@ steps:
     type: AllocationFlag
     flag_column: QINCWAGE
     allocation_key: wage
+
+  # D-66: component flags, used from survey year 1988 by the step below.
+  - name: longest_job_allocation
+    type: AllocationFlag
+    flag_column: QINCLONG
+    allocation_key: wage_longest_job
+
+  - name: other_wage_allocation
+    type: AllocationFlag
+    flag_column: QOINCWAGE
+    allocation_key: wage_other
+
+  # D-66: QINCWAGE is empty from 1988; clean7909km.do:433-434, codes 2 and 3 added (D-41).
+  - name: wage_allocation_from_components
+    type: FunctionStep
+    function: src.cleaning.custom_functions.wage_allocation_from_components
+    required_columns:
+      - survey_year
+      - SRCEARN
+      - _prov_wage_allocation_allocated
+      - _prov_longest_job_allocation_allocated
+      - _prov_other_wage_allocation_allocated
+    produced_columns: [_prov_wage_allocation_allocated]
+    params: {first_year: 1988, wage_srcearn_codes: [1]}
 
   # D-50: weeks and hours allocation flags, same contract as the wage flag.
   - name: weeks_allocation

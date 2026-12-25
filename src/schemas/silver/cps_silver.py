@@ -20,15 +20,19 @@ class CpsSilverRow(pt.Model):
         dtype=pl.Int8, ge=1, le=2, description="Sex: 1 = male, 2 = female; else null"
     )
     age: int = pt.Field(ge=17, le=90, description="Age in years, topcoded at 90")
-    weight: float = pt.Field(ge=0, description="ASEC person weight (ASECWT)")
+    weight: float = pt.Field(
+        ge=0,
+        description="ASEC person weight (ASECWT); in survey year 2014 times 5/8 "
+        "(HFLAG 0) or 3/8 (HFLAG 1) (D-71)",
+    )
     wage_annual_nom: float | None = pt.Field(
         ge=0,
         description="Annual wage and salary income, nominal USD; null where missing",
     )
-    wage_longest_job_nom: float | None = pt.Field(
+    earn_longest_job_nom: float | None = pt.Field(
         dtype=pl.Float64,
-        ge=0,
-        description="Longest-job earnings (INCLONGJ), nominal USD, topcode-adjusted "
+        description="Longest-job earnings (INCLONGJ), nominal USD, for the "
+        "self-employed a profit or a loss (negative, D-70), topcode-adjusted "
         "(D-59); null before survey year 1988 or if missing",
     )
     wage_other_nom: float | None = pt.Field(
@@ -130,7 +134,7 @@ class CpsSilverRow(pt.Model):
         gt=0, description="CPI deflator, base year 2008; null after 2008"
     )
     gdp_pce_deflator: float | None = pt.Field(
-        gt=0, description="GDP PCE deflator, base year 2008; null after 2008"
+        gt=0, description="GDP PCE deflator, base year 2008; income years 1961-2024"
     )
     wage_nom_wk: float | None = pt.Field(
         dtype=pl.Float64,

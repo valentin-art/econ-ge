@@ -168,9 +168,12 @@ def test_sidecar_counts_drops_and_hashes(bronze_dir: Path, tmp_path: Path) -> No
 def test_wage_allocation_branches_differ_by_year_and_absent_column_is_null(
     bronze_dir: Path, tmp_path: Path
 ) -> None:
-    # 2000 gets QINCWAGE; 2005 has none. Kept 2000 rows (ages 30, 50): codes 0, 2.
+    # 2000 gets allocation flags; 2005 has none. Kept 2000 rows (ages 30, 50):
+    # codes 0, 2. The silver flag comes from the components there (D-66).
     _bronze(2000, [30, 16, 40, 50], [1, 1, 2, 1]).with_columns(
-        QINCWAGE=pl.Series([0, 0, 0, 2])
+        QINCWAGE=pl.Series([0, 0, 0, 2]),
+        QINCLONG=pl.Series([0, 0, 0, 2]),
+        QOINCWAGE=pl.lit(0),
     ).write_parquet(bronze_dir / "2000.parquet")
     out = tmp_path / "silver"
     run_cps_silver_pipeline(bronze_dir, CONFIG_DIR, out, crosswalks_dir=CROSSWALKS)

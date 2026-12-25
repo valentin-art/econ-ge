@@ -4,6 +4,7 @@ from types import SimpleNamespace
 import polars as pl
 import pytest
 
+from src.cleaning.base import Pipeline
 from src.cleaning.context import CleaningContext, TopcodeConfig
 from src.cleaning.custom_functions import (
     wage_annual_from_components,
@@ -11,6 +12,7 @@ from src.cleaning.custom_functions import (
     wage_rate_topcode,
     wage_rates,
 )
+from src.cleaning.steps.registry import STEP_BUILDERS
 from src.cleaning.steps.topcode_adjuster import TopcodeAdjuster
 
 PRODUCTION = Path(__file__).parents[3] / "config" / "cleaning" / "cps"
@@ -46,7 +48,7 @@ def _run(rows: list[tuple]) -> pl.DataFrame:
         },
     )
     for name, column, key, output in [
-        ("longest_job_topcode", "INCLONGJ", "wage_longest_job", "wage_longest_job_nom"),
+        ("longest_job_topcode", "INCLONGJ", "wage_longest_job", "earn_longest_job_nom"),
         ("other_wage_topcode", "OINCWAGE", "wage_other", "wage_other_nom"),
     ]:
         step = TopcodeAdjuster(
@@ -147,9 +149,7 @@ def test_rows_before_first_year_are_unchanged() -> None:
             "survey_year": [1987],
             "SRCEARN": [1],
             "wage_annual_nom": [1234.0],
-            "wage_longest_job_nom": [
-                None,
-            ],
+            "earn_longest_job_nom": [None],
             "wage_other_nom": [None],
             "_prov_wage_topcode_hit": [True],
             "_prov_wage_topcode_missing": [False],
@@ -159,7 +159,7 @@ def test_rows_before_first_year_are_unchanged() -> None:
             "_prov_other_wage_topcode_missing": [False],
         },
         schema_overrides={
-            "wage_longest_job_nom": pl.Float64,
+            "earn_longest_job_nom": pl.Float64,
             "wage_other_nom": pl.Float64,
             "_prov_longest_job_topcode_hit": pl.Boolean,
             "_prov_other_wage_topcode_hit": pl.Boolean,
@@ -413,7 +413,7 @@ def test_group_covering_a_year_only_partly_raises() -> None:
         )
 
 
-D1982 = 2.033591345705493  # gdp_pce values[1982], base 2008
+D1982 = 89.170 / 44.771  # gdp_pce values[1982], base 2008 (D-65): 1.991691
 
 
 def _low(rows: list[tuple], **params) -> pl.DataFrame:
@@ -439,15 +439,15 @@ def _low(rows: list[tuple], **params) -> pl.DataFrame:
 
 
 def test_weekly_flag_above_below_and_at_the_threshold() -> None:
-    # threshold 40 x D1982 = 81.3436; real wage = wk x deflator
-    # 81.0 x 1 below; 81.5 x 1 above; 40 x D1982 x 1 equal (strict, not flagged);
-    # 40 x 2 = 80 < 81.34 flagged; 45 x 2 = 90 not
+    # threshold 40 x D1982 = 79.6676; real wage = wk x deflator
+    # 79.5 x 1 below; 80.0 x 1 above; 40 x D1982 x 1 equal (strict, not flagged);
+    # 39.5 x 2 = 79 < 79.67 flagged; 45 x 2 = 90 not
     out = _low(
         [
-            (81.0, 40.0, 1.0),
-            (81.5, 40.0, 1.0),
+            (79.5, 40.0, 1.0),
+            (80.0, 40.0, 1.0),
             (40 * D1982, 40.0, 1.0),
-            (40.0, 40.0, 2.0),
+            (39.5, 40.0, 2.0),
             (45.0, 40.0, 2.0),
         ]
     )
@@ -455,9 +455,9 @@ def test_weekly_flag_above_below_and_at_the_threshold() -> None:
 
 
 def test_hourly_flag_uses_wk_over_hours_and_is_strict_at_the_threshold() -> None:
-    # threshold 1.0 x D1982 = 2.0336; hourly = wk / hours x deflator
-    # 80 / 40 = 2.0 below; 82 / 40 = 2.05 above; wk = D1982, 1 hour: equal, not flagged
-    out = _low([(80.0, 40.0, 1.0), (82.0, 40.0, 1.0), (D1982, 1.0, 1.0)])
+    # threshold 1.0 x D1982 = 1.9917; hourly = wk / hours x deflator
+    # 79 / 40 = 1.975 below; 80 / 40 = 2.0 above; wk = D1982, 1 hour: equal, not flagged
+    out = _low([(79.0, 40.0, 1.0), (80.0, 40.0, 1.0), (D1982, 1.0, 1.0)])
     assert out["wage_low_hr"].to_list() == [True, False, False]
 
 
@@ -465,7 +465,7 @@ def test_hourly_flag_is_not_the_capped_hourly_wage() -> None:
     # The flag is built from wage_nom_wk; a capped wage_nom_hr column is ignored.
     df = pl.DataFrame(
         {
-            "wage_nom_wk": [80.0],
+            "wage_nom_wk": [79.0],
             "usual_hours": [40.0],
             "gdp_pce_deflator": [1.0],
             "wage_nom_hr": [1000.0],
@@ -480,12 +480,12 @@ def test_hourly_flag_is_not_the_capped_hourly_wage() -> None:
         weekly=40,
         hourly=1.0,
     )
-    assert out["wage_low_hr"].to_list() == [True]  # 80 / 40 = 2.0 < 2.0336
+    assert out["wage_low_hr"].to_list() == [True]  # 79 / 40 = 1.975 < 1.9917
 
 
 def test_threshold_uses_53_615_not_the_3_615_typo() -> None:
     # aa_clean's 3.615 typo (for 53.615) would give 1.0 x 109.031 / 3.615 = 30.2
-    # per hour in 1976-78; corrected, 100 / 40 = 2.5 > 2.0336 is not low, weekly 100 > 81.34.
+    # per hour in 1976-78; corrected, 100 / 40 = 2.5 > 1.9917 is not low, weekly 100 > 79.67.
     out = _low([(100.0, 40.0, 1.0)])
     assert out["wage_low_wk"].to_list() == [False]
     assert out["wage_low_hr"].to_list() == [False]
@@ -500,13 +500,13 @@ def test_null_rate_deflator_or_hours_give_null() -> None:
             (50.0, 0.0, 1.0),  # hours 0: hourly null
         ]
     )
-    assert out["wage_low_wk"].to_list() == [None, None, True, True]  # 50 < 81.34
+    assert out["wage_low_wk"].to_list() == [None, None, True, True]  # 50 < 79.67
     assert out["wage_low_hr"].to_list() == [None, None, None, None]
 
 
 def test_km_variant_uses_67_and_1_675_and_the_suffix() -> None:
-    # km thresholds: 67 x D1982 = 136.25, 1.675 x D1982 = 3.4062
-    # wk 120, 40 h: 120 < 136.25 and 3.0 < 3.406 -> flagged; non-km: 120 > 81.34, 3.0 > 2.03
+    # km thresholds: 67 x D1982 = 133.44, 1.675 x D1982 = 3.3361
+    # wk 120, 40 h: 120 < 133.44 and 3.0 < 3.336 -> flagged; non-km: 120 > 79.67, 3.0 > 1.99
     rows = [(120.0, 40.0, 1.0)]
     km = _low(rows, weekly=67, hourly=1.675, suffix="_km")
     assert km["wage_low_wk_km"].to_list() == [True]
@@ -515,3 +515,64 @@ def test_km_variant_uses_67_and_1_675_and_the_suffix() -> None:
     plain = _low(rows)
     assert plain["wage_low_wk"].to_list() == [False]
     assert plain["wage_low_hr"].to_list() == [False]
+
+
+def _allocation(rows: list[tuple]) -> list[bool | None]:
+    """Rows are (YEAR, SRCEARN, QINCWAGE, QINCLONG, QOINCWAGE), run through the
+    four wage allocation steps of the production pipeline.yaml.
+    """
+    context = CleaningContext.from_config(
+        config_dir=PRODUCTION,
+        source="ipums_cps_asec",
+        crosswalks_dir=PRODUCTION.parent / "crosswalks",
+    )
+    names = [
+        "wage_allocation",
+        "longest_job_allocation",
+        "other_wage_allocation",
+        "wage_allocation_from_components",
+    ]
+    steps = {
+        s.name: s
+        for s in Pipeline.from_config(PRODUCTION / "pipeline.yaml", STEP_BUILDERS).steps
+    }
+    columns = ["YEAR", "SRCEARN", "QINCWAGE", "QINCLONG", "QOINCWAGE"]
+    df = pl.DataFrame(
+        rows, schema=dict.fromkeys(columns, pl.Int64), orient="row"
+    ).with_columns(survey_year=pl.col("YEAR"))
+    for name in names:
+        df, _ = steps[name].apply(df, context)
+    return df["_prov_wage_allocation_allocated"].to_list()
+
+
+@pytest.mark.parametrize(
+    ("qinclong", "qoincwage", "expected"),
+    [
+        (0, 0, False),
+        (1, 0, True),
+        (2, 0, True),
+        (3, 0, True),
+        (0, 1, True),
+        (None, 1, True),
+        (None, 0, None),
+        (0, None, None),
+    ],
+)
+def test_wage_earner_allocation_comes_from_either_component(
+    qinclong: int | None, qoincwage: int | None, expected: bool | None
+) -> None:
+    assert _allocation([(1995, 1, None, qinclong, qoincwage)]) == [expected]
+
+
+@pytest.mark.parametrize("srcearn", [2, None])
+def test_non_wage_srcearn_is_not_allocated(srcearn: int | None) -> None:
+    assert _allocation([(1995, srcearn, None, 3, 1)]) == [False]
+
+
+def test_qincwage_stays_before_1988_and_is_ignored_from_1988() -> None:
+    rows = [
+        (1987, None, 1, None, None),
+        (1988, 1, 1, 0, 0),
+        (1988, 1, 0, 1, 0),
+    ]
+    assert _allocation(rows) == [True, False, True]

@@ -28,6 +28,18 @@ models:
       economy:
         +tags: ['domain:economy']
 
+vars:
+  # Samples of the CPS marts (D-68). Allowed values, the default first; another value fails the build.
+  cps_weekly_sample: ftfy  # ftfy | all_workers
+  cps_hourly_sample: all_workers  # all_workers | ftfy
+  cps_full_time_flag: self  # self | hours_from_1976 | hours
+  cps_worker_class: private_and_government  # private_and_government | private
+  cps_age_min: 17
+  cps_age_max: 65
+  cps_allocated: drop_earnings  # drop_earnings | drop_earnings_weeks_hours | keep
+  cps_weights: akk  # akk | person
+  cps_labor_sample: wage_and_self_employed  # wage_and_self_employed | all_workers
+
 tests:
   +severity: warn
   econ_ge:

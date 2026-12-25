@@ -103,11 +103,11 @@ models:
       - name: age
         description: "Age in years."
       - name: weight
-        description: "ASEC person weight."
+        description: "ASEC person weight (ASECWT); in survey year 2014 times 5/8 (HFLAG 0) or 3/8 (HFLAG 1) (D-71)."
       - name: wage_annual_nom
         description: "Annual wage, nominal USD, topcode applied: INCWAGE through survey year 1987, INCLONGJ + OINCWAGE from 1988 (D-59); null where missing."
-      - name: wage_longest_job_nom
-        description: "Longest-job earnings (INCLONGJ), nominal USD, topcode-adjusted (D-59); null before survey year 1988 or if missing."
+      - name: earn_longest_job_nom
+        description: "Longest-job earnings (INCLONGJ), nominal USD, for the self-employed a profit or a loss (negative, D-70), topcode-adjusted (D-59); null before survey year 1988 or if missing."
       - name: wage_other_nom
         description: "Other wage and salary income (OINCWAGE), nominal USD, topcode-adjusted (D-59); null before survey year 1988 or if missing."
       - name: wage_nom_wk
@@ -149,13 +149,13 @@ models:
       - name: pexp
         description: "Potential experience (D-51): max(min(age - educ_years - 7, age - 17), 0) on topcoded survey age; null if educ_years is null."
       - name: usual_hours
-        description: "Usual weekly hours last year, topcoded at 98; null if missing, out of bounds or before 1976."
+        description: "Usual weekly hours last year, topcoded at 98; null if missing or out of bounds; before 1976 imputed from 1976-78 donors (D-53)."
       - name: weeks_worked
-        description: "Weeks worked last year (0-52); null if missing, out of bounds or before 1976."
+        description: "Weeks worked last year (0-52); null if missing or out of bounds; before 1976 the 1976-78 donor cell mean (D-53)."
       - name: full_year
         description: "Full year (D-49): True where WKSWORK2 is 4-6 (40+ weeks), False for 0-3; null if WKSWORK2 is missing."
       - name: full_time
-        description: "Full time (D-49): True where usual_hours >= 35; null if usual_hours is null (incl. before 1976)."
+        description: "Full time (D-49): True where usual_hours >= 35; null if usual_hours is null, and where hours are imputed before 1976 (D-53)."
       - name: full_time_self
         description: "Self-reported full time (D-49): True where FULLPART is 1, False for 0 and 2; null if FULLPART is missing or not extracted."
       - name: nilf
@@ -169,7 +169,7 @@ models:
       - name: cpi_deflator
         description: "CPI deflator, base year 2008; null for income years after 2008."
       - name: gdp_pce_deflator
-        description: "GDP PCE deflator, base year 2008; null for income years after 2008."
+        description: "GDP PCE deflator, base year 2008; income years 1961-2024."
       - name: _prov_core_demographics_sex_missing
         description: "True where the source sex code was outside 1/2."
       - name: _prov_education_bridge_missing
@@ -195,7 +195,7 @@ models:
       - name: _prov_longest_job_topcode_hit
         description: "True where the INCLONGJ topcode was applied (D-59); null before survey year 1988."
       - name: _prov_longest_job_topcode_missing
-        description: "True where INCLONGJ is a missing code and wage_longest_job_nom is null (D-59); null before survey year 1988."
+        description: "True where INCLONGJ is a missing code and earn_longest_job_nom is null (D-59); null before survey year 1988."
       - name: _prov_other_wage_topcode_hit
         description: "True where the OINCWAGE topcode was applied (D-59); null before survey year 1988."
       - name: _prov_other_wage_topcode_missing
@@ -205,7 +205,11 @@ models:
       - name: _prov_wage_rate_topcode_hr
         description: "True where the hourly wage reaches the topcode-based flag threshold or is capped (D-62); null where no threshold exists."
       - name: _prov_wage_allocation_allocated
-        description: "True where QINCWAGE marks the wage as allocated (1-3), False for 0; null if QINCWAGE is absent, null or another code."
+        description: "Wage allocated by the Census Bureau. Through survey year 1987 from QINCWAGE (1-3 True, 0 False, else null). From 1988 (D-66): for SRCEARN = 1, True if either component flag is True, else null if either is null, else False; False for any other or null SRCEARN."
+      - name: _prov_longest_job_allocation_allocated
+        description: "True where QINCLONG is 1-3, False for 0; null if QINCLONG is absent, null or another code (D-66)."
+      - name: _prov_other_wage_allocation_allocated
+        description: "True where QOINCWAGE is 1, False for 0; null if QOINCWAGE is absent, null or another code (D-66)."
       - name: _prov_weeks_allocation_allocated
         description: "True where QWKSWORK marks the weeks as allocated (1), False for 0; null if QWKSWORK is absent, null or another code."
       - name: _prov_hours_allocation_allocated
@@ -227,7 +231,7 @@ models:
       - name: sex_src
         description: "Source sex code."
       - name: asecwt
-        description: "Source ASEC weight."
+        description: "Source ASEC weight, unscaled: in survey year 2014 it counts the population twice; use weight (D-71)."
       - name: popstat
         description: "Source population status."
       - name: classwly
@@ -250,5 +254,9 @@ models:
         description: "Source occupation, last year."
       - name: qincwage
         description: "Source allocation flag for INCWAGE."
+      - name: qinclong
+        description: "Source allocation flag for INCLONGJ."
+      - name: qoincwage
+        description: "Source allocation flag for OINCWAGE."
       - name: transformed_at
         description: "current_timestamp at query time (view)."

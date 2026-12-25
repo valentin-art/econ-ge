@@ -31,16 +31,16 @@ only through the saved JSON variable dictionaries in
 `data/reference/ipums/cps/`, never by opening the raw `.dat.gz`/`.xml`.
 
 User decisions already made (via clarifying questions):
-- The wage-sample `CLASSWLY` filter matches the **legacy Stata code**, not
-  the looser prose in harmonization.md: exclude both self-employed
-  (`CLASSWLY` 10/13/14) and government employees (`CLASSWLY` 24-28).
+- The worker class of the wage samples is a gold setting (D-68,
+  `cps_worker_class`): private and government wage workers by default, `private`
+  drops government workers. The self-employed are never in the wage samples.
 - Block 3 covers only the two pieces that need **no external crosswalk
   data** — weights documentation and quality-flag passthrough.
   `occupation.py` (OCC→task-quadrant mapping) is **deferred entirely**;
   it is not scaffolded until the crosswalk gap below is resolved.
 
-Code today: `pipeline.yaml` keeps wage, self-employed and government workers
-(a universe filter), which contradicts the first decision (Q-6).
+Code today: silver drops no worker class; it writes the flags `wage_worker`,
+`self_employed` and `government_worker` (D-39), and gold builds the samples (D-68).
 
 ## Explicit gaps — external information needed (flag, don't guess)
 
@@ -68,7 +68,7 @@ Code today: `pipeline.yaml` keeps wage, self-employed and government workers
    `src/transforms/bea/deflators.py`, and will need a CPI-U or PCE series
    wired in separately later. Code today: `config/cleaning/cps/deflators/{cpi,gdp_pce}.yaml`
    and `DeflatorMergeStep` (step `deflator_merge`) exist and merge the deflator
-   columns; nothing divides by them yet.
+   columns; real wages divide by the PCE one (D-60, D-65).
 4. **WKSWORK1/WKSWORK2 bridge should eventually be shared with PSID**
    (harmonization.md's explicit point — same bridge function must be used
    on both sources so the weeks metric doesn't diverge). No PSID cleaning
@@ -127,7 +127,7 @@ Tests: `tests/unit/cleaning/`.
 | Item | Status | Target |
 |---|---|---|
 | `apply_topcode_multiplier` (switchable AKK 1.5x; years missing from the per-year table stay untouched) | conflicts | `steps/topcode_adjuster.py:TopcodeAdjuster` + `config/cleaning/cps/topcode/wage.yaml`; uncovered years follow its `uncovered_years` policy. Multiplier rules: D-59, D-63, D-64 |
-| `allocation_exclusion` on `QINCWAGE` | built (EP-79) | `AllocationFlag` `wage_allocation` + `allocation/wage.yaml`: `_prov_wage_allocation_allocated`, null when `QINCWAGE` is absent (D-41, D-42); no filter |
+| `allocation_exclusion` on `QINCWAGE` | built (EP-79) | `AllocationFlag` `wage_allocation` + `allocation/wage.yaml`: `_prov_wage_allocation_allocated`, null when `QINCWAGE` is absent (D-41, D-42); from survey year 1988 the flag comes from `QINCLONG` and `QOINCWAGE` where `SRCEARN` = 1 (D-66); no filter |
 | `allocation_exclusion` on `QWKSWORK`/`QUHRSWORKLY` | built (EP-81) | `AllocationFlag` `weeks_allocation`, `hours_allocation` + `allocation/weeks.yaml`, `allocation/hours.yaml` (D-50); no filter |
 | `bridge_weeks_worked` (`WKSWORK1`/`WKSWORK2`) | built (EP-82) | `FunctionStep` `bridge_weeks_aa_cell_means` (weeks) and `impute_hours_aa_regression` (hours) in `src/cleaning/pre1976.py`, donors from 1976-78 in the context (D-53, D-56..D-58); `bridge_weeks_pre_1976` removed |
 | `uhrsworkly_filter` (per-year bounds, `impossible_value` flag) | built (EP-81) | `RangeCheck` `usual_hours`/`weeks_worked` with year bands in `pipeline.yaml`, `_out_of_bounds` flag, no rows dropped (D-48); hours topcode 98 |

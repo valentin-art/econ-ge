@@ -1,4 +1,4 @@
-"""DerivedWeightsStep: derives wgt_wks/wgt_hrs/wgt_hrs_ft from ASECWT."""
+"""DerivedWeightsStep: derives wgt_wks/wgt_hrs/wgt_hrs_ft from weight."""
 
 import polars as pl
 
@@ -7,8 +7,8 @@ from src.cleaning.context import CleaningContext
 
 
 class DerivedWeightsStep(Step):
-    """`wgt_wks = ASECWT * weeks`, `wgt_hrs = ASECWT * weeks * hours`,
-    `wgt_hrs_ft = ASECWT * hours` (D-32); a null input gives a null weight and
+    """`wgt_wks = weight * weeks`, `wgt_hrs = weight * weeks * hours`,
+    `wgt_hrs_ft = weight * hours` (D-32, D-71); a null input gives a null weight and
     a warning (D-52).
     """
 
@@ -21,7 +21,7 @@ class DerivedWeightsStep(Step):
         super().__init__(name)
         self.weeks_column = weeks_column
         self.hours_column = hours_column
-        self.required_columns = frozenset({"ASECWT", weeks_column, hours_column})
+        self.required_columns = frozenset({"weight", weeks_column, hours_column})
         self.produced_columns = frozenset({"wgt_wks", "wgt_hrs", "wgt_hrs_ft"})
 
     def apply(
@@ -31,9 +31,9 @@ class DerivedWeightsStep(Step):
         weeks = pl.col(self.weeks_column)
         hours = pl.col(self.hours_column)
         result = df.with_columns(
-            (pl.col("ASECWT") * weeks).alias("wgt_wks"),
-            (pl.col("ASECWT") * weeks * hours).alias("wgt_hrs"),
-            (pl.col("ASECWT") * hours).alias("wgt_hrs_ft"),
+            (pl.col("weight") * weeks).alias("wgt_wks"),
+            (pl.col("weight") * weeks * hours).alias("wgt_hrs"),
+            (pl.col("weight") * hours).alias("wgt_hrs_ft"),
         )
 
         warnings = [
