@@ -638,3 +638,12 @@ with the weekly and the hourly mean wage of the same cell beside them, so the mo
 either price while ORG data is absent. Of the settings only the age range and
 `cps_labor_sample` affect hours; the others describe the price sample. Efficiency units stay in
 the model phase. Rejected: a separate later phase; ten-year cells for hours.
+
+## D-70. Longest-job earnings keep their losses and are not called a wage
+
+2026-12-25 (EP-84). IPUMS `INCLONGJ` is negative for some self-employed (business or farm losses,
+down to -9999): 13,197 civilians aged 17+ in survey years 1988–2025. The silver schema required
+`wage_longest_job_nom` >= 0, so a rebuild stopped at 1988. The column becomes
+`earn_longest_job_nom` and may be negative. `wage_other_nom`, `wage_annual_nom` and the wage rates
+stay >= 0: the annual wage takes `INCLONGJ` only for a wage-code `SRCEARN` (D-59). Rejected: the
+old name with negative values; null outside `SRCEARN` = 1, which loses self-employed earnings.

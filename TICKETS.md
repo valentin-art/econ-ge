@@ -24,7 +24,7 @@ After the work: **Done (YYYY-MM-DD):** what was done, assumptions, the hand muta
 Commit prefix: `EP-84`. Tests: written by the agent (`TESTS=agent`).
 
 Decisions: D-65 (PCE vintage), D-66 (1988+ allocation flag), D-67 (wage marts), D-68 (settings),
-D-69 (labour supply).
+D-69 (labour supply), D-70 (longest-job earnings).
 
 - [x] **84.1** *(S)* PCE deflator for income years 1961–2024.
       Files: config/cleaning/cps/deflators/gdp_pce.yaml, config/cleaning/cps/pipeline.yaml (comment), src/schemas/silver/cps_silver.py (description), dbt/models/staging/_stg__models.yml (description), tests/unit/cleaning/{test_context,test_wages,test_pipeline_integration}.py
@@ -99,3 +99,19 @@ D-69 (labour supply).
       Mutations: `in_hourly_sample` to `in_weekly_sample`, `hours_total` on `hourly_weight`, the `cps_worker_class` enum cast removed; each failed a new test.
       **Second round (2026-12-25, Opus):** the second review found 1 must-fix and 1 cheap-fix, again in the tests: the log means, weight sums and `ftfy_equivalent` were not pinned to their own sample and weight. A sweep swapped every filter and weight of `cps_labor_supply.sql` one at a time: all 68 swaps fail a test.
       **Last fix (2026-12-25):** the third review (grade A, no must-fix) asked to pin `n_obs_hours` to its filter; mutation: the filter removed, `test_unpaid_family_hours` fails.
+
+- [ ] **84.6** *(S)* Longest-job earnings may be negative (found by the user's silver rebuild, which stopped at 1988).
+      Files: config/cleaning/cps/pipeline.yaml, src/cleaning/wages.py, src/schemas/silver/cps_silver.py, dbt/models/staging/{stg_cps_asec.sql,_stg__models.yml}, tests/unit/cleaning/{test_wages,test_pipeline_integration}.py, tests/unit/schemas/test_cps_silver.py
+      Rules:
+      - `wage_longest_job_nom` is renamed `earn_longest_job_nom` everywhere; no lower bound in the schema. `wage_other_nom` and `wage_annual_nom` keep >= 0.
+      - The annual wage does not change: `SRCEARN` 2 or 3 with a loss gives the other wages only; `SRCEARN` = 1 adds the value as it is.
+      - Descriptions say that the column holds earnings, for the self-employed a profit or a loss.
+      Tests: through the production pipeline and `validate_cps_silver`: `SRCEARN` 2 with `INCLONGJ` -5085 and `OINCWAGE` 0 gives earnings -5085 and wage 0; `SRCEARN` 1 with -9999 and 20000 gives wage 10001 (a real 1998 row); the schema still rejects a negative `wage_annual_nom` and `wage_other_nom`.
+      Hand mutations: put `ge=0` back; drop the `SRCEARN` condition from the annual wage.
+      Methodology: updated: config/cleaning/cps/pipeline.yaml, src/schemas/silver/cps_silver.py (D-70)
+
+- [ ] **84.7** *(M)* CPS notebook from raw to marts, with diagnostic reports.
+      Files: notebooks/pipeline_get_ipums.ipynb (local, not tracked, D-15)
+      Rules (the user's choices, 2026-12-25): CPS only; all report code in the notebook; sections by stage; one full run builds every stage; four report groups: completeness and freshness, silver cleaning, wages and samples, labour supply.
+      Tests: none (notebook); the report code is run on synthetic data by the developer and on real data by the user.
+      Methodology: unchanged
