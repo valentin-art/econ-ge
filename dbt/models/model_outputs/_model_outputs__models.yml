@@ -1,0 +1,45 @@
+version: 2
+
+models:
+  - name: college_gap
+    description: >
+      College / high-school log wage gap at fixed sex x experience weights
+      (D-74), one row per model run and year. Read from the model's Parquet
+      output; built only when selected, after a model run (D-77).
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [run_name, income_year]
+          config:
+            severity: error
+    columns:
+      - name: run_name
+        description: "Name of the model run."
+        tests:
+          - not_null:
+              config:
+                severity: error
+      - name: income_year
+        description: "Year the wage was earned."
+        tests:
+          - not_null:
+              config:
+                severity: error
+      - name: gap
+        description: "Gap in mean log wages at the fixed weights."
+        tests:
+          - not_null:
+              config:
+                severity: error
+      - name: gap_raw
+        description: "Gap in mean log wages at each group's own weights of the year."
+        tests:
+          - not_null:
+              config:
+                severity: error
+      - name: n_missing_cells
+        description: "Sex x experience cells absent in the year, both education groups together."
+        tests:
+          - not_null:
+              config:
+                severity: error

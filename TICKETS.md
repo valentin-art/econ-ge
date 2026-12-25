@@ -71,7 +71,7 @@ D-77 (read-back through dbt), D-78 (Dagster assets).
       **Done (2026-12-25):** as written. As in the notebook, a cell absent from a whole year counts as a zero share in that year's average, and `n_missing_cells` counts group × cell pairs, so a cell absent for both groups counts 2. The CLI turns only an unknown run name into a click error; other failures keep their traceback. Not run on real data.
       Mutations: weights shared within sex; the average over only the years that have the cell; no rescaling; no error for a year without one group; the job ignoring `--no-export`; each failed its test.
 
-- [ ] **85.4** *(S, ~90 lines)* dbt reads the results back.
+- [x] **85.4** *(S, ~90 lines)* dbt reads the results back.
       Files: dbt/models/sources.yml, dbt/models/model_outputs/{college_gap.sql,_model_outputs__models.yml}, dbt/selectors.yml, tests/unit/dbt/conftest.py (support `source()`), tests/unit/dbt/test_college_gap.py
       Rules:
       - Source `model_outputs.college_gap` reads `$DATA_ROOT/outputs/models/college_gap/college_gap.parquet`, with Dagster asset key `["models", "college_gap"]`.
@@ -79,6 +79,8 @@ D-77 (read-back through dbt), D-78 (Dagster assets).
       - The default selector excludes the tag. Error-severity tests sit on the view, none on the source.
       Tests: the view SQL on a two-row table returns the same rows; `dbt parse` in the gate.
       Methodology: unchanged
+      **Done (2026-12-25):** as written; the test file is `test_college_gap_view.py`, because `tests/unit/models/test_college_gap.py` has the other name. `dbt ls` confirms the selector: the default leaves the view out, `--select tag:model_outputs` lists only it. The Dagster dbt assets pass their own `--select`, so 85.5 must exclude the tag there.
+      Mutation: `n_missing_cells` dropped from the view; failed the view test. The selector has no unit test.
 
 - [ ] **85.5** *(S, ~90 lines)* Dagster assets for models.
       Files: orchestration/assets/models.py, orchestration/definitions.py, orchestration/jobs.py, dbt/dagster_defs.py
