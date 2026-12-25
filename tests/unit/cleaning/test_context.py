@@ -18,7 +18,7 @@ from src.cleaning.context import (
     TopcodeConfig,
     YearBandThreshold,
 )
-from src.harmonization.cps_tables import CPI_DEFLATOR, GDP_PCE_DEFLATOR
+from src.harmonization.cps_tables import CPI_DEFLATOR
 
 FIXTURES = Path(__file__).parent / "fixtures" / "config"
 PRODUCTION_CONFIG = Path(__file__).parents[3] / "config" / "cleaning" / "cps"
@@ -192,11 +192,25 @@ def test_from_config_loads_real_production_config() -> None:
     band_1962 = next(b for b in wage.thresholds if b.start_year == 1962)
     assert band_1962.match_mode == "exact"
 
-    # config/cleaning/cps/deflators/*.yaml is transcribed exactly from
-    # src.harmonization.cps_tables, which stays the source of truth.
+    # cpi.yaml is transcribed exactly from src.harmonization.cps_tables; the PCE
+    # table has its own vintage (D-65).
     assert dict(context.deflators["cpi"].values) == CPI_DEFLATOR
-    assert dict(context.deflators["gdp_pce"].values) == GDP_PCE_DEFLATOR
     assert context.deflators["cpi"].uncovered_years == "warning"
+
+
+def test_production_pce_deflator_is_the_d65_vintage() -> None:
+    # D-65: DPCERG3A086NBEA index[2008] / index[year], 2008 = 89.170
+    pce = CleaningContext.from_config(
+        config_dir=PRODUCTION_CONFIG, source="ipums_cps_asec"
+    ).deflators["gdp_pce"]
+
+    assert sorted(pce.values) == list(range(1961, 2025))
+    assert pce.base_year == 2008
+    assert pce.uncovered_years == "error"
+    assert pce.values[1962] == pytest.approx(89.170 / 15.886)  # 5.613118
+    assert pce.values[1982] == pytest.approx(89.170 / 44.771)  # 1.991691
+    assert pce.values[2008] == 1.0
+    assert pce.values[2024] == pytest.approx(89.170 / 123.662)  # 0.721078
 
 
 def test_from_config_loads_multiple_named_topcode_instances(tmp_path: Path) -> None:
@@ -397,7 +411,7 @@ def test_production_deflators_use_base_year_2008_and_expose_1982_pce() -> None:
         assert context.deflators[name].base_year == 2008
         assert context.deflators[name].values[2008] == 1.0
     # 83.7 reads this value as the 1982-dollar anchor of the wage floors.
-    assert context.deflators["gdp_pce"].values[1982] == pytest.approx(2.033591345705493)
+    assert context.deflators["gdp_pce"].values[1982] == pytest.approx(89.170 / 44.771)
 
 
 def test_deflator_table_config_values_view_cannot_be_mutated() -> None:

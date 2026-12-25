@@ -169,7 +169,7 @@ models:
       - name: cpi_deflator
         description: "CPI deflator, base year 2008; null for income years after 2008."
       - name: gdp_pce_deflator
-        description: "GDP PCE deflator, base year 2008; null for income years after 2008."
+        description: "GDP PCE deflator, base year 2008; income years 1961-2024."
       - name: _prov_core_demographics_sex_missing
         description: "True where the source sex code was outside 1/2."
       - name: _prov_education_bridge_missing

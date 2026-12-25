@@ -130,7 +130,7 @@ class CpsSilverRow(pt.Model):
         gt=0, description="CPI deflator, base year 2008; null after 2008"
     )
     gdp_pce_deflator: float | None = pt.Field(
-        gt=0, description="GDP PCE deflator, base year 2008; null after 2008"
+        gt=0, description="GDP PCE deflator, base year 2008; income years 1961-2024"
     )
     wage_nom_wk: float | None = pt.Field(
         dtype=pl.Float64,

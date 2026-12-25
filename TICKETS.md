@@ -26,7 +26,7 @@ Commit prefix: `EP-84`. Tests: written by the agent (`TESTS=agent`).
 Decisions: D-65 (PCE vintage), D-66 (1988+ allocation flag), D-67 (wage marts), D-68 (settings),
 D-69 (labour supply).
 
-- [ ] **84.1** *(S)* PCE deflator for income years 1961–2024.
+- [x] **84.1** *(S)* PCE deflator for income years 1961–2024.
       Files: config/cleaning/cps/deflators/gdp_pce.yaml, config/cleaning/cps/pipeline.yaml (comment), src/schemas/silver/cps_silver.py (description), dbt/models/staging/_stg__models.yml (description), tests/unit/cleaning/{test_context,test_wages,test_pipeline_integration}.py
       Rules:
       - All values are index[2008] / index[year] from FRED DPCERG3A086NBEA, 1961–2024, 1962 included, unrounded; 2008 = 1.0. The header names series, source and download date; the TODO goes.
@@ -35,6 +35,8 @@ D-69 (labour supply).
       Tests: 1962 = 89.170/15.886 = 5.613118; 1982 = 89.170/44.771 = 1.991691; 2024 = 89.170/123.662 = 0.721078; exactly the 64 years; survey year 2026 raises. The yaml-equals-cps_tables assert is dropped for PCE only.
       Hand mutations: drop 1962; invert one tested ratio; policy back to `warning`.
       Methodology: updated: config/cleaning/cps/deflators/gdp_pce.yaml, config/cleaning/cps/pipeline.yaml (comment), src/schemas/silver/cps_silver.py (description) (D-60, D-63, D-65)
+      **Done (2026-12-25):** the 64 values are generated from the downloaded series and equal it exactly. The low-wage thresholds read the 1982 value from the table, so they moved with it ($40 is now 79.67 in 2008 dollars, was 81.34). `cps_tables.GDP_PCE_DEFLATOR` and `KM_1982_DEFLATOR_REF` stay as the aa_clean transcription. Outside the file list: a stale docstring phrase in `src/cleaning/steps/deflator_merge.py`.
+      Mutations: 1962 dropped, the 1982 ratio inverted, the policy back to `warning`; each failed `test_production_pce_deflator_is_the_d65_vintage` and one more test.
 
 - [ ] **84.2** *(M)* Wage allocation flag from the components, survey year 1988+.
       Files: src/cleaning/{wages,custom_functions}.py, config/cleaning/cps/{pipeline,source_profile}.yaml, config/cleaning/cps/allocation/{wage,wage_longest_job,wage_other}.yaml, config/parsing/ipums/cps.yaml, dbt/models/staging/{stg_cps_asec.sql,_stg__models.yml}, tests/unit/cleaning/{test_wages,test_pipeline_integration}.py, tests/unit/config/test_parsing.py

@@ -4,8 +4,8 @@ known_input_columns:
 validate_between_steps: true
 
 # Run-level strictness (separate from  `uncovered_years` methodology policy).
-#  - false is the gaps this pipeline are documented  (e.g., CPI/GDP-PCE tables
-#    have no 1962 entry and stop at 2008.
+#  - false is the gaps this pipeline are documented  (e.g., the CPI table
+#    has no 1962 entry and stops at 2008).
 #  - true for a run that should abort on any step warning.
 fail_on_warning: false
 

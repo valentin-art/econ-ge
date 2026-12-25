@@ -5,6 +5,7 @@ import pytest
 
 from src.cleaning.base import Pipeline
 from src.cleaning.context import CleaningContext, DonorFrame
+from src.cleaning.steps.deflator_merge import DeflatorMergeStep
 from src.cleaning.steps.registry import STEP_BUILDERS
 from src.schemas.silver.cps_silver import validate_cps_silver
 
@@ -444,17 +445,15 @@ def test_production_labor_supply_weights_use_cleaned_columns() -> None:
     ]  # 2 * 40
 
 
-# Placeholder expectations until the user's data arrive: the deflator has no value for
-# income year 1962 and none after 2008; rate topcode thresholds end at survey year 2009.
-# Empty UNDEFLATED / set LAST_TOPCODE_SURVEY_YEAR to 2025 on delivery.
-UNDEFLATED_SURVEY_YEARS = {1963, 2010, 2025}
+# Placeholder expectation until the user's data arrive: rate topcode thresholds end at
+# survey year 2009. Set LAST_TOPCODE_SURVEY_YEAR to 2025 on delivery.
 LAST_TOPCODE_SURVEY_YEAR = 2009
 FULL_WINDOW = [1962, 1963, 1976, 1987, 1988, 1996, 2009, 2010, 2025]
 
 
 def test_production_pipeline_full_window_passes_silver_schema() -> None:
-    # EP-83: nominal wages every year; real wages, bottom-code flags and rate
-    # topcode flags only where deflators / thresholds exist (placeholders above).
+    # EP-83: nominal wages every year; D-65: real wages and bottom-code flags too;
+    # rate topcode flags only where thresholds exist (placeholder above).
     context = _donor_context()
     pipeline = Pipeline.from_config(PRODUCTION / "pipeline.yaml", STEP_BUILDERS)
     n = len(FULL_WINDOW)
@@ -497,7 +496,6 @@ def test_production_pipeline_full_window_passes_silver_schema() -> None:
     assert result["wage_nom_wk"].null_count() == 0
     assert result["wage_nom_hr"].null_count() == 0
 
-    deflated = [y not in UNDEFLATED_SURVEY_YEARS for y in FULL_WINDOW]
     for col in [
         "wage_real_wk",
         "wage_real_hr",
@@ -506,8 +504,15 @@ def test_production_pipeline_full_window_passes_silver_schema() -> None:
         "wage_low_wk_km",
         "wage_low_hr_km",
     ]:
-        assert result[col].is_not_null().to_list() == deflated, col
+        assert result[col].null_count() == 0, col
 
     covered = [y <= LAST_TOPCODE_SURVEY_YEAR for y in FULL_WINDOW]
     for col in ["_prov_wage_rate_topcode_wk", "_prov_wage_rate_topcode_hr"]:
         assert result[col].is_not_null().to_list() == covered, col
+
+
+def test_income_year_outside_the_pce_table_raises() -> None:
+    # D-65: the table ends at income year 2024, so survey year 2026 is an error.
+    step = DeflatorMergeStep("deflators")
+    with pytest.raises(ValueError, match=r"'gdp_pce' has no entry.*\[2025\]"):
+        step.apply(pl.DataFrame({"YEAR": [2026]}), _donor_context())
