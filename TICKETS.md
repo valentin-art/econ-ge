@@ -23,7 +23,7 @@ After the work: **Done (YYYY-MM-DD):** what was done, assumptions, the hand muta
 
 Commit prefix: `EP-87`. Tests: written by the agent (`TESTS=agent`).
 
-Decisions: D-82 (gap settings), D-83 (experience to 48, wage cells), D-84 (relative supply), D-85 (two runs), D-86 (17-year boundary), D-87 (own cell shares), D-88 (experience rounding).
+Decisions: D-82 (gap settings), D-83 (experience to 48, wage cells), D-84 (relative supply), D-85 (two runs), D-86 (17-year boundary), D-87 (own cell shares), D-88 (experience rounding), D-89 (`EDUC` 73), D-90 (differences kept).
 
 - [x] **87.0** *(S)* Decisions and the ticket list.
       Files: DECISIONS.md, QUESTIONS.md, implementation-plan.md, TICKETS.md, docs/reports/EP-86.md
@@ -139,3 +139,11 @@ Decisions: D-82 (gap settings), D-83 (experience to 48, wage cells), D-84 (relat
       Tests: under both values pexp 9.4, 9.5, 39.4, 39.5, 48.4, 48.5 and null give the expected year and bin; the unknown value fails; a row at 9.5 lands in different bins of the weekly mart.
       Methodology: updated: dbt/dbt_project.yml (D-88)
       **Done (2026-12-25):** as ticketed. The orchestrator added the variable, because `dbt_project.yml` is closed to agents. Older tests with fractional experience now set `floor` and keep their values. Hand mutations, each caught by a test: no half added; the bin from unrounded experience; the limit before rounding; no check of the value.
+
+- [ ] **87.10** *(S)* Put pre-1992 `EDUC` 73 in some college.
+      Files: config/cleaning/crosswalks/cps_educ_educ5.csv, config/cleaning/crosswalks/cps_educ_educ4.csv, tests/unit/cleaning/test_education_crosswalk.py and other tests that pin the old group
+      Rules:
+      - Survey years 1962-1991: code 73 -> group 3 in both crosswalks, label unchanged. No other row changes; 1992-2025 code 73 stays 2 (D-89, replaces D-72).
+      - `cps_educ_years.csv` does not change: 12 years.
+      Tests: 73 gives 3 at 1962 and 1991 and 2 at 1992, in both crosswalks; 72 stays 2; 73 still has 12 years.
+      Methodology: updated: config/cleaning/crosswalks/cps_educ_educ5.csv, config/cleaning/crosswalks/cps_educ_educ4.csv (D-89)
