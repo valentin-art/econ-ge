@@ -31,7 +31,7 @@ D-77 (read-back through dbt), D-78 (Dagster assets).
       Methodology: unchanged
       **Done (2026-12-25):** by the orchestrator. Mutation: `models` out of `WATCHED` failed `test_protected_and_watched_files_are_listed`.
 
-- [ ] **85.1** *(M, ~200 lines)* Connector: run a model from a YAML file and a snapshot.
+- [x] **85.1** *(M, ~200 lines)* Connector: run a model from a YAML file and a snapshot.
       Files: src/models/__init__.py (the contract as docstring), src/pipelines/model_pipeline.py, tests/unit/models/test_isolation.py, tests/unit/pipelines/test_model_pipeline.py, a fixture model under tests/
       Rules:
       - `load_model_spec(path)` returns a frozen `ModelSpec` (`run_name` = file stem, `function`, `inputs` alias → mart, `params`). `ValueError` for an unknown or missing key, a function outside `src.models.`, or params that do not fit the signature (unknown name, missing required).
@@ -41,6 +41,8 @@ D-77 (read-back through dbt), D-78 (Dagster assets).
       - `_RUN.json`: run name, function, module sha256, YAML sha256, params, manifest sha256, rows and sha256 per table, diagnostics, start and finish times, Python and Polars versions.
       Tests: fixture model y = 2x, x = [1, 2] gives [2, 4] and `run_name` in both rows; one changed byte in the input raises; tables {a, b} then {a} leave only `a.parquet`; an AST check that files in `src/models/` import no other `src.*`, `duckdb` or `dagster`.
       Methodology: unchanged
+      **Done (2026-12-25):** as written. All three YAML keys are required (`params: {}` for a model without parameters). `ModelSpec` also carries the resolved function and the YAML's sha256; `run_model` returns the `_RUN.json` record. Writing is not atomic: a crash while writing can leave a mixed folder, but `_RUN.json` is written last.
+      Mutations: the sha256 comparison, the removal of old Parquet, the `run_name` check, the signature check and the unknown-key check each taken out; each failed its test in `test_model_pipeline.py`.
 
 - [ ] **85.2** *(M, ~150 lines)* Export marts to a model-input snapshot.
       Files: src/pipelines/model_input_pipeline.py, tests/unit/pipelines/test_model_input_pipeline.py
