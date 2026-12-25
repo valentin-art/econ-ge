@@ -39,6 +39,15 @@ steps:
     required_columns: [SEX, ASECWT]
     produced_columns: [sex, weight, _prov_core_demographics_sex_missing]
 
+  # D-71: both 2014 parts (HFLAG 0 the 5/8 file, 1 the 3/8 file) weigh the whole
+  # population. Keep it before every step that reads `weight`.
+  - name: split_sample_weight
+    type: FunctionStep
+    function: src.cleaning.custom_functions.split_sample_weight
+    required_columns: [survey_year, weight]
+    produced_columns: [weight]
+    params: {year: 2014, share_hflag_0: 0.625, share_hflag_1: 0.375}
+
   # D-45: EDUC to educ4 (1 < high school .. 4 bachelor's+); 1, 999 and null give null.
   # Codes differ before and after 1992: crosswalks/cps_educ_educ4.csv.
   - name: education_bridge

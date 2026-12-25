@@ -103,7 +103,7 @@ models:
       - name: age
         description: "Age in years."
       - name: weight
-        description: "ASEC person weight."
+        description: "ASEC person weight (ASECWT); in survey year 2014 times 5/8 (HFLAG 0) or 3/8 (HFLAG 1) (D-71)."
       - name: wage_annual_nom
         description: "Annual wage, nominal USD, topcode applied: INCWAGE through survey year 1987, INCLONGJ + OINCWAGE from 1988 (D-59); null where missing."
       - name: earn_longest_job_nom

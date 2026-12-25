@@ -113,7 +113,10 @@ select
     -- 29 is CLASSWLY's unpaid family worker, False in both flags like a
     -- non-worker (D-39)
     coalesce(
-        sex is not null
+        -- D-73: the 1962 survey lacks income for a quarter of the weighted
+        -- sample, so 1961 hours are about 30% too low
+        income_year >= 1963
+        and sex is not null
         and educ4 is not null
         and pexp_year is not null
         and wgt_hrs > 0

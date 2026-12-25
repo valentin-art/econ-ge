@@ -20,7 +20,11 @@ class CpsSilverRow(pt.Model):
         dtype=pl.Int8, ge=1, le=2, description="Sex: 1 = male, 2 = female; else null"
     )
     age: int = pt.Field(ge=17, le=90, description="Age in years, topcoded at 90")
-    weight: float = pt.Field(ge=0, description="ASEC person weight (ASECWT)")
+    weight: float = pt.Field(
+        ge=0,
+        description="ASEC person weight (ASECWT); in survey year 2014 times 5/8 "
+        "(HFLAG 0) or 3/8 (HFLAG 1) (D-71)",
+    )
     wage_annual_nom: float | None = pt.Field(
         ge=0,
         description="Annual wage and salary income, nominal USD; null where missing",

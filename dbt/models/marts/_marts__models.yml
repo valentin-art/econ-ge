@@ -291,8 +291,8 @@ models:
 
   - name: cps_labor_supply
     description: >
-      CPS labour supply for the Katz-Murphy model, one row per income_year x sex x
-      educ4 x pexp_year with at least one row of int_cps_wage_sample in
+      CPS labour supply for the Katz-Murphy model from income year 1963 (D-73),
+      one row per income_year x sex x educ4 x pexp_year with at least one row of int_cps_wage_sample in
       in_labor_sample. Hours come from those rows; the weekly and hourly mean wages
       beside them from in_weekly_sample and in_hourly_sample with their own weights,
       null with a count of 0 where the sample is empty in the cell (D-68, D-69).

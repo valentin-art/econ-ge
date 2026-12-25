@@ -17,6 +17,7 @@ start_year,end_year,EDUC,educ4,label
 1962,1991,60,1,Grade 11
 1962,1991,70,2,Grade 12
 1962,1991,72,2,"12th grade, diploma unclear"
+1962,1991,73,2,"12th grade, under 1 year of college"
 1962,1991,80,3,1 year of college
 1962,1991,90,3,2 years of college
 1962,1991,100,3,3 years of college

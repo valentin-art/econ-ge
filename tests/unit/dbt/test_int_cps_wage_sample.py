@@ -271,6 +271,24 @@ def test_default_labor_sample(build_models, row, expected):
     assert con.execute(query).fetchone() == (expected,)
 
 
+# D-73: hours start at 1963, the wage samples do not
+@pytest.mark.parametrize(
+    ("income_year", "settings", "labor"),
+    [
+        (1961, {}, False),
+        (1961, {"cps_labor_sample": "all_workers"}, False),
+        (1962, {}, False),
+        (1963, {}, True),
+    ],
+)
+def test_labor_sample_starts_in_1963(build_models, income_year, settings, labor):
+    row = {"income_year": income_year, "survey_year": income_year + 1}
+    con = build_models([row], MODEL, **settings)
+
+    query = f"select in_labor_sample, in_weekly_sample, in_hourly_sample from {MODEL}"
+    assert con.execute(query).fetchone() == (labor, True, True)
+
+
 @pytest.mark.parametrize(
     ("setting", "row", "expected"),
     [

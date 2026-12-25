@@ -86,6 +86,40 @@ def asec_core_columns(df: pl.DataFrame, context: CleaningContext) -> pl.DataFram
     )
 
 
+def split_sample_weight(
+    df: pl.DataFrame,
+    context: CleaningContext,
+    year: int,
+    share_hflag_0: float,
+    share_hflag_1: float,
+) -> pl.DataFrame:
+    """Scales `weight` in survey `year` by the design share of each HFLAG part,
+    since both parts carry weights for the whole population (D-71).
+
+    Raises:
+        ValueError: rows of `year` without an HFLAG column, or with HFLAG null
+            or not 0/1.
+    """
+    in_year = pl.col("survey_year") == year
+    if not df.select(in_year.any()).item():
+        return df
+    if "HFLAG" not in df.columns:
+        raise ValueError(f"split_sample_weight: no HFLAG column in {year}")
+    bad = df.filter(in_year & ~pl.col("HFLAG").is_in([0, 1]).fill_null(False))
+    if len(bad):
+        raise ValueError(
+            f"split_sample_weight: {len(bad)} rows of {year} have HFLAG null or not 0/1"
+        )
+    share = (
+        pl.when(in_year & (pl.col("HFLAG") == 0))
+        .then(share_hflag_0)
+        .when(in_year & (pl.col("HFLAG") == 1))
+        .then(share_hflag_1)
+        .otherwise(1.0)
+    )
+    return df.with_columns(pl.col("weight") * share)
+
+
 def suffix_colliding_source_codes(
     df: pl.DataFrame, context: CleaningContext, columns: list[str]
 ) -> pl.DataFrame:

@@ -24,7 +24,7 @@ models:
               config:
                 severity: error
       - name: in_labor_sample
-        description: "True where the row's hours count in cps_labor_supply; never null."
+        description: "True where the row's hours count in cps_labor_supply; False before income year 1963 (D-73); never null."
         tests:
           - not_null:
               config:

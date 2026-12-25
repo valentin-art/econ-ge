@@ -244,6 +244,38 @@ def test_coverage_returns_the_missing_years(build_models):
     ]
 
 
+def test_coverage_skips_only_the_known_gaps(build_models):
+    rows = [
+        {"income_year": 1989},
+        # in the wage marts, no labour supply (D-73)
+        {"income_year": 1961},
+        # in no mart: survey year 1963 has no education
+        {"income_year": 1962, "educ4": None},
+        # an unknown gap
+        {"income_year": 1964, "educ4": None},
+    ]
+    con = build_models(rows, SAMPLE, *MARTS)
+
+    result = con.execute(render_model("cps_marts_cover_silver_years"))
+
+    assert sorted(result.fetchall()) == [
+        ("cps_labor_supply", 1964),
+        ("cps_wages_hourly", 1964),
+        ("cps_wages_weekly", 1964),
+    ]
+
+
+def test_coverage_reports_1961_missing_from_a_wage_mart(build_models):
+    con = build_models([{"income_year": 1961, "educ4": None}], SAMPLE, *MARTS)
+
+    result = con.execute(render_model("cps_marts_cover_silver_years"))
+
+    assert sorted(result.fetchall()) == [
+        ("cps_wages_hourly", 1961),
+        ("cps_wages_weekly", 1961),
+    ]
+
+
 @pytest.mark.parametrize("rows", [[], [{}]], ids=["empty", "one_row"])
 @pytest.mark.parametrize(("mart", "overrides"), BOGUS_BUILDS)
 def test_unknown_setting_fails_the_mart_build(build_models, mart, overrides, rows):
