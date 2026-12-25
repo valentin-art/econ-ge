@@ -203,7 +203,7 @@ Drafts, in the order agreed with the user on 2026-12-23; each is one PR under th
 - **Scope:** per-year topcode multipliers 1962–2009 and thresholds 2010–2025 from the IPUMS
   "Income Top Codes" table (D-59); the `SRCEARN` wage codes and the missing codes of
   `INCLONGJ`/`OINCWAGE`; why the allocated share of wage workers halves at survey year 1988
-  (17% to 9%), where the flag changes source (D-66); the labour-supply choices of D-69; a silver flag for unpaid family workers in place of the
+  (17% to 9%), where the flag changes source (D-66); why hours rise by 8.5% in income year 1965; the labour-supply choices of D-69; a silver flag for unpaid family workers in place of the
   raw `classwly` = 29 in `int_cps_wage_sample`. Until then every year through 2009
   uses 1.5, and from 2010 there are no topcode flags and no hourly cap, so mean wages may jump
   at 2009/2010.
