@@ -832,3 +832,12 @@ bachelor's and post-college share a quartic in experience (standard deviation of
 `college_gap`; `quartic_groups` switches it. The supply coefficient changes by 0.005 for 1963-1987.
 Their fixed weights are built on weeks of labour, while the text and we use hours; this moves the
 gap by at most a few thousandths.
+
+## D-91. The GE model specification is the last phase
+
+2026-12-26. The draft "Model specification" meant the general-equilibrium model, but stood first in
+the plan, before the work it depends on. The user moved it to the end, as "GE model specification":
+it needs further data sources, occupations, a generalised framework and harmonised data. It does not
+start before the phases ahead of it are closed. So Q-5 on occupations no longer waits for the
+specification and is answered at the start of the occupation phase. The BEA exception (D-24) stays
+until the specification, as before.

@@ -224,23 +224,14 @@ Drafts, in the order agreed with the user on 2026-12-23; each is one PR under th
   and the user reviews one real run against the published estimates and the year-by-year series of
   Acemoglu and Autor.
 
-## Phase draft: Model specification
-
-- **Layer:** model input: a frozen Parquet snapshot of gold marts with a manifest (D-22); revisits the BEA silver exception (D-24).
-- **Goal:** a written spec of the GE model from which the model-code phases are sliced.
-- **Scope:** documents only: equations, parameters, calibration targets, and the marts the
-  model needs as input.
-- **Decisions:** the user's research choices.
-- **Done when:** the user approves the spec and the first model-code phase is drafted from it.
-
 ## Phase draft: Occupation mapping
 
 - **Layer:** silver; produces `occ_quadrant` (D-28), the crosswalk is a side input under `config/`.
 - **Goal:** OCC → task-quadrant mapping as a cleaning step with a crosswalk in `config/`.
 - **Scope:** crosswalk loading in `CleaningContext`, an `OccMapping` step, tests.
-- **Decisions:** blocked on Q-5, to be answered after the model specification, which sets the
-  number of occupation groups and whether task measures are needed. The trial Katz-Murphy model
-  does not need this phase.
+- **Decisions:** blocked on Q-5. The user answers it at the start of this phase, with the number of
+  occupation groups and whether task measures are needed; it does not wait for the GE model
+  specification, which comes later (D-91).
 - **Done when:** every sample year maps to a quadrant with documented coverage gaps.
 
 ## Phase draft: Topcodes and labour-supply methodology
@@ -279,10 +270,25 @@ Drafts, in the order agreed with the user on 2026-12-23; each is one PR under th
 
 - **Layer:** documents only, bronze to marts.
 - **Goal:** one place that describes how the data are cleaned and processed, for a reader who does
-  not know the code. Last in the queue, after the trial model (the user's decision, 2026-12-25).
+  not know the code. After the other data phases drafted above (the user's decision, 2026-12-25).
 - **Scope:** per source and stage: universe, weights (the 2014 split sample, D-71), education
   (D-45, D-72), hours and weeks, wages, topcodes, allocation, deflators, samples and coverage gaps,
   each with its reason, source and effect; departures from `aa_clean`. Built from `DECISIONS.md`,
   `ARCHITECTURE.md`, the phase reports and `docs/*.md`, which it replaces where they overlap.
 - **Decisions:** the user's choice of format and audience at the start. Needs a trial model.
 - **Done when:** every cleaning and sample rule in the code is described there once, with its `D-n`.
+
+## Phase draft: GE model specification
+
+**Do not start before every phase above is closed and the inputs below exist (D-91).** This is the
+general-equilibrium model of the project, not the Katz-Murphy model, which was EP-87.
+
+- **Layer:** model input: a frozen Parquet snapshot of gold marts with a manifest (D-22); revisits the BEA silver exception (D-24).
+- **Goal:** a written spec of the GE model from which the model-code phases are sliced.
+- **Needs first:** the drafts above, occupations included; the further data sources the model
+  uses; the framework generalised to them; the data harmonised across sources. The sources,
+  the generalisation and the harmonisation get their own phases, not drafted yet.
+- **Scope:** documents only: equations, parameters, calibration targets, and the marts the
+  model needs as input.
+- **Decisions:** the user's research choices, D-91.
+- **Done when:** the user approves the spec and the first model-code phase is drafted from it.
