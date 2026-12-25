@@ -186,3 +186,10 @@ sources:
           dagster:
             asset_key: ["models", "college_gap"]
         description: "Model runs' college gap, one row per run_name and income_year."
+      - name: katz_murphy_estimates
+        meta:
+          external_location: "read_parquet('{{ env_var('DATA_ROOT') }}/outputs/models/katz_murphy_*/katz_murphy_estimates.parquet')"
+          dagster:
+            # One source table per key, so katz_murphy_fit has no view.
+            asset_key: ["models", "katz_murphy_aa"]
+        description: "Katz-Murphy runs' estimates, one row per run_name, regression and term."

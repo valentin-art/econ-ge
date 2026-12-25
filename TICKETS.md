@@ -99,7 +99,7 @@ Decisions: D-82 (gap settings), D-83 (experience to 48, wage cells), D-84 (relat
       Methodology: updated: config/models/katz_murphy_aa.yaml, config/models/katz_murphy_akk.yaml (D-85)
       **Done (2026-12-25):** as ticketed. On the series of the Acemoglu-Autor package the regression returns all five published columns of table 8 (largest difference 4e-6, checked by the orchestrator outside the repository). Assumption: `max_hours_share_no_wage` is over the years with both series. Hand mutations, each caught by a test: the post-1992 term from 1991; the square scaled by 10; 39 hardcoded for the supply; no missing-year check; errors with n in place of n - k.
 
-- [ ] **87.7** *(S)* Read the estimates back in dbt.
+- [x] **87.7** *(S)* Read the estimates back in dbt.
       Files: dbt/models/sources.yml, dbt/models/model_outputs/katz_murphy_estimates.sql (new), dbt/models/model_outputs/_model_outputs__models.yml, tests/unit/dbt/test_katz_murphy_view.py (new), docs/models.md
       Rules:
       - One source table `katz_murphy_estimates` reads `outputs/models/katz_murphy_*/katz_murphy_estimates.parquet`; `asset_key` ["models", "katz_murphy_aa"]. Only one source table may carry a given key, so `katz_murphy_fit` stays Parquet without a view.
@@ -108,3 +108,4 @@ Decisions: D-82 (gap settings), D-83 (experience to 48, wage cells), D-84 (relat
       - docs/models.md: the settings, how to add a variant, and that the folder of a deleted run stays in the view until removed by hand.
       Tests: columns and `difference` with and without a published number, for two run names.
       Methodology: unchanged
+      **Done (2026-12-25):** as ticketed. The guard keeps `developer` out of `docs/`, so the orchestrator edited `docs/models.md` from its draft. Dagster shows only `katz_murphy_aa` behind the view, because a source table has one `asset_key`. Hand mutations, each caught by a test: the difference reversed; the glob narrowed to one run.

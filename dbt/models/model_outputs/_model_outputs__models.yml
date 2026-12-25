@@ -44,3 +44,49 @@ models:
           - not_null:
               config:
                 severity: error
+
+  - name: katz_murphy_estimates
+    description: >
+      Katz-Murphy regressions of the college gap on relative supply and a time
+      trend (D-85), one row per model run, regression and term. Read from the
+      Parquet of every katz_murphy_* run; built only when selected, after a model
+      run (D-77).
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [run_name, regression, term]
+          config:
+            severity: error
+    columns:
+      - name: run_name
+        description: "Name of the model run."
+      - name: regression
+        description: "Name of the regression in the run's YAML."
+      - name: first_year
+        description: "First income year of the estimation window."
+      - name: last_year
+        description: "Last income year of the estimation window."
+      - name: trend
+        description: "Time trend: linear, post1992, quadratic or cubic."
+      - name: term
+        description: "Regressor: constant, supply or a trend term."
+      - name: estimate
+        description: "OLS coefficient."
+        tests:
+          - not_null:
+              config:
+                severity: error
+      - name: std_error
+        description: "Conventional OLS standard error."
+        tests:
+          - not_null:
+              config:
+                severity: error
+      - name: published
+        description: "The paper's coefficient, null where the YAML gives none."
+      - name: n_obs
+        description: "Years in the window."
+      - name: r_squared
+        description: "R-squared of the regression."
+      - name: difference
+        description: "estimate - published, null without a published number."
