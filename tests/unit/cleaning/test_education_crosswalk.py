@@ -37,12 +37,21 @@ def _context() -> CleaningContext:
     )
 
 
-def _bridge(years: list[int], codes: list[int | None]):
+def _bridge(
+    years: list[int], codes: list[int | None], crosswalk: str = "cps_educ_educ4"
+):
+    """The step is built here, so the default of pipeline.yaml is not read."""
     df = pl.DataFrame(
         {"YEAR": years, "EDUC": codes}, schema_overrides={"EDUC": pl.Int64}
     )
-    pipeline = Pipeline.from_config(CPS / "pipeline.yaml", STEP_BUILDERS)
-    step = next(s for s in pipeline.steps if s.name == "education_bridge")
+    step = CrosswalkMap(
+        "education_bridge",
+        crosswalk,
+        "EDUC",
+        "educ_group",
+        missing_values=[1, 999],
+        output_dtype="Int8",
+    )
     return step.apply(df, _context())
 
 
@@ -53,8 +62,8 @@ def _bridge(years: list[int], codes: list[int | None]):
 def test_every_code_maps_as_written_at_the_era_ends(year: int, table: dict) -> None:
     out, report = _bridge([year] * len(table), list(table))
 
-    assert out["educ4"].to_list() == list(table.values())
-    assert out["educ4"].dtype == pl.Int8
+    assert out["educ_group"].to_list() == list(table.values())
+    assert out["educ_group"].dtype == pl.Int8
     assert out[FLAG].to_list() == [False] * len(table)
     assert report.branches_taken["mapped"] == len(table)
 
@@ -63,7 +72,9 @@ def test_csv_has_exactly_the_written_rows() -> None:
     cw = _context().crosswalks["cps_educ_educ4"]
     rows = {
         (s, e, c, v)
-        for s, e, c, v in cw.select("start_year", "end_year", "EDUC", "educ4").rows()
+        for s, e, c, v in cw.select(
+            "start_year", "end_year", "EDUC", "educ_group"
+        ).rows()
     }
     expected = {(1962, 1991, c, v) for c, v in BEFORE_1992.items()} | {
         (1992, 2025, c, v) for c, v in FROM_1992.items()
@@ -75,7 +86,7 @@ def test_csv_has_exactly_the_written_rows() -> None:
 def test_72_ends_in_1991_and_73_maps_in_both_eras() -> None:
     out, report = _bridge([1991, 1992, 1991, 1992], [72, 72, 73, 73])
 
-    assert out["educ4"].to_list() == [2, None, 2, 2]
+    assert out["educ_group"].to_list() == [2, None, 2, 2]
     assert out[FLAG].to_list() == [False, True, False, False]
     assert report.branches_taken["unmapped"] == 1
 
@@ -83,13 +94,13 @@ def test_72_ends_in_1991_and_73_maps_in_both_eras() -> None:
 def test_71_is_high_school_and_0_is_below_high_school() -> None:
     out, _ = _bridge([1992, 1992, 2010], [71, 0, 0])
 
-    assert out["educ4"].to_list() == [2, 1, 1]
+    assert out["educ_group"].to_list() == [2, 1, 1]
 
 
 def test_1_999_and_null_give_null_with_flag() -> None:
     out, report = _bridge([1980, 2010, 2010, 1980], [1, 999, None, 11])
 
-    assert out["educ4"].to_list() == [None, None, None, 1]
+    assert out["educ_group"].to_list() == [None, None, None, 1]
     assert out[FLAG].to_list() == [True, True, True, False]
     assert report.branches_taken["missing_code"] == 2
     assert report.branches_taken["null_code"] == 1
@@ -297,14 +308,6 @@ EDUC5_FROM_1992 = {
 }
 
 
-def _bridge5(years: list[int], codes: list[int]):
-    df = pl.DataFrame({"YEAR": years, "EDUC": codes})
-    step = CrosswalkMap(
-        "education_bridge", "cps_educ_educ5", "EDUC", "educ_group", output_dtype="Int8"
-    )
-    return step.apply(df, _context())
-
-
 @pytest.mark.parametrize(
     "year, table",
     [
@@ -315,7 +318,7 @@ def _bridge5(years: list[int], codes: list[int]):
     ],
 )
 def test_educ5_codes_map_as_written_at_the_era_ends(year: int, table: dict) -> None:
-    out, _ = _bridge5([year] * len(table), list(table))
+    out, _ = _bridge([year] * len(table), list(table), "cps_educ_educ5")
 
     assert out["educ_group"].to_list() == list(table.values())
     assert out[FLAG].to_list() == [False] * len(table)
@@ -337,7 +340,7 @@ def test_educ5_csv_has_exactly_the_written_rows_with_the_educ4_labels() -> None:
 
 
 def test_educ5_leaves_code_120_unmapped_with_a_warning() -> None:
-    out, report = _bridge5([1980], [120])
+    out, report = _bridge([1980], [120], "cps_educ_educ5")
 
     assert out["educ_group"].to_list() == [None]
     assert out[FLAG].to_list() == [True]

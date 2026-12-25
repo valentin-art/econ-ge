@@ -8,7 +8,7 @@ _CELL = ["sex", "pexp_bin"]
 
 
 def _fixed_weights(wages: pl.DataFrame) -> pl.DataFrame:
-    """A cell's share of the year's `weight_sum` over all `educ4`, averaged over
+    """A cell's share of the year's `weight_sum` over all `educ_group`, averaged over
     all years; a year without the cell counts as a zero share."""
     return (
         wages.group_by("income_year", *_CELL)
@@ -22,14 +22,14 @@ def _fixed_weights(wages: pl.DataFrame) -> pl.DataFrame:
 
 
 def _group_means(
-    wages: pl.DataFrame, weights: pl.DataFrame, ln_column: str, educ4: int
+    wages: pl.DataFrame, weights: pl.DataFrame, ln_column: str, educ_group: int
 ) -> pl.DataFrame:
     """One education group by year; `fixed` rescales the weights to the cells with a
     wage."""
     ln_wage = pl.col(ln_column)
     return (
         # A null wage is a missing cell; polars would sum it as zero.
-        wages.filter(pl.col("educ4") == educ4, ln_wage.is_not_null())
+        wages.filter(pl.col("educ_group") == educ_group, ln_wage.is_not_null())
         .join(weights, on=_CELL)
         .group_by("income_year")
         .agg(
@@ -46,10 +46,10 @@ def run(
     """`gap` uses the fixed weights, `gap_raw` each group's own of the year.
 
     Args:
-        data: `wages`, one row per income_year x sex x educ4 x pexp_bin.
+        data: `wages`, one row per income_year x sex x educ_group x pexp_bin.
         ln_column: the cell's mean log wage.
-        college: `educ4` code of the college group.
-        high_school: `educ4` code of the high-school group.
+        college: `educ_group` code of the college group.
+        high_school: `educ_group` code of the high-school group.
 
     Raises:
         ValueError: a year has no wage for one of the two groups.

@@ -6,7 +6,8 @@
 select
     income_year,
     sex,
-    educ4,
+    educ_group,
+    educ_scheme,
     pexp_bin,
     sum(hourly_weight * wage_real_hr)
     / sum(hourly_weight) as wage_real_hr_mean,
@@ -16,4 +17,4 @@ select
     sum(hourly_weight) as weight_sum
 from {{ ref('int_cps_wage_sample') }}
 where in_hourly_sample
-group by income_year, sex, educ4, pexp_bin
+group by income_year, sex, educ_group, educ_scheme, pexp_bin

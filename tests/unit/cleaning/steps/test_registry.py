@@ -54,7 +54,7 @@ def test_registry_builds_crosswalk_map_from_yaml_dict() -> None:
     cfg = {
         "crosswalk_key": "cps_educ_educ4",
         "code_column": "EDUC",
-        "output_column": "educ4",
+        "output_column": "educ_group",
         "missing_values": [1, 999],
         "output_dtype": "Int8",
     }
@@ -62,7 +62,7 @@ def test_registry_builds_crosswalk_map_from_yaml_dict() -> None:
 
     assert isinstance(step, CrosswalkMap)
     assert step.required_columns == {"YEAR", "EDUC"}
-    assert step.produced_columns == {"educ4", "_prov_education_bridge_missing"}
+    assert step.produced_columns == {"educ_group", "_prov_education_bridge_missing"}
 
 
 def test_build_function_step_resolves_dotted_path_and_runs() -> None:

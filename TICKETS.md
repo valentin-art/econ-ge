@@ -39,7 +39,7 @@ Decisions: D-79 (`educ_group` and `educ_scheme`), D-80 (guard in the connector),
       **Done (2026-12-25):** as written. No guard for `scheme_column` equal to `output_column`. The new attribute and the new CSV change the pipeline and context hashes of stored silver, so every year is stale until the rebuild that 86.4 needs anyway.
       Mutations: the scheme written only on mapped rows, the scheme left out of `produced_columns`, code 122 -> 4 and a row for 120 each failed a test in `test_crosswalk_map.py` or `test_education_crosswalk.py`. Taking `scheme_column` out of the fingerprint fails nothing: `produced_columns` is in it too.
 
-- [ ] **86.2** *(M)* Replace `educ4` with `educ_group` and `educ_scheme` from silver to the model, still on the four-level grouping.
+- [x] **86.2** *(M)* Replace `educ4` with `educ_group` and `educ_scheme` from silver to the model, still on the four-level grouping.
       Files: config/cleaning/crosswalks/cps_educ_educ4.csv, config/cleaning/cps/pipeline.yaml, src/schemas/silver/cps_silver.py, dbt/models/staging/{stg_cps_asec.sql,_stg__models.yml}, dbt/models/intermediate/int_cps_wage_sample.sql, dbt/models/marts/labor/{cps_wages_weekly,cps_wages_hourly,cps_labor_supply}.sql, dbt/models/marts/_marts__models.yml, dbt/tests/singular/cps_one_educ_scheme.sql (new), src/models/college_gap.py (column name and docstring only), every test that names `educ4`
       Rules:
       - `cps_educ_educ4.csv`: header `educ4` -> `educ_group`, no row changes. `education_bridge`: `output_column: educ_group`, `scheme_column: educ_scheme`, `crosswalk_key` stays `cps_educ_educ4`. `_prov_education_bridge_missing` keeps its name and meaning.
@@ -48,6 +48,8 @@ Decisions: D-79 (`educ_group` and `educ_scheme`), D-80 (guard in the connector),
       - `cps_one_educ_scheme` (severity error) returns each scheme of `stg_cps_asec` with its first and last `survey_year` when there is more than one; null counts as a scheme.
       Tests: silver from the real config carries both columns; the same bronze run with a temporary copy of the config on each crosswalk gives `EDUC` 123 in 2005 -> 4 and 5 with the matching scheme name; the schema accepts 5 and rejects 0 and a null scheme; the marts carry the scheme; the singular test is empty for one scheme, lists both for two schemes and for one scheme plus null. Crosswalk tests build the step for each CSV and do not read the default from pipeline.yaml.
       Methodology: updated: config/cleaning/crosswalks/cps_educ_educ4.csv, config/cleaning/cps/pipeline.yaml, src/schemas/silver/cps_silver.py (D-79; names only, no value changes)
+      **Done (2026-12-25):** as written; no expected number changed. 23 files against the guide of 15: a rename cannot be split and still pass. The `>= 1` tests use `dbt_utils.accepted_range`. The dbt YAML rules (ranges, `not_null`, unique keys) have no pytest coverage; `dbt parse` passes. Until silver is rebuilt, staging fails on the missing columns.
+      Mutations: `scheme_column` out of `pipeline.yaml`, `le=4` back in the schema, a nullable `educ_scheme`, a constant scheme in the weekly mart, and null not counted as a scheme in `cps_one_educ_scheme` each failed a test.
 
 - [ ] **86.3** *(S)* Stop a model run whose input has another grouping than its YAML names.
       Files: src/pipelines/model_pipeline.py, config/models/college_gap.yaml, tests/unit/pipelines/test_model_pipeline.py, tests/unit/jobs/test_run_model.py, tests/unit/models/test_college_gap.py

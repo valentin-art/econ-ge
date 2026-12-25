@@ -15,7 +15,7 @@ def _set_college_ln_wage(duckdb_path: Path, ln_wage: float) -> None:
     with duckdb.connect(str(duckdb_path)) as connection:
         connection.execute(
             "update marts.cps_wages_weekly set ln_wage_real_wk_mean = ? "
-            "where educ4 = 4",
+            "where educ_group = 4",
             [ln_wage],
         )
 
@@ -32,7 +32,7 @@ def paths(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         connection.execute(
             "create table marts.cps_wages_weekly as select * from (values "
             "(2000, 1, 2, 0, 1.0, 10.0), (2000, 1, 4, 0, 1.5, 10.0)) "
-            "as t(income_year, sex, educ4, pexp_bin, ln_wage_real_wk_mean, weight_sum)"
+            "as t(income_year, sex, educ_group, pexp_bin, ln_wage_real_wk_mean, weight_sum)"
         )
     return paths
 
