@@ -131,7 +131,7 @@ Tests: `tests/unit/cleaning/`.
 | `allocation_exclusion` on `QWKSWORK`/`QUHRSWORKLY` | built (EP-81) | `AllocationFlag` `weeks_allocation`, `hours_allocation` + `allocation/weeks.yaml`, `allocation/hours.yaml` (D-50); no filter |
 | `bridge_weeks_worked` (`WKSWORK1`/`WKSWORK2`) | built (EP-82) | `FunctionStep` `bridge_weeks_aa_cell_means` (weeks) and `impute_hours_aa_regression` (hours) in `src/cleaning/pre1976.py`, donors from 1976-78 in the context (D-53, D-56..D-58); `bridge_weeks_pre_1976` removed |
 | `uhrsworkly_filter` (per-year bounds, `impossible_value` flag) | built (EP-81) | `RangeCheck` `usual_hours`/`weeks_worked` with year bands in `pipeline.yaml`, `_out_of_bounds` flag, no rows dropped (D-48); hours topcode 98 |
-| `bridge_educ_to_4level` | built (EP-80) | `CrosswalkMap` step `education_bridge` with `config/cleaning/crosswalks/cps_educ_educ4.csv` (D-45..D-47); `cps_tables.EDUCOMP_LOOKUP` is still only a pandas-era constant |
+| `bridge_educ_to_4level` | built (EP-80) | `CrosswalkMap` step `education_bridge` with the crosswalk named by `crosswalk_key`, `cps_educ_educ5` by default (D-45..D-47, D-79); `cps_tables.EDUCOMP_LOOKUP` is still only a pandas-era constant |
 | `top_decile_wage_by_year` | out of the cleaning layer | diagnostic only: a notebook or a dbt check |
 
 ### Block 3 (`occupation` deferred, gap #5)
