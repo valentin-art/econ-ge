@@ -585,3 +585,56 @@ value × multiplier on `gte`; holding the merge for the backfill; optional compo
 whose file replaced topcoded values, D-59), a `gte` hit keeps the value as delivered; the hit
 flag is still True for a value ≥ the threshold. Only a multiplier other than 1.0 replaces the
 value with threshold × multiplier (amends D-63). Rejected: cutting the value to the threshold.
+
+## D-65. One PCE vintage from FRED, uncovered years raise
+
+2026-12-25 (EP-84). The PCE table is replaced as a whole by FRED `DPCERG3A086NBEA` (BEA NIPA
+T1.1.4 line 2, 2017=100) for income years 1961–2024, value = index[2008]/index[year], and
+`uncovered_years` becomes `error` (completes D-60, D-63 for PCE). Old values move by at most
+2.2%. The CPI table stays as it is, since no mart reads it (BACKLOG). Rejected: adding only the
+missing years, which mixes two vintages.
+
+## D-66. From survey year 1988 the wage allocation flag comes from the components
+
+2026-12-25 (EP-84). `QINCWAGE` is null in every bronze year from 1988, so there the flag is
+True when `SRCEARN` = 1 and (`QINCLONG` in {1,2,3} or `QOINCWAGE` = 1), as
+`clean7909km.do:433-434`, with codes 2 and 3 added to agree with D-41. `SRCEARN` other than 1 or
+null gives False; for `SRCEARN` = 1 a null component with no True one gives null. Before 1988
+`QINCWAGE` stays (refines D-41, D-42, amends D-63). Rejected: only code 1; keeping `QINCWAGE`.
+
+## D-67. CPS wage marts: samples, weights and cells
+
+2026-12-25 (EP-84). Two marts, `cps_wages_weekly` and `cps_wages_hourly`, one row per
+`income_year` × `sex` × `educ4` × ten-year `pexp` bin ([0,10) … [30,40), 40+ out, as AKK 2008
+and AA 2011). Each uses its own Katz-Murphy low-wage flag. Topcoded and pre-1976 imputed rows
+stay; `nilf` is not a filter (closes the question left by D-53); zero weights are out. Columns:
+weighted arithmetic mean, weighted mean of logs, `n_obs`, weight sum. A thin cell stays with its
+`n_obs` and an empty cell has no row; smoothing by regression belongs to the model phase.
+Rejected: a minimum `n_obs`; a full grid; one long table; the hourly threshold for both marts.
+
+## D-68. CPS mart samples are user settings in dbt `vars`
+
+2026-12-25 (EP-84). `dbt/dbt_project.yml` holds the settings; an unknown value fails the build.
+First value = default:
+
+- `cps_weekly_sample`: `ftfy` | `all_workers`; `cps_hourly_sample`: `all_workers` | `ftfy`;
+- `cps_full_time_flag`: `self` (`full_time_self`) | `hours_from_1976` (`full_time` from survey
+  year 1976, `full_time_self` before) | `hours` (`full_time`);
+- `cps_worker_class`: `private_and_government` (aa_clean, AKK, AA) | `private`;
+- `cps_age_min` / `cps_age_max`: 17 / 65, survey age, i.e. 16–64 in the income year;
+- `cps_allocated`: `drop_earnings` | `drop_earnings_weeks_hours` (all three, in both marts) |
+  `keep`; a null flag is kept;
+- `cps_weights`: `akk` (`wgt_wks` weekly, `wgt_hrs` hourly) | `person` (`weight`, AA 2011);
+- `cps_labor_sample`: `wage_and_self_employed` | `all_workers` (adds unpaid family workers).
+
+Replaces the note in `docs/harmonization_cleaning_plan.md` that excludes government workers.
+A friendlier interface is in BACKLOG. Rejected: fixed choices; defaults spread over the models.
+
+## D-69. Labour-supply mart for the Katz-Murphy model
+
+2026-12-25 (EP-84). `cps_labor_supply` has one row per `income_year` × `sex` × `educ4` × single
+year of `pexp` (0–39, rounded down), as AKK 2008, appendix E: hours of all in `cps_labor_sample`,
+with the weekly and the hourly mean wage of the same cell beside them, so the model can run on
+either price while ORG data is absent. Of the settings only the age range and
+`cps_labor_sample` affect hours; the others describe the price sample. Efficiency units stay in
+the model phase. Rejected: a separate later phase; ten-year cells for hours.

@@ -143,7 +143,7 @@ Full spec: `docs/instructions/cleaning_architecture.md`.
 - **CPS wage-sample flags (D-39..D-44).** `MembershipFlag` writes `wage_worker`,
   `self_employed`, `government_worker` from `CLASSWLY` (99/null → null; 20 → null for
   government; a code in no list is False with a warning, D-44); `AllocationFlag` writes `_prov_wage_allocation_allocated` from `QINCWAGE`
-  ({1,2,3} True, 0 False, all null when the column is absent), with the code sets in
+  ({1,2,3} True, 0 False, all null when the column is absent), and from survey year 1988 from `QINCLONG`/`QOINCWAGE` where `SRCEARN` = 1 (D-66), with the code sets in
   `config/cleaning/cps/allocation/*.yaml` (`CleaningContext.allocation`, keyed by file stem). No rows dropped; gold builds
   the sample. `aa_clean/` is the only porting source (D-43).
 - **CPS wages (D-59..D-62).** From survey year 1988 `wage_annual_nom` = `INCLONGJ` (wage
@@ -158,6 +158,11 @@ Full spec: `docs/instructions/cleaning_architecture.md`.
   by survey year (pre-1992 grade completed, 1992+ attainment); 1/999/null and unmapped codes
   give null with `_prov_education_bridge_missing` (unmapped also warn). Only `EDUC` is read;
   pre-1992 rows also list the group codes 10, 20, 30, 70 (D-47).
+- **CPS gold marts (D-67..D-69).** `int_cps_wage_sample` flags the weekly, hourly and labour
+  samples and assigns the `pexp` cells; `cps_wages_weekly`, `cps_wages_hourly` and
+  `cps_labor_supply` aggregate them. The sample choices are `vars` in `dbt/dbt_project.yml`, and
+  an unknown value fails the build. These models use only `config`, `ref` and `var`, because
+  pytest runs their SQL in in-memory DuckDB.
 - **Provenance columns:** `_prov_{step_name}_{aspect}`; each step's docstring documents the
   columns it produces, their values and meaning. The silver schema accepts them.
 - **Statistical fits** come from the DataFrame itself when the switch is a structural fact
