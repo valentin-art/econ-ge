@@ -69,9 +69,14 @@ uv run pre-commit run ruff --all-files      # a single hook
 # Objective checks of the uncommitted change (pre-commit on changed files + pytest + size)
 .claude/scripts/gate.sh
 
+# Model: export its marts, run config/models/<run>.yaml
+uv run python -m src.jobs.run_model <run>   # --no-export reuses the snapshot
+
 # dbt / Dagster (their own venvs)
-cd dbt && .venv/bin/dbt run
-cd orchestration && .venv/bin/dagster dev
+cd dbt && .venv/bin/dbt run                 # leaves the model output views out
+cd dbt && .venv/bin/dbt build --select tag:model_outputs   # those views, after a model run
+# from the repo root: workspace.yaml joins the orchestration/ and dbt/ code locations
+DAGSTER_HOME="$PWD/.dagster_home" orchestration/.venv/bin/dagster dev
 
 # Dependency graph update
 uv run codegraph index
@@ -143,7 +148,7 @@ Documents, each with one job:
 | `BACKLOG.md` | ideas outside phases |
 | `audit-plan.md` | audit blocks; reports in `docs/audit/` |
 | `docs/reports/EP-n.md` | phase reports |
-| `docs/*.md` | topic docs (extraction, parsing, BEA derivations, `aa_clean/`), linked from `ARCHITECTURE.md` |
+| `docs/*.md` | topic docs (extraction, parsing, BEA derivations, `aa_clean/`, models), linked from `ARCHITECTURE.md` |
 
 - **Decisions belong to the user.** Do not pick an option silently: ask, with a
   recommendation. An answer becomes a `D-n` entry, its rule goes into `ARCHITECTURE.md`,

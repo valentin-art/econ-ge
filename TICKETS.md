@@ -107,7 +107,8 @@ D-77 (read-back through dbt), D-78 (Dagster assets).
       **Done (2026-12-25):** as written. NaN is not treated as missing. The second round added a test for a year whose wages are all null, and the named error for a table returned outside a dict.
       Mutations, each failed its test: `read_only` removed; the `_RUN.json` deletion removed; nested helpers left out of the hash; the null filter removed; the 2-tuple check disabled; the JSON check removed; a parameter renamed so that the shipped YAML no longer fits; null wages dropped before the years are listed; the mapping check left out.
 
-- [ ] **85.D** *(S)* Documents: `ARCHITECTURE.md`, `CLAUDE.md`, «how to add a model», `docs/reports/EP-85.md`.
+- [x] **85.D** *(S)* Documents: `ARCHITECTURE.md`, `CLAUDE.md`, «how to add a model», `docs/reports/EP-85.md`.
+      **Done (2026-12-25):** «how to add a model» is `docs/models.md`. Also corrected the `dagster dev` command in `CLAUDE.md`, which loaded nothing.
 
 User checks on real data, before the PR:
 1. `uv run python -m src.jobs.run_model college_gap`: `gap` 0.386 in 1980 and 0.70 in 2008; read `n_missing_cells`.
