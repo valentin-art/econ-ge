@@ -74,15 +74,16 @@ grouping's name, D-79), `pexp` (potential experience),
 `context_hash` and `pipeline_hash` → model-input `_MANIFEST.json` (these hashes, the SQL of the
 warehouse views, sha256 of each file; not dbt `manifest.json`, D-75) → `_RUN.json` of the model run.
 
-**Models (D-74, D-76..D-78, D-80, D-81).** A model is pure functions in `src/models/` that import nothing else
+**Models (D-74, D-76..D-78, D-80..D-86).** A model is pure functions in `src/models/` that import nothing else
 from `src`: Polars frames and parameters in, result tables and diagnostics out. The connector in
 `src/pipelines/` runs it from `config/models/<run>.yaml` on a snapshot in `model_input/<run>/` and
 writes Parquet to `outputs/models/<run>/`; a new run overwrites both. It stops when a `*_scheme`
 column of an input does not hold the value the YAML names under `schemes`. dbt reads results back through
 views tagged `model_outputs`, which the normal build excludes. Dagster has one asset per YAML,
 started by hand: `dbt_build`, `models_run`, then `dbt_model_outputs`. `college_gap` joins its college codes
-inside each sex × experience cell at shares fixed over all years (D-81). Adding a model and known
-limits: `docs/models.md`.
+inside each sex × experience cell at fixed shares (D-81). Methodological variants of a model (how cell wages are computed, weights,
+experience limit, periods) are settings in its YAML, and a published number is stored beside the
+estimate it is compared with (D-82, D-84, D-85). Adding a model and known limits: `docs/models.md`.
 
 Detail: extraction — `docs/ipums_cps_extraction.md`, `docs/ep67_extraction_refactoring_pr.md`;
 parsing — `docs/ipums_cps_parsing.md`, `docs/ipums_bronze_cli.md`; BEA silver —
@@ -177,9 +178,10 @@ Full spec: `docs/instructions/cleaning_architecture.md`.
   by survey year (pre-1992 grade completed, 1992+ attainment); 1/999/null and unmapped codes
   give null with `_prov_education_bridge_missing` (unmapped also warn). Only `EDUC` is read;
   pre-1992 rows also list the group codes 10, 20, 30, 70 (D-47) and code 73, high school (D-72).
-- **CPS gold marts (D-67..D-69, D-73).** `int_cps_wage_sample` flags the weekly, hourly and labour
+- **CPS gold marts (D-67..D-69, D-73, D-83).** `int_cps_wage_sample` flags the weekly, hourly and labour
   samples and assigns the `pexp` cells; `cps_wages_weekly`, `cps_wages_hourly` and
-  `cps_labor_supply` aggregate them; labour supply starts at income year 1963. The sample
+  `cps_labor_supply` aggregate them; labour supply starts at income year 1963. `cps_wage_cells` holds the
+  regression cells. Single years of experience go to 48, the ten-year bins to 39. The sample
   choices are `vars` in `dbt/dbt_project.yml`, and an unknown value fails the build. These
   models use only `config`, `ref` and `var`, because pytest runs their SQL in in-memory DuckDB.
 - **Provenance columns:** `_prov_{step_name}_{aspect}`; each step's docstring documents the

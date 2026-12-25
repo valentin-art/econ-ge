@@ -745,3 +745,51 @@ stay. With one code the result is unchanged. Growth of the post-college share no
 gap. Still different from the papers, for the Katz-Murphy phase: they weight by hours of all
 workers (we use the mart's `weight_sum`), take predicted wages from a regression, and use
 four experience groups. Rejected: each year's own shares (kept as `gap_raw`); bachelor's only.
+
+## D-82. `college_gap` follows the papers: predicted wages and hours weights, as settings
+
+2026-12-25 (EP-87), amends D-74 and D-81. The user asked for a closer replication, with the variants
+switchable in the model YAML. `wage_method: predicted` takes cell wages from a regression per year and
+sex of log wage on education dummies, quartics in experience by education and race dummies (Acemoglu
+and Autor 2011, figure 1; Autor, Katz and Kearney 2005, appendix D). `weights: hours` takes the fixed
+shares from the hours of all workers in `cps_labor_supply`. `max_experience` is 39 or 48, and 48 adds a
+fifth experience group. `college_gap` runs on predicted wages, hours weights and 39; the EP-86 variant
+stays available through `cell_means` and `wage_sample`. Region, which the papers include, is left out:
+silver does not carry it. Correction to D-81: it lists four experience groups as a difference from the
+papers, but the gap has had them since D-67. Rejected: adding region now; keeping the old default.
+
+## D-83. Marts carry experience up to 48 years, and a wage-cell mart feeds the regression
+
+2026-12-25 (EP-87), amends D-69. `pexp_year` and `cps_labor_supply` go to 48 years, the most that ages
+17-65 allow, and each model cuts at 39 or 48. The authors' replication package of Acemoglu and Autor
+counts 0-48 and has a fifth wage group at 45 years; Autor, Katz and Kearney stop at 39. `cps_wages_weekly`
+and `cps_wages_hourly` keep their four ten-year bins (D-67). The new mart `cps_wage_cells` has mean log
+wages by year, sex, education, race and single year of experience: weighted least squares on cell means
+equals the regression on persons, because every regressor is constant in a cell. Rejected: 0-39 in the
+marts; person-level input to a model.
+
+## D-84. Relative supply uses relative wages averaged over years
+
+2026-12-25 (EP-87). A cell's efficiency unit is its wage relative to men with high school and 10 years
+of experience in the same year, averaged over years (`efficiency: average`), as in the do-file of the
+Acemoglu and Autor package. `annual`, each year's own relative wage as the text of Autor, Katz and
+Kearney (2005, appendix E) says, stays as an option: on the package's own cells it gives a supply
+coefficient of +0.09 for 1963-1987, where the published one is about -0.61. `wage_years` sets the years averaged,
+null for all. Some college counts half to each side. Hours in cells with no unit are left out and their
+share is reported. Rejected: a ratio of average wages; filling cells without a wage.
+
+## D-85. Two Katz-Murphy runs, each against its own table
+
+2026-12-25 (EP-87). `katz_murphy_aa` is compared with Acemoglu and Autor (2011, table 8) and
+`katz_murphy_akk` with Autor, Katz and Kearney (table 2); each repeats the paper's windows and trends
+and adds windows to 2024. AA: experience to 48, weight and wage years 1963-2008. AKK: experience to 39,
+weight years 1967-2002, wage years 1963-2003. AKK give no averaging period, because they describe yearly
+wages; the paper's whole sample is used, as the AA code does. All periods are YAML settings, so a run can be
+extended to the full period without code. Rejected: one run for both papers; `annual` for AKK.
+
+## D-86. The 17-year boundary before 1992 stays as in `aa_clean`
+
+2026-12-25 (EP-87), closes the checks left by D-79. Before survey year 1992 `EDUC` 121 (5 years of
+college) stays in group 4: the cell program of the Acemoglu and Autor package also puts 16 and 17 years
+in college and 18 and more in post-college. Code 120 stays unmapped, because stored silver has no such row.
+Rejected: "17+" as post-college, as the appendix of Autor, Goldin and Katz (2020) words it.
