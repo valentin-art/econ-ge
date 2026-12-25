@@ -745,3 +745,99 @@ stay. With one code the result is unchanged. Growth of the post-college share no
 gap. Still different from the papers, for the Katz-Murphy phase: they weight by hours of all
 workers (we use the mart's `weight_sum`), take predicted wages from a regression, and use
 four experience groups. Rejected: each year's own shares (kept as `gap_raw`); bachelor's only.
+
+## D-82. `college_gap` follows the papers: predicted wages and hours weights, as settings
+
+2026-12-25 (EP-87), amends D-74 and D-81. The user asked for a closer replication, with the variants
+switchable in the model YAML. `wage_method: predicted` takes cell wages from a regression per year and
+sex of log wage on education dummies, quartics in experience by education and race dummies (Acemoglu
+and Autor 2011, figure 1; Autor, Katz and Kearney 2005, appendix D). `weights: hours` takes the fixed
+shares from the hours of all workers in `cps_labor_supply`. `max_experience` is 39 or 48, and 48 adds a
+fifth experience group. `college_gap` runs on predicted wages, hours weights and 39; the EP-86 variant
+stays available through `cell_means` and `wage_sample`. Region, which the papers include, is left out:
+silver does not carry it. Correction to D-81: it lists four experience groups as a difference from the
+papers, but the gap has had them since D-67. Rejected: adding region now; keeping the old default.
+
+## D-83. Marts carry experience up to 48 years, and a wage-cell mart feeds the regression
+
+2026-12-25 (EP-87), amends D-69. `pexp_year` and `cps_labor_supply` go to 48 years, the most that ages
+17-65 allow, and each model cuts at 39 or 48. The authors' replication package of Acemoglu and Autor
+counts 0-48 and has a fifth wage group at 45 years; Autor, Katz and Kearney stop at 39. `cps_wages_weekly`
+and `cps_wages_hourly` keep their four ten-year bins (D-67). The new mart `cps_wage_cells` has mean log
+wages by year, sex, education, race and single year of experience: weighted least squares on cell means
+equals the regression on persons, because every regressor is constant in a cell. Rejected: 0-39 in the
+marts; person-level input to a model.
+
+## D-84. Relative supply uses relative wages averaged over years
+
+2026-12-25 (EP-87). A cell's efficiency unit is its wage relative to men with high school and 10 years
+of experience in the same year, averaged over years (`efficiency: average`), as in the do-file of the
+Acemoglu and Autor package. `annual`, each year's own relative wage as the text of Autor, Katz and
+Kearney (2005, appendix E) says, stays as an option: on the package's own cells it gives a supply
+coefficient of +0.09 for 1963-1987, where the published one is about -0.61. `wage_years` sets the years averaged,
+null for all. Some college counts half to each side. Hours in cells with no unit are left out and their
+share is reported. Rejected: a ratio of average wages; filling cells without a wage.
+
+## D-85. Two Katz-Murphy runs, each against its own table
+
+2026-12-25 (EP-87). `katz_murphy_aa` is compared with Acemoglu and Autor (2011, table 8) and
+`katz_murphy_akk` with Autor, Katz and Kearney (table 2); each repeats the paper's windows and trends
+and adds windows to 2024. AA: experience to 48, weight and wage years 1963-2008. AKK: experience to 39,
+weight years 1967-2002, wage years 1963-2003. AKK give no averaging period, because they describe yearly
+wages; the paper's whole sample is used, as the AA code does. All periods are YAML settings, so a run can be
+extended to the full period without code. Rejected: one run for both papers; `annual` for AKK.
+
+## D-86. The 17-year boundary before 1992 stays as in `aa_clean`
+
+2026-12-25 (EP-87), closes the checks left by D-79. Before survey year 1992 `EDUC` 121 (5 years of
+college) stays in group 4: the cell program of the Acemoglu and Autor package also puts 16 and 17 years
+in college and 18 and more in post-college. Code 120 stays unmapped, because stored silver has no such row.
+Rejected: "17+" as post-college, as the appendix of Autor, Goldin and Katz (2020) words it.
+
+## D-87. Each education group is averaged with its own cell shares
+
+2026-12-25 (EP-87), amends D-74 and D-81. `cell_shares: own` weights a cell of sex, education and
+experience by its own mean share of hours, so college and high school each keep their own mix of sex
+and experience. `common`, the rule so far, gives both sides the same sex × experience shares. All
+three shipped runs use `own`. Acemoglu and Autor (2011) describe both: the text gives each group's share of
+hours, the note to figure 1 the share of each sex by experience group. Their published series settles
+it: for 1963-1987 the difference from it has a standard deviation of 0.003 with `own` and 0.008 with
+`common`, and the supply coefficient is -0.598 and -0.489, against -0.612. Rejected: `common` as the
+default; no setting.
+
+## D-88. Experience is rounded to the nearest year
+
+2026-12-25 (EP-87), amends D-67, D-69 and D-83. The dbt variable `cps_experience_rounding` is
+`nearest` (default, as the cell program of Acemoglu and Autor) or `floor`, the rule so far. It sets
+`pexp_year` and the ten-year `pexp_bin`, so the values of all four marts change. It matters from
+survey year 1992, when years of schooling, and so experience, stop being whole numbers: with `floor`
+the gap steps up against the published series from income year 1991 (mean difference 0.014, with
+`nearest` 0.004). Silver keeps the unrounded `pexp`. Rejected: `floor` as the default; no setting.
+
+## D-89. Pre-1992 `EDUC` 73 is some college
+
+2026-12-25 (EP-87), replaces D-72. Before survey year 1992 code 73 means grade 12 finished and less
+than one year of college. `aa_clean/clean7678km.do:89` puts these people in some college
+(`educomp==12 & grdcom==2`), so both `cps_educ_educ5.csv` and `cps_educ_educ4.csv` now give 3. Years
+of schooling stay 12, as in the same file. The code holds about 3.5% of hours; with it in high
+school our log relative supply was 0.06 below the authors' series up to income year 1990, and
+without it the largest difference is 0.014. Silver has to be rebuilt. Rejected: changing `educ5`
+only, which would give code 3 two meanings; keeping D-72.
+
+## D-90. What stays different from the authors' cells
+
+2026-12-25 (EP-87). The predicted wages in the Acemoglu and Autor package fit ours better when
+bachelor's and post-college share a quartic in experience (standard deviation of the difference
+0.017 against 0.086), but the user keeps one quartic per group in `katz_murphy_aa` and
+`college_gap`; `quartic_groups` switches it. The supply coefficient changes by 0.005 for 1963-1987.
+Their fixed weights are built on weeks of labour, while the text and we use hours; this moves the
+gap by at most a few thousandths.
+
+## D-91. The GE model specification is the last phase
+
+2026-12-26. The draft "Model specification" meant the general-equilibrium model, but stood first in
+the plan, before the work it depends on. The user moved it to the end, as "GE model specification":
+it needs further data sources, occupations, a generalised framework and harmonised data. It does not
+start before the phases ahead of it are closed. So Q-5 on occupations no longer waits for the
+specification and is answered at the start of the occupation phase. The BEA exception (D-24) stays
+until the specification, as before.

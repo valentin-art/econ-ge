@@ -34,3 +34,12 @@ select
 from silver_years
 anti join {{ ref('cps_labor_supply') }} using (income_year)
 where income_year not in (1961, 1962)
+
+union all
+
+select
+    'cps_wage_cells' as mart,
+    income_year
+from silver_years
+anti join {{ ref('cps_wage_cells') }} using (income_year)
+where income_year != 1962

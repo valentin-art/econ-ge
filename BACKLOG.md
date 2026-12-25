@@ -35,7 +35,6 @@ Ideas outside phases. They become a phase or a ticket when they are needed.
 
 ## Education
 
-- **`HIGRADE` for pre-1992 education.** Pull `HIGRADE` so "12 completed, 13th attended" goes to some college as in `aa_clean` (D-45).
 - **`QEDUC` allocation flag.** An `AllocationFlag` for allocated education (D-46).
 
 ## Labour supply

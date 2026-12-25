@@ -1,4 +1,4 @@
-"""int_cps_wage_sample against D-67, D-68 and D-69.
+"""int_cps_wage_sample against D-67, D-68, D-69 and D-88.
 
 (True, True) below reads as (in_weekly_sample, in_hourly_sample).
 """
@@ -40,6 +40,7 @@ def test_defaults_are_d68():
         "cps_allocated": "drop_earnings",
         "cps_weights": "akk",
         "cps_labor_sample": "wage_and_self_employed",
+        "cps_experience_rounding": "nearest",
     }
 
 
@@ -64,7 +65,7 @@ def test_fixture_columns_exist_in_staging():
     ],
 )
 def test_pexp_bin(build_models, pexp, expected):
-    con = build_models([{"pexp": pexp}], MODEL)
+    con = build_models([{"pexp": pexp}], MODEL, cps_experience_rounding="floor")
 
     assert con.execute(f"select pexp_bin from {MODEL}").fetchone() == (expected,)
 
@@ -81,7 +82,8 @@ def test_no_row_is_dropped(build_models):
         ({}, IN),
         ({"sex": None}, OUT),
         ({"educ_group": None}, OUT),
-        ({"pexp": 40.0}, OUT),
+        ({"pexp": 40.0}, IN),
+        ({"pexp": 49.0}, OUT),
         ({"pexp": None}, OUT),
         ({"weight": 0.0}, OUT),
         ({"weight": None}, OUT),
@@ -210,6 +212,8 @@ def test_weights(build_models, weights, expected):
         ("cps_weights", "weekly_weight"),
         ("cps_weights", "hourly_weight"),
         ("cps_labor_sample", "in_labor_sample"),
+        ("cps_experience_rounding", "pexp_year"),
+        ("cps_experience_rounding", "pexp_bin"),
     ],
 )
 def test_unknown_value_raises_on_read(build_models, setting, column, rows):
@@ -222,12 +226,41 @@ def test_unknown_value_raises_on_read(build_models, setting, column, rows):
 
 @pytest.mark.parametrize(
     ("pexp", "expected"),
-    [(0, 0), (9.7, 9), (10, 10), (39.9, 39), (40, None), (None, None)],
+    [(0, 0), (9.7, 9), (10, 10), (39.9, 39), (40, 40), (48.9, 48), (49, None)]
+    + [(None, None)],
 )
 def test_pexp_year(build_models, pexp, expected):
-    con = build_models([{"pexp": pexp}], MODEL)
+    con = build_models([{"pexp": pexp}], MODEL, cps_experience_rounding="floor")
 
     assert con.execute(f"select pexp_year from {MODEL}").fetchone() == (expected,)
+
+
+# D-88: halves go up; the year is bounded and binned after rounding
+@pytest.mark.parametrize(
+    ("rounding", "pexp", "expected"),
+    [
+        ("nearest", 9.4, (9, 0)),
+        ("nearest", 9.5, (10, 10)),
+        ("nearest", 39.4, (39, 30)),
+        ("nearest", 39.5, (40, None)),
+        ("nearest", 48.4, (48, None)),
+        ("nearest", 48.5, (None, None)),
+        ("nearest", None, (None, None)),
+        ("floor", 9.4, (9, 0)),
+        ("floor", 9.5, (9, 0)),
+        ("floor", 39.4, (39, 30)),
+        ("floor", 39.5, (39, 30)),
+        ("floor", 48.4, (48, None)),
+        ("floor", 48.5, (48, None)),
+        ("floor", None, (None, None)),
+    ],
+)
+def test_experience_rounding(build_models, rounding, pexp, expected):
+    con = build_models([{"pexp": pexp}], MODEL, cps_experience_rounding=rounding)
+
+    result = con.execute(f"select pexp_year, pexp_bin from {MODEL}").fetchone()
+
+    assert result == expected
 
 
 SELF_EMPLOYED = {"wage_worker": False, "self_employed": True, "classwly": 13}
@@ -246,7 +279,8 @@ UNKNOWN_CLASS = {"wage_worker": None, "self_employed": None, "classwly": 99}
         (UNKNOWN_CLASS, False),
         ({"sex": None}, False),
         ({"educ_group": None}, False),
-        ({"pexp": 40.0}, False),
+        ({"pexp": 40.0}, True),
+        ({"pexp": 49.0}, False),
         ({"pexp": None}, False),
         ({"wgt_hrs": 0.0}, False),
         ({"wgt_hrs": None}, False),

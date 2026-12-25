@@ -1,0 +1,67 @@
+# Acemoglu and Autor (2011), table 8 (D-85). Known differences: no region in the wage
+# regression, the source's topcodes, the labour sample, separate quartics for codes 4 and
+# 5, and fixed weights on hours where the authors' package uses weeks (D-90). Windows past 2008
+# are provisional: the source's topcoding changes. `weight_years` and `wage_years` take
+# null for all years, so the run extends to the full period in this file only.
+function: src.models.katz_murphy.run
+inputs:
+  wages: cps_wage_cells
+  supply: cps_labor_supply
+params:
+  max_experience: 48
+  # Params of college_gap.run; see college_gap.yaml.
+  gap:
+    ln_column: ln_wage_real_wk_mean
+    college: [4, 5]
+    high_school: 2
+    wage_method: predicted
+    weight_column: weight_sum_wk
+    quartic_groups: [[1], [2], [3], [4], [5]]
+    weights: hours
+    weight_years: [1963, 2008]
+    # `own`: each education group at its own cell shares; `common`: both at the same (D-87).
+    cell_shares: own
+  # Params of relative_supply (D-84).
+  supply:
+    wage_column: wage_real_wk_mean
+    efficiency: average
+    # College part of each educ_group code; some college counts half to each side.
+    college_share: {1: 0, 2: 0, 3: 0.5, 4: 1, 5: 1}
+    wage_years: [1963, 2008]
+  # `published`: the replication package's numbers.
+  regressions:
+    - name: linear_1963_1987
+      years: [1963, 1987]
+      trend: linear
+      published: {supply: -0.61153, time: 0.02676, constant: -0.21661}
+    - name: linear_1963_2008
+      years: [1963, 2008]
+      trend: linear
+      published: {supply: -0.33902, time: 0.01645, constant: 0.05936}
+    - name: post1992_1963_2008
+      years: [1963, 2008]
+      trend: post1992
+      published:
+        {supply: -0.64425, time: 0.02848, time_post_1992: -0.01014, constant: -0.25435}
+    - name: quadratic_1963_2008
+      years: [1963, 2008]
+      trend: quadratic
+      published:
+        {supply: -0.56227, time: 0.02908, time_sq_100: -0.01278, constant: -0.18890}
+    - name: cubic_1963_2008
+      years: [1963, 2008]
+      trend: cubic
+      published:
+        supply: -0.55643
+        time: 0.01957
+        time_sq_100: 0.03595
+        time_cu_1000: -0.00687
+        constant: -0.14460
+    - name: linear_1963_2024
+      years: [1963, 2024]
+      trend: linear
+    - name: post1992_1963_2024
+      years: [1963, 2024]
+      trend: post1992
+schemes:
+  educ_scheme: cps_educ_educ5

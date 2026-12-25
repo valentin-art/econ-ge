@@ -102,9 +102,10 @@ models:
   - name: cps_wages_weekly
     description: >
       CPS weighted mean real weekly wage in 2008 dollars, one row per income_year x sex
-      x educ_group x pexp_bin over the rows of int_cps_wage_sample with in_weekly_sample,
-      weighted by weekly_weight. The sample and the weight follow the cps_* vars
-      (D-67, D-68). A thin cell stays with its n_obs; an empty cell has no row.
+      x educ_group x pexp_bin over the rows of int_cps_wage_sample with in_weekly_sample and
+      experience under 40 (D-83), weighted by weekly_weight. The sample and the weight
+      follow the cps_* vars (D-67, D-68). A thin cell stays with its n_obs; an empty
+      cell has no row.
     tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
@@ -147,7 +148,7 @@ models:
               config:
                 severity: error
       - name: pexp_bin
-        description: "Lower bound of the ten-year potential experience bin, [0,10) to [30,40)."
+        description: "Lower bound of the ten-year bin of whole-year potential experience (D-88), [0,10) to [30,40)."
         tests:
           - not_null:
               config:
@@ -203,9 +204,10 @@ models:
   - name: cps_wages_hourly
     description: >
       CPS weighted mean real hourly wage in 2008 dollars, one row per income_year x sex
-      x educ_group x pexp_bin over the rows of int_cps_wage_sample with in_hourly_sample,
-      weighted by hourly_weight. The sample and the weight follow the cps_* vars
-      (D-67, D-68). A thin cell stays with its n_obs; an empty cell has no row.
+      x educ_group x pexp_bin over the rows of int_cps_wage_sample with in_hourly_sample and
+      experience under 40 (D-83), weighted by hourly_weight. The sample and the weight
+      follow the cps_* vars (D-67, D-68). A thin cell stays with its n_obs; an empty
+      cell has no row.
     tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
@@ -248,7 +250,7 @@ models:
               config:
                 severity: error
       - name: pexp_bin
-        description: "Lower bound of the ten-year potential experience bin, [0,10) to [30,40)."
+        description: "Lower bound of the ten-year bin of whole-year potential experience (D-88), [0,10) to [30,40)."
         tests:
           - not_null:
               config:
@@ -371,7 +373,7 @@ models:
               config:
                 severity: error
       - name: pexp_year
-        description: "Potential experience rounded down to whole years, 0 to 39."
+        description: "Whole years of potential experience, rounded by cps_experience_rounding (D-88), 0 to 48 (D-83)."
         tests:
           - not_null:
               config:
@@ -379,7 +381,7 @@ models:
           - dbt_utils.accepted_range:
               arguments:
                 min_value: 0
-                max_value: 39
+                max_value: 48
               config:
                 severity: error
       - name: hours_total
@@ -426,6 +428,107 @@ models:
         description: "Sum of weekly_weight over the weekly wage sample."
       - name: wage_real_hr_mean
         description: "Weighted arithmetic mean of the real hourly wage, 2008 dollars."
+      - name: ln_wage_real_hr_mean
+        description: "Weighted mean of the natural log of the real hourly wage in 2008 dollars."
+      - name: n_obs_hr
+        description: "Number of hourly wage sample rows in the cell."
+        tests:
+          - not_null:
+              config:
+                severity: error
+      - name: weight_sum_hr
+        description: "Sum of hourly_weight over the hourly wage sample."
+
+  - name: cps_wage_cells
+    description: >
+      CPS mean log wages for the wage regression (D-83), one row per income_year x sex x
+      educ_group x race3 x pexp_year with at least one row of int_cps_wage_sample in
+      in_weekly_sample or in_hourly_sample. Each mean has its own sample and weight, null
+      with a count of 0 where that sample is empty in the cell (D-68).
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [income_year, sex, educ_group, race3, pexp_year]
+          config:
+            severity: error
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "(ln_wage_real_wk_mean is null) = (n_obs_wk = 0)"
+          config:
+            severity: error
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "(ln_wage_real_hr_mean is null) = (n_obs_hr = 0)"
+          config:
+            severity: error
+    columns:
+      - name: income_year
+        description: "Year the wage was earned."
+        tests:
+          - not_null:
+              config:
+                severity: error
+      - name: sex
+        description: "1 = male, 2 = female."
+        tests:
+          - not_null:
+              config:
+                severity: error
+          - accepted_values:
+              arguments:
+                values: [1, 2]
+              config:
+                severity: error
+      - name: educ_group
+        description: "Education group, codes of the crosswalk named in educ_scheme."
+        tests:
+          - not_null:
+              config:
+                severity: error
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 1
+              config:
+                severity: error
+      - name: educ_scheme
+        description: "Crosswalk that defines the educ_group codes (D-79)."
+        tests:
+          - not_null:
+              config:
+                severity: error
+      - name: race3
+        description: "1 = white, 2 = black, 3 = other."
+        tests:
+          - not_null:
+              config:
+                severity: error
+          - accepted_values:
+              arguments:
+                values: [1, 2, 3]
+              config:
+                severity: error
+      - name: pexp_year
+        description: "Whole years of potential experience, rounded by cps_experience_rounding (D-88), 0 to 48 (D-83)."
+        tests:
+          - not_null:
+              config:
+                severity: error
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 48
+              config:
+                severity: error
+      - name: ln_wage_real_wk_mean
+        description: "Weighted mean of the natural log of the real weekly wage in 2008 dollars."
+      - name: n_obs_wk
+        description: "Number of weekly wage sample rows in the cell."
+        tests:
+          - not_null:
+              config:
+                severity: error
+      - name: weight_sum_wk
+        description: "Sum of weekly_weight over the weekly wage sample."
       - name: ln_wage_real_hr_mean
         description: "Weighted mean of the natural log of the real hourly wage in 2008 dollars."
       - name: n_obs_hr

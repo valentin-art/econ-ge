@@ -3,6 +3,48 @@
 How a model is run is in `ARCHITECTURE.md`, «Models»; the function contract is in the
 docstring of `src/models/__init__.py`. `college_gap` is the worked example.
 
+## The models
+
+A run is a YAML in `config/models/`, and its settings are under `params`. The comments in the
+Katz-Murphy files say what differs from the papers.
+
+### `college_gap`
+
+The college / high-school log wage gap by year, at fixed weights of the sex × experience cells (D-82).
+
+| Setting | Meaning |
+|---|---|
+| `wage_method` | `predicted`: cell wages from a regression per year and sex; `cell_means`: the mart's means (set `wages` to `cps_wages_weekly`) |
+| `weights` | the fixed weights come from the hours of all workers (`hours`, input `supply`) or from the `wage_sample` |
+| `weight_years` | `[first, last]`, the years the weights are averaged over; null means all |
+| `cell_shares` | `own`: each education group is averaged with its own shares of the cells; `common`: both sides of the gap with the same ones (D-87) |
+| `max_experience` | 39 or 48; 48 adds a fifth experience group and needs `predicted` |
+| `quartic_groups` | education codes that share a quartic in experience; `predicted` only |
+
+The other keys (wage column, `college` and `high_school` codes, `weight_column`) are explained in
+the YAML.
+
+### `katz_murphy_aa`, `katz_murphy_akk`
+
+OLS of the gap on log relative supply and a time trend, set against Acemoglu and Autor (2011,
+table 8) and Autor, Katz and Kearney (table 2) (D-85).
+
+| Setting | Meaning |
+|---|---|
+| `max_experience` | one value for both the gap and the supply |
+| `gap` | the `college_gap` settings above |
+| `supply.efficiency` | `average`: a cell's relative wage averaged over `wage_years`; `annual`: each year's own (D-84) |
+| `supply.wage_years` | `[first, last]`, or null for all years; ignored by `annual` |
+| `supply.college_share` | college part of each `educ_group` code; the rest counts as high school |
+| `regressions` | a list: `name` (unique), `years: [first, last]`, `trend` (`linear`, `post1992`, `quadratic`, `cubic`) and optionally `published`, the paper's coefficient by term |
+
+Experience is rounded in the marts, for every model: `cps_experience_rounding` in
+`dbt/dbt_project.yml` (D-88).
+
+To extend a run to all years, set `weight_years` and `wage_years` to null and add a regression with
+the `years` you want. Each run writes `katz_murphy_estimates` and `katz_murphy_fit` (actual and fitted
+gap by year); `_RUN.json` holds the elasticities `sigma_<regression>`.
+
 ## How to add a model
 
 1. **Function.** In `src/models/<name>.py` write
@@ -31,7 +73,9 @@ docstring of `src/models/__init__.py`. `college_gap` is the worked example.
    A new grouping also needs its CSV in `config/cleaning/crosswalks/`, with the value column
    `educ_group`.
 
-   A variant of a model is another YAML, with its own output folder.
+   A variant of a model is another YAML, with its own output folder; no code changes. Name a
+   Katz-Murphy variant `katz_murphy_<something>`, or its view will not include it. The
+   `college_gap` view reads only the run `college_gap`.
 3. **Test.** `tests/unit/models/test_<name>.py`: a small input frame and expected values worked
    out by hand. `uv run pytest tests/unit/models -q`.
 4. **Run.** The marts must be built (`dbt build`). From the repo root:
@@ -46,7 +90,11 @@ docstring of `src/models/__init__.py`. `college_gap` is the worked example.
    like `college_gap.sql` (tag `model_outputs`), with its tests in the `.yml` beside it. Keep
    the source's `schema: outputs`: otherwise Dagster takes the view of the same name for its
    own input. After the run: `cd dbt && .venv/bin/dbt build --select tag:model_outputs`
-   (it builds all such views, so each model that has one must have run).
+   (it builds all such views, so each source behind them needs at least one run).
+
+   Only one source table may carry a given `asset_key`, so `katz_murphy_fit` stays Parquet without
+   a view. The `katz_murphy_estimates` view reads every `katz_murphy_*` folder, including that of
+   a deleted run, until you remove the folder by hand.
 
 ## In Dagster
 

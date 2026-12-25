@@ -8,7 +8,18 @@ from click.testing import CliRunner
 
 from src.jobs import run_model
 
-CONFIG_ROOT = Path(__file__).resolve().parents[3] / "config" / "models"
+# The job is under test, not the shipped run: a model on one small mart.
+SPEC = """
+function: src.models.college_gap.run
+inputs:
+  wages: cps_wages_weekly
+params:
+  ln_column: ln_wage_real_wk_mean
+  college: [4, 5]
+  high_school: 2
+schemes:
+  educ_scheme: cps_educ_educ5
+"""
 
 
 def _set_college_ln_wage(duckdb_path: Path, ln_wage: float) -> None:
@@ -23,7 +34,10 @@ def _set_college_ln_wage(duckdb_path: Path, ln_wage: float) -> None:
 @pytest.fixture
 def paths(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(run_model.settings.paths, "root", tmp_path)
-    monkeypatch.setattr(run_model.settings, "models_config_root", CONFIG_ROOT)
+    config_root = tmp_path / "config"
+    config_root.mkdir()
+    (config_root / "college_gap.yaml").write_text(SPEC)
+    monkeypatch.setattr(run_model.settings, "models_config_root", config_root)
     paths = run_model.settings.paths
     paths.silver.mkdir()
     paths.warehouse.mkdir()

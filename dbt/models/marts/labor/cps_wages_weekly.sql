@@ -16,5 +16,6 @@ select
     count(*) as n_obs,
     sum(weekly_weight) as weight_sum
 from {{ ref('int_cps_wage_sample') }}
-where in_weekly_sample
+-- the ten-year bins stop below 40 years (D-67, D-83)
+where in_weekly_sample and pexp_bin is not null
 group by income_year, sex, educ_group, educ_scheme, pexp_bin

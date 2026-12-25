@@ -8,13 +8,15 @@ from conftest import render_model
 
 SAMPLE = "int_cps_wage_sample"
 SUPPLY = "cps_labor_supply"
-MARTS = ("cps_wages_weekly", "cps_wages_hourly", SUPPLY)
+CELLS = "cps_wage_cells"
+MARTS = ("cps_wages_weekly", "cps_wages_hourly", SUPPLY, CELLS)
 
 SHARED_SETTINGS = (
     "cps_full_time_flag",
     "cps_worker_class",
     "cps_allocated",
     "cps_weights",
+    "cps_experience_rounding",
 )
 MART_SETTINGS = {
     "cps_wages_weekly": ("cps_weekly_sample", *SHARED_SETTINGS),
@@ -25,6 +27,7 @@ MART_SETTINGS = {
         "cps_labor_sample",
         *SHARED_SETTINGS,
     ),
+    CELLS: ("cps_weekly_sample", "cps_hourly_sample", *SHARED_SETTINGS),
 }
 BOGUS_BUILDS = [
     (mart, {setting: "bogus"})
@@ -212,10 +215,15 @@ def test_cell_without_wage_keeps_its_row(cells):
 
 def test_one_row_per_single_year_of_pexp(cells):
     rows = [{"pexp": 9.0}, {"pexp": 9.7}, {"pexp": 10.0}, {"pexp": 40.0}]
+    rows += [{"pexp": 48.9}, {"pexp": 49.0}]
 
-    assert [(c["pexp_year"], c["n_obs_hours"]) for c in cells(rows)] == [
+    result = cells(rows, cps_experience_rounding="floor")
+
+    assert [(c["pexp_year"], c["n_obs_hours"]) for c in result] == [
         (9, 2),
         (10, 1),
+        (40, 1),
+        (48, 1),
     ]
 
 
@@ -238,6 +246,8 @@ def test_coverage_returns_the_missing_years(build_models):
 
     assert sorted(result.fetchall()) == [
         ("cps_labor_supply", 1991),
+        ("cps_wage_cells", 1990),
+        ("cps_wage_cells", 1991),
         ("cps_wages_hourly", 1990),
         ("cps_wages_hourly", 1991),
         ("cps_wages_weekly", 1990),
@@ -261,6 +271,7 @@ def test_coverage_skips_only_the_known_gaps(build_models):
 
     assert sorted(result.fetchall()) == [
         ("cps_labor_supply", 1964),
+        ("cps_wage_cells", 1964),
         ("cps_wages_hourly", 1964),
         ("cps_wages_weekly", 1964),
     ]
@@ -272,6 +283,7 @@ def test_coverage_reports_1961_missing_from_a_wage_mart(build_models):
     result = con.execute(render_model("cps_marts_cover_silver_years"))
 
     assert sorted(result.fetchall()) == [
+        ("cps_wage_cells", 1961),
         ("cps_wages_hourly", 1961),
         ("cps_wages_weekly", 1961),
     ]

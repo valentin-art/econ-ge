@@ -1,6 +1,8 @@
 function: src.models.college_gap.run
 inputs:
-  wages: cps_wages_weekly
+  # With `wage_method: cell_means` set `wages` to cps_wages_weekly.
+  wages: cps_wage_cells
+  supply: cps_labor_supply
 params:
   ln_column: ln_wage_real_wk_mean
   # Codes of the crosswalk named in `schemes`: 4 bachelor's, 5 post-college, joined at
@@ -8,5 +10,20 @@ params:
   # (4 and 5 years of college) are 4, 122 (6 and more) is 5.
   college: [4, 5]
   high_school: 2
+  # `predicted`: a regression per year and sex (D-82); `cell_means`: the mart's means.
+  wage_method: predicted
+  # Regression weight of a cell and the codes sharing a quartic in experience (here one
+  # each, D-90); read by `predicted` only.
+  weight_column: weight_sum_wk
+  quartic_groups: [[1], [2], [3], [4], [5]]
+  # Fixed shares from `hours` of all workers (input `supply`) or from the `wage_sample`.
+  weights: hours
+  # [first, last] the shares are averaged over, or null for all years of that source.
+  weight_years: null
+  # `own`: each education group at its own sex x experience shares (D-87); `common`: both
+  # sides of the gap at the same ones.
+  cell_shares: own
+  # 39, or 48 for a fifth experience group (`predicted` only).
+  max_experience: 39
 schemes:
   educ_scheme: cps_educ_educ5

@@ -207,43 +207,31 @@ Drafts, in the order agreed with the user on 2026-12-23; each is one PR under th
   crosswalks and the guard against a wrong grouping, and the user has rebuilt silver and the
   marts on `educ5` and reviewed the new `college_gap`.
 
-## Phase draft: Trial Katz-Murphy model
+## Phase EP-87. Trial Katz-Murphy model
 
-- **Layer:** model, on the EP-85 connector.
-- **Goal:** estimate the Katz-Murphy equation on the EP-84 marts.
-- **Scope:** relative supply in efficiency units, OLS with trend variants and sample windows,
-  YAML files, dbt views, comparison with published numbers. The GE model is not in scope.
-- **Decisions:** D-67, D-69, D-73, D-74; the user's choices at the start: equation, trend form,
-  sample windows, weekly or hourly price, composition weights, efficiency units, the split of
-  some college. Five education groups are the default since EP-86.
-- **To check against the papers (from EP-86):** the fixed shares of D-81 (hours of all workers or
-  the mart's weights, which years, predicted wages or cell means, four experience groups); the
-  17-year boundary before 1992, group 4 as in `aa_clean` or 5 as "17+" in the appendix of Autor,
-  Goldin and Katz (2020); `EDUC` 120, now unmapped in `educ5`.
-- **Why five groups:** the EP-85 `college_gap` grows faster than Autor, Goldin and Katz (2020,
-  table A2), who fix the weights of the two groups: 26.0 against 23.8 log points in 1979-1999,
-  6.5 against 3.6 in 1999-2017. That the pooled `educ4` = 4 explains it is a guess to test.
-- **Benchmark:** Acemoglu and Autor (2011, table 8), 1963-1987: supply -0.61, trend 0.027.
-- **Done when:** tests pin supply and the regression on hand-computed data, and the user reviews
-  one real run against the published estimates.
-
-## Phase draft: Model specification
-
-- **Layer:** model input: a frozen Parquet snapshot of gold marts with a manifest (D-22); revisits the BEA silver exception (D-24).
-- **Goal:** a written spec of the GE model from which the model-code phases are sliced.
-- **Scope:** documents only: equations, parameters, calibration targets, and the marts the
-  model needs as input.
-- **Decisions:** the user's research choices.
-- **Done when:** the user approves the spec and the first model-code phase is drafted from it.
+- **Layer:** dbt marts and the model layer, on the EP-85 connector.
+- **Goal:** estimate the Katz-Murphy equation on our marts as close to the literature as the data
+  allow, with the methodological variants as YAML settings.
+- **Scope:** experience to 48 years in the marts and a wage-cell mart; predicted wages and hours
+  weights in `college_gap`; relative supply in efficiency units; OLS with trend variants and
+  windows; runs `katz_murphy_aa` and `katz_murphy_akk` with the published numbers beside ours;
+  a dbt view. A silver rebuild for `EDUC` 73 (D-89). Region and the GE model are not in scope.
+- **Decisions:** D-67, D-69, D-73, D-74, D-79, D-81, D-82..D-90.
+- **Benchmark:** Acemoglu and Autor (2011, table 8), 1963-1987: supply -0.612, trend 0.027; Autor,
+  Katz and Kearney (table 2), 1963-1987: supply -0.638, trend 0.026.
+- **Done when:** tests pin the predicted wages, supply and the regression on hand-computed data; a
+  variant is an edit of YAML only; the wage marts keep their values under `floor` rounding (D-88);
+  and the user reviews one real run against the published estimates and the year-by-year series of
+  Acemoglu and Autor.
 
 ## Phase draft: Occupation mapping
 
 - **Layer:** silver; produces `occ_quadrant` (D-28), the crosswalk is a side input under `config/`.
 - **Goal:** OCC → task-quadrant mapping as a cleaning step with a crosswalk in `config/`.
 - **Scope:** crosswalk loading in `CleaningContext`, an `OccMapping` step, tests.
-- **Decisions:** blocked on Q-5, to be answered after the model specification, which sets the
-  number of occupation groups and whether task measures are needed. The trial Katz-Murphy model
-  does not need this phase.
+- **Decisions:** blocked on Q-5. The user answers it at the start of this phase, with the number of
+  occupation groups and whether task measures are needed; it does not wait for the GE model
+  specification, which comes later (D-91).
 - **Done when:** every sample year maps to a quadrant with documented coverage gaps.
 
 ## Phase draft: Topcodes and labour-supply methodology
@@ -282,10 +270,25 @@ Drafts, in the order agreed with the user on 2026-12-23; each is one PR under th
 
 - **Layer:** documents only, bronze to marts.
 - **Goal:** one place that describes how the data are cleaned and processed, for a reader who does
-  not know the code. Last in the queue, after the trial model (the user's decision, 2026-12-25).
+  not know the code. After the other data phases drafted above (the user's decision, 2026-12-25).
 - **Scope:** per source and stage: universe, weights (the 2014 split sample, D-71), education
   (D-45, D-72), hours and weeks, wages, topcodes, allocation, deflators, samples and coverage gaps,
   each with its reason, source and effect; departures from `aa_clean`. Built from `DECISIONS.md`,
   `ARCHITECTURE.md`, the phase reports and `docs/*.md`, which it replaces where they overlap.
 - **Decisions:** the user's choice of format and audience at the start. Needs a trial model.
 - **Done when:** every cleaning and sample rule in the code is described there once, with its `D-n`.
+
+## Phase draft: GE model specification
+
+**Do not start before every phase above is closed and the inputs below exist (D-91).** This is the
+general-equilibrium model of the project, not the Katz-Murphy model, which was EP-87.
+
+- **Layer:** model input: a frozen Parquet snapshot of gold marts with a manifest (D-22); revisits the BEA silver exception (D-24).
+- **Goal:** a written spec of the GE model from which the model-code phases are sliced.
+- **Needs first:** the drafts above, occupations included; the further data sources the model
+  uses; the framework generalised to them; the data harmonised across sources. The sources,
+  the generalisation and the harmonisation get their own phases, not drafted yet.
+- **Scope:** documents only: equations, parameters, calibration targets, and the marts the
+  model needs as input.
+- **Decisions:** the user's research choices, D-91.
+- **Done when:** the user approves the spec and the first model-code phase is drafted from it.

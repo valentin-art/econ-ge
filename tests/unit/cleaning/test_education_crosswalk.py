@@ -18,8 +18,8 @@ FLAG = "_prov_education_bridge_missing"
 # aa_clean/clean7909km.do:69-77 (grade completed, surveys 1962-1991).
 BEFORE_1992 = {
     **dict.fromkeys([0, 2, 10, 11, 12, 13, 14, 20, 21, 22, 30, 31, 32, 40, 50, 60], 1),
-    **dict.fromkeys([70, 72, 73], 2),  # 73: D-72
-    **dict.fromkeys([80, 90, 100], 3),
+    **dict.fromkeys([70, 72], 2),
+    **dict.fromkeys([73, 80, 90, 100], 3),  # 73: D-89
     **dict.fromkeys([110, 120, 121, 122], 4),
 }
 # aa_clean/clean7909km.do:455-459 (attainment, surveys 1992-2025).
@@ -83,11 +83,15 @@ def test_csv_has_exactly_the_written_rows() -> None:
     assert cw["label"].null_count() == 0
 
 
-def test_72_ends_in_1991_and_73_maps_in_both_eras() -> None:
-    out, report = _bridge([1991, 1992, 1991, 1992], [72, 72, 73, 73])
+@pytest.mark.parametrize("crosswalk", ["cps_educ_educ4", "cps_educ_educ5"])
+def test_72_ends_in_1991_and_73_changes_group_in_1992(crosswalk: str) -> None:
+    # D-89; aa_clean/clean7678km.do:89.
+    out, report = _bridge(
+        [1991, 1992, 1962, 1991, 1992], [72, 72, 73, 73, 73], crosswalk
+    )
 
-    assert out["educ_group"].to_list() == [2, None, 2, 2]
-    assert out[FLAG].to_list() == [False, True, False, False]
+    assert out["educ_group"].to_list() == [2, None, 3, 3, 2]
+    assert out[FLAG].to_list() == [False, True, False, False, False]
     assert report.branches_taken["unmapped"] == 1
 
 
@@ -184,7 +188,7 @@ def test_1985_four_years_of_college_is_16_in_every_cell(sex: int, race3: int) ->
 
 @pytest.mark.parametrize("sex, race3", [(s, r) for s in (1, 2) for r in (1, 2, 3)])
 def test_1991_code_73_is_12_years_in_every_cell(sex: int, race3: int) -> None:
-    # D-72; 1992 keeps the do-file constants (grdatn 39).
+    # D-89 keeps 12 years; 1992 keeps the do-file constants (grdatn 39).
     assert _years(1991, 73, sex, race3)[0]["educ_years"].to_list() == [12.0]
 
 
@@ -294,8 +298,8 @@ def test_educ_years_crosswalk_validates() -> None:
 # groups 1-3 are those of educ4. Code 120 (5+ years) has no row.
 EDUC5_BEFORE_1992 = {
     **dict.fromkeys([0, 2, 10, 11, 12, 13, 14, 20, 21, 22, 30, 31, 32, 40, 50, 60], 1),
-    **dict.fromkeys([70, 72, 73], 2),
-    **dict.fromkeys([80, 90, 100], 3),
+    **dict.fromkeys([70, 72], 2),
+    **dict.fromkeys([73, 80, 90, 100], 3),
     **dict.fromkeys([110, 121], 4),
     122: 5,
 }
