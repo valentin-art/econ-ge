@@ -106,8 +106,8 @@ models:
         description: "ASEC person weight."
       - name: wage_annual_nom
         description: "Annual wage, nominal USD, topcode applied: INCWAGE through survey year 1987, INCLONGJ + OINCWAGE from 1988 (D-59); null where missing."
-      - name: wage_longest_job_nom
-        description: "Longest-job earnings (INCLONGJ), nominal USD, topcode-adjusted (D-59); null before survey year 1988 or if missing."
+      - name: earn_longest_job_nom
+        description: "Longest-job earnings (INCLONGJ), nominal USD, for the self-employed a profit or a loss (negative, D-70), topcode-adjusted (D-59); null before survey year 1988 or if missing."
       - name: wage_other_nom
         description: "Other wage and salary income (OINCWAGE), nominal USD, topcode-adjusted (D-59); null before survey year 1988 or if missing."
       - name: wage_nom_wk
@@ -195,7 +195,7 @@ models:
       - name: _prov_longest_job_topcode_hit
         description: "True where the INCLONGJ topcode was applied (D-59); null before survey year 1988."
       - name: _prov_longest_job_topcode_missing
-        description: "True where INCLONGJ is a missing code and wage_longest_job_nom is null (D-59); null before survey year 1988."
+        description: "True where INCLONGJ is a missing code and earn_longest_job_nom is null (D-59); null before survey year 1988."
       - name: _prov_other_wage_topcode_hit
         description: "True where the OINCWAGE topcode was applied (D-59); null before survey year 1988."
       - name: _prov_other_wage_topcode_missing

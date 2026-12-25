@@ -521,6 +521,43 @@ def test_production_pipeline_full_window_passes_silver_schema() -> None:
         assert result[col].is_not_null().to_list() == covered, col
 
 
+def test_longest_job_loss_passes_silver_and_enters_only_a_wage_code_wage() -> None:
+    # D-70, D-59. SRCEARN 2 (self-employed): wage = OINCWAGE = 0, the loss is kept.
+    # SRCEARN 1: -9999 + 20000 = 10001 (a 1998 row).
+    pipeline = Pipeline.from_config(PRODUCTION / "pipeline.yaml", STEP_BUILDERS)
+    df = pl.DataFrame(
+        {
+            "AGE": [40] * 2,
+            "SEX": [1] * 2,
+            "CLASSWLY": [13, 22],
+            "EDUC": [73] * 2,
+            "RACE": [100] * 2,
+            "UHRSWORKLY": [40] * 2,
+            "WKSWORK1": [52] * 2,
+            "WKSWORK2": [6] * 2,
+            "EMPSTAT": [10] * 2,
+            "AHRSWORKT": [40] * 2,
+            "FULLPART": [1] * 2,
+            "POPSTAT": [1] * 2,
+            "ASECWT": [1.0] * 2,
+            "YEAR": [1998] * 2,
+            "INCWAGE": [0.0, 10001.0],
+            "INCLONGJ": [-5085.0, -9999.0],
+            "OINCWAGE": [0.0, 20000.0],
+            "SRCEARN": [2, 1],
+            "QINCWAGE": pl.Series([None, None], dtype=pl.Int64),
+            "QINCLONG": [0] * 2,
+            "QOINCWAGE": [0] * 2,
+        }
+    )
+
+    result, _ = pipeline.apply(df, _donor_context())
+    validate_cps_silver(result)
+
+    assert result["earn_longest_job_nom"].to_list() == [-5085.0, -9999.0]
+    assert result["wage_annual_nom"].to_list() == [0.0, 10001.0]
+
+
 def test_income_year_outside_the_pce_table_raises() -> None:
     # D-65: the table ends at income year 2024, so survey year 2026 is an error.
     step = DeflatorMergeStep("deflators")

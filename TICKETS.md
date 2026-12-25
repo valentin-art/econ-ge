@@ -100,7 +100,7 @@ D-69 (labour supply), D-70 (longest-job earnings).
       **Second round (2026-12-25, Opus):** the second review found 1 must-fix and 1 cheap-fix, again in the tests: the log means, weight sums and `ftfy_equivalent` were not pinned to their own sample and weight. A sweep swapped every filter and weight of `cps_labor_supply.sql` one at a time: all 68 swaps fail a test.
       **Last fix (2026-12-25):** the third review (grade A, no must-fix) asked to pin `n_obs_hours` to its filter; mutation: the filter removed, `test_unpaid_family_hours` fails.
 
-- [ ] **84.6** *(S)* Longest-job earnings may be negative (found by the user's silver rebuild, which stopped at 1988).
+- [x] **84.6** *(S)* Longest-job earnings may be negative (found by the user's silver rebuild, which stopped at 1988).
       Files: config/cleaning/cps/pipeline.yaml, src/cleaning/wages.py, src/schemas/silver/cps_silver.py, dbt/models/staging/{stg_cps_asec.sql,_stg__models.yml}, tests/unit/cleaning/{test_wages,test_pipeline_integration}.py, tests/unit/schemas/test_cps_silver.py
       Rules:
       - `wage_longest_job_nom` is renamed `earn_longest_job_nom` everywhere; no lower bound in the schema. `wage_other_nom` and `wage_annual_nom` keep >= 0.
@@ -109,6 +109,8 @@ D-69 (labour supply), D-70 (longest-job earnings).
       Tests: through the production pipeline and `validate_cps_silver`: `SRCEARN` 2 with `INCLONGJ` -5085 and `OINCWAGE` 0 gives earnings -5085 and wage 0; `SRCEARN` 1 with -9999 and 20000 gives wage 10001 (a real 1998 row); the schema still rejects a negative `wage_annual_nom` and `wage_other_nom`.
       Hand mutations: put `ge=0` back; drop the `SRCEARN` condition from the annual wage.
       Methodology: updated: config/cleaning/cps/pipeline.yaml, src/schemas/silver/cps_silver.py (D-70)
+      **Done (2026-12-25):** as specified. Checked in memory on real bronze: survey years 1988, 1998, 2003 and 2025 pass the schema, with `wage_annual_nom` >= 0; before the fix all of 1962-1975 and 1988-2025 passed with only this bound relaxed. Silver on disk has the old column name and has to be rebuilt before dbt runs.
+      Mutations: `ge=0` put back, the `SRCEARN` condition dropped; each failed `test_longest_job_loss_passes_silver_and_enters_only_a_wage_code_wage`.
 
 - [ ] **84.7** *(M)* CPS notebook from raw to marts, with diagnostic reports.
       Files: notebooks/pipeline_get_ipums.ipynb (local, not tracked, D-15)

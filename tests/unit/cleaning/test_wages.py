@@ -48,7 +48,7 @@ def _run(rows: list[tuple]) -> pl.DataFrame:
         },
     )
     for name, column, key, output in [
-        ("longest_job_topcode", "INCLONGJ", "wage_longest_job", "wage_longest_job_nom"),
+        ("longest_job_topcode", "INCLONGJ", "wage_longest_job", "earn_longest_job_nom"),
         ("other_wage_topcode", "OINCWAGE", "wage_other", "wage_other_nom"),
     ]:
         step = TopcodeAdjuster(
@@ -149,9 +149,7 @@ def test_rows_before_first_year_are_unchanged() -> None:
             "survey_year": [1987],
             "SRCEARN": [1],
             "wage_annual_nom": [1234.0],
-            "wage_longest_job_nom": [
-                None,
-            ],
+            "earn_longest_job_nom": [None],
             "wage_other_nom": [None],
             "_prov_wage_topcode_hit": [True],
             "_prov_wage_topcode_missing": [False],
@@ -161,7 +159,7 @@ def test_rows_before_first_year_are_unchanged() -> None:
             "_prov_other_wage_topcode_missing": [False],
         },
         schema_overrides={
-            "wage_longest_job_nom": pl.Float64,
+            "earn_longest_job_nom": pl.Float64,
             "wage_other_nom": pl.Float64,
             "_prov_longest_job_topcode_hit": pl.Boolean,
             "_prov_other_wage_topcode_hit": pl.Boolean,

@@ -25,10 +25,10 @@ class CpsSilverRow(pt.Model):
         ge=0,
         description="Annual wage and salary income, nominal USD; null where missing",
     )
-    wage_longest_job_nom: float | None = pt.Field(
+    earn_longest_job_nom: float | None = pt.Field(
         dtype=pl.Float64,
-        ge=0,
-        description="Longest-job earnings (INCLONGJ), nominal USD, topcode-adjusted "
+        description="Longest-job earnings (INCLONGJ), nominal USD, for the "
+        "self-employed a profit or a loss (negative, D-70), topcode-adjusted "
         "(D-59); null before survey year 1988 or if missing",
     )
     wage_other_nom: float | None = pt.Field(

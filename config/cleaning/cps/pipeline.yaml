@@ -133,7 +133,7 @@ steps:
     type: TopcodeAdjuster
     column: INCLONGJ
     topcode_key: wage_longest_job
-    output_column: wage_longest_job_nom
+    output_column: earn_longest_job_nom  # D-70: negative for self-employed losses
     year_range: {start_year: 1988, end_year: 2025}
     missing_values: [99999998, 99999999]
 
@@ -152,7 +152,7 @@ steps:
       - survey_year
       - SRCEARN
       - wage_annual_nom
-      - wage_longest_job_nom
+      - earn_longest_job_nom
       - wage_other_nom
       - _prov_wage_topcode_hit
       - _prov_wage_topcode_missing

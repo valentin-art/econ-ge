@@ -29,7 +29,7 @@ def wage_annual_from_components(
     """
     post = pl.col("survey_year") >= first_year
     is_wage = pl.col("SRCEARN").is_in(wage_srcearn_codes).fill_null(False)
-    job = pl.col("wage_longest_job_nom")
+    job = pl.col("earn_longest_job_nom")
     other = pl.col("wage_other_nom")
     job_hit = pl.when(is_wage).then(pl.col("_prov_longest_job_topcode_hit"))
     job_missing = is_wage & pl.col("_prov_longest_job_topcode_missing")

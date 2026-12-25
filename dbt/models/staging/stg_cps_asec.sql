@@ -10,7 +10,7 @@ select
     age,
     weight,
     wage_annual_nom,
-    wage_longest_job_nom,
+    earn_longest_job_nom,
     wage_other_nom,
     wage_nom_wk,
     wage_nom_hr,
