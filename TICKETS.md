@@ -76,7 +76,7 @@ Decisions: D-82 (gap settings), D-83 (experience to 48, wage cells), D-84 (relat
       Methodology: updated: config/models/college_gap.yaml (D-82)
       **Done (2026-12-25):** as ticketed. Settings a chosen variant does not use are ignored, so a variant is switched in place; `cell_means` also needs `wages: cps_wages_weekly`. A cell where the chosen codes have no weight in any year is left out and counted in `n_missing_cells`, otherwise the gap is NaN. Hand mutations, each caught by a test: a shifted hours bin; supply cut at 48 always; the last weight year excluded; 48 allowed with `cell_means`; the zero-share filter removed.
 
-- [ ] **87.5** *(S)* Compute relative supply in efficiency units.
+- [x] **87.5** *(S)* Compute relative supply in efficiency units.
       Files: src/models/relative_supply.py (new), tests/unit/models/test_relative_supply.py (new)
       Rules:
       - `relative_supply(supply, *, wage_column, efficiency, college_share, max_experience, wage_years=None)` returns `income_year, ln_supply, hours_share_no_wage`. ln_supply = ln(sum of share x unit x hours / sum of (1 - share) x unit x hours) over sex x educ_group x pexp_year cells with pexp_year <= `max_experience` (39 or 48).
@@ -85,6 +85,7 @@ Decisions: D-82 (gap settings), D-83 (experience to 48, wage cells), D-84 (relat
       - Cells without a unit are left out; `hours_share_no_wage` is their share of the year's hours.
       Tests: male base cell with wages 100 and 200, male college cell with 200 and 300, hours 10 throughout: `average` gives ln(1.75) in both years (a ratio of average wages would give ln(5/3)), `annual` gives ln(2) and ln(1.5); wages 1-5 in the five groups give ln(7/3); multiplying one year's wages by a constant changes nothing in either mode; `wage_years` excludes a year; cells at 40+ count only at 48; a null wage; a missing base; a missing code.
       Methodology: unchanged (function only, D-84)
+      **Done (2026-12-25):** as ticketed. Assumptions: `college_share` must match the codes present in the data; an unknown `efficiency` or a limit other than 39 or 48 raises; the share without a wage is of the hours within the experience limit. Hand mutations, each caught by a test: the last value in place of the mean; `wage_years` not applied; no experience cut; no base-wage check; extra codes accepted.
 
 - [ ] **87.6** *(M)* Estimate the Katz-Murphy equation and add the two runs.
       Files: src/models/katz_murphy.py (new), config/models/katz_murphy_aa.yaml (new), config/models/katz_murphy_akk.yaml (new), tests/unit/models/test_katz_murphy.py (new)
