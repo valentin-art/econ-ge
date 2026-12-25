@@ -44,7 +44,7 @@ D-77 (read-back through dbt), D-78 (Dagster assets).
       **Done (2026-12-25):** as written. All three YAML keys are required (`params: {}` for a model without parameters). `ModelSpec` also carries the resolved function and the YAML's sha256; `run_model` returns the `_RUN.json` record. Writing is not atomic: a crash while writing can leave a mixed folder, but `_RUN.json` is written last.
       Mutations: the sha256 comparison, the removal of old Parquet, the `run_name` check, the signature check and the unknown-key check each taken out; each failed its test in `test_model_pipeline.py`.
 
-- [ ] **85.2** *(M, ~150 lines)* Export marts to a model-input snapshot.
+- [x] **85.2** *(M, ~150 lines)* Export marts to a model-input snapshot.
       Files: src/pipelines/model_input_pipeline.py, tests/unit/pipelines/test_model_input_pipeline.py
       Rules:
       - `export_model_input(marts, *, duckdb_path, silver_dir, out_dir)` opens DuckDB read-only, copies whole `marts.<name>` tables sorted by all columns to `<name>.parquet`, and closes the connection before returning. No filtering (D-20, D-22).
@@ -52,6 +52,8 @@ D-77 (read-back through dbt), D-78 (Dagster assets).
       - `_MANIFEST.json` (D-75): per file sha256 and row count; SQL of the staging and intermediate views; distinct `context_hash`/`pipeline_hash` pairs from the silver `_RUN_REPORT.json` files. A silver folder without a report is listed as untraced, not an error.
       Tests: a small DuckDB file in `tmp_path`. Rows inserted as (2001, 2000) come out (2000, 2001); two exports give the same sha256; a view containing 'ftfy' appears in the manifest; two years sharing hashes give one pair, a third with another hash gives two.
       Methodology: unchanged
+      **Done (2026-12-25):** as written. Manifest keys: `files`, `views`, `silver_hashes` (per silver folder), `untraced_silver`; BEA silver writes no run report, so `bea` is listed there. The view SQL holds absolute `read_parquet` paths. One test exports and then runs the connector's fixture model on the result. Read-only mode is not pinned by a test.
+      Mutations: the sort, the removal of old Parquet, the missing-mart check and the untraced list each taken out; each failed its test in `test_model_input_pipeline.py`.
 
 - [ ] **85.3** *(M, ~180 lines)* `college_gap`, end to end with one command.
       Files: src/models/college_gap.py, config/models/college_gap.yaml, src/jobs/run_model.py, src/pipelines/model_pipeline.py, src/config/settings.py, tests for the model, the job and the pipeline
