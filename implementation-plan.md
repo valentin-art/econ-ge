@@ -178,14 +178,6 @@ Drafts, in the order agreed with the user on 2026-12-23; each is one PR under th
 - **Done when:** `dbt parse` passes, the marts have schema tests and pinned SQL tests, and the
   user runs them once on real data, before the PR.
 
-## Phase draft: Occupation mapping
-
-- **Layer:** silver; produces `occ_quadrant` (D-28), the crosswalk is a side input under `config/`.
-- **Goal:** OCC → task-quadrant mapping as a cleaning step with a crosswalk in `config/`.
-- **Scope:** crosswalk loading in `CleaningContext`, an `OccMapping` step, tests.
-- **Decisions:** blocked on Q-5.
-- **Done when:** every sample year maps to a quadrant with documented coverage gaps.
-
 ## Phase draft: Model specification
 
 - **Layer:** model input: a frozen Parquet snapshot of gold marts with a manifest (D-22); revisits the BEA silver exception (D-24).
@@ -194,6 +186,16 @@ Drafts, in the order agreed with the user on 2026-12-23; each is one PR under th
   model needs as input.
 - **Decisions:** the user's research choices.
 - **Done when:** the user approves the spec and the first model-code phase is drafted from it.
+
+## Phase draft: Occupation mapping
+
+- **Layer:** silver; produces `occ_quadrant` (D-28), the crosswalk is a side input under `config/`.
+- **Goal:** OCC → task-quadrant mapping as a cleaning step with a crosswalk in `config/`.
+- **Scope:** crosswalk loading in `CleaningContext`, an `OccMapping` step, tests.
+- **Decisions:** blocked on Q-5, to be answered after the model specification, which sets the
+  number of occupation groups and whether task measures are needed. The trial Katz-Murphy model
+  does not need this phase.
+- **Done when:** every sample year maps to a quadrant with documented coverage gaps.
 
 ## Phase draft: Topcodes and labour-supply methodology
 
