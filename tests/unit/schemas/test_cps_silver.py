@@ -22,7 +22,8 @@ def _valid_df() -> pl.DataFrame:
             "wage_worker": [True, None],
             "self_employed": [False, None],
             "government_worker": [None, True],
-            "educ4": [1, None],
+            "educ_group": [1, None],
+            "educ_scheme": ["cps_educ_educ4"] * 2,
             "race3": [1, 3],
             "educ_years": [12.0, None],
             "pexp": [10.0, None],
@@ -59,7 +60,7 @@ def _valid_df() -> pl.DataFrame:
             "survey_year": pl.Int16,
             "income_year": pl.Int16,
             "sex": pl.Int8,
-            "educ4": pl.Int8,
+            "educ_group": pl.Int8,
             "race3": pl.Int8,
             "educ_years": pl.Float64,
             "pexp": pl.Float64,
@@ -115,6 +116,12 @@ def test_null_deflators_and_sex_pass() -> None:
     validate_cps_silver(df)
 
 
+def test_educ_group_has_no_upper_bound() -> None:
+    validate_cps_silver(
+        _valid_df().with_columns(educ_group=pl.Series([5, 1], dtype=pl.Int8))
+    )
+
+
 def test_extra_source_and_prov_columns_pass() -> None:
     df = _valid_df().with_columns(
         QINCWAGE=pl.lit(0), _prov_x_hit=pl.lit(False), AGE_SRC=pl.lit(40)
@@ -125,8 +132,8 @@ def test_extra_source_and_prov_columns_pass() -> None:
 @pytest.mark.parametrize(
     "column, value",
     [
-        ("educ4", 5),
-        ("educ4", 0),
+        ("educ_group", 0),
+        ("educ_scheme", None),
         ("race3", 4),
         ("race3", 0),
         ("educ_years", 18.5),

@@ -36,7 +36,7 @@ common as (
     select
         *,
         sex is not null
-        and educ4 is not null
+        and educ_group is not null
         and pexp_bin is not null
         and weight > 0
         and age between {{ var("cps_age_min") }} and {{ var("cps_age_max") }}
@@ -117,7 +117,7 @@ select
         -- sample, so 1961 hours are about 30% too low
         income_year >= 1963
         and sex is not null
-        and educ4 is not null
+        and educ_group is not null
         and pexp_year is not null
         and wgt_hrs > 0
         and age between {{ var("cps_age_min") }} and {{ var("cps_age_max") }}

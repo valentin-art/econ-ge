@@ -80,7 +80,7 @@ def test_no_row_is_dropped(build_models):
     [
         ({}, IN),
         ({"sex": None}, OUT),
-        ({"educ4": None}, OUT),
+        ({"educ_group": None}, OUT),
         ({"pexp": 40.0}, OUT),
         ({"pexp": None}, OUT),
         ({"weight": 0.0}, OUT),
@@ -245,7 +245,7 @@ UNKNOWN_CLASS = {"wage_worker": None, "self_employed": None, "classwly": 99}
         (NON_WORKER, False),
         (UNKNOWN_CLASS, False),
         ({"sex": None}, False),
-        ({"educ4": None}, False),
+        ({"educ_group": None}, False),
         ({"pexp": 40.0}, False),
         ({"pexp": None}, False),
         ({"wgt_hrs": 0.0}, False),

@@ -3,6 +3,10 @@ inputs:
   wages: cps_wages_weekly
 params:
   ln_column: ln_wage_real_wk_mean
-  # educ4 codes; 4 is college or more, post-college included.
-  college: 4
+  # Codes of the crosswalk named in `schemes`: 4 bachelor's, 5 post-college, joined at
+  # fixed shares inside each sex x experience cell (D-81). Before 1992 EDUC 110 and 121
+  # (4 and 5 years of college) are 4, 122 (6 and more) is 5.
+  college: [4, 5]
   high_school: 2
+schemes:
+  educ_scheme: cps_educ_educ5

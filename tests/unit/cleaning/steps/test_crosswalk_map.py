@@ -1,6 +1,7 @@
 import polars as pl
 import pytest
 
+from src.cleaning.base import Pipeline
 from src.cleaning.context import CleaningContext, SourceProfile
 from src.cleaning.steps.crosswalk_map import CrosswalkMap
 
@@ -13,7 +14,7 @@ def _crosswalk(**extra: list) -> pl.DataFrame:
         "EDUC": [10, 20, 10, 30],
         "start_year": [1962, 1962, 1992, 1992],
         "end_year": [1991, 1991, 2025, 2025],
-        "educ4": [1, 2, 1, 3],
+        "educ_group": [1, 2, 1, 3],
     }
     data.update(extra)
     return pl.DataFrame(data)
@@ -30,7 +31,7 @@ def _step(**kwargs) -> CrosswalkMap:
     params = {
         "crosswalk_key": "xw",
         "code_column": "EDUC",
-        "output_column": "educ4",
+        "output_column": "educ_group",
         "missing_values": [999],
     }
     return CrosswalkMap("bridge", **{**params, **kwargs})
@@ -45,7 +46,7 @@ def test_range_ends_are_inclusive() -> None:
     )
     out, report = _step().apply(df, _context())
 
-    assert out["educ4"].to_list() == [2, 2, 3, 3]
+    assert out["educ_group"].to_list() == [2, 2, 3, 3]
     assert out[FLAG].to_list() == [False] * 4
     assert report.branches_taken["mapped"] == 4
 
@@ -54,7 +55,7 @@ def test_code_mapped_in_one_era_is_unmapped_in_the_other() -> None:
     df = pl.DataFrame({"YEAR": [1991, 1992, 1991, 1992], "EDUC": [20, 20, 30, 30]})
     out, report = _step().apply(df, _context())
 
-    assert out["educ4"].to_list() == [2, None, None, 3]
+    assert out["educ_group"].to_list() == [2, None, None, 3]
     assert out[FLAG].to_list() == [False, True, True, False]
     assert report.branches_taken["unmapped"] == 2
 
@@ -63,7 +64,7 @@ def test_year_outside_every_range_is_unmapped() -> None:
     df = pl.DataFrame({"YEAR": [1961, 2026], "EDUC": [10, 10]})
     out, report = _step().apply(df, _context())
 
-    assert out["educ4"].to_list() == [None, None]
+    assert out["educ_group"].to_list() == [None, None]
     assert report.branches_taken["unmapped"] == 2
 
 
@@ -77,7 +78,7 @@ def test_branches_warning_and_unchanged_rows() -> None:
     )
     out, report = _step().apply(df, _context())
 
-    assert out["educ4"].to_list() == [1, None, None, None, None, None]
+    assert out["educ_group"].to_list() == [1, None, None, None, None, None]
     assert out[FLAG].to_list() == [False, True, True, True, True, True]
     assert out.select("YEAR", "EDUC", "OTHER").equals(df)
     assert report.n_in == report.n_out == 6
@@ -113,8 +114,8 @@ def test_output_dtype_cast_and_default() -> None:
     default, _ = _step().apply(df, _context())
     cast, _ = _step(output_dtype="Int8").apply(df, _context())
 
-    assert default["educ4"].dtype == pl.Int64
-    assert cast["educ4"].dtype == pl.Int8
+    assert default["educ_group"].dtype == pl.Int64
+    assert cast["educ_group"].dtype == pl.Int8
 
 
 def test_row_order_kept_with_code_dtype_mismatch() -> None:
@@ -124,7 +125,7 @@ def test_row_order_kept_with_code_dtype_mismatch() -> None:
     )
     out, _ = _step().apply(df, _context())
 
-    assert out["educ4"].to_list() == [3, 1, 1]
+    assert out["educ_group"].to_list() == [3, 1, 1]
 
 
 def test_null_year_raises() -> None:
@@ -138,7 +139,7 @@ def test_step_contract() -> None:
     step = _step()
 
     assert step.required_columns == {"YEAR", "EDUC"}
-    assert step.produced_columns == {"educ4", FLAG}
+    assert step.produced_columns == {"educ_group", FLAG}
     assert step.is_idempotent
 
 
@@ -156,13 +157,13 @@ def test_validate_missing_crosswalk() -> None:
 
 
 def test_validate_missing_columns() -> None:
-    cw = _crosswalk().drop("end_year", "educ4")
+    cw = _crosswalk().drop("end_year", "educ_group")
 
     issues = _step().validate_context(_context(cw))
 
     assert len(issues) == 2
     assert any("'end_year'" in i for i in issues)
-    assert any("'educ4'" in i for i in issues)
+    assert any("'educ_group'" in i for i in issues)
 
 
 def test_validate_start_after_end() -> None:
@@ -191,7 +192,7 @@ def test_validate_adjacent_ranges_do_not_overlap() -> None:
             "start_year": [1962, 1992],
             "end_year": [1991, 2025],
             "EDUC": [10, 10],
-            "educ4": [1, 1],
+            "educ_group": [1, 1],
         }
     )
 
@@ -220,7 +221,7 @@ def _keyed_context() -> CleaningContext:
             "end_year": [2025, 2025],
             "EDUC": [10, 10],
             "sex": [1, 2],
-            "educ4": [1, 2],
+            "educ_group": [1, 2],
         }
     )
     return _context(cw)
@@ -230,7 +231,7 @@ def test_key_columns_select_the_matching_cell() -> None:
     df = pl.DataFrame({"YEAR": [2000, 2000], "EDUC": [10, 10], "sex": [2, 1]})
     out, report = _step(key_columns=["sex"]).apply(df, _keyed_context())
 
-    assert out["educ4"].to_list() == [2, 1]
+    assert out["educ_group"].to_list() == [2, 1]
     assert out[FLAG].to_list() == [False, False]
     assert report.branches_taken["mapped"] == 2
 
@@ -242,7 +243,7 @@ def test_null_key_gives_null_flag_and_key_missing_without_warning() -> None:
     )
     out, report = _step(key_columns=["sex"]).apply(df, _keyed_context())
 
-    assert out["educ4"].to_list() == [None, 1]
+    assert out["educ_group"].to_list() == [None, 1]
     assert out[FLAG].to_list() == [True, False]
     assert report.branches_taken["key_missing"] == 1
     assert report.branches_taken["unmapped"] == 0
@@ -277,7 +278,7 @@ def test_validate_overlap_is_per_code_and_keys() -> None:
             "end_year": [1991, 2025],
             "EDUC": [10, 10],
             "sex": [1, 1],
-            "educ4": [1, 1],
+            "educ_group": [1, 1],
         }
     )
     issues = _step(key_columns=["sex"]).validate_context(_context(cw))
@@ -294,3 +295,29 @@ def test_validate_missing_key_column_in_crosswalk() -> None:
 
 def test_key_columns_are_required_columns() -> None:
     assert "sex" in _step(key_columns=["sex"]).required_columns
+
+
+def test_scheme_column_names_the_crosswalk_on_every_row() -> None:
+    # Mapped, missing code, null code, unmapped code (D-79).
+    df = pl.DataFrame({"YEAR": [1970] * 4, "EDUC": [10, 999, None, 55]})
+    step = _step(scheme_column="educ_scheme")
+    out, _ = step.apply(df, _context())
+
+    assert out["educ_group"].to_list() == [1, None, None, None]
+    assert out["educ_scheme"].to_list() == ["xw"] * 4
+    assert out["educ_scheme"].dtype == pl.String
+    assert step.produced_columns == {"educ_group", FLAG, "educ_scheme"}
+
+
+def test_no_scheme_column_by_default() -> None:
+    df = pl.DataFrame({"YEAR": [1970], "EDUC": [10]})
+    out, _ = _step().apply(df, _context())
+
+    assert out.columns == ["YEAR", "EDUC", "educ_group", FLAG]
+
+
+def test_scheme_column_changes_the_pipeline_hash() -> None:
+    without = Pipeline([_step()], name="p")
+    with_scheme = Pipeline([_step(scheme_column="educ_scheme")], name="p")
+
+    assert without.compute_hash() != with_scheme.compute_hash()

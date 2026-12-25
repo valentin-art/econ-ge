@@ -81,7 +81,8 @@ def test_hours_and_prices(cells):
     assert cell == {
         "income_year": 1989,
         "sex": 1,
-        "educ4": 2,
+        "educ_group": 2,
+        "educ_scheme": "cps_educ_educ4",
         "pexp_year": 15,
         "hours_total": pytest.approx(6240.0),
         "ftfy_equivalent": pytest.approx(3.0),
@@ -250,9 +251,9 @@ def test_coverage_skips_only_the_known_gaps(build_models):
         # in the wage marts, no labour supply (D-73)
         {"income_year": 1961},
         # in no mart: survey year 1963 has no education
-        {"income_year": 1962, "educ4": None},
+        {"income_year": 1962, "educ_group": None},
         # an unknown gap
-        {"income_year": 1964, "educ4": None},
+        {"income_year": 1964, "educ_group": None},
     ]
     con = build_models(rows, SAMPLE, *MARTS)
 
@@ -266,7 +267,7 @@ def test_coverage_skips_only_the_known_gaps(build_models):
 
 
 def test_coverage_reports_1961_missing_from_a_wage_mart(build_models):
-    con = build_models([{"income_year": 1961, "educ4": None}], SAMPLE, *MARTS)
+    con = build_models([{"income_year": 1961, "educ_group": None}], SAMPLE, *MARTS)
 
     result = con.execute(render_model("cps_marts_cover_silver_years"))
 

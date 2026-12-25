@@ -7,7 +7,8 @@
 select
     income_year,
     sex,
-    educ4,
+    educ_group,
+    educ_scheme,
     pexp_year,
     sum(wgt_hrs) filter (where in_labor_sample) as hours_total,
     sum(wgt_hrs) filter (where in_labor_sample) / 2080 as ftfy_equivalent,
@@ -27,5 +28,5 @@ select
     count(*) filter (where in_hourly_sample) as n_obs_hr,
     sum(hourly_weight) filter (where in_hourly_sample) as weight_sum_hr
 from {{ ref('int_cps_wage_sample') }}
-group by income_year, sex, educ4, pexp_year
+group by income_year, sex, educ_group, educ_scheme, pexp_year
 having count(*) filter (where in_labor_sample) > 0

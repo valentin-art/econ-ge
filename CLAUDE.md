@@ -73,7 +73,7 @@ uv run pre-commit run ruff --all-files      # a single hook
 uv run python -m src.jobs.run_model <run>   # --no-export reuses the snapshot
 
 # dbt / Dagster (their own venvs)
-cd dbt && .venv/bin/dbt run                 # leaves the model output views out
+cd dbt && .venv/bin/dbt build               # run + tests; leaves the model output views out
 cd dbt && .venv/bin/dbt build --select tag:model_outputs   # those views, after a model run
 # from the repo root: workspace.yaml joins the orchestration/ and dbt/ code locations
 DAGSTER_HOME="$PWD/.dagster_home" orchestration/.venv/bin/dagster dev
@@ -163,7 +163,7 @@ Documents, each with one job:
   and the files to `git add`.
 - Review reports go to `reviews/` (gitignored), in Russian; they are not committed.
 
-Closed phases with this workflow: EP-68, EP-73, EP-74, EP-75, EP-76, EP-77, EP-78, EP-79, EP-80, EP-81, EP-82, EP-83, EP-84, EP-85 (`docs/tickets/EP-n.md`).
+Closed phases with this workflow: EP-68, EP-73, EP-74, EP-75, EP-76, EP-77, EP-78, EP-79, EP-80, EP-81, EP-82, EP-83, EP-84, EP-85, EP-86 (`docs/tickets/EP-n.md`).
 
 ## Autonomous mode
 

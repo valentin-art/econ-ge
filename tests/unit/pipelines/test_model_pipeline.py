@@ -252,3 +252,76 @@ def test_run_model_pipeline_only_runs_a_yaml_of_the_config_folder(tmp_path, name
             input_root=tmp_path / "input",
             out_root=tmp_path / "out",
         )
+
+
+SCHEMES = "schemes: {educ_scheme: a}\n"
+
+
+def _snapshot(input_dir, **marts):
+    """Replace the snapshot: each mart has column x plus the given columns."""
+    files = {}
+    for name, columns in marts.items():
+        mart = input_dir / f"{name}.parquet"
+        pl.DataFrame({"x": [1, 2], **columns}).write_parquet(mart)
+        files[mart.name] = {"sha256": _sha(mart), "rows": 2}
+    (input_dir / "_MANIFEST.json").write_text(json.dumps({"files": files}))
+
+
+def test_run_model_accepts_inputs_of_the_named_scheme(tmp_path, input_dir):
+    _snapshot(input_dir, toy_mart={"educ_scheme": ["a", "a"]})
+
+    record = run_model(_spec(tmp_path, SPEC + SCHEMES), input_dir, tmp_path / "out")
+
+    assert record["schemes"] == {"educ_scheme": "a"}
+    assert json.loads((tmp_path / "out" / "_RUN.json").read_text()) == record
+
+
+@pytest.mark.parametrize(
+    "yaml_tail, columns, match",
+    [
+        (SCHEMES, {"educ_scheme": ["b", "b"]}, r"expected 'a'.*found \['b'\]"),
+        (SCHEMES, {"educ_scheme": ["a", "b"]}, r"expected 'a'.*found \['a', 'b'\]"),
+        (SCHEMES, {"educ_scheme": ["a", None]}, r"expected 'a'.*found \[None, 'a'\]"),
+        ("", {"educ_scheme": ["a", "a"]}, r"expected None.*found \['a'\]"),
+        (SCHEMES, {}, r"expected 'a', found no such column"),
+    ],
+    ids=["wrong", "two values", "null", "not named", "absent"],
+)
+def test_a_scheme_mismatch_stops_the_run_and_keeps_the_earlier_results(
+    tmp_path, input_dir, yaml_tail, columns, match
+):
+    out_dir = tmp_path / "out"
+    run_model(_spec(tmp_path), input_dir, out_dir)
+    before = {p.name: p.read_bytes() for p in out_dir.iterdir()}
+    _snapshot(input_dir, toy_mart=columns)
+    # `fails` raises if it is reached: the check must come first.
+    spec = _spec(
+        tmp_path,
+        f"function: {FIXTURES}toy_models.fails\n"
+        "inputs: {numbers: toy_mart}\nparams: {}\n" + yaml_tail,
+    )
+
+    with pytest.raises(ValueError, match=match) as excinfo:
+        run_model(spec, input_dir, out_dir)
+
+    assert "'numbers'" in str(excinfo.value)
+    assert "'educ_scheme'" in str(excinfo.value)
+    assert {p.name: p.read_bytes() for p in out_dir.iterdir()} == before
+
+
+def test_every_input_is_checked_for_its_scheme(tmp_path, input_dir):
+    _snapshot(
+        input_dir,
+        toy_mart={"educ_scheme": ["a", "a"]},
+        other_mart={"educ_scheme": ["b", "b"]},
+    )
+    text = SPEC.replace("toy_mart\n", "toy_mart\n  other: other_mart\n") + SCHEMES
+
+    with pytest.raises(ValueError, match="input 'other'"):
+        run_model(_spec(tmp_path, text), input_dir, tmp_path / "out")
+
+
+@pytest.mark.parametrize("value", ["[educ_scheme]", "{educ_scheme: 4}", ""])
+def test_load_model_spec_rejects_bad_schemes(tmp_path, value):
+    with pytest.raises(ValueError, match="'schemes' must be a mapping"):
+        _spec(tmp_path, SPEC + f"schemes: {value}\n")

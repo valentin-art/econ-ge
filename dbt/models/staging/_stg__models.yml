@@ -132,12 +132,18 @@ models:
         description: "True for the self-employed (CLASSWLY); null if unknown."
       - name: government_worker
         description: "True for government workers (CLASSWLY); null if unknown or sector unstated."
-      - name: educ4
-        description: "Education level from EDUC: 1 = less than high school, 2 = high school, 3 = some college, 4 = college+; null if unknown."
+      - name: educ_group
+        description: "Education group from EDUC, codes of the crosswalk named in educ_scheme; null if unknown."
         tests:
-          - accepted_values:
+          - dbt_utils.accepted_range:
               arguments:
-                values: [1, 2, 3, 4]
+                min_value: 1
+      - name: educ_scheme
+        description: "Crosswalk that defines the educ_group codes (D-79)."
+        tests:
+          - not_null:
+              config:
+                severity: error
       - name: race3
         description: "Race from RACE: 1 = white, 2 = black, 3 = other; null if unknown."
         tests:
@@ -173,7 +179,7 @@ models:
       - name: _prov_core_demographics_sex_missing
         description: "True where the source sex code was outside 1/2."
       - name: _prov_education_bridge_missing
-        description: "True where educ4 is null (null, missing or unmapped EDUC)."
+        description: "True where educ_group is null (null, missing or unmapped EDUC)."
       - name: _prov_race_bridge_missing
         description: "True where race3 is null (null, missing or unmapped RACE)."
       - name: _prov_schooling_years_missing

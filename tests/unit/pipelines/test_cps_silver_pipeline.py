@@ -1,10 +1,12 @@
 import hashlib
 import json
+import shutil
 from dataclasses import replace
 from pathlib import Path
 
 import polars as pl
 import pytest
+import yaml
 
 from src.cleaning.base import Pipeline
 from src.cleaning.context import CleaningContext
@@ -74,8 +76,9 @@ def test_one_file_per_year_with_universe_and_columns(
     assert df["INCWAGE"].to_list() == [20000, 20001, 20002]
     assert "wage_annual_nom" in df.columns
     # EDUC 73, 111, 10 in 2005 -> high school, bachelor's, less than high school.
-    assert df["educ4"].to_list() == [2, 4, 1]
-    assert df["educ4"].dtype == pl.Int8
+    assert df["educ_group"].to_list() == [2, 4, 1]
+    assert df["educ_group"].dtype == pl.Int8
+    assert df["educ_scheme"].to_list() == ["cps_educ_educ5"] * 3
     assert df["_prov_education_bridge_missing"].to_list() == [False] * 3
     # RACE 100, 200, 651 in 2005 -> white, black, other.
     assert df["race3"].to_list() == [1, 2, 3]
@@ -88,6 +91,31 @@ def test_one_file_per_year_with_universe_and_columns(
     # 25-11.99-7=6.01 (<8); 90-16.04-7=66.96 (<73); 60-3.24-7=49.76 but 60-17=43 binds.
     assert df["pexp"].dtype == pl.Float64
     assert df["pexp"].to_list() == pytest.approx([6.01, 66.96, 43.0])
+
+
+@pytest.mark.parametrize(
+    "crosswalk, group", [("cps_educ_educ4", 4), ("cps_educ_educ5", 5)]
+)
+def test_crosswalk_key_sets_the_groups_and_the_scheme(
+    tmp_path: Path, crosswalk: str, group: int
+) -> None:
+    config = tmp_path / "config"
+    shutil.copytree(CONFIG_DIR, config)
+    pipeline = yaml.safe_load((config / "pipeline.yaml").read_text())
+    step = next(s for s in pipeline["steps"] if s["name"] == "education_bridge")
+    step["crosswalk_key"] = crosswalk
+    (config / "pipeline.yaml").write_text(yaml.safe_dump(pipeline, sort_keys=False))
+    bronze = tmp_path / "bronze"
+    bronze.mkdir()
+    # 123 = master's degree.
+    df = _bronze(2005, [30], [1]).with_columns(EDUC=pl.lit(123))
+    df.write_parquet(bronze / "2005.parquet")
+    out = tmp_path / "silver"
+
+    run_cps_silver_pipeline(bronze, config, out, crosswalks_dir=CROSSWALKS)
+
+    silver = pl.read_parquet(out / "2005.parquet")
+    assert silver.select("educ_group", "educ_scheme").rows() == [(group, crosswalk)]
 
 
 def test_hours_and_weeks_are_range_checked_not_filtered(

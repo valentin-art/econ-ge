@@ -53,12 +53,15 @@ class CpsSilverRow(pt.Model):
         dtype=pl.Boolean,
         description="Government worker (CLASSWLY); null if unknown or sector unstated",
     )
-    educ4: int | None = pt.Field(
+    educ_group: int | None = pt.Field(
         dtype=pl.Int8,
         ge=1,
-        le=4,
-        description="Education: 1 = less than high school, 2 = high school, "
-        "3 = some college, 4 = bachelor's or more; null if unknown",
+        description="Education group, codes of the crosswalk named in educ_scheme "
+        "(D-79); null if unknown",
+    )
+    educ_scheme: str = pt.Field(
+        dtype=pl.String,
+        description="Crosswalk that defines the educ_group codes (D-79)",
     )
     race3: int | None = pt.Field(
         dtype=pl.Int8,

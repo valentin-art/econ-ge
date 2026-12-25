@@ -35,12 +35,13 @@ class ModelSpec:
     function: str
     inputs: Mapping[str, str]
     params: Mapping[str, object]
+    schemes: Mapping[str, str]
     fn: Callable
     yaml_sha256: str
 
 
 def _parse_config(path: Path, content: bytes) -> dict:
-    """The YAML as a mapping with exactly `_SPEC_KEYS`."""
+    """The YAML as a mapping with `_SPEC_KEYS` and, optionally, `schemes`."""
     try:
         config = yaml.safe_load(content)
     except yaml.YAMLError as exc:
@@ -48,7 +49,7 @@ def _parse_config(path: Path, content: bytes) -> dict:
     if not isinstance(config, dict):
         raise ValueError(f"{path}: expected the keys {list(_SPEC_KEYS)}")
     for key in config:
-        if key not in _SPEC_KEYS:
+        if key not in (*_SPEC_KEYS, "schemes"):
             raise ValueError(f"{path}: unknown key {key!r}")
     for key in _SPEC_KEYS:
         if key not in config:
@@ -56,6 +57,11 @@ def _parse_config(path: Path, content: bytes) -> dict:
     for key in ("inputs", "params"):
         if not isinstance(config[key], dict):
             raise ValueError(f"{path}: key {key!r} must be a mapping")
+    schemes = config.setdefault("schemes", {})
+    if not isinstance(schemes, dict) or not all(
+        isinstance(value, str) for value in schemes.values()
+    ):
+        raise ValueError(f"{path}: key 'schemes' must be a mapping of column to string")
     return config
 
 
@@ -103,6 +109,7 @@ def load_model_spec(
         function=function,
         inputs=config["inputs"],
         params=params,
+        schemes=config["schemes"],
         fn=fn,
         yaml_sha256=hashlib.sha256(content).hexdigest(),
     )
@@ -130,6 +137,28 @@ def _read_inputs(spec: ModelSpec, input_dir: Path) -> tuple[dict, str]:
             )
         data[alias] = pl.read_parquet(io.BytesIO(content))
     return data, hashlib.sha256(manifest).hexdigest()
+
+
+def _check_schemes(spec: ModelSpec, data: Mapping[str, pl.DataFrame]) -> None:
+    """Codes mean something only under their scheme, so every scheme column of
+    every input must hold exactly the one the YAML names (D-80)."""
+    for alias, frame in data.items():
+        for column in frame.columns:
+            if not (column.endswith("_scheme") or column in spec.schemes):
+                continue
+            expected = spec.schemes.get(column)
+            found = frame[column].unique().sort().to_list()
+            if expected is None or found != [expected]:
+                raise ValueError(
+                    f"input {alias!r}, column {column!r}: expected {expected!r} "
+                    f"(from 'schemes'), found {found}"
+                )
+    for column, expected in spec.schemes.items():
+        if not any(column in frame.columns for frame in data.values()):
+            raise ValueError(
+                f"inputs {list(data)}, column {column!r}: expected {expected!r}, "
+                "found no such column"
+            )
 
 
 def _models_sha256() -> dict[str, str]:
@@ -183,13 +212,14 @@ def run_model(spec: ModelSpec, input_dir: Path, out_dir: Path) -> dict:
 
     Raises:
         FileNotFoundError: no manifest, or an input file is missing.
-        ValueError: an input is unlisted or changed, or a result table already
-            has `run_name`.
+        ValueError: an input is unlisted or changed, its scheme columns do not
+            match `schemes`, or a result table already has `run_name`.
         TypeError: the model does not return `(tables, diagnostics)`, a table is not
             a `pl.DataFrame`, or the diagnostics are not JSON-serialisable.
     """
     started_at = datetime.now(UTC)
     data, manifest_sha256 = _read_inputs(spec, input_dir)
+    _check_schemes(spec, data)
     source = Path(inspect.getfile(inspect.unwrap(spec.fn)))
     module_sha256 = hashlib.sha256(source.read_bytes()).hexdigest()
 
@@ -221,6 +251,7 @@ def run_model(spec: ModelSpec, input_dir: Path, out_dir: Path) -> dict:
         "models_sha256": models_sha256,
         "yaml_sha256": spec.yaml_sha256,
         "params": dict(spec.params),
+        "schemes": dict(spec.schemes),
         "manifest_sha256": manifest_sha256,
         "tables": written,
         "diagnostics": diagnostics,

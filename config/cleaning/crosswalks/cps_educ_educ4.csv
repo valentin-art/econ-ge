@@ -1,4 +1,4 @@
-start_year,end_year,EDUC,educ4,label
+start_year,end_year,EDUC,educ_group,label
 1962,1991,0,1,NIU or no schooling
 1962,1991,2,1,None or preschool
 1962,1991,10,1,"Grades 1, 2, 3, or 4"

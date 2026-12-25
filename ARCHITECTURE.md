@@ -64,7 +64,8 @@ validates IPUMS CPS; it does not feed silver (D-25).
 **Core column contract (D-28).** Lowercase columns are harmonized project variables with one
 meaning in every source; UPPERCASE columns are source codes as delivered (`INCWAGE`,
 `CLASSWLY`), and the codes behind a harmonized variable stay beside it. Every source's silver
-carries: `survey_year`, `income_year`, `sex`, `age`, `educ4`, `pexp` (potential experience),
+carries: `survey_year`, `income_year`, `sex`, `age`, `educ_group` with `educ_scheme` (the
+grouping's name, D-79), `pexp` (potential experience),
 `wage_real_wk`, `wage_real_hr`, `weight` (the source's cross-section person weight, e.g.
 `ASECWT`), `occ_quadrant`. Types, units and codes live in `src/schemas/silver/`; CPS silver
 (`cps_silver.py`) carries all of these except `occ_quadrant`.
@@ -73,12 +74,14 @@ carries: `survey_year`, `income_year`, `sex`, `age`, `educ4`, `pexp` (potential 
 `context_hash` and `pipeline_hash` → model-input `_MANIFEST.json` (these hashes, the SQL of the
 warehouse views, sha256 of each file; not dbt `manifest.json`, D-75) → `_RUN.json` of the model run.
 
-**Models (D-74, D-76..D-78).** A model is pure functions in `src/models/` that import nothing else
+**Models (D-74, D-76..D-78, D-80, D-81).** A model is pure functions in `src/models/` that import nothing else
 from `src`: Polars frames and parameters in, result tables and diagnostics out. The connector in
 `src/pipelines/` runs it from `config/models/<run>.yaml` on a snapshot in `model_input/<run>/` and
-writes Parquet to `outputs/models/<run>/`; a new run overwrites both. dbt reads results back through
+writes Parquet to `outputs/models/<run>/`; a new run overwrites both. It stops when a `*_scheme`
+column of an input does not hold the value the YAML names under `schemes`. dbt reads results back through
 views tagged `model_outputs`, which the normal build excludes. Dagster has one asset per YAML,
-started by hand: `dbt_build`, `models_run`, then `dbt_model_outputs`. Adding a model and known
+started by hand: `dbt_build`, `models_run`, then `dbt_model_outputs`. `college_gap` joins its college codes
+inside each sex × experience cell at shares fixed over all years (D-81). Adding a model and known
 limits: `docs/models.md`.
 
 Detail: extraction — `docs/ipums_cps_extraction.md`, `docs/ep67_extraction_refactoring_pr.md`;
@@ -146,7 +149,7 @@ Full spec: `docs/instructions/cleaning_architecture.md`.
   `ASECWT`, scaled in survey year 2014 by 5/8 (`HFLAG` 0) and 3/8 (`HFLAG` 1), because each part
   of the split sample sums to the whole population (D-71).
 - **CPS silver columns (D-32, D-33, D-35).** Core `survey_year`, `income_year`, `sex`
-  (`Int8` 1/2, else null + flag), `age`, `weight`, `educ4`, `pexp`, `wage_real_wk`, `wage_real_hr`; derived columns lowercase; bronze
+  (`Int8` 1/2, else null + flag), `age`, `weight`, `educ_group`, `educ_scheme`, `pexp`, `wage_real_wk`, `wage_real_hr`; derived columns lowercase; bronze
   UPPERCASE columns pass through unchanged, except those equal to a core name
   case-insensitively, which take `_SRC` (`AGE_SRC`, `SEX_SRC`; DuckDB is case-insensitive,
   D-36). dbt models name every column in lowercase, source codes included (D-37). Topcode steps write `wage_annual_nom` and `age` beside the source, with a Boolean `_prov_{step}_hit`.
@@ -167,8 +170,10 @@ Full spec: `docs/instructions/cleaning_architecture.md`.
   vintage for income years 1961–2024, and an uncovered year raises (D-65). A `gte` hit becomes threshold × multiplier, or keeps its value where the multiplier is 1.0 (D-63, D-64). Rates for any row with wage and weeks > 0; rate flags and
   the hourly cap on survey-year bands in every year with the topcode's own multiplier;
   bottom-code flags null where the rate is null. aa_clean quirks are fixed, not replicated.
-- **CPS education (D-45, D-46).** `CrosswalkMap` step `education_bridge` maps `EDUC` to
-  `educ4` (`Int8` 1..4) through `config/cleaning/crosswalks/cps_educ_educ4.csv`, rows ranged
+- **CPS education (D-45, D-46, D-79).** `CrosswalkMap` step `education_bridge` maps `EDUC` to
+  `educ_group` (`Int8`) through the crosswalk chosen by `crosswalk_key` in `pipeline.yaml`
+  (`cps_educ_educ5` by default, or `cps_educ_educ4`) and writes that key to `educ_scheme`; the CSV
+  defines the codes, the schema and dbt check only `>= 1`. Rows are ranged
   by survey year (pre-1992 grade completed, 1992+ attainment); 1/999/null and unmapped codes
   give null with `_prov_education_bridge_missing` (unmapped also warn). Only `EDUC` is read;
   pre-1992 rows also list the group codes 10, 20, 30, 70 (D-47) and code 73, high school (D-72).
