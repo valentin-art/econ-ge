@@ -11,11 +11,10 @@ class DeflatorMergeStep(Step):
     since ASEC income variables refer to the prior calendar year) against
     two named `DeflatorTableConfig` tables in `context.deflators` (default
     keys `"cpi"`/`"gdp_pce"` - see `config/cleaning/cps/deflators/*.yaml`).
-    An income year absent
-    from a table is either a raised error or a per-row warning, per that
-    table's own `uncovered_years` policy - never a silent null with no
-    trace, the way a bare Python dict lookup would be. A null YEAR raises
-    ValueError whatever `uncovered_years` says (D-19).
+    An income year absent from a table is either a raised error or a per-row
+    warning, per that table's own `uncovered_years` policy - never a silent
+    null with no trace, the way a bare Python dict lookup would be. A null
+    YEAR raises ValueError whatever `uncovered_years` says (D-19).
     """
 
     required_columns = frozenset({"YEAR"})

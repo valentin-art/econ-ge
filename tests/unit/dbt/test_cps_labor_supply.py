@@ -2,12 +2,46 @@
 
 from math import log
 
+import duckdb
 import pytest
 from conftest import render_model
 
 SAMPLE = "int_cps_wage_sample"
 SUPPLY = "cps_labor_supply"
 MARTS = ("cps_wages_weekly", "cps_wages_hourly", SUPPLY)
+
+SHARED_SETTINGS = (
+    "cps_full_time_flag",
+    "cps_worker_class",
+    "cps_allocated",
+    "cps_weights",
+)
+MART_SETTINGS = {
+    "cps_wages_weekly": ("cps_weekly_sample", *SHARED_SETTINGS),
+    "cps_wages_hourly": ("cps_hourly_sample", *SHARED_SETTINGS),
+    SUPPLY: (
+        "cps_weekly_sample",
+        "cps_hourly_sample",
+        "cps_labor_sample",
+        *SHARED_SETTINGS,
+    ),
+}
+BOGUS_BUILDS = [
+    (mart, {setting: "bogus"})
+    for mart, settings in MART_SETTINGS.items()
+    for setting in settings
+] + [
+    # no FTFY branch is taken
+    (
+        mart,
+        {
+            "cps_weekly_sample": "all_workers",
+            "cps_hourly_sample": "all_workers",
+            "cps_full_time_flag": "bogus",
+        },
+    )
+    for mart in MARTS
+]
 
 SELF_EMPLOYED = {"wage_worker": False, "self_employed": True, "classwly": 13}
 UNPAID_FAMILY = {"wage_worker": False, "classwly": 29}
@@ -86,6 +120,17 @@ def test_row_adds_hours_but_no_wage(cells, extra):
     assert (cell["wage_real_hr_mean"], cell["n_obs_hr"]) == (12.5, 1)
 
 
+def test_each_price_reads_its_own_sample(cells):
+    # part-year: in the hourly sample only
+    rows = [{}, {"full_year": False, "wage_real_wk": 9000.0, "wage_real_hr": 37.5}]
+
+    (cell,) = cells(rows)
+
+    assert (cell["wage_real_wk_mean"], cell["n_obs_wk"]) == (500.0, 1)
+    # (12.5 + 37.5) / 2 at equal wgt_hrs
+    assert (cell["wage_real_hr_mean"], cell["n_obs_hr"]) == (25.0, 2)
+
+
 @pytest.mark.parametrize(
     ("labor_sample", "hours"),
     [("wage_and_self_employed", 2080.0), ("all_workers", 6240.0)],
@@ -107,6 +152,8 @@ def test_unpaid_family_hours(cells, labor_sample, hours):
     [
         ({"cps_worker_class": "private"}, 6240.0),
         ({"cps_age_max": 50}, 2080.0),
+        # the wage weight changes, hours do not
+        ({"cps_weights": "person"}, 6240.0),
     ],
 )
 def test_settings_and_hours(cells, setting, hours):
@@ -163,3 +210,12 @@ def test_coverage_returns_the_missing_years(build_models):
         ("cps_wages_weekly", 1990),
         ("cps_wages_weekly", 1991),
     ]
+
+
+@pytest.mark.parametrize("rows", [[], [{}]], ids=["empty", "one_row"])
+@pytest.mark.parametrize(("mart", "overrides"), BOGUS_BUILDS)
+def test_unknown_setting_fails_the_mart_build(build_models, mart, overrides, rows):
+    con = build_models(rows, SAMPLE, **overrides)
+
+    with pytest.raises(duckdb.ConversionException, match="bogus"):
+        con.execute(f"create table {mart} as {render_model(mart, **overrides)}")

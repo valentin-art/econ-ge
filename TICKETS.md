@@ -90,3 +90,10 @@ D-69 (labour supply).
       Methodology: unchanged (D-69, D-49)
       **Done (2026-12-25):** an unpaid family worker is read from raw `classwly` = 29, because every harmonized flag is False for both 29 and a non-worker. Class 99 (unknown) stays out; codes 21/23/26 do not occur in any CPS file on disk. `weight_sum_*` has no schema test. The harness also renders singular tests from `dbt/tests`. Not built on real data.
       Mutations: `self_employed` dropped, `wgt_hrs` to `wgt_wks`, 2080 to 2000, round for floor, an allocation condition in the labour sample, the coverage anti join turned into a semi join; each failed a test in `test_int_cps_wage_sample.py` or `test_cps_labor_supply.py`.
+
+- [x] **84.R** *(S)* Review fixes of phase EP-84.
+      Files: tests/unit/dbt/test_cps_labor_supply.py, src/cleaning/steps/deflator_merge.py (docstring)
+      Rules: no rule changed. The tests now pin that each price of `cps_labor_supply` reads its own sample, that `cps_weights` leaves hours unchanged, and that an unknown setting fails the build of each mart that reads it, on an empty and on a one-row staging table.
+      Methodology: unchanged
+      **Done (2026-12-25):** first review: grade B, 3 must-fix (all tests), 1 cheap-fix, 3 deferred. Every mart already raised on an unknown setting, so no model changed.
+      Mutations: `in_hourly_sample` to `in_weekly_sample`, `hours_total` on `hourly_weight`, the `cps_worker_class` enum cast removed; each failed a new test.
