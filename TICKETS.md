@@ -64,7 +64,7 @@ Decisions: D-82 (gap settings), D-83 (experience to 48, wage cells), D-84 (relat
       Methodology: unchanged (function only, D-82)
       **Done (2026-12-25):** as ticketed. Experience is scaled by 48, because a quartic in years looks rank-deficient to the solver. Assumptions: the coverage check reads the codes before the experience cut; a year and sex without any wage raises the rank error. Hand mutations, each caught by a test: unit weights; no race dummies; no experience cut; a weaker coverage check; no rank check.
 
-- [ ] **87.4** *(M)* Give `college_gap` settings for wages, weights and the experience limit.
+- [x] **87.4** *(M)* Give `college_gap` settings for wages, weights and the experience limit.
       Files: src/models/college_gap.py, config/models/college_gap.yaml, tests/unit/models/test_college_gap.py, tests/unit/jobs/test_run_model.py
       Rules:
       - `wage_method: cell_means | predicted`, default `cell_means`. `predicted` passes `data["wages"]` (the `cps_wage_cells` mart) through `predict_wages` with new params `weight_column` and `quartic_groups`.
@@ -74,6 +74,7 @@ Decisions: D-82 (gap settings), D-83 (experience to 48, wage cells), D-84 (relat
       - `college_gap.yaml`: inputs `wages: cps_wage_cells`, `supply: cps_labor_supply`; `predicted`, `hours`, `weight_years: null`, `max_experience: 39`, AA quartic groups.
       Tests: existing numbers unchanged on the defaults; a hand-computed gap where hours and wage weights differ; hours at 9 and 10 years land in different bins; the same data at 39 and 48, where only 48 counts the fifth group; `weight_years` excludes a year; wages for 1961 with hours from 1963 only; each ValueError. The job test uses its own small YAML.
       Methodology: updated: config/models/college_gap.yaml (D-82)
+      **Done (2026-12-25):** as ticketed. Settings a chosen variant does not use are ignored, so a variant is switched in place; `cell_means` also needs `wages: cps_wages_weekly`. A cell where the chosen codes have no weight in any year is left out and counted in `n_missing_cells`, otherwise the gap is NaN. Hand mutations, each caught by a test: a shifted hours bin; supply cut at 48 always; the last weight year excluded; 48 allowed with `cell_means`; the zero-share filter removed.
 
 - [ ] **87.5** *(S)* Compute relative supply in efficiency units.
       Files: src/models/relative_supply.py (new), tests/unit/models/test_relative_supply.py (new)
