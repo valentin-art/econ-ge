@@ -178,7 +178,7 @@ Full spec: `docs/instructions/cleaning_architecture.md`.
   defines the codes, the schema and dbt check only `>= 1`. Rows are ranged
   by survey year (pre-1992 grade completed, 1992+ attainment); 1/999/null and unmapped codes
   give null with `_prov_education_bridge_missing` (unmapped also warn). Only `EDUC` is read;
-  pre-1992 rows also list the group codes 10, 20, 30, 70 (D-47) and code 73, high school (D-72).
+  pre-1992 rows also list the group codes 10, 20, 30, 70 (D-47) and code 73, some college (D-89).
 - **CPS gold marts (D-67..D-69, D-73, D-83, D-88).** `int_cps_wage_sample` flags the weekly, hourly and labour
   samples and assigns the `pexp` cells; `cps_wages_weekly`, `cps_wages_hourly` and
   `cps_labor_supply` aggregate them; labour supply starts at income year 1963. `cps_wage_cells`
