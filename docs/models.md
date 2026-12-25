@@ -10,7 +10,8 @@ docstring of `src/models/__init__.py`. `college_gap` is the worked example.
    `tables` maps a table name to a `pl.DataFrame` without a `run_name` column, `diagnostics`
    is a JSON-serialisable dict of numbers. No reading or writing files, and no imports from
    `src` outside `src.models`, nor `duckdb` or `dagster`.
-2. **YAML.** `config/models/<run>.yaml`; the file name is the run name. Exactly these three keys:
+2. **YAML.** `config/models/<run>.yaml`; the file name is the run name. Three required keys
+   and the optional `schemes`:
 
    ```yaml
    function: src.models.<name>.run
@@ -18,7 +19,17 @@ docstring of `src/models/__init__.py`. `college_gap` is the worked example.
      <alias>: <mart>   # a table of the warehouse schema `marts`
    params:             # the keyword arguments of the function; {} if none
      <param>: <value>
+   schemes:            # needed when an input has a column ending in `_scheme`
+     educ_scheme: <crosswalk name>
    ```
+
+   `educ_group` codes mean something only under the crosswalk named in `educ_scheme`, so the
+   run stops if the data holds another one than `schemes` names (D-80). To change the education
+   grouping: edit `crosswalk_key` of `education_bridge` in `config/cleaning/cps/pipeline.yaml`,
+   update `schemes` and the group codes in every model YAML, then rebuild all silver years, run
+   `dbt build` (not `dbt run`: its tests catch years left on the old grouping) and the models.
+   A new grouping also needs its CSV in `config/cleaning/crosswalks/`, with the value column
+   `educ_group`.
 
    A variant of a model is another YAML, with its own output folder.
 3. **Test.** `tests/unit/models/test_<name>.py`: a small input frame and expected values worked

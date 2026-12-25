@@ -18,6 +18,8 @@ It is run from `config/models/<run>.yaml`, whose file name is the run name, by
       <alias>: <mart>
     params:            # `{}` if there are none
       <name>: <value>
+    schemes:           # optional
+      <column>: <scheme every input with that column must carry>
 
 A module here imports no other `src` package, nor `duckdb` or `dagster`.
 """

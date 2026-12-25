@@ -3,6 +3,8 @@ inputs:
   wages: cps_wages_weekly
 params:
   ln_column: ln_wage_real_wk_mean
-  # educ4 codes; 4 is college or more, post-college included.
+  # Codes of the crosswalk named in `schemes`; 4 is college or more, post-college included.
   college: 4
   high_school: 2
+schemes:
+  educ_scheme: cps_educ_educ4

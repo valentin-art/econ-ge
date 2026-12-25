@@ -74,10 +74,11 @@ grouping's name, D-79), `pexp` (potential experience),
 `context_hash` and `pipeline_hash` → model-input `_MANIFEST.json` (these hashes, the SQL of the
 warehouse views, sha256 of each file; not dbt `manifest.json`, D-75) → `_RUN.json` of the model run.
 
-**Models (D-74, D-76..D-78).** A model is pure functions in `src/models/` that import nothing else
+**Models (D-74, D-76..D-78, D-80).** A model is pure functions in `src/models/` that import nothing else
 from `src`: Polars frames and parameters in, result tables and diagnostics out. The connector in
 `src/pipelines/` runs it from `config/models/<run>.yaml` on a snapshot in `model_input/<run>/` and
-writes Parquet to `outputs/models/<run>/`; a new run overwrites both. dbt reads results back through
+writes Parquet to `outputs/models/<run>/`; a new run overwrites both. It stops when a `*_scheme`
+column of an input does not hold the value the YAML names under `schemes`. dbt reads results back through
 views tagged `model_outputs`, which the normal build excludes. Dagster has one asset per YAML,
 started by hand: `dbt_build`, `models_run`, then `dbt_model_outputs`. Adding a model and known
 limits: `docs/models.md`.

@@ -157,6 +157,7 @@ def test_shipped_yaml_loads():
     assert spec.run_name == "college_gap"
     assert spec.fn is run
     assert spec.inputs == {"wages": "cps_wages_weekly"}
+    assert spec.schemes == {"educ_scheme": "cps_educ_educ4"}
     assert spec.params == {
         "ln_column": "ln_wage_real_wk_mean",
         "college": 4,

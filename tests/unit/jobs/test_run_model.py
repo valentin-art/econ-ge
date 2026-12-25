@@ -31,8 +31,10 @@ def paths(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         connection.execute("create schema marts")
         connection.execute(
             "create table marts.cps_wages_weekly as select * from (values "
-            "(2000, 1, 2, 0, 1.0, 10.0), (2000, 1, 4, 0, 1.5, 10.0)) "
-            "as t(income_year, sex, educ_group, pexp_bin, ln_wage_real_wk_mean, weight_sum)"
+            "(2000, 1, 2, 0, 1.0, 10.0, 'cps_educ_educ4'), "
+            "(2000, 1, 4, 0, 1.5, 10.0, 'cps_educ_educ4')) "
+            "as t(income_year, sex, educ_group, pexp_bin, ln_wage_real_wk_mean, "
+            "weight_sum, educ_scheme)"
         )
     return paths
 

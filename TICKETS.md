@@ -51,7 +51,7 @@ Decisions: D-79 (`educ_group` and `educ_scheme`), D-80 (guard in the connector),
       **Done (2026-12-25):** as written; no expected number changed. 23 files against the guide of 15: a rename cannot be split and still pass. The `>= 1` tests use `dbt_utils.accepted_range`. The dbt YAML rules (ranges, `not_null`, unique keys) have no pytest coverage; `dbt parse` passes. Until silver is rebuilt, staging fails on the missing columns.
       Mutations: `scheme_column` out of `pipeline.yaml`, `le=4` back in the schema, a nullable `educ_scheme`, a constant scheme in the weekly mart, and null not counted as a scheme in `cps_one_educ_scheme` each failed a test.
 
-- [ ] **86.3** *(S)* Stop a model run whose input has another grouping than its YAML names.
+- [x] **86.3** *(S)* Stop a model run whose input has another grouping than its YAML names.
       Files: src/pipelines/model_pipeline.py, config/models/college_gap.yaml, tests/unit/pipelines/test_model_pipeline.py, tests/unit/jobs/test_run_model.py, tests/unit/models/test_college_gap.py
       Rules:
       - Optional YAML key `schemes`, a mapping of column name to expected string, default empty; the other three keys stay required and any other key is still an error. `ModelSpec.schemes` holds it and `_RUN.json` records it.
@@ -61,6 +61,8 @@ Decisions: D-79 (`educ_group` and `educ_scheme`), D-80 (guard in the connector),
       - `college_gap.yaml`: `schemes: {educ_scheme: cps_educ_educ4}`.
       Tests: match; wrong value; two values; null; column not named in the YAML; named column absent; `schemes` not a mapping; a YAML without `schemes` on an input without scheme columns still runs; earlier results survive a failure.
       Methodology: updated: config/models/college_gap.yaml (D-80)
+      **Done (2026-12-25):** as written. A non-string value or an empty `schemes:` key is rejected on load; a scheme column without rows fails. `docs/models.md` describes the key and how to change the grouping.
+      Mutations: only named columns checked, `!=` weakened to membership, the absent-column check off, only the first input checked, and the check moved after the model call each failed a test in `test_model_pipeline.py`.
 
 - [ ] **86.4** *(M)* Make `educ5` the default and combine the college groups with fixed shares.
       Files: config/cleaning/cps/pipeline.yaml, config/models/college_gap.yaml, src/models/college_gap.py, tests/unit/models/test_college_gap.py, tests/unit/pipelines/test_cps_silver_pipeline.py, tests/unit/jobs/test_run_model.py
