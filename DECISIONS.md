@@ -793,3 +793,23 @@ extended to the full period without code. Rejected: one run for both papers; `an
 college) stays in group 4: the cell program of the Acemoglu and Autor package also puts 16 and 17 years
 in college and 18 and more in post-college. Code 120 stays unmapped, because stored silver has no such row.
 Rejected: "17+" as post-college, as the appendix of Autor, Goldin and Katz (2020) words it.
+
+## D-87. Each education group is averaged with its own cell shares
+
+2026-12-25 (EP-87), amends D-74 and D-81. `cell_shares: own` weights a cell of sex, education and
+experience by its own mean share of hours, so college and high school each keep their own mix of sex
+and experience. `common`, the rule so far, gives both sides the same sex × experience shares. All
+three shipped runs use `own`. Acemoglu and Autor (2011) describe both: the text gives each group's share of
+hours, the note to figure 1 the share of each sex by experience group. Their published series settles
+it: for 1963-1987 the difference from it has a standard deviation of 0.003 with `own` and 0.008 with
+`common`, and the supply coefficient is -0.598 and -0.489, against -0.612. Rejected: `common` as the
+default; no setting.
+
+## D-88. Experience is rounded to the nearest year
+
+2026-12-25 (EP-87), amends D-67, D-69 and D-83. The dbt variable `cps_experience_rounding` is `nearest`
+(default, as the cell program of Acemoglu and Autor) or `floor`, the rule so far. It sets `pexp_year` and
+the ten-year `pexp_bin`, so the values of all four marts change. It matters from survey year 1992, when years of schooling, and so
+experience, stop being whole numbers: with `floor` the gap steps up against the published series from
+income year 1991 (mean difference 0.014, with `nearest` 0.004). Silver keeps the unrounded `pexp`. Rejected: `floor` as the default; no
+setting.
