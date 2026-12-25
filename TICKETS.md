@@ -112,8 +112,10 @@ D-69 (labour supply), D-70 (longest-job earnings).
       **Done (2026-12-25):** as specified. Checked in memory on real bronze: survey years 1988, 1998, 2003 and 2025 pass the schema, with `wage_annual_nom` >= 0; before the fix all of 1962-1975 and 1988-2025 passed with only this bound relaxed. Silver on disk has the old column name and has to be rebuilt before dbt runs.
       Mutations: `ge=0` put back, the `SRCEARN` condition dropped; each failed `test_longest_job_loss_passes_silver_and_enters_only_a_wage_code_wage`.
 
-- [ ] **84.7** *(M)* CPS notebook from raw to marts, with diagnostic reports.
+- [x] **84.7** *(M)* CPS notebook from raw to marts, with diagnostic reports.
       Files: notebooks/pipeline_get_ipums.ipynb (local, not tracked, D-15)
       Rules (the user's choices, 2026-12-25): CPS only; all report code in the notebook; sections by stage; one full run builds every stage; four report groups: completeness and freshness, silver cleaning, wages and samples, labour supply.
       Tests: none (notebook); the report code is run on synthetic data by the developer and on real data by the user.
       Methodology: unchanged
+      **Done (2026-12-25):** 53 cells: setup with one switch per stage, raw, bronze, silver, gold, diagnostics A to D, summary (ok / look / fail). The developer ran the report cells on synthetic data. The orchestrator ran the reports that need no marts (A1 to silver, A2, A3, B1 to B3) read-only on the real files; B4 needs the rebuilt silver. The build stages and the reports C and D have not run on real data: that is the user's run.
+      Assumptions: a gap or a stale year is `fail`, thin cells (below 30) and partly null allocation flags are `look`; C4 repeats the conditions of `int_cps_wage_sample.sql` and its `matches` column catches drift.
