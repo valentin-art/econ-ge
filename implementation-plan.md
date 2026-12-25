@@ -191,6 +191,22 @@ Drafts, in the order agreed with the user on 2026-12-23; each is one PR under th
   view over its results is optional); tests pin the formulas; the user's run on real data gives
   a gap of 0.386 in 1980 and 0.70 in 2008 (`docs/reports/EP-84.md`), before the PR.
 
+## Phase EP-86. Configurable education grouping
+
+- **Layer:** silver schema and `pipeline.yaml`, dbt staging to marts, the `college_gap` model.
+- **Goal:** one interface for education crosswalks: the crosswalk is chosen in `pipeline.yaml`,
+  and everything after it reads a neutral column. `educ5` becomes the default, `educ4` stays
+  as the alternative.
+- **Scope:** `cps_educ_educ5.csv`; a neutral `educ_group` column in place of `educ4` in silver,
+  the wage sample, the marts and the model; the name of the grouping travels with the data, so a
+  model cannot read code 4 of one grouping as code 4 of the other. Katz-Murphy is the next phase.
+- **Decisions:** D-45 (revised here), D-46, D-47, D-67, D-69, D-73, D-74, D-79..D-81. The user (2026-12-25):
+  the choice is made in `pipeline.yaml`, silver holds one grouping at a time; before survey year
+  1992 `EDUC` 110 and 121 (4 and 5 years of college) are group 4 and 122 (6 and more) group 5.
+- **Done when:** switching the grouping is an edit of configuration only, tests pin both
+  crosswalks and the guard against a wrong grouping, and the user has rebuilt silver and the
+  marts on `educ5` and reviewed the new `college_gap`.
+
 ## Phase draft: Trial Katz-Murphy model
 
 - **Layer:** model, on the EP-85 connector.
@@ -199,11 +215,11 @@ Drafts, in the order agreed with the user on 2026-12-23; each is one PR under th
   YAML files, dbt views, comparison with published numbers. The GE model is not in scope.
 - **Decisions:** D-67, D-69, D-73, D-74; the user's choices at the start: equation, trend form,
   sample windows, weekly or hourly price, composition weights, efficiency units, the split of
-  some college. Decided by the user (2026-12-25): five education groups, bachelor's apart from
-  post-college, become the new default. `educ5` does not exist yet: D-45 rejected it, so the
-  phase starts by revising D-45 and changes the crosswalk, the silver schema and the marts. To
-  settle there: how to split survey years before 1992, where `EDUC` counts years of college (110
-  is 4 years, 120-122 are 5 and more) and not degrees.
+  some college. Five education groups are the default since EP-86.
+- **To check against the papers (from EP-86):** the fixed shares of D-81 (hours of all workers or
+  the mart's weights, which years, predicted wages or cell means, four experience groups); the
+  17-year boundary before 1992, group 4 as in `aa_clean` or 5 as "17+" in the appendix of Autor,
+  Goldin and Katz (2020); `EDUC` 120, now unmapped in `educ5`.
 - **Why five groups:** the EP-85 `college_gap` grows faster than Autor, Goldin and Katz (2020,
   table A2), who fix the weights of the two groups: 26.0 against 23.8 log points in 1979-1999,
   6.5 against 3.6 in 1999-2017. That the pooled `educ4` = 4 explains it is a guess to test.

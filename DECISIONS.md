@@ -711,3 +711,37 @@ tag, because on a fresh warehouse the files do not exist yet. After a model run:
 Dagster knows from the dbt code location. A job cannot span two code locations, so the order is by
 hand: dbt build, model, read-back. Automatic runs come later (BACKLOG). Rejected for now:
 automation conditions, which could overwrite results unasked.
+
+## D-79. Education is `educ_group`, with the grouping named in `educ_scheme`
+
+2026-12-25 (EP-86), amends D-28, D-45, D-67 and D-69, where the column was `educ4`. Silver, the wage
+sample and the marts carry one neutral column `educ_group`; its crosswalk is chosen by
+`crosswalk_key` in `config/cleaning/cps/pipeline.yaml`, one grouping at a time. `CrosswalkMap`
+writes that key into `educ_scheme` on every row, so the name cannot drift from the crosswalk used.
+The CSV defines the codes: the schema and dbt check only `>= 1`. The default is `cps_educ_educ5`
+(4 bachelor's, 5 post-college); `cps_educ_educ4` stays as the alternative. Before survey year 1992
+`EDUC` 110 and 121 (4 and 5 years of college) are group 4 and 122 (6 and more) group 5, as in
+`aa_clean/clean7909km.do:76-77`; from 1992, 111 is 4 and 123-125 are 5. D-45 rejected `educ5` because of
+code 120 (5+ years), but stored silver has no such row; `educ5` leaves 120 unmapped, so it would
+warn. To check in the Katz-Murphy phase: code 120, and the 17-year boundary (the appendix of
+Autor, Goldin and Katz 2020 says "exactly 16" and "17+"). Rejected: a dbt variable choosing
+between two silver columns; both groupings stacked in the marts; run metadata only.
+
+## D-80. The connector checks the grouping a model expects
+
+2026-12-25 (EP-86). A model YAML may have a fourth key, `schemes`, naming the expected value of
+each input column that ends in `_scheme`. The connector compares it with the data before the model
+runs, and an unnamed scheme column is an error. The model stays pure. Rejected: a check inside each
+model, which a new model can omit.
+
+## D-81. `college_gap` joins bachelor's and post-college at fixed shares
+
+2026-12-25 (EP-86), amends D-74. The user asked for consistency with the literature: this is a
+replication on wider data. Autor, Katz and Kearney (2005, NBER 11627, appendix D) and Acemoglu and
+Autor (2011, figure 1) average 40 sex × education × experience cell means with fixed weights, each
+cell's mean share of hours over the years. So inside a sex × experience cell the college codes are
+averaged with fixed shares, each code's mean share over all years; across cells the D-74 weights
+stay. With one code the result is unchanged. Growth of the post-college share no longer raises the
+gap. Still different from the papers, for the Katz-Murphy phase: they weight by hours of all
+workers (we use the mart's `weight_sum`), take predicted wages from a regression, and use
+four experience groups. Rejected: each year's own shares (kept as `gap_raw`); bachelor's only.
