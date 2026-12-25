@@ -111,11 +111,11 @@ def split_sample_weight(
             f"split_sample_weight: {len(bad)} rows of {year} have HFLAG null or not 0/1"
         )
     share = (
-        pl.when(in_year & (pl.col("HFLAG") == 0))
+        pl.when(~in_year)
+        .then(1.0)
+        .when(pl.col("HFLAG") == 0)
         .then(share_hflag_0)
-        .when(in_year & (pl.col("HFLAG") == 1))
-        .then(share_hflag_1)
-        .otherwise(1.0)
+        .otherwise(share_hflag_1)
     )
     return df.with_columns(pl.col("weight") * share)
 

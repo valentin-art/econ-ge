@@ -231,7 +231,7 @@ models:
       - name: sex_src
         description: "Source sex code."
       - name: asecwt
-        description: "Source ASEC weight."
+        description: "Source ASEC weight, unscaled: in survey year 2014 it counts the population twice; use weight (D-71)."
       - name: popstat
         description: "Source population status."
       - name: classwly

@@ -447,6 +447,43 @@ def test_production_labor_supply_weights_use_cleaned_columns() -> None:
     ]  # 2 * 40
 
 
+def test_production_2014_halves_scale_the_labor_supply_weights() -> None:
+    # D-71: ASECWT 800 is scaled by 5/8 (HFLAG 0) and 3/8 (HFLAG 1) before the
+    # labour supply weights: 500 * 52 = 26000 and 300 * 52 = 15600, times 40 hours.
+    context = _donor_context()
+    pipeline = Pipeline.from_config(PRODUCTION / "pipeline.yaml", STEP_BUILDERS)
+    df = pl.DataFrame(
+        {
+            "AGE": [40] * 2,
+            "SEX": [1] * 2,
+            "CLASSWLY": [22] * 2,
+            "EDUC": [73] * 2,
+            "RACE": [100] * 2,
+            "UHRSWORKLY": [40] * 2,
+            "WKSWORK1": [52] * 2,
+            "WKSWORK2": [6] * 2,
+            "EMPSTAT": [10] * 2,
+            "AHRSWORKT": [40] * 2,
+            "FULLPART": [1] * 2,
+            "POPSTAT": [1] * 2,
+            "ASECWT": [800.0] * 2,
+            "HFLAG": [0, 1],
+            "YEAR": [2014] * 2,
+            "INCWAGE": [1000.0] * 2,
+            "INCLONGJ": [0.0] * 2,
+            "OINCWAGE": [0.0] * 2,
+            "SRCEARN": [1] * 2,
+        }
+    )
+
+    result, _ = pipeline.apply(df, context)
+
+    assert result["weight"].to_list() == [500.0, 300.0]
+    assert result["wgt_wks"].to_list() == [26000.0, 15600.0]
+    assert result["wgt_hrs"].to_list() == [1040000.0, 624000.0]
+    assert result["ASECWT"].to_list() == [800.0, 800.0]
+
+
 # Placeholder expectation until the user's data arrive: rate topcode thresholds end at
 # survey year 2009. Set LAST_TOPCODE_SURVEY_YEAR to 2025 on delivery.
 LAST_TOPCODE_SURVEY_YEAR = 2009

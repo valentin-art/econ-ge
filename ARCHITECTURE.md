@@ -162,9 +162,9 @@ Full spec: `docs/instructions/cleaning_architecture.md`.
   pre-1992 rows also list the group codes 10, 20, 30, 70 (D-47) and code 73, high school (D-72).
 - **CPS gold marts (D-67..D-69, D-73).** `int_cps_wage_sample` flags the weekly, hourly and labour
   samples and assigns the `pexp` cells; `cps_wages_weekly`, `cps_wages_hourly` and
-  `cps_labor_supply` aggregate them; labour supply starts at income year 1963. The sample choices are `vars` in `dbt/dbt_project.yml`, and
-  an unknown value fails the build. These models use only `config`, `ref` and `var`, because
-  pytest runs their SQL in in-memory DuckDB.
+  `cps_labor_supply` aggregate them; labour supply starts at income year 1963. The sample
+  choices are `vars` in `dbt/dbt_project.yml`, and an unknown value fails the build. These
+  models use only `config`, `ref` and `var`, because pytest runs their SQL in in-memory DuckDB.
 - **Provenance columns:** `_prov_{step_name}_{aspect}`; each step's docstring documents the
   columns it produces, their values and meaning. The silver schema accepts them.
 - **Statistical fits** come from the DataFrame itself when the switch is a structural fact
