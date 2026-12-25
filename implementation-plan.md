@@ -195,6 +195,20 @@ Drafts, in the order agreed with the user on 2026-12-23; each is one PR under th
 - **Decisions:** the user's research choices.
 - **Done when:** the user approves the spec and the first model-code phase is drafted from it.
 
+## Phase draft: Topcodes and labour-supply methodology
+
+- **Layer:** silver topcodes (`config/cleaning/cps/topcode/`), gold labour supply.
+- **Goal:** settle the topcode values and the methodology of labour supply once the trial model
+  runs (the user's decision, 2026-12-25).
+- **Scope:** per-year topcode multipliers 1962–2009 and thresholds 2010–2025 from the IPUMS
+  "Income Top Codes" table (D-59); the `SRCEARN` wage codes and the missing codes of
+  `INCLONGJ`/`OINCWAGE`; the labour-supply choices of D-69. Until then every year through 2009
+  uses 1.5, and from 2010 there are no topcode flags and no hourly cap, so mean wages may jump
+  at 2009/2010.
+- **Decisions:** D-59, D-63, D-64, D-69; the user's choices at the start. Needs a trial model.
+- **Done when:** every survey year has a checked multiplier and threshold, and the
+  labour-supply choices are recorded as decisions.
+
 ## Phase draft: Configurable silver contract
 
 - **Layer:** silver schema, cleaning pipeline, dbt staging.
