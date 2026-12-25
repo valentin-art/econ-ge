@@ -4,6 +4,7 @@ from types import SimpleNamespace
 import polars as pl
 import pytest
 
+from src.cleaning.base import Pipeline
 from src.cleaning.context import CleaningContext, TopcodeConfig
 from src.cleaning.custom_functions import (
     wage_annual_from_components,
@@ -11,6 +12,7 @@ from src.cleaning.custom_functions import (
     wage_rate_topcode,
     wage_rates,
 )
+from src.cleaning.steps.registry import STEP_BUILDERS
 from src.cleaning.steps.topcode_adjuster import TopcodeAdjuster
 
 PRODUCTION = Path(__file__).parents[3] / "config" / "cleaning" / "cps"
@@ -515,3 +517,64 @@ def test_km_variant_uses_67_and_1_675_and_the_suffix() -> None:
     plain = _low(rows)
     assert plain["wage_low_wk"].to_list() == [False]
     assert plain["wage_low_hr"].to_list() == [False]
+
+
+def _allocation(rows: list[tuple]) -> list[bool | None]:
+    """Rows are (YEAR, SRCEARN, QINCWAGE, QINCLONG, QOINCWAGE), run through the
+    four wage allocation steps of the production pipeline.yaml.
+    """
+    context = CleaningContext.from_config(
+        config_dir=PRODUCTION,
+        source="ipums_cps_asec",
+        crosswalks_dir=PRODUCTION.parent / "crosswalks",
+    )
+    names = [
+        "wage_allocation",
+        "longest_job_allocation",
+        "other_wage_allocation",
+        "wage_allocation_from_components",
+    ]
+    steps = {
+        s.name: s
+        for s in Pipeline.from_config(PRODUCTION / "pipeline.yaml", STEP_BUILDERS).steps
+    }
+    columns = ["YEAR", "SRCEARN", "QINCWAGE", "QINCLONG", "QOINCWAGE"]
+    df = pl.DataFrame(
+        rows, schema=dict.fromkeys(columns, pl.Int64), orient="row"
+    ).with_columns(survey_year=pl.col("YEAR"))
+    for name in names:
+        df, _ = steps[name].apply(df, context)
+    return df["_prov_wage_allocation_allocated"].to_list()
+
+
+@pytest.mark.parametrize(
+    ("qinclong", "qoincwage", "expected"),
+    [
+        (0, 0, False),
+        (1, 0, True),
+        (2, 0, True),
+        (3, 0, True),
+        (0, 1, True),
+        (None, 1, True),
+        (None, 0, None),
+        (0, None, None),
+    ],
+)
+def test_wage_earner_allocation_comes_from_either_component(
+    qinclong: int | None, qoincwage: int | None, expected: bool | None
+) -> None:
+    assert _allocation([(1995, 1, None, qinclong, qoincwage)]) == [expected]
+
+
+@pytest.mark.parametrize("srcearn", [2, None])
+def test_non_wage_srcearn_is_not_allocated(srcearn: int | None) -> None:
+    assert _allocation([(1995, srcearn, None, 3, 1)]) == [False]
+
+
+def test_qincwage_stays_before_1988_and_is_ignored_from_1988() -> None:
+    rows = [
+        (1987, None, 1, None, None),
+        (1988, 1, 1, 0, 0),
+        (1988, 1, 0, 1, 0),
+    ]
+    assert _allocation(rows) == [True, False, True]

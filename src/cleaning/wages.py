@@ -1,4 +1,6 @@
-"""Annual wage from its components (D-59); weekly and hourly wage rates (D-60, D-61)."""
+"""Annual wage from its components (D-59) and their allocation flag (D-66); weekly and
+hourly wage rates (D-60, D-61).
+"""
 
 import polars as pl
 import structlog
@@ -49,6 +51,29 @@ def wage_annual_from_components(
         .then(missing)
         .otherwise(pl.col("_prov_wage_topcode_missing"))
         .alias("_prov_wage_topcode_missing"),
+    )
+
+
+def wage_allocation_from_components(
+    df: pl.DataFrame,
+    context: CleaningContext,
+    *,
+    first_year: int,
+    wage_srcearn_codes: list[int],
+) -> pl.DataFrame:
+    """From survey year `first_year`, rewrites `_prov_wage_allocation_allocated`
+    (D-66): for a wage-code SRCEARN, the Kleene `|` of the two component flags;
+    any other or null SRCEARN gives False. Earlier rows are unchanged.
+    """
+    is_wage = pl.col("SRCEARN").is_in(wage_srcearn_codes).fill_null(False)
+    either = pl.col("_prov_longest_job_allocation_allocated") | pl.col(
+        "_prov_other_wage_allocation_allocated"
+    )
+    return df.with_columns(
+        pl.when(pl.col("survey_year") >= first_year)
+        .then(pl.when(is_wage).then(either).otherwise(False))
+        .otherwise(pl.col("_prov_wage_allocation_allocated"))
+        .alias("_prov_wage_allocation_allocated")
     )
 
 

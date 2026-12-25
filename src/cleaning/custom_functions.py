@@ -10,6 +10,9 @@ from src.cleaning.pre1976 import (
     impute_hours_aa_regression as impute_hours_aa_regression,
 )
 from src.cleaning.wages import (
+    wage_allocation_from_components as wage_allocation_from_components,
+)
+from src.cleaning.wages import (
     wage_annual_from_components as wage_annual_from_components,
 )
 from src.cleaning.wages import wage_bottom_code as wage_bottom_code

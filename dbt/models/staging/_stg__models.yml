@@ -205,7 +205,11 @@ models:
       - name: _prov_wage_rate_topcode_hr
         description: "True where the hourly wage reaches the topcode-based flag threshold or is capped (D-62); null where no threshold exists."
       - name: _prov_wage_allocation_allocated
-        description: "True where QINCWAGE marks the wage as allocated (1-3), False for 0; null if QINCWAGE is absent, null or another code."
+        description: "Wage allocated by the Census Bureau. Through survey year 1987 from QINCWAGE (1-3 True, 0 False, else null). From 1988 (D-66): for SRCEARN = 1, True if either component flag is True, else null if either is null, else False; False for any other or null SRCEARN."
+      - name: _prov_longest_job_allocation_allocated
+        description: "True where QINCLONG is 1-3, False for 0; null if QINCLONG is absent, null or another code (D-66)."
+      - name: _prov_other_wage_allocation_allocated
+        description: "True where QOINCWAGE is 1, False for 0; null if QOINCWAGE is absent, null or another code (D-66)."
       - name: _prov_weeks_allocation_allocated
         description: "True where QWKSWORK marks the weeks as allocated (1), False for 0; null if QWKSWORK is absent, null or another code."
       - name: _prov_hours_allocation_allocated
@@ -250,5 +254,9 @@ models:
         description: "Source occupation, last year."
       - name: qincwage
         description: "Source allocation flag for INCWAGE."
+      - name: qinclong
+        description: "Source allocation flag for INCLONGJ."
+      - name: qoincwage
+        description: "Source allocation flag for OINCWAGE."
       - name: transformed_at
         description: "current_timestamp at query time (view)."

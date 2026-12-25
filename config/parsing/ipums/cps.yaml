@@ -44,6 +44,7 @@ expected_columns:
   - MONTH
   - OCC
   - OCCLY
+  - OINCWAGE
   - PERNUM
   - POPSTAT
   - QACTNLFL
@@ -60,6 +61,8 @@ expected_columns:
   - QMARST
   - QOCC
   - QOCCLY
+  - QOINCWAGE
+  - QOINCWAGED
   - QRACE
   - QRELATE
   - QSEX

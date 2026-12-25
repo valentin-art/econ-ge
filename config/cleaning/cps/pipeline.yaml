@@ -169,6 +169,30 @@ steps:
     flag_column: QINCWAGE
     allocation_key: wage
 
+  # D-66: component flags, used from survey year 1988 by the step below.
+  - name: longest_job_allocation
+    type: AllocationFlag
+    flag_column: QINCLONG
+    allocation_key: wage_longest_job
+
+  - name: other_wage_allocation
+    type: AllocationFlag
+    flag_column: QOINCWAGE
+    allocation_key: wage_other
+
+  # D-66: QINCWAGE is empty from 1988; clean7909km.do:433-434, codes 2 and 3 added (D-41).
+  - name: wage_allocation_from_components
+    type: FunctionStep
+    function: src.cleaning.custom_functions.wage_allocation_from_components
+    required_columns:
+      - survey_year
+      - SRCEARN
+      - _prov_wage_allocation_allocated
+      - _prov_longest_job_allocation_allocated
+      - _prov_other_wage_allocation_allocated
+    produced_columns: [_prov_wage_allocation_allocated]
+    params: {first_year: 1988, wage_srcearn_codes: [1]}
+
   # D-50: weeks and hours allocation flags, same contract as the wage flag.
   - name: weeks_allocation
     type: AllocationFlag

@@ -38,7 +38,7 @@ D-69 (labour supply).
       **Done (2026-12-25):** the 64 values are generated from the downloaded series and equal it exactly. The low-wage thresholds read the 1982 value from the table, so they moved with it ($40 is now 79.67 in 2008 dollars, was 81.34). `cps_tables.GDP_PCE_DEFLATOR` and `KM_1982_DEFLATOR_REF` stay as the aa_clean transcription. Outside the file list: a stale docstring phrase in `src/cleaning/steps/deflator_merge.py`.
       Mutations: 1962 dropped, the 1982 ratio inverted, the policy back to `warning`; each failed `test_production_pce_deflator_is_the_d65_vintage` and one more test.
 
-- [ ] **84.2** *(M)* Wage allocation flag from the components, survey year 1988+.
+- [x] **84.2** *(M)* Wage allocation flag from the components, survey year 1988+.
       Files: src/cleaning/{wages,custom_functions}.py, config/cleaning/cps/{pipeline,source_profile}.yaml, config/cleaning/cps/allocation/{wage,wage_longest_job,wage_other}.yaml, config/parsing/ipums/cps.yaml, dbt/models/staging/{stg_cps_asec.sql,_stg__models.yml}, tests/unit/cleaning/{test_wages,test_pipeline_integration}.py, tests/unit/config/test_parsing.py
       Rules:
       - Two `AllocationFlag` steps after `wage_allocation`: `longest_job_allocation` (`QINCLONG`, allocated [1, 2, 3]) and `other_wage_allocation` (`QOINCWAGE`, allocated [1]); not allocated [0], one band 1962–2025, `uncovered_years: error`.
@@ -48,6 +48,8 @@ D-69 (labour supply).
       Tests: `SRCEARN` 1 with (QINCLONG, QOINCWAGE) = (0,0) False, (1,0) (2,0) (3,0) (0,1) True, (null,1) True, (null,0) null; `SRCEARN` 2 and null with (3,1) False; survey 1987 with `QINCWAGE` 1 stays True, survey 1988 ignores `QINCWAGE`; the full-window run has a non-null flag in 1988+; the parsing contract holds the new columns.
       Hand mutations: `first_year` 1989; drop code 3; `|` to `&`; remove the `SRCEARN` condition; null filled with False.
       Methodology: updated: config/cleaning/cps/{pipeline,source_profile}.yaml, config/cleaning/cps/allocation/{wage,wage_longest_job,wage_other}.yaml, config/parsing/ipums/cps.yaml (D-66; D-41, D-42, D-59, D-63); src/schemas/silver/cps_silver.py if a description needs it
+      **Done (2026-12-25):** as specified; `wage.yaml` and `cps_silver.py` needed no change. The `wage_allocation` step report still counts the `QINCWAGE` branches, so from 1988 it shows nulls, not the final flag. Outside the file list: `tests/unit/pipelines/test_cps_silver_pipeline.py`, whose survey-2000 fixture gained the two flags with the expected values unchanged. Not run on real data: silver has to be rebuilt.
+      Mutations: `first_year` 1989, code 3 dropped, `|` to `&`, the `SRCEARN` condition removed, null filled with False; each failed a test in `test_wages.py`.
 
 - [ ] **84.3** *(M)* Sample model with settings, and the SQL test harness.
       Files: dbt/dbt_project.yml (`vars:`, protected, by the orchestrator, D-68), dbt/models/intermediate/{int_cps_wage_sample.sql,_int__models.yml}, dbt/models/staging/_stg__models.yml, tests/unit/dbt/{conftest,test_int_cps_wage_sample}.py

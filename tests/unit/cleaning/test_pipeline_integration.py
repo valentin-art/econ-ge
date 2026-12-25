@@ -182,8 +182,10 @@ def test_production_universe_filters_at_every_boundary() -> None:
         "_prov_education_bridge_missing",
         "_prov_hours_allocation_allocated",
         "_prov_hours_bridge_imputed",
+        "_prov_longest_job_allocation_allocated",
         "_prov_longest_job_topcode_hit",
         "_prov_longest_job_topcode_missing",
+        "_prov_other_wage_allocation_allocated",
         "_prov_other_wage_topcode_hit",
         "_prov_other_wage_topcode_missing",
         "_prov_race_bridge_missing",
@@ -477,6 +479,10 @@ def test_production_pipeline_full_window_passes_silver_schema() -> None:
             "INCLONGJ": [15000.0] * n,
             "OINCWAGE": [5000.0] * n,
             "SRCEARN": [1] * n,
+            # As bronze: components null before 1988, QINCWAGE null from 1988.
+            "QINCWAGE": [1 if y < 1988 else None for y in FULL_WINDOW],
+            "QINCLONG": [None if y < 1988 else 0 for y in FULL_WINDOW],
+            "QOINCWAGE": [None if y < 1988 else 0 for y in FULL_WINDOW],
         }
     )
 
@@ -492,6 +498,10 @@ def test_production_pipeline_full_window_passes_silver_schema() -> None:
     )
 
     assert result["survey_year"].to_list() == FULL_WINDOW
+    # D-66: QINCWAGE (1) through 1987, the component flags (0, 0) from 1988.
+    assert result["_prov_wage_allocation_allocated"].to_list() == [
+        y < 1988 for y in FULL_WINDOW
+    ]
     assert result["wage_annual_nom"].null_count() == 0
     assert result["wage_nom_wk"].null_count() == 0
     assert result["wage_nom_hr"].null_count() == 0
