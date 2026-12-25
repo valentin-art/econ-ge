@@ -673,3 +673,41 @@ and 1991. Rejected: some college; leaving it null.
 `cps_labor_supply` drops income year 1961; the wage marts keep it. Income year 1962 is in no mart,
 because survey year 1963 has no education (aa_clean skips it too). Rejected: dropping 1961 from all
 marts; keeping it with a note.
+
+## D-74. The model layer comes first, proven by `college_gap`
+
+2026-12-25 (EP-85). EP-85 builds the framework; the trial Katz-Murphy model is the next phase, with
+its own methodological questions. A model is one or several pure functions in `src/models/`: Polars
+frames and parameters in, result tables and diagnostics out, no other `src` import. A connector in
+`src/pipelines/` runs it from `config/models/<run>.yaml`. The first model is `college_gap`, the
+college/high-school log wage gap with fixed sex × experience weights (a cell's share averaged over all
+years and education groups), as in the user's notebook; it does not settle the Katz-Murphy weights.
+Rejected: one phase; a toy model, which checks nothing on real data.
+
+## D-75. The model-input manifest records facts read from storage
+
+2026-12-25 (EP-85), amends D-27. `_MANIFEST.json` holds the sha256 and row count of each exported
+file, the SQL of the staging and intermediate views read from the warehouse (it shows the `cps_*`
+settings in force), and the distinct `context_hash`/`pipeline_hash` pairs of the silver run reports. dbt's
+`manifest.json` is not used: `dbt parse` rewrites it without building anything. Known gap: a mart
+table older than its view is not detected.
+
+## D-76. A model run overwrites its folder
+
+2026-12-25 (EP-85). Snapshot and results live in one folder per run name (the YAML file name), under
+`model_input/<run>/` and `outputs/models/<run>/`, and a new run replaces them. A variant worth keeping
+gets its own YAML. Run history is left to MLflow later (BACKLOG). Rejected: a folder per content hash.
+
+## D-77. Model results are Parquet, read back by dbt outside the normal build
+
+2026-12-25 (EP-85). The connector writes Parquet to `outputs/`, never to DuckDB. dbt reads it as a
+source through views tagged `model_outputs`; the default selector in `dbt/selectors.yml` excludes the
+tag, because on a fresh warehouse the files do not exist yet. After a model run:
+`dbt build --select tag:model_outputs`. Rejected: direct writes to DuckDB; a dbt `var`.
+
+## D-78. One Dagster asset per model YAML, started by hand
+
+2026-12-25 (EP-85). Each file in `config/models/` becomes an asset that depends on its marts, which
+Dagster knows from the dbt code location. A job cannot span two code locations, so the order is by
+hand: dbt build, model, read-back. Automatic runs come later (BACKLOG). Rejected for now:
+automation conditions, which could overwrite results unasked.
