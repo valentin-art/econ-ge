@@ -24,7 +24,8 @@ After the work: **Done (YYYY-MM-DD):** what was done, assumptions, the hand muta
 Commit prefix: `EP-84`. Tests: written by the agent (`TESTS=agent`).
 
 Decisions: D-65 (PCE vintage), D-66 (1988+ allocation flag), D-67 (wage marts), D-68 (settings),
-D-69 (labour supply), D-70 (longest-job earnings).
+D-69 (labour supply), D-70 (longest-job earnings), D-71 (2014 split sample), D-72 (`EDUC` 73),
+D-73 (labour supply from 1963).
 
 - [x] **84.1** *(S)* PCE deflator for income years 1961–2024.
       Files: config/cleaning/cps/deflators/gdp_pce.yaml, config/cleaning/cps/pipeline.yaml (comment), src/schemas/silver/cps_silver.py (description), dbt/models/staging/_stg__models.yml (description), tests/unit/cleaning/{test_context,test_wages,test_pipeline_integration}.py
@@ -119,3 +120,15 @@ D-69 (labour supply), D-70 (longest-job earnings).
       Methodology: unchanged
       **Done (2026-12-25):** 53 cells: setup with one switch per stage, raw, bronze, silver, gold, diagnostics A to D, summary (ok / look / fail). The developer ran the report cells on synthetic data. The orchestrator ran the reports that need no marts (A1 to silver, A2, A3, B1 to B3) read-only on the real files; B4 needs the rebuilt silver. The build stages and the reports C and D have not run on real data: that is the user's run.
       Assumptions: a gap or a stale year is `fail`, thin cells (below 30) and partly null allocation flags are `look`; C4 repeats the conditions of `int_cps_wage_sample.sql` and its `matches` column catches drift.
+
+- [ ] **84.8** *(M)* Fixes from the first real build: 2014 weights, `EDUC` 73, labour supply from 1963.
+      Files: config/cleaning/cps/pipeline.yaml, config/cleaning/crosswalks/{cps_educ_educ4,cps_educ_years}.csv, src/cleaning/custom_functions.py, src/schemas/silver/cps_silver.py (description), dbt/models/staging/_stg__models.yml (description), dbt/models/intermediate/{int_cps_wage_sample.sql,its yml}, dbt/models/marts yml of cps_labor_supply (description), dbt/tests/singular/cps_marts_cover_silver_years.sql, tests/unit/{cleaning,dbt}
+      Rules:
+      - Silver `weight` = `ASECWT` × 5/8 for `HFLAG` 0 and × 3/8 for `HFLAG` 1 in survey year 2014; every other year is `ASECWT` unchanged. The scaling comes before every step that reads `weight`. The year and the factors are parameters in `pipeline.yaml`. In 2014 a missing `HFLAG` column, a null or another value raises: the weight would silently double.
+      - `wgt_wks` and `wgt_hrs` follow `weight`; the source `ASECWT` column does not change.
+      - Pre-1992 `EDUC` 73 gives `educ4` 2 and `educ_years` 12, for both sexes and all `race3`; 1992+ rows do not change.
+      - `in_labor_sample` is False for income years before 1963, whatever the settings; the wage samples do not change.
+      - The coverage test no longer lists the known gaps: income year 1962 in all three marts, 1961 in `cps_labor_supply`. Any other missing year still warns.
+      Tests: a 2014 frame with `HFLAG` 0 and 1 and `ASECWT` 800 gives weights 500 and 300; the same frame in 2013 and 2015 with null `HFLAG` gives 800; the three raising cases; 73 in 1991 and 1992 for both crosswalks; an income-1961 row out of the labour sample and in both wage samples, 1963 in; the coverage SQL with a known and an unknown gap.
+      Hand mutations: swap 5/8 and 3/8; scale every year; drop the raise; remove the 73 rows; 1963 to 1961; widen the coverage exclusion.
+      Methodology: updated: config/cleaning/cps/pipeline.yaml, src/schemas/silver/cps_silver.py (D-71), config/cleaning/crosswalks/*.csv (D-72)

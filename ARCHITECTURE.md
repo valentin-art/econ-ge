@@ -130,7 +130,9 @@ Full spec: `docs/instructions/cleaning_architecture.md`.
   may add `custom_functions.py` functions and optional step parameters, not `Step`
   classes (D-31).
 - **CPS universe (D-30).** Silver drops only rows outside `POPSTAT` = 1, `AGE` ≥ 17 at the
-  survey and non-null `ASECWT` ≥ 0; class of worker and age caps are gold flags.
+  survey and non-null `ASECWT` ≥ 0; class of worker and age caps are gold flags. `weight` is
+  `ASECWT`, scaled in survey year 2014 by 5/8 (`HFLAG` 0) and 3/8 (`HFLAG` 1), because each part
+  of the split sample sums to the whole population (D-71).
 - **CPS silver columns (D-32, D-33, D-35).** Core `survey_year`, `income_year`, `sex`
   (`Int8` 1/2, else null + flag), `age`, `weight`, `educ4`, `pexp`, `wage_real_wk`, `wage_real_hr`; derived columns lowercase; bronze
   UPPERCASE columns pass through unchanged, except those equal to a core name
@@ -157,10 +159,10 @@ Full spec: `docs/instructions/cleaning_architecture.md`.
   `educ4` (`Int8` 1..4) through `config/cleaning/crosswalks/cps_educ_educ4.csv`, rows ranged
   by survey year (pre-1992 grade completed, 1992+ attainment); 1/999/null and unmapped codes
   give null with `_prov_education_bridge_missing` (unmapped also warn). Only `EDUC` is read;
-  pre-1992 rows also list the group codes 10, 20, 30, 70 (D-47).
-- **CPS gold marts (D-67..D-69).** `int_cps_wage_sample` flags the weekly, hourly and labour
+  pre-1992 rows also list the group codes 10, 20, 30, 70 (D-47) and code 73, high school (D-72).
+- **CPS gold marts (D-67..D-69, D-73).** `int_cps_wage_sample` flags the weekly, hourly and labour
   samples and assigns the `pexp` cells; `cps_wages_weekly`, `cps_wages_hourly` and
-  `cps_labor_supply` aggregate them. The sample choices are `vars` in `dbt/dbt_project.yml`, and
+  `cps_labor_supply` aggregate them; labour supply starts at income year 1963. The sample choices are `vars` in `dbt/dbt_project.yml`, and
   an unknown value fails the build. These models use only `config`, `ref` and `var`, because
   pytest runs their SQL in in-memory DuckDB.
 - **Provenance columns:** `_prov_{step_name}_{aspect}`; each step's docstring documents the

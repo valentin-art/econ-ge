@@ -174,7 +174,7 @@ Drafts, in the order agreed with the user on 2026-12-23; each is one PR under th
 - **Scope:** real weekly and hourly wages, weighted cell means by year × sex × education ×
   experience; hours by single year of experience; sample settings in dbt `vars`. In silver: the
   PCE table and the 1988+ wage allocation flag.
-- **Decisions:** D-7, D-20, D-49, D-65..D-69.
+- **Decisions:** D-7, D-20, D-49, D-65..D-73.
 - **Done when:** `dbt parse` passes, the marts have schema tests and pinned SQL tests, and the
   user runs them once on real data, before the PR.
 
@@ -202,7 +202,8 @@ Drafts, in the order agreed with the user on 2026-12-23; each is one PR under th
   runs (the user's decision, 2026-12-25).
 - **Scope:** per-year topcode multipliers 1962–2009 and thresholds 2010–2025 from the IPUMS
   "Income Top Codes" table (D-59); the `SRCEARN` wage codes and the missing codes of
-  `INCLONGJ`/`OINCWAGE`; the labour-supply choices of D-69; a silver flag for unpaid family workers in place of the
+  `INCLONGJ`/`OINCWAGE`; why the allocated share of wage workers halves at survey year 1988
+  (17% to 9%), where the flag changes source (D-66); the labour-supply choices of D-69; a silver flag for unpaid family workers in place of the
   raw `classwly` = 29 in `int_cps_wage_sample`. Until then every year through 2009
   uses 1.5, and from 2010 there are no topcode flags and no hourly cap, so mean wages may jump
   at 2009/2010.
@@ -225,3 +226,15 @@ Drafts, in the order agreed with the user on 2026-12-23; each is one PR under th
 - **Decisions:** Q-10.
 - **Done when:** a step can be replaced or dropped in `pipeline.yaml` without code edits, and
   every column description matches the method that produced it.
+
+## Phase draft: Data methodology documentation
+
+- **Layer:** documents only, bronze to marts.
+- **Goal:** one place that describes how the data are cleaned and processed, for a reader who does
+  not know the code. Last in the queue, after the trial model (the user's decision, 2026-12-25).
+- **Scope:** per source and stage: universe, weights (the 2014 split sample, D-71), education
+  (D-45, D-72), hours and weeks, wages, topcodes, allocation, deflators, samples and coverage gaps,
+  each with its reason, source and effect; departures from `aa_clean`. Built from `DECISIONS.md`,
+  `ARCHITECTURE.md`, the phase reports and `docs/*.md`, which it replaces where they overlap.
+- **Decisions:** the user's choice of format and audience at the start. Needs a trial model.
+- **Done when:** every cleaning and sample rule in the code is described there once, with its `D-n`.

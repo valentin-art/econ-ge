@@ -647,3 +647,29 @@ down to -9999): 13,197 civilians aged 17+ in survey years 1988–2025. The silve
 `earn_longest_job_nom` and may be negative. `wage_other_nom`, `wage_annual_nom` and the wage rates
 stay >= 0: the annual wage takes `INCLONGJ` only for a wage-code `SRCEARN` (D-59). Rejected: the
 old name with negative values; null outside `SRCEARN` = 1, which loses self-employed earnings.
+
+## D-71. The 2014 split sample keeps both parts, weighted 5/8 and 3/8
+
+2026-12-25 (EP-84, found on the first real build). In survey year 2014 `HFLAG` 0 (the 5/8 file,
+traditional income questions) and 1 (the 3/8 file, redesigned questions) each carry `ASECWT` for the
+whole population (313.4 million each), so pooled hours and weight sums were doubled. Silver `weight` is `ASECWT` × 5/8
+for `HFLAG` 0 and × 3/8 for `HFLAG` 1, in that year only; `wgt_wks` and `wgt_hrs` follow, and the
+source `asecwt` stays as it is. The factors are the sample design shares, a practice from the IPUMS forum and not an
+official rule; IPUMS and Census advise one part per comparison (0 with earlier years, 1 with later
+ones). Closes the 2014 question of D-30. Rejected: only one part.
+
+## D-72. Pre-1992 `EDUC` 73 is high school, 12 years
+
+2026-12-25 (EP-84). Before survey year 1992 code 73 marks those who finished grade 12 and less than
+one year of college (IPUMS forum), which D-45 puts in high school, but the crosswalks lacked the
+code: 3–4% of wage workers had no `educ4`. `cps_educ_educ4.csv` gives 2 and `cps_educ_years.csv` 12
+years, as for code 72; mean log weekly wages of the two codes differ by at most 0.021 in 1976, 1985
+and 1991. Rejected: some college; leaving it null.
+
+## D-73. The labour-supply mart starts at income year 1963
+
+2026-12-25 (EP-84). In survey year 1962 a quarter of the weighted sample has a missing `INCWAGE`, and
+45 million are wage workers against 65 million in 1964, so 1961 hours are about 30% too low.
+`cps_labor_supply` drops income year 1961; the wage marts keep it. Income year 1962 is in no mart,
+because survey year 1963 has no education (aa_clean skips it too). Rejected: dropping 1961 from all
+marts; keeping it with a note.
