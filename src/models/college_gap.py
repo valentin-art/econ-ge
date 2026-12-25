@@ -1,4 +1,4 @@
-"""College / high-school log wage gap at fixed weights (D-74, D-81, D-82)."""
+"""College / high-school log wage gap at fixed weights (D-74, D-81, D-82, D-87)."""
 
 from collections.abc import Mapping
 

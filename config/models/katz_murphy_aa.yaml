@@ -1,7 +1,8 @@
 # Acemoglu and Autor (2011), table 8 (D-85). Known differences: no region in the wage
-# regression, the source's topcodes and the labour sample. Windows past 2008 are provisional: the source's
-# topcoding changes. `weight_years` and `wage_years` take null for all years, so the
-# run extends to the full period in this file only.
+# regression, the source's topcodes, the labour sample, separate quartics for codes 4 and
+# 5, and weights on hours where the authors' package uses weeks (D-90). Windows past 2008
+# are provisional: the source's topcoding changes. `weight_years` and `wage_years` take
+# null for all years, so the run extends to the full period in this file only.
 function: src.models.katz_murphy.run
 inputs:
   wages: cps_wage_cells

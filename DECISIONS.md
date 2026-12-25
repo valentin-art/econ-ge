@@ -807,26 +807,28 @@ default; no setting.
 
 ## D-88. Experience is rounded to the nearest year
 
-2026-12-25 (EP-87), amends D-67, D-69 and D-83. The dbt variable `cps_experience_rounding` is `nearest`
-(default, as the cell program of Acemoglu and Autor) or `floor`, the rule so far. It sets `pexp_year` and
-the ten-year `pexp_bin`, so the values of all four marts change. It matters from survey year 1992, when years of schooling, and so
-experience, stop being whole numbers: with `floor` the gap steps up against the published series from
-income year 1991 (mean difference 0.014, with `nearest` 0.004). Silver keeps the unrounded `pexp`. Rejected: `floor` as the default; no
-setting.
+2026-12-25 (EP-87), amends D-67, D-69 and D-83. The dbt variable `cps_experience_rounding` is
+`nearest` (default, as the cell program of Acemoglu and Autor) or `floor`, the rule so far. It sets
+`pexp_year` and the ten-year `pexp_bin`, so the values of all four marts change. It matters from
+survey year 1992, when years of schooling, and so experience, stop being whole numbers: with `floor`
+the gap steps up against the published series from income year 1991 (mean difference 0.014, with
+`nearest` 0.004). Silver keeps the unrounded `pexp`. Rejected: `floor` as the default; no setting.
 
 ## D-89. Pre-1992 `EDUC` 73 is some college
 
-2026-12-25 (EP-87), replaces D-72. Before survey year 1992 code 73 means grade 12 finished and less than
-one year of college. `aa_clean/clean7678km.do:89` puts these people in some college (`educomp==12 &
-grdcom==2`), so both `cps_educ_educ5.csv` and `cps_educ_educ4.csv` now give 3. Years of schooling stay 12,
-as in the same file. The code holds about 3.5% of hours; with it in high school our log relative supply was
-0.06 below the authors' series up to income year 1990, and without it the largest difference is 0.014. Silver has to be
-rebuilt. Rejected: changing `educ5` only, which would give code 3 two meanings; keeping D-72.
+2026-12-25 (EP-87), replaces D-72. Before survey year 1992 code 73 means grade 12 finished and less
+than one year of college. `aa_clean/clean7678km.do:89` puts these people in some college
+(`educomp==12 & grdcom==2`), so both `cps_educ_educ5.csv` and `cps_educ_educ4.csv` now give 3. Years
+of schooling stay 12, as in the same file. The code holds about 3.5% of hours; with it in high
+school our log relative supply was 0.06 below the authors' series up to income year 1990, and
+without it the largest difference is 0.014. Silver has to be rebuilt. Rejected: changing `educ5`
+only, which would give code 3 two meanings; keeping D-72.
 
 ## D-90. What stays different from the authors' cells
 
-2026-12-25 (EP-87). The predicted wages in the Acemoglu and Autor package fit ours better when bachelor's
-and post-college share a quartic in experience (standard deviation of the difference 0.017 against 0.086),
-but the user keeps one quartic per group in `katz_murphy_aa` and `college_gap`; `quartic_groups` switches
-it. The supply coefficient changes by 0.005 for 1963-1987. Their fixed weights are built on weeks of labour, while the
-text and we use hours; this moves the gap by at most a few thousandths.
+2026-12-25 (EP-87). The predicted wages in the Acemoglu and Autor package fit ours better when
+bachelor's and post-college share a quartic in experience (standard deviation of the difference
+0.017 against 0.086), but the user keeps one quartic per group in `katz_murphy_aa` and
+`college_gap`; `quartic_groups` switches it. The supply coefficient changes by 0.005 for 1963-1987.
+Their fixed weights are built on weeks of labour, while the text and we use hours; this moves the
+gap by at most a few thousandths.

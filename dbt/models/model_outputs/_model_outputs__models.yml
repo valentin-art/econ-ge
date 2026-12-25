@@ -3,9 +3,9 @@ version: 2
 models:
   - name: college_gap
     description: >
-      College / high-school log wage gap at fixed sex x experience weights
-      (D-74), college codes joined at fixed shares (D-81), one row per model run
-      and year. Read from the model's Parquet output; built only when selected,
+      College / high-school log wage gap at fixed weights of the sex x experience
+      cells, set by `cell_shares` (D-81, D-87), one row per model run and year.
+      Read from the model's Parquet output; built only when selected,
       after a model run (D-77).
     tests:
       - dbt_utils.unique_combination_of_columns:

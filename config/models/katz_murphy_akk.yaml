@@ -1,8 +1,8 @@
 # Autor, Katz and Kearney, table 2 (D-85). Known differences: no region in the wage
-# regression, the source's topcodes, the labour sample, and `average` relative wages in place of the text's
-# yearly ones (D-84). Windows past 2008 are provisional: the source's topcoding changes.
-# `weight_years` and `wage_years` take null for all years, so the run extends to the
-# full period in this file only.
+# regression, the source's topcodes, the labour sample, and `average` relative wages in
+# place of the text's yearly ones (D-84). Windows past 2008 are provisional: the source's
+# topcoding changes. `weight_years` and `wage_years` take null for all years, so the run
+# extends to the full period in this file only.
 function: src.models.katz_murphy.run
 inputs:
   wages: cps_wage_cells

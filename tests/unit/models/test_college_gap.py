@@ -293,16 +293,17 @@ def test_own_shares_count_an_absent_row_as_zero():
             (2000, 1, HS, B, 25.0, 1.0),
             (2000, 1, COLLEGE, B, 25.0, 1.6),
             (2001, 1, HS, A, 25.0, 1.0),
-            (2001, 1, COLLEGE, A, 50.0, 1.2),
+            (2001, 1, COLLEGE, A, 150.0, 1.2),
             (2001, 1, HS, B, 25.0, 1.0),
         )
     }
 
     tables, _ = run(data, **PARAMS, cell_shares="own")
 
-    # College shares: A (.25 + .5) / 2, B (.25 + 0) / 2, so .75/.25: 1.3 - 1.
+    # College shares of the whole year: A (.25 + .75) / 2, B (.25 + 0) / 2, so .8/.2:
+    # 1.28 - 1. Within college they would be .75/.25.
     # Only A is left in 2001.
-    assert tables["college_gap"]["gap"].to_list() == pytest.approx([0.3, 0.2])
+    assert tables["college_gap"]["gap"].to_list() == pytest.approx([0.28, 0.2])
     assert tables["college_gap"]["n_missing_cells"].to_list() == [0, 1]
 
 

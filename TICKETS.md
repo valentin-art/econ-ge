@@ -118,6 +118,7 @@ Decisions: D-82 (gap settings), D-83 (experience to 48, wage cells), D-84 (relat
       Tests: the end-to-end test of both YAMLs runs on Int32 keys, the marts' type; `_run` in the gap tests uses the shared helper.
       Methodology: unchanged
       **Done (2026-12-25):** as listed. The review expected that removing an integer cast would break a real run; it does not, because polars joins integer keys of different widths.
+      **Round 2 (2026-12-25):** a test now tells the share of the whole year from the share within an education group under `own` (87.8); a mutation of that branch alone makes it fail. Descriptions and comments follow D-87, D-89 and D-90, and the `HIGRADE` item left BACKLOG, because D-89 does what it was for.
 
 - [x] **87.8** *(S)* Let `college_gap` average each education group with its own cell shares.
       Files: src/models/college_gap.py, config/models/college_gap.yaml, config/models/katz_murphy_aa.yaml, config/models/katz_murphy_akk.yaml, tests/unit/models/test_college_gap.py, tests/unit/models/test_katz_murphy.py

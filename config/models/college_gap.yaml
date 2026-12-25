@@ -13,7 +13,7 @@ params:
   # `predicted`: a regression per year and sex (D-82); `cell_means`: the mart's means.
   wage_method: predicted
   # Regression weight of a cell and the codes sharing a quartic in experience (here one
-  # each, as AA); read by `predicted` only.
+  # each, D-90); read by `predicted` only.
   weight_column: weight_sum_wk
   quartic_groups: [[1], [2], [3], [4], [5]]
   # Fixed shares from `hours` of all workers (input `supply`) or from the `wage_sample`.

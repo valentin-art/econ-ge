@@ -221,7 +221,8 @@ Drafts, in the order agreed with the user on 2026-12-23; each is one PR under th
   Katz and Kearney (table 2), 1963-1987: supply -0.638, trend 0.026.
 - **Done when:** tests pin the predicted wages, supply and the regression on hand-computed data; a
   variant is an edit of YAML only; the wage marts keep their values under `floor` rounding (D-88);
-  and the user reviews one real run against the published estimates and the year-by-year series of Acemoglu and Autor.
+  and the user reviews one real run against the published estimates and the year-by-year series of
+  Acemoglu and Autor.
 
 ## Phase draft: Model specification
 
