@@ -50,7 +50,8 @@ Layers (D-20, D-23). Each layer drops only what its row allows.
 | outputs | model results | — | — | — | `Settings.paths.outputs`; read back by dbt as a source |
 
 "Mart" names gold's dbt models, not a layer. `orchestration/` (Dagster, own venv) wraps the
-pipelines as assets.
+pipelines as assets. `workspace.yaml` (repo root) joins two code locations: `bea_python`
+(`orchestration/`) and `bea_dbt` (`dbt/dagster_defs.py`, dbt's venv); a job cannot span both.
 
 **Silver rules (D-21, D-26, D-27).** Harmonization within a source over time and across
 sources both happen in silver; sources are combined only in gold. `survey_year` and
@@ -69,7 +70,16 @@ carries: `survey_year`, `income_year`, `sex`, `age`, `educ4`, `pexp` (potential 
 (`cps_silver.py`) carries all of these except `occ_quadrant`.
 
 **Provenance chain (D-27).** raw sha256 in `_MANIFEST.yaml` → bronze → silver
-`context_hash` and `pipeline_hash` → dbt `manifest.json` → model-input manifest.
+`context_hash` and `pipeline_hash` → model-input `_MANIFEST.json` (these hashes, the SQL of the
+warehouse views, sha256 of each file; not dbt `manifest.json`, D-75) → `_RUN.json` of the model run.
+
+**Models (D-74, D-76..D-78).** A model is pure functions in `src/models/` that import nothing else
+from `src`: Polars frames and parameters in, result tables and diagnostics out. The connector in
+`src/pipelines/` runs it from `config/models/<run>.yaml` on a snapshot in `model_input/<run>/` and
+writes Parquet to `outputs/models/<run>/`; a new run overwrites both. dbt reads results back through
+views tagged `model_outputs`, which the normal build excludes. Dagster has one asset per YAML,
+started by hand: `dbt_build`, `models_run`, then `dbt_model_outputs`. Adding a model and known
+limits: `docs/models.md`.
 
 Detail: extraction — `docs/ipums_cps_extraction.md`, `docs/ep67_extraction_refactoring_pr.md`;
 parsing — `docs/ipums_cps_parsing.md`, `docs/ipums_bronze_cli.md`; BEA silver —
@@ -87,9 +97,11 @@ parsing — `docs/ipums_cps_parsing.md`, `docs/ipums_bronze_cli.md`; BEA silver 
 | `src/harmonization/` | `cps_tables.py` only: transcribed constants, the transcription source for `config/cleaning/cps/*.yaml` (not `deflators/gdp_pce.yaml`, D-65); no cleaning logic (D-17) |
 | `src/transforms/bea/` | BEA capital services, rental prices, deflators, diagnostics |
 | `src/input_output/` | the IO boundary: csv, parquet |
-| `src/pipelines/` | stage orchestration in plain Python (`cps_silver_pipeline.py`) |
+| `src/pipelines/` | stage orchestration in plain Python (`cps_silver_pipeline.py`, `model_input_pipeline.py`, `model_pipeline.py`) |
+| `src/models/` | models as pure functions (D-74) |
 | `src/jobs/` | thin `click` CLIs over pipelines (`uv run python -m src.jobs.<name>`) |
 | `config/cleaning/<source>/`, `config/parsing/<source>/` | versioned methodology YAML (`pipeline.yaml`, `source_profile.yaml`, `topcode/`, `deflators/`) |
+| `config/models/` | one YAML per model run: function, input marts, parameters |
 | `dbt/`, `orchestration/` | separate environments (CLAUDE.md, «Environments») |
 | `aa_clean/` | legacy Stata reference implementation (AKK/KM cleaning, 1962–2009); read-only, see `docs/aa_clean_cleaning_procedures.md` |
 | `notebooks/` | local exploration, gitignored for now (D-15); `nbstripout` strips outputs if tracked |

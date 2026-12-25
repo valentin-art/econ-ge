@@ -50,3 +50,9 @@ Ideas outside phases. They become a phase or a ticket when they are needed.
 
 - **Interface for the CPS mart settings.** Today they are `vars` in `dbt/dbt_project.yml` (D-68), changed in the file or with `dbt build --vars`. Give the user a convenient way to choose them (a small settings file with allowed values, a CLI or a form) and keep the results of different settings apart: today a new run overwrites the same marts. After the first model runs.
 - **CPI deflator table.** Rebuild `cpi.yaml` for income years 1961–2024 from one CPI-U vintage (D-60) and set `uncovered_years: error`; no mart reads it yet (D-65).
+
+## Models
+
+- Dagster fine-tuning: automatic model runs when their marts change, instead of the manual order
+  dbt build → model → read-back (D-78).
+- MLflow for the history of model runs, which overwrite their folder today (D-76).

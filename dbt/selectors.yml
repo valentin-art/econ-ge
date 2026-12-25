@@ -1,0 +1,12 @@
+# Model results do not exist on a fresh warehouse (D-77); an explicit --select
+# overrides this default.
+selectors:
+  - name: without_model_outputs
+    default: true
+    definition:
+      union:
+        - method: fqn
+          value: "*"
+        - exclude:
+            - method: tag
+              value: model_outputs

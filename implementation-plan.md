@@ -178,6 +178,39 @@ Drafts, in the order agreed with the user on 2026-12-23; each is one PR under th
 - **Done when:** `dbt parse` passes, the marts have schema tests and pinned SQL tests, and the
   user runs them once on real data, before the PR.
 
+## Phase EP-85. Model layer
+
+- **Layer:** model input and outputs: a frozen Parquet snapshot of gold marts with a manifest (D-22), a model run, its results read back by dbt.
+- **Goal:** a model is pure functions with no knowledge of the framework, and one connector
+  runs it on gold marts.
+- **Scope:** `src/models/`, the mart export with a manifest, the connector, a CLI job, the dbt
+  read-back, Dagster assets, and `college_gap` as the first model.
+- **Decisions:** D-3, D-20, D-22, D-27, D-74..D-78.
+- **Done when:** `college_gap` runs from the marts to stored results with one command and as a
+  Dagster asset; a new model needs only its module and a YAML file to run and be stored (a dbt
+  view over its results is optional); tests pin the formulas; the user's run on real data gives
+  a gap of 0.386 in 1980 and 0.70 in 2008 (`docs/reports/EP-84.md`), before the PR.
+
+## Phase draft: Trial Katz-Murphy model
+
+- **Layer:** model, on the EP-85 connector.
+- **Goal:** estimate the Katz-Murphy equation on the EP-84 marts.
+- **Scope:** relative supply in efficiency units, OLS with trend variants and sample windows,
+  YAML files, dbt views, comparison with published numbers. The GE model is not in scope.
+- **Decisions:** D-67, D-69, D-73, D-74; the user's choices at the start: equation, trend form,
+  sample windows, weekly or hourly price, composition weights, efficiency units, the split of
+  some college. Decided by the user (2026-12-25): five education groups, bachelor's apart from
+  post-college, become the new default. `educ5` does not exist yet: D-45 rejected it, so the
+  phase starts by revising D-45 and changes the crosswalk, the silver schema and the marts. To
+  settle there: how to split survey years before 1992, where `EDUC` counts years of college (110
+  is 4 years, 120-122 are 5 and more) and not degrees.
+- **Why five groups:** the EP-85 `college_gap` grows faster than Autor, Goldin and Katz (2020,
+  table A2), who fix the weights of the two groups: 26.0 against 23.8 log points in 1979-1999,
+  6.5 against 3.6 in 1999-2017. That the pooled `educ4` = 4 explains it is a guess to test.
+- **Benchmark:** Acemoglu and Autor (2011, table 8), 1963-1987: supply -0.61, trend 0.027.
+- **Done when:** tests pin supply and the regression on hand-computed data, and the user reviews
+  one real run against the published estimates.
+
 ## Phase draft: Model specification
 
 - **Layer:** model input: a frozen Parquet snapshot of gold marts with a manifest (D-22); revisits the BEA silver exception (D-24).

@@ -1,6 +1,6 @@
 """Runs dbt model and singular test SQL in in-memory DuckDB, without dbt or Jinja.
 
-Only `config`, `ref` and `var` are replaced, so a model using more Jinja fails here.
+Only `config`, `ref`, `source` and `var` are replaced, so a model using more Jinja fails here.
 """
 
 import re
@@ -88,6 +88,9 @@ def render_model(model: str, **overrides: Any) -> str:
     sql = path.read_text()
     sql = re.sub(r"\{\{\s*config\(.*?\)\s*\}\}", "", sql, flags=re.DOTALL)
     sql = re.sub(r"\{\{\s*ref\(['\"](\w+)['\"]\)\s*\}\}", r"\1", sql)
+    sql = re.sub(
+        r"\{\{\s*source\(['\"](\w+)['\"],\s*['\"](\w+)['\"]\)\s*\}\}", r"\1.\2", sql
+    )
     sql = re.sub(
         r"\{\{\s*var\(['\"](\w+)['\"]\)\s*\}\}",
         lambda match: str(settings[match[1]]),

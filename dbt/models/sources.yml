@@ -172,3 +172,17 @@ sources:
             tests:
               - not_null
               - dbt_utils.expression_is_true: {arguments: {expression: ">= 0"}}
+
+  - name: model_outputs
+    description: "Results of the models in src/models/, written by the connector (D-77)."
+    # Not `model_outputs`: Dagster also resolves deps by relation name, and would
+    # take the view of the same name for this source (a self-dependency).
+    schema: outputs
+
+    tables:
+      - name: college_gap
+        meta:
+          external_location: "read_parquet('{{ env_var('DATA_ROOT') }}/outputs/models/college_gap/college_gap.parquet')"
+          dagster:
+            asset_key: ["models", "college_gap"]
+        description: "Model runs' college gap, one row per run_name and income_year."
