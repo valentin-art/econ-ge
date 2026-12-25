@@ -23,7 +23,7 @@ After the work: **Done (YYYY-MM-DD):** what was done, assumptions, the hand muta
 
 Commit prefix: `EP-87`. Tests: written by the agent (`TESTS=agent`).
 
-Decisions: D-82 (gap settings), D-83 (experience to 48, wage cells), D-84 (relative supply), D-85 (two runs), D-86 (17-year boundary).
+Decisions: D-82 (gap settings), D-83 (experience to 48, wage cells), D-84 (relative supply), D-85 (two runs), D-86 (17-year boundary), D-87 (own cell shares), D-88 (experience rounding).
 
 - [x] **87.0** *(S)* Decisions and the ticket list.
       Files: DECISIONS.md, QUESTIONS.md, implementation-plan.md, TICKETS.md, docs/reports/EP-86.md
@@ -118,3 +118,22 @@ Decisions: D-82 (gap settings), D-83 (experience to 48, wage cells), D-84 (relat
       Tests: the end-to-end test of both YAMLs runs on Int32 keys, the marts' type; `_run` in the gap tests uses the shared helper.
       Methodology: unchanged
       **Done (2026-12-25):** as listed. The review expected that removing an integer cast would break a real run; it does not, because polars joins integer keys of different widths.
+
+- [ ] **87.8** *(S)* Let `college_gap` average each education group with its own cell shares.
+      Files: src/models/college_gap.py, config/models/college_gap.yaml, config/models/katz_murphy_aa.yaml, config/models/katz_murphy_akk.yaml, tests/unit/models/test_college_gap.py, tests/unit/models/test_katz_murphy.py
+      Rules:
+      - New param `cell_shares: common | own` of `college_gap.run`, function default `common`: every result as today. An unknown value raises ValueError.
+      - `own`: the weight of an educ_group x sex x pexp_bin cell is its own share of the year's `weight_sum` over all education groups, averaged over the years of the weight source (an absent row counts as zero); a side of the gap is the mean over the cells of its codes, rescaled as today to the cells with a wage (D-87).
+      - `gap_raw` does not change. `weights`, `weight_years` and `max_experience` act as before under both values.
+      - All three YAMLs set `cell_shares: own`; the comments name both values.
+      Tests: a hand-computed gap where college and high school have different sex mixes, so `own` and `common` differ; with equal mixes they agree; an absent row counts as zero; the unknown value; the YAMLs pin `own`.
+      Methodology: updated: config/models/college_gap.yaml, config/models/katz_murphy_aa.yaml, config/models/katz_murphy_akk.yaml (D-87)
+
+- [ ] **87.9** *(S)* Round experience to the nearest year in the marts.
+      Files: dbt/dbt_project.yml, dbt/models/intermediate/int_cps_wage_sample.sql, dbt/models/intermediate/_int__models.yml, dbt/models/marts/_marts__models.yml, tests/unit/dbt/test_int_cps_wage_sample.py, tests/unit/dbt/test_cps_wage_cells.py and other dbt tests whose fractional `pexp` rows change
+      Rules:
+      - New var `cps_experience_rounding: nearest | floor`, default `nearest`; another value fails the build like the other settings (D-68, D-88).
+      - `nearest`: `pexp_year` = floor(pexp + 0.5); `floor`: floor(pexp). Null outside 0-48 after rounding. `pexp_bin` is the ten-year bin of `pexp_year`, null from 40.
+      - With `floor` every mart is as before this ticket. Descriptions follow.
+      Tests: under both values pexp 9.4, 9.5, 39.4, 39.5, 48.4, 48.5 and null give the expected year and bin; the unknown value fails; a row at 9.5 lands in different bins of the weekly mart.
+      Methodology: updated: dbt/dbt_project.yml (D-88)

@@ -216,12 +216,12 @@ Drafts, in the order agreed with the user on 2026-12-23; each is one PR under th
   weights in `college_gap`; relative supply in efficiency units; OLS with trend variants and
   windows; runs `katz_murphy_aa` and `katz_murphy_akk` with the published numbers beside ours;
   a dbt view. No silver rebuild. Region and the GE model are not in scope.
-- **Decisions:** D-67, D-69, D-73, D-74, D-79, D-81, D-82..D-86.
+- **Decisions:** D-67, D-69, D-73, D-74, D-79, D-81, D-82..D-88.
 - **Benchmark:** Acemoglu and Autor (2011, table 8), 1963-1987: supply -0.612, trend 0.027; Autor,
   Katz and Kearney (table 2), 1963-1987: supply -0.638, trend 0.026.
 - **Done when:** tests pin the predicted wages, supply and the regression on hand-computed data; a
-  variant is an edit of YAML only; the wage marts keep their values; and the user reviews one real
-  run against the published estimates and the year-by-year series of Acemoglu and Autor.
+  variant is an edit of YAML only; the wage marts keep their values under `floor` rounding (D-88);
+  and the user reviews one real run against the published estimates and the year-by-year series of Acemoglu and Autor.
 
 ## Phase draft: Model specification
 
