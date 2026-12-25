@@ -75,3 +75,8 @@ Decisions: D-79 (`educ_group` and `educ_scheme`), D-80 (guard in the connector),
       Methodology: updated: config/cleaning/cps/pipeline.yaml, config/models/college_gap.yaml (D-79, D-81)
       **Done (2026-12-25):** as written; the existing expected numbers did not change. `run` checks every code for a wage in every year and stops at the first that fails. A `high_school` code also listed in `college` is not rejected. The job test's mart casts log wages to double, as the real mart gives.
       Mutations: one overall share, cell weights over college codes only, null-wage rows out of the shares, shares averaged over present years only, and coverage checked for high school only each failed a test in `test_college_gap.py`.
+
+- [x] **86.R** *(S)* Review fixes of phase EP-86.
+      Files: ARCHITECTURE.md, CLAUDE.md, docs/instructions/cleaning_architecture.md, dbt/models/model_outputs/_model_outputs__models.yml, config/cleaning/cps/pipeline.yaml (comment)
+      Methodology: updated: config/cleaning/cps/pipeline.yaml (comment only)
+      **Done (2026-12-25):** round 1, text only: the D-81 rule in `ARCHITECTURE.md`; the `college_gap` view descriptions; the crosswalk is named by `crosswalk_key` in the cleaning specification; `CLAUDE.md` gives `dbt build` in place of `dbt run`, whose missing tests would hide years left on the old columns. No tests changed.

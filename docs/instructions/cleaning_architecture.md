@@ -173,7 +173,7 @@ Minimum sub-contexts to define in v1 (empty/skeleton is fine for those without s
 - **`TopcodeConfig`** — `per_year: dict[int, Literal["akk_multiplier", "ipums_native", "skip"]]`, plus multiplier values, etc.
 - **`AllocationConfig`** — `not_allocated_codes`, survey-year `bands` of `allocated_codes`, `uncovered_years` (`config/cleaning/<source>/allocation/*.yaml`). No skip/filter strategy: `AllocationFlag` writes a flag, null when the flag column is absent (D-41, D-42).
 - **`WeeksBridgeConfig`** — kept as a field-less skeleton, deliberately: the pre-1976 `WKSWORK1`/`WKSWORK2` bridge turned out not to need a config sub-context at all. It's a `FunctionStep` (`bridge_weeks_aa_cell_means` in `src/cleaning/pre1976.py`, §4.1/§6.4) that fits its sex/race/bracket cell means at runtime from the 1976-78 donors in `CleaningContext.donors` (D-53) — see principle 4's exception in §1. Not every step needs a sub-context; add fields here only if a future step actually needs a config-driven (not data-driven) bridging rule.
-- **Education bridge** — no sub-context: `CrosswalkMap` reads `crosswalks/cps_educ_educ4.csv`, rows ranged by survey year (D-45, D-46).
+- **Education bridge** — no sub-context: `CrosswalkMap` reads the crosswalk named by `crosswalk_key`, rows ranged by survey year (D-45, D-46, D-79).
 - **`OccMappingConfig`** — path key to the occ→quadrant crosswalk (loaded as Polars DataFrame at context construction), border-of-quadrant thresholds.
 - **`SourceProfile`** — `kind: Literal["ipums_cps_asec", "nber_mw", "raw_asec_march", "psid"]`, `available_flags: frozenset[str]`, `default_topcode_branch`, `notes: str`.
 - **`RunMetadata`** — `run_id: str`, `config_version: str`, `random_seed: int | None`.

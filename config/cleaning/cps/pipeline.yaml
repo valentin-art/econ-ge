@@ -50,7 +50,7 @@ steps:
 
   # D-45, D-79: EDUC to educ_group, the codes of the crosswalk named in educ_scheme;
   # 1, 999 and null give null. educ5 splits college into 4 bachelor's and 5 post-college
-  # (before 1992 EDUC 110/121 against 122; codes differ after 1992: see the CSV).
+  # (before 1992 EDUC 110/121 against 122; from 1992 the codes differ: see the CSV).
   # cps_educ_educ4 is the alternative.
   - name: education_bridge
     type: CrosswalkMap

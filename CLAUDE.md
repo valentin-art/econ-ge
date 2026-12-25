@@ -73,7 +73,7 @@ uv run pre-commit run ruff --all-files      # a single hook
 uv run python -m src.jobs.run_model <run>   # --no-export reuses the snapshot
 
 # dbt / Dagster (their own venvs)
-cd dbt && .venv/bin/dbt run                 # leaves the model output views out
+cd dbt && .venv/bin/dbt build               # run + tests; leaves the model output views out
 cd dbt && .venv/bin/dbt build --select tag:model_outputs   # those views, after a model run
 # from the repo root: workspace.yaml joins the orchestration/ and dbt/ code locations
 DAGSTER_HOME="$PWD/.dagster_home" orchestration/.venv/bin/dagster dev

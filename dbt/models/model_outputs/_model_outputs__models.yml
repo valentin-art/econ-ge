@@ -4,8 +4,9 @@ models:
   - name: college_gap
     description: >
       College / high-school log wage gap at fixed sex x experience weights
-      (D-74), one row per model run and year. Read from the model's Parquet
-      output; built only when selected, after a model run (D-77).
+      (D-74), college codes joined at fixed shares (D-81), one row per model run
+      and year. Read from the model's Parquet output; built only when selected,
+      after a model run (D-77).
     tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
@@ -38,7 +39,7 @@ models:
               config:
                 severity: error
       - name: n_missing_cells
-        description: "Sex x experience cells absent in the year, both education groups together."
+        description: "Education code x sex x experience cells without a wage in the year, over the college and high-school codes."
         tests:
           - not_null:
               config:
