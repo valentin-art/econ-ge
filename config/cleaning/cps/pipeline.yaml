@@ -49,10 +49,12 @@ steps:
     params: {year: 2014, share_hflag_0: 0.625, share_hflag_1: 0.375}
 
   # D-45, D-79: EDUC to educ_group, the codes of the crosswalk named in educ_scheme;
-  # 1, 999 and null give null. Codes differ before and after 1992: see the CSV.
+  # 1, 999 and null give null. educ5 splits college into 4 bachelor's and 5 post-college
+  # (before 1992 EDUC 110/121 against 122; codes differ after 1992: see the CSV).
+  # cps_educ_educ4 is the alternative.
   - name: education_bridge
     type: CrosswalkMap
-    crosswalk_key: cps_educ_educ4
+    crosswalk_key: cps_educ_educ5
     code_column: EDUC
     output_column: educ_group
     scheme_column: educ_scheme

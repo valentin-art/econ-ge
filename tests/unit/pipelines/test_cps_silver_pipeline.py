@@ -78,7 +78,7 @@ def test_one_file_per_year_with_universe_and_columns(
     # EDUC 73, 111, 10 in 2005 -> high school, bachelor's, less than high school.
     assert df["educ_group"].to_list() == [2, 4, 1]
     assert df["educ_group"].dtype == pl.Int8
-    assert df["educ_scheme"].to_list() == ["cps_educ_educ4"] * 3
+    assert df["educ_scheme"].to_list() == ["cps_educ_educ5"] * 3
     assert df["_prov_education_bridge_missing"].to_list() == [False] * 3
     # RACE 100, 200, 651 in 2005 -> white, black, other.
     assert df["race3"].to_list() == [1, 2, 3]

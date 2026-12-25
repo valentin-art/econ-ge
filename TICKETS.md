@@ -64,7 +64,7 @@ Decisions: D-79 (`educ_group` and `educ_scheme`), D-80 (guard in the connector),
       **Done (2026-12-25):** as written. A non-string value or an empty `schemes:` key is rejected on load; a scheme column without rows fails. `docs/models.md` describes the key and how to change the grouping.
       Mutations: only named columns checked, `!=` weakened to membership, the absent-column check off, only the first input checked, and the check moved after the model call each failed a test in `test_model_pipeline.py`.
 
-- [ ] **86.4** *(M)* Make `educ5` the default and combine the college groups with fixed shares.
+- [x] **86.4** *(M)* Make `educ5` the default and combine the college groups with fixed shares.
       Files: config/cleaning/cps/pipeline.yaml, config/models/college_gap.yaml, src/models/college_gap.py, tests/unit/models/test_college_gap.py, tests/unit/pipelines/test_cps_silver_pipeline.py, tests/unit/jobs/test_run_model.py
       Rules:
       - `education_bridge`: `crosswalk_key: cps_educ_educ5`, comment updated. `college_gap.yaml`: `schemes: {educ_scheme: cps_educ_educ5}`, `college: [4, 5]`, `high_school: 2`.
@@ -73,3 +73,5 @@ Decisions: D-79 (`educ_group` and `educ_scheme`), D-80 (guard in the connector),
       - `n_missing_cells` counts code x cell pairs over all college codes and high school. A year without a wage for any one of the codes raises `ValueError` with the year and the code.
       Tests: hand-computed, one cell, high school weight 50 and ln 1.0 in both years. 2000: code 4 weight 30, ln 1.4; code 5 weight 10, ln 1.8. 2001: code 4 weight 20, ln 1.5; code 5 weight 20, ln 2.0. Shares .625/.375; `gap` .55 and .6875; `gap_raw` .50 and .75. Also: two cells with different code shares, so that one overall share would fail; the existing single-code tests with `college: [4]` keep their numbers; a missing code 5 cell; a year without code 5; an empty list and a repeated code; one test pins the shipped default grouping.
       Methodology: updated: config/cleaning/cps/pipeline.yaml, config/models/college_gap.yaml (D-79, D-81)
+      **Done (2026-12-25):** as written; the existing expected numbers did not change. `run` checks every code for a wage in every year and stops at the first that fails. A `high_school` code also listed in `college` is not rejected. The job test's mart casts log wages to double, as the real mart gives.
+      Mutations: one overall share, cell weights over college codes only, null-wage rows out of the shares, shares averaged over present years only, and coverage checked for high school only each failed a test in `test_college_gap.py`.
