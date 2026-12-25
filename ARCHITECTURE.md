@@ -66,7 +66,7 @@ meaning in every source; UPPERCASE columns are source codes as delivered (`INCWA
 carries: `survey_year`, `income_year`, `sex`, `age`, `educ4`, `pexp` (potential experience),
 `wage_real_wk`, `wage_real_hr`, `weight` (the source's cross-section person weight, e.g.
 `ASECWT`), `occ_quadrant`. Types, units and codes live in `src/schemas/silver/`; CPS silver
-(`cps_silver.py`) so far carries `survey_year`, `income_year`, `sex`, `age`, `weight`.
+(`cps_silver.py`) carries all of these except `occ_quadrant`.
 
 **Provenance chain (D-27).** raw sha256 in `_MANIFEST.yaml` → bronze → silver
 `context_hash` and `pipeline_hash` → dbt `manifest.json` → model-input manifest.
@@ -84,7 +84,7 @@ parsing — `docs/ipums_cps_parsing.md`, `docs/ipums_bronze_cli.md`; BEA silver 
 | `src/parsers/` | raw → bronze per source; `cps/dictionary_lookup.py` resolves code meanings from saved dictionaries |
 | `src/schemas/` | bronze and silver column contracts |
 | `src/cleaning/` | CPS cleaning layer: `base.py` (`Step`, `Pipeline`, reports), `context.py` (`CleaningContext`), `steps/`, `custom_functions.py`, `pre1976.py` (donor-based bridges), `wages.py` (annual wage from components, wage rates, rate topcode and bottom-code flags) |
-| `src/harmonization/` | `cps_tables.py` only: transcribed constants, the transcription source for `config/cleaning/cps/*.yaml`; no cleaning logic (D-17) |
+| `src/harmonization/` | `cps_tables.py` only: transcribed constants, the transcription source for `config/cleaning/cps/*.yaml` (not `deflators/gdp_pce.yaml`, D-65); no cleaning logic (D-17) |
 | `src/transforms/bea/` | BEA capital services, rental prices, deflators, diagnostics |
 | `src/input_output/` | the IO boundary: csv, parquet |
 | `src/pipelines/` | stage orchestration in plain Python (`cps_silver_pipeline.py`) |
@@ -132,7 +132,7 @@ Full spec: `docs/instructions/cleaning_architecture.md`.
 - **CPS universe (D-30).** Silver drops only rows outside `POPSTAT` = 1, `AGE` ≥ 17 at the
   survey and non-null `ASECWT` ≥ 0; class of worker and age caps are gold flags.
 - **CPS silver columns (D-32, D-33, D-35).** Core `survey_year`, `income_year`, `sex`
-  (`Int8` 1/2, else null + flag), `age`, `weight`; derived columns lowercase; bronze
+  (`Int8` 1/2, else null + flag), `age`, `weight`, `educ4`, `pexp`, `wage_real_wk`, `wage_real_hr`; derived columns lowercase; bronze
   UPPERCASE columns pass through unchanged, except those equal to a core name
   case-insensitively, which take `_SRC` (`AGE_SRC`, `SEX_SRC`; DuckDB is case-insensitive,
   D-36). dbt models name every column in lowercase, source codes included (D-37). Topcode steps write `wage_annual_nom` and `age` beside the source, with a Boolean `_prov_{step}_hit`.
@@ -150,7 +150,7 @@ Full spec: `docs/instructions/cleaning_architecture.md`.
   earners) + `OINCWAGE`, each against aa_clean's MAXER/MAXWG; `INCWAGE` before. The 1.5
   multiplier only where the file holds the topcode itself, none from 2010; missing codes →
   null with `_prov_wage_topcode_missing`. Real wages use PCE, base 2008 = 1.0, one rebuilt
-  vintage for income years 1961–2024. A `gte` hit becomes threshold × multiplier, or keeps its value where the multiplier is 1.0 (D-63, D-64). Rates for any row with wage and weeks > 0; rate flags and
+  vintage for income years 1961–2024, and an uncovered year raises (D-65). A `gte` hit becomes threshold × multiplier, or keeps its value where the multiplier is 1.0 (D-63, D-64). Rates for any row with wage and weeks > 0; rate flags and
   the hourly cap on survey-year bands in every year with the topcode's own multiplier;
   bottom-code flags null where the rate is null. aa_clean quirks are fixed, not replicated.
 - **CPS education (D-45, D-46).** `CrosswalkMap` step `education_bridge` maps `EDUC` to
@@ -199,8 +199,8 @@ Full spec: `docs/instructions/cleaning_architecture.md`.
   `ValueError` whatever `uncovered_years` says.
 - **Known gaps:** `QUESTIONS.md` (`RACE` 999 as missing or other, Q-9;
   configurable silver contract, Q-10). The CPS silver run needs `INCLONGJ`, `OINCWAGE`,
-  `SRCEARN` in every bronze year and raises until the user's `OINCWAGE` backfill (D-63);
-  the wage topcode multipliers, thresholds after 2009 and deflators after income year 2008
+  `SRCEARN` in every bronze year;
+  the wage topcode multipliers, thresholds after 2009 and CPI values after income year 2008
   await the user's values (TODO in the yaml).
 
 ## BEA silver
@@ -232,6 +232,7 @@ until the model-specification phase decides the capital concepts.
   no real data under `data/`. `gate.sh` runs `tests/unit`.
 - A test pins the written rule (methodology, a paper, the legacy `aa_clean/` code), with
   expected values worked out by hand — never copied from the code's output.
+- `tests/unit/dbt/` runs dbt model and singular test SQL in in-memory DuckDB, without dbt.
 - `tests/unit/agent_tools/` covers the agent scripts in `.claude/scripts/`.
 
 ## Deliberately simple (do not over-build)

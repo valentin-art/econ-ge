@@ -164,7 +164,7 @@ Drafts, in the order agreed with the user on 2026-12-23; each is one PR under th
   CPI, Q-7, aa_clean §12.2–12.4 wage flags, `INCWAGE` vs `incer1+incwg1`.
 - **Decisions:** D-26, D-54; the answers to this phase's questions.
 - **Done when:** a synthetic year comes out of `pipeline.yaml` with real wages and wage flags
-  over the full sample window, pinned by tests. Manual (user): after the `OINCWAGE` backfill, a full silver rebuild
+  over the full sample window, pinned by tests. Manual (user): a full silver rebuild
   and a read of real wage means by year.
 
 ## Phase EP-84. CPS wage marts
@@ -202,7 +202,8 @@ Drafts, in the order agreed with the user on 2026-12-23; each is one PR under th
   runs (the user's decision, 2026-12-25).
 - **Scope:** per-year topcode multipliers 1962–2009 and thresholds 2010–2025 from the IPUMS
   "Income Top Codes" table (D-59); the `SRCEARN` wage codes and the missing codes of
-  `INCLONGJ`/`OINCWAGE`; the labour-supply choices of D-69. Until then every year through 2009
+  `INCLONGJ`/`OINCWAGE`; the labour-supply choices of D-69; a silver flag for unpaid family workers in place of the
+  raw `classwly` = 29 in `int_cps_wage_sample`. Until then every year through 2009
   uses 1.5, and from 2010 there are no topcode flags and no hourly cap, so mean wages may jump
   at 2009/2010.
 - **Decisions:** D-59, D-63, D-64, D-69; the user's choices at the start. Needs a trial model.
