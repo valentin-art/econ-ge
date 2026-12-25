@@ -1,4 +1,4 @@
-"""D-45: the production cps_educ_educ4 crosswalk, checked against a hand-written table."""
+"""D-45, D-79: the education crosswalks, checked against hand-written tables."""
 
 from pathlib import Path
 
@@ -7,6 +7,7 @@ import pytest
 
 from src.cleaning.base import Pipeline
 from src.cleaning.context import CleaningContext
+from src.cleaning.steps.crosswalk_map import CrosswalkMap
 from src.cleaning.steps.registry import STEP_BUILDERS
 
 ROOT = Path(__file__).parents[3] / "config" / "cleaning"
@@ -276,3 +277,68 @@ def test_educ_years_crosswalk_validates() -> None:
     step = next(s for s in pipeline.steps if s.name == "schooling_years")
 
     assert step.validate_context(_context()) == []
+
+
+# D-79, aa_clean/clean7909km.do:76-77, 458-459: college (4) and post-college (5);
+# groups 1-3 are those of educ4. Code 120 (5+ years) has no row.
+EDUC5_BEFORE_1992 = {
+    **dict.fromkeys([0, 2, 10, 11, 12, 13, 14, 20, 21, 22, 30, 31, 32, 40, 50, 60], 1),
+    **dict.fromkeys([70, 72, 73], 2),
+    **dict.fromkeys([80, 90, 100], 3),
+    **dict.fromkeys([110, 121], 4),
+    122: 5,
+}
+EDUC5_FROM_1992 = {
+    **dict.fromkeys([0, 2, 10, 20, 30, 40, 50, 60], 1),
+    **dict.fromkeys([71, 73], 2),
+    **dict.fromkeys([81, 91, 92], 3),
+    111: 4,
+    **dict.fromkeys([123, 124, 125], 5),
+}
+
+
+def _bridge5(years: list[int], codes: list[int]):
+    df = pl.DataFrame({"YEAR": years, "EDUC": codes})
+    step = CrosswalkMap(
+        "education_bridge", "cps_educ_educ5", "EDUC", "educ_group", output_dtype="Int8"
+    )
+    return step.apply(df, _context())
+
+
+@pytest.mark.parametrize(
+    "year, table",
+    [
+        (1962, EDUC5_BEFORE_1992),
+        (1991, EDUC5_BEFORE_1992),
+        (1992, EDUC5_FROM_1992),
+        (2025, EDUC5_FROM_1992),
+    ],
+)
+def test_educ5_codes_map_as_written_at_the_era_ends(year: int, table: dict) -> None:
+    out, _ = _bridge5([year] * len(table), list(table))
+
+    assert out["educ_group"].to_list() == list(table.values())
+    assert out[FLAG].to_list() == [False] * len(table)
+
+
+def test_educ5_csv_has_exactly_the_written_rows_with_the_educ4_labels() -> None:
+    crosswalks = _context().crosswalks
+    cw = crosswalks["cps_educ_educ5"]
+    keys = ["start_year", "end_year", "EDUC"]
+    expected = {(1962, 1991, c, v) for c, v in EDUC5_BEFORE_1992.items()} | {
+        (1992, 2025, c, v) for c, v in EDUC5_FROM_1992.items()
+    }
+
+    assert cw.columns == [*keys, "educ_group", "label"]
+    assert cw.height == len(expected)
+    assert set(cw.select(*keys, "educ_group").rows()) == expected
+    labels4 = crosswalks["cps_educ_educ4"].select(*keys, "label")
+    assert set(cw.select(*keys, "label").rows()) <= set(labels4.rows())
+
+
+def test_educ5_leaves_code_120_unmapped_with_a_warning() -> None:
+    out, report = _bridge5([1980], [120])
+
+    assert out["educ_group"].to_list() == [None]
+    assert out[FLAG].to_list() == [True]
+    assert "[(1980, 120)]" in report.warnings[0]

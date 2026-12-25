@@ -1,0 +1,43 @@
+start_year,end_year,EDUC,educ_group,label
+1962,1991,0,1,NIU or no schooling
+1962,1991,2,1,None or preschool
+1962,1991,10,1,"Grades 1, 2, 3, or 4"
+1962,1991,11,1,Grade 1
+1962,1991,12,1,Grade 2
+1962,1991,13,1,Grade 3
+1962,1991,14,1,Grade 4
+1962,1991,20,1,Grades 5 or 6
+1962,1991,21,1,Grade 5
+1962,1991,22,1,Grade 6
+1962,1991,30,1,Grades 7 or 8
+1962,1991,31,1,Grade 7
+1962,1991,32,1,Grade 8
+1962,1991,40,1,Grade 9
+1962,1991,50,1,Grade 10
+1962,1991,60,1,Grade 11
+1962,1991,70,2,Grade 12
+1962,1991,72,2,"12th grade, diploma unclear"
+1962,1991,73,2,"12th grade, under 1 year of college"
+1962,1991,80,3,1 year of college
+1962,1991,90,3,2 years of college
+1962,1991,100,3,3 years of college
+1962,1991,110,4,4 years of college
+1962,1991,121,4,5 years of college
+1962,1991,122,5,6+ years of college
+1992,2025,0,1,NIU or no schooling
+1992,2025,2,1,None or preschool
+1992,2025,10,1,"Grades 1, 2, 3, or 4"
+1992,2025,20,1,Grades 5 or 6
+1992,2025,30,1,Grades 7 or 8
+1992,2025,40,1,Grade 9
+1992,2025,50,1,Grade 10
+1992,2025,60,1,Grade 11
+1992,2025,71,2,"12th grade, no diploma"
+1992,2025,73,2,High school diploma or equivalent
+1992,2025,81,3,Some college but no degree
+1992,2025,91,3,"Associate's degree, occupational/vocational program"
+1992,2025,92,3,"Associate's degree, academic program"
+1992,2025,111,4,Bachelor's degree
+1992,2025,123,5,Master's degree
+1992,2025,124,5,Professional school degree
+1992,2025,125,5,Doctorate degree

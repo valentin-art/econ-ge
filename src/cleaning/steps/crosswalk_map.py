@@ -30,6 +30,9 @@ class CrosswalkMap(Step):
     `missing_values` apply to the code only. A null key on a row with a usable
     code gives a null output, a True flag and the `key_missing` branch, without
     a warning.
+
+    With `scheme_column` that String column holds `crosswalk_key` on every row,
+    so the grouping of the output travels with the data (D-79).
     """
 
     def __init__(
@@ -41,6 +44,7 @@ class CrosswalkMap(Step):
         missing_values: Collection[object] = (),
         output_dtype: str | None = None,
         key_columns: Collection[str] = (),
+        scheme_column: str | None = None,
     ) -> None:
         super().__init__(name)
         self.crosswalk_key = crosswalk_key
@@ -49,8 +53,12 @@ class CrosswalkMap(Step):
         self.missing_values = list(missing_values)
         self.output_dtype = output_dtype
         self.key_columns = list(key_columns)
+        self.scheme_column = scheme_column
         self.required_columns = frozenset({"YEAR", code_column, *self.key_columns})
-        self.produced_columns = frozenset({output_column, f"_prov_{name}_missing"})
+        produced = {output_column, f"_prov_{name}_missing"}
+        if scheme_column:
+            produced.add(scheme_column)
+        self.produced_columns = frozenset(produced)
 
     def fingerprint(self) -> dict:
         fp = super().fingerprint()
@@ -161,6 +169,10 @@ class CrosswalkMap(Step):
                 flag_col
             ),
         ).drop("_row", "_value", "_hit")
+        if self.scheme_column:
+            result = result.with_columns(
+                pl.lit(self.crosswalk_key, dtype=pl.String).alias(self.scheme_column)
+            )
 
         unmapped = joined.filter(
             pl.col("_hit").is_null() & ~is_null & ~is_missing & ~key_null

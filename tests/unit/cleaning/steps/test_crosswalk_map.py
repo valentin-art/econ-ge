@@ -1,6 +1,7 @@
 import polars as pl
 import pytest
 
+from src.cleaning.base import Pipeline
 from src.cleaning.context import CleaningContext, SourceProfile
 from src.cleaning.steps.crosswalk_map import CrosswalkMap
 
@@ -294,3 +295,29 @@ def test_validate_missing_key_column_in_crosswalk() -> None:
 
 def test_key_columns_are_required_columns() -> None:
     assert "sex" in _step(key_columns=["sex"]).required_columns
+
+
+def test_scheme_column_names_the_crosswalk_on_every_row() -> None:
+    # Mapped, missing code, null code, unmapped code (D-79).
+    df = pl.DataFrame({"YEAR": [1970] * 4, "EDUC": [10, 999, None, 55]})
+    step = _step(scheme_column="educ_scheme")
+    out, _ = step.apply(df, _context())
+
+    assert out["educ4"].to_list() == [1, None, None, None]
+    assert out["educ_scheme"].to_list() == ["xw"] * 4
+    assert out["educ_scheme"].dtype == pl.String
+    assert step.produced_columns == {"educ4", FLAG, "educ_scheme"}
+
+
+def test_no_scheme_column_by_default() -> None:
+    df = pl.DataFrame({"YEAR": [1970], "EDUC": [10]})
+    out, _ = _step().apply(df, _context())
+
+    assert out.columns == ["YEAR", "EDUC", "educ4", FLAG]
+
+
+def test_scheme_column_changes_the_pipeline_hash() -> None:
+    without = Pipeline([_step()], name="p")
+    with_scheme = Pipeline([_step(scheme_column="educ_scheme")], name="p")
+
+    assert without.compute_hash() != with_scheme.compute_hash()

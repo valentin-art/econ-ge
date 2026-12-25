@@ -28,7 +28,7 @@ Decisions: D-79 (`educ_group` and `educ_scheme`), D-80 (guard in the connector),
 - [x] **86.0** *(S)* Decisions and the ticket list.
       Methodology: unchanged
 
-- [ ] **86.1** *(S)* Let `CrosswalkMap` write the name of its crosswalk, and add the `educ5` crosswalk.
+- [x] **86.1** *(S)* Let `CrosswalkMap` write the name of its crosswalk, and add the `educ5` crosswalk.
       Files: src/cleaning/steps/crosswalk_map.py, config/cleaning/crosswalks/cps_educ_educ5.csv (new), tests/unit/cleaning/steps/test_crosswalk_map.py, tests/unit/cleaning/test_education_crosswalk.py
       Rules:
       - New optional parameter `scheme_column: str | None = None`. When set, the step adds that `pl.String` column holding `crosswalk_key` on every row, null-output rows included, and lists it in `produced_columns`. When not set, the output is as today.
@@ -36,6 +36,8 @@ Decisions: D-79 (`educ_group` and `educ_scheme`), D-80 (guard in the connector),
       - 1962-1991: 110, 121 -> 4; 122 -> 5; no row for 120. 1992-2025: 111 -> 4; 123, 124, 125 -> 5 (aa_clean/clean7909km.do:76-77, 458-459).
       Tests: the scheme column on mapped, missing, null and unmapped rows; absent by default; the pipeline hash differs with and without it; the exact rows of the CSV against a hand-written table, checked at 1962, 1991, 1992 and 2025; 120 in 1980 gives null, a True flag and a warning. The pipeline does not use the new CSV yet.
       Methodology: updated: config/cleaning/crosswalks/cps_educ_educ5.csv (D-79)
+      **Done (2026-12-25):** as written. No guard for `scheme_column` equal to `output_column`. The new attribute and the new CSV change the pipeline and context hashes of stored silver, so every year is stale until the rebuild that 86.4 needs anyway.
+      Mutations: the scheme written only on mapped rows, the scheme left out of `produced_columns`, code 122 -> 4 and a row for 120 each failed a test in `test_crosswalk_map.py` or `test_education_crosswalk.py`. Taking `scheme_column` out of the fingerprint fails nothing: `produced_columns` is in it too.
 
 - [ ] **86.2** *(M)* Replace `educ4` with `educ_group` and `educ_scheme` from silver to the model, still on the four-level grouping.
       Files: config/cleaning/crosswalks/cps_educ_educ4.csv, config/cleaning/cps/pipeline.yaml, src/schemas/silver/cps_silver.py, dbt/models/staging/{stg_cps_asec.sql,_stg__models.yml}, dbt/models/intermediate/int_cps_wage_sample.sql, dbt/models/marts/labor/{cps_wages_weekly,cps_wages_hourly,cps_labor_supply}.sql, dbt/models/marts/_marts__models.yml, dbt/tests/singular/cps_one_educ_scheme.sql (new), src/models/college_gap.py (column name and docstring only), every test that names `educ4`
