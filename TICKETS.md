@@ -109,3 +109,12 @@ Decisions: D-82 (gap settings), D-83 (experience to 48, wage cells), D-84 (relat
       Tests: columns and `difference` with and without a published number, for two run names.
       Methodology: unchanged
       **Done (2026-12-25):** as ticketed. The guard keeps `developer` out of `docs/`, so the orchestrator edited `docs/models.md` from its draft. Dagster shows only `katz_murphy_aa` behind the view, because a source table has one `asset_key`. Hand mutations, each caught by a test: the difference reversed; the glob narrowed to one run.
+
+- [x] **87.R** *(S)* Review fixes of phase EP-87.
+      Files: ARCHITECTURE.md, dbt/models/model_outputs/_model_outputs__models.yml, src/models/predicted_wages.py, tests/unit/models/test_college_gap.py, tests/unit/models/test_katz_murphy.py
+      Rules:
+      - The description of `n_missing_cells` says what it counts with predicted wages.
+      - `predict_wages` sums the weights without an intermediate frame; no change of behaviour.
+      Tests: the end-to-end test of both YAMLs runs on Int32 keys, the marts' type; `_run` in the gap tests uses the shared helper.
+      Methodology: unchanged
+      **Done (2026-12-25):** as listed. The review expected that removing an integer cast would break a real run; it does not, because polars joins integer keys of different widths.

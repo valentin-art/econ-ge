@@ -203,6 +203,8 @@ def cells():
         ("pexp_year", range(49)),
     ]:
         grid = grid.join(pl.DataFrame({name: values}), how="cross")
+    # The marts' keys are DuckDB `integer`.
+    grid = grid.cast(pl.Int32)
     rng = np.random.default_rng(0)
     noise = pl.Series(rng.uniform(0, 0.2, grid.height))
     wages = grid.with_columns(

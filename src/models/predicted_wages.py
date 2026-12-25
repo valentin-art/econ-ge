@@ -102,7 +102,6 @@ def predict_wages(
         schema={"educ_group": cells.schema["educ_group"], "pexp_bin": pl.Int64},
     )
 
-    used = cells.filter(pl.col("pexp_year") <= max_experience)
     predictions = []
     for (year, sex), group in cells.partition_by(_GROUP, as_dict=True).items():
         rows = group.filter(
@@ -122,7 +121,8 @@ def predict_wages(
         )
 
     keys = [*_GROUP, "educ_group", "pexp_bin"]
-    weights = used.group_by(
+    # Bins above the limit are not in the grid, so the left join drops them.
+    weights = cells.group_by(
         *_GROUP,
         "educ_group",
         pexp_bin=(pl.col("pexp_year") // 10 * 10).cast(pl.Int64),

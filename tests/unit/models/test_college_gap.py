@@ -17,9 +17,7 @@ A, B = 0, 10
 
 def _run(*rows, college=(COLLEGE,)):
     """`rows` are (income_year, sex, educ_group, pexp_bin, weight_sum, ln_wage)."""
-    columns = ["income_year", "sex", "educ_group", "pexp_bin", "weight_sum", "ln_wage"]
-    wages = pl.DataFrame(list(rows), schema=columns, orient="row")
-    return run({"wages": wages}, **PARAMS | {"college": list(college)})
+    return run({"wages": _wages(*rows)}, **PARAMS | {"college": list(college)})
 
 
 def _table(*rows):

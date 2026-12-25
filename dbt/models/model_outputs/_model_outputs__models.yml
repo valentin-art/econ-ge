@@ -39,7 +39,7 @@ models:
               config:
                 severity: error
       - name: n_missing_cells
-        description: "Education code x sex x experience cells without a wage in the year, over the college and high-school codes."
+        description: "Education code x sex x experience cells left out of the gap in the year: no wage (cell_means) or no weight in any year (predicted, where an empty cell still gets a predicted wage)."
         tests:
           - not_null:
               config:
