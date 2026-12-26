@@ -119,6 +119,7 @@ parsing — `docs/ipums_cps_parsing.md`, `docs/ipums_bronze_cli.md`; BEA silver 
 | `src/jobs/` | thin `click` CLIs over pipelines (`uv run python -m src.jobs.<name>`) |
 | `config/cleaning/<name>/` | one research (D-92): `extract.yaml`, `pipeline.yaml`, `source_profile.yaml` and, if its steps need them, `topcode/`, `deflators/`, `allocation/`; `crosswalks/` is shared |
 | `config/parsing/<source>/` | the bronze column contract |
+| `config/gold/` | one YAML per research: its gold tables (D-100; being built in EP-89) |
 | `config/models/` | one YAML per model run: function, input marts, parameters |
 | `dbt/`, `orchestration/` | separate environments (CLAUDE.md, «Environments») |
 | `aa_clean/` | legacy Stata reference implementation (AKK/KM cleaning, 1962–2009); read-only, see `docs/aa_clean_cleaning_procedures.md` |
@@ -205,6 +206,12 @@ Full spec: `docs/instructions/cleaning_architecture.md`.
   after rounding to the nearest year (D-88). The sample choices are `vars` in `dbt/dbt_project.yml`,
   and an unknown value fails the build. These models use only `config`, `ref` and `var`, because
   pytest runs their SQL in in-memory DuckDB.
+- **Gold tables from YAML (D-100..D-102; being built in EP-89).** `config/gold/<name>.yaml` declares
+  a research's tables: cells, and blocks of `include`/`exclude` flags, a weight and statistics from
+  a closed list, without formulas. Silver marks, gold selects and aggregates records, the model
+  compares cells. `include` needs true, `exclude` drops only true, so a null flag fails the first
+  and passes the second. A column absent from a year's silver file is an error. What does not fit,
+  such as a flag against a mean over several years, stays SQL in gold.
 - **Provenance columns:** `_prov_{step_name}_{aspect}`; each step's docstring documents the
   columns it produces, their values and meaning. The silver schema accepts them.
 - **Statistical fits** come from the DataFrame itself when the switch is a structural fact
@@ -283,4 +290,5 @@ until the model-specification phase decides the capital concepts.
   year's file (D-98).
 - No generic multi-source cleaning framework until a second source (PSID) needs it.
 - No `git_commit` in `RunReport`; code/config versioning is left to future MLflow work.
+- No formulas, thresholds or branches in `config/gold/`: a table that needs them is SQL (D-100).
 - `src/cleaning/expressions.py` is created only when the first duplicated expression appears.

@@ -905,3 +905,36 @@ dropping them changes numbers without failing any check.
 needed. Source codes keep their UPPERCASE names there and lose their DuckDB comments; queries
 work in either case. Amends D-37. Rejected: an explicit list; filling a missing column with nulls,
 which empties the samples silently.
+
+## D-100. Gold tables are declared in YAML
+
+2026-12-26 (EP-89). `config/gold/<name>.yaml`, one file per research, names the silver folder and
+the tables. A table has cells (columns) and blocks; a block has a sample, a weight and statistics
+from a closed list. The file has no formulas, thresholds or branches: they would grow into a
+home-made SQL. A table that does not fit stays SQL, and the existing Katz-Murphy marts are kept.
+The approach is tried on copies of the Katz-Murphy marts before a new model; if a copy needs a
+formula in the YAML, work stops and the user decides. The user starts before a second research
+exists, an accepted exception to the rule of two. The trial shows that the numbers are right, not
+that the format suits other models. Rejected: conditions and expressions in YAML; a file of named
+settings only, which leaves a new user writing SQL.
+
+## D-101. Silver marks, gold selects
+
+2026-12-26 (EP-89). Silver prepares variables, weights and Boolean flags; a gold block combines the
+flags with `include` (each must be true) and `exclude` (none may be true). A null flag therefore
+fails `include` and passes `exclude`, as a null allocation flag does in the Katz-Murphy sample.
+Another variant of a sample rebuilds gold only; a new flag, or a new age limit, still needs silver.
+Silver drops only rows that no variant needs. A column absent from some year's silver file is an
+error: `union_by_name` reads it as null, and the year would leave the table silently. Extends D-92.
+
+## D-102. What gold computes and what the model computes
+
+2026-12-26 (EP-89). A statistic that needs the individual records of a cell (mean, median,
+percentile) belongs to gold, because the model receives only cells. What needs only the finished
+table (differences, ratios, values relative to a base year, window functions) belongs to the model.
+The list starts with what Katz-Murphy uses: mean, mean of the log, total. Others are added when a
+model needs them. The weight is always written in the file: its choice is methodology that no check
+can confirm. The number of observations is always in the table and shows thin cells. A flag that
+compares a record with a mean over several years, or over a sample that varies, is prepared in gold
+in SQL, because the cleaning pipeline sees one year at a time and the sample is chosen in gold.
+Rejected: such a mean as a cleaning step, which would silently give the mean of one year.

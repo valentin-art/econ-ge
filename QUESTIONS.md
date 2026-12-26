@@ -4,6 +4,25 @@ Questions only the user decides, grouped by phase (`## Phase EP-n`, questions `Q
 answer becomes a `DECISIONS.md` entry, its rule goes to `ARCHITECTURE.md`, and the question
 is removed from here. Numbers are never reused.
 
+## Phase EP-89
+
+### Q-11. What happens to a row with a null in a cell column of a gold table?
+
+Options: drop it, as the Katz-Murphy ten-year marts do for a null `pexp_bin`; keep it as a cell of
+its own; fail the build. Settled with the tickets, after checking what the Katz-Murphy copies need.
+
+### Q-12. How does `config/gold/<name>.yaml` become dbt tables?
+
+dbt cannot build a model from a YAML file alone. Options: a command that writes committed SQL
+(recommended by the architect); a macro with the YAML text inside a `.sql` file; generated SQL
+outside git. Settled with the tickets.
+
+### Q-13. How does the model-input manifest learn which silver its marts read?
+
+Today it lists every silver folder. Options: follow `ref()` in the `.sql` files (recommended by the
+architect, amends D-75); a `silver` key in the model YAML; dbt's `manifest.json`, rejected in D-75.
+Settled with the tickets.
+
 ## Unassigned
 
 Seeded on 2026-12-23 from `docs/cleaning_known_issues.md` and

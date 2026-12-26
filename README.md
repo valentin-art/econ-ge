@@ -26,6 +26,18 @@ Microeconoic resources:
 6. Transormed data is used as input to the model.
 7. Outcomes of the model are stored for further analytics.
 
+## Working on a new model
+For CPS ASEC data; another source needs its own extractor and parser first.
+
+1. Data and cleaning: `config/cleaning/<name>/` (`extract.yaml`, `pipeline.yaml`). Silver holds
+   variables, weights and yes/no flags.
+2. Tables: dbt models in SQL. Gold selects by the flags and aggregates people into cells. Declaring
+   simple tables in `config/gold/<name>.yaml` instead is being built (EP-89).
+3. Model: a function in `src/models/`. It works with the finished cells.
+4. Run: `config/models/<run>.yaml` names the function, its input tables and parameters.
+
+The commands are in `CLAUDE.md`; the reasons for this split are D-100 to D-102 in `DECISIONS.md`.
+
 ## Tools required
 - Warehouse: DuckDB (silver Parquet read in place by dbt)
 - Data transformation: Python/polars

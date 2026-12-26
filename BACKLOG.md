@@ -50,6 +50,7 @@ Ideas outside phases. They become a phase or a ticket when they are needed.
 ## Gold
 
 - **Interface for the CPS mart settings.** Today they are `vars` in `dbt/dbt_project.yml` (D-68), changed in the file or with `dbt build --vars`. Give the user a convenient way to choose them (a small settings file with allowed values, a CLI or a form) and keep the results of different settings apart: today a new run overwrites the same marts. After the first model runs.
+- **Flags that need a mean over several years or over a chosen sample.** For example "wage above the period mean". Prepared in gold in SQL for now (D-102). Decide how to handle such cases and whether they can be simpler: two passes over silver, as with the 1976-78 donors, or a ready pattern in gold. When a model needs one.
 - **CPI deflator table.** Rebuild `cpi.yaml` for income years 1961–2024 from one CPI-U vintage (D-60) and set `uncovered_years: error`; no mart reads it yet (D-65).
 
 ## Models
