@@ -13,25 +13,27 @@ Each research has its own folder `config/cleaning/<name>/` and builds `silver/<n
 
 ## Setup
 
-**IMPORTANT: nothing runs without decrypting secrets first.** `.env` is committed empty
-(0 bytes), so `load_dotenv()` in `src/config/settings.py` supplies nothing — every
-credential comes from `.envrc`, which runs:
+**IMPORTANT: set the environment first.** No credentials are in git (D-111). `.env.example`
+names the variables: `BEA_API_KEY` and `IPUMS_API_KEY` (only the downloads need them) and
+`DATA_ROOT`. Copy it to `.env`, which is gitignored; `load_dotenv()` in `src/config/settings.py`
+reads it and never overrides a variable that is already set.
+
+The author's machine keeps `.env` empty and the keys in a local, gitignored `secrets.enc.env`,
+which the root `.envrc` decrypts with `sops` and an age key:
 
 ```bash
 export SOPS_AGE_KEY_FILE="$HOME/.config/sops/age/keys.txt"
 eval "$(sops -d --output-type dotenv secrets.enc.env | sed 's/^/export /')"
 ```
 
-It also exports `DATA_ROOT="${PWD}/data"`, read by `Settings.paths` and by dbt (the
+`.envrc` also exports `DATA_ROOT="${PWD}/data"`, read by `Settings.paths` and by dbt (the
 `read_parquet` source and the warehouse file `$DATA_ROOT/warehouse/econ_ge.duckdb` in
 `profiles.yml`, the same path as `Settings.paths.duckdb_path`), and creates
 `$DATA_ROOT/warehouse`, since DuckDB will not.
 
-So you need `direnv`, `sops`, and an age private key at that path whose public key
-matches `.sops.yaml`. `secrets.enc.env` (tracked, encrypted) holds `BEA_API_KEY` and
-`IPUMS_API_KEY`. Skip this and the failures
-are indirect, not obvious: dbt fails on `env_var(...)`, and the BEA/IPUMS extractors get
-empty-string API keys because `Settings` defaults them to `""` rather than raising.
+Skip this and the failures are indirect, not obvious: dbt fails on `env_var(...)`, and the
+BEA/IPUMS extractors get empty-string API keys because `Settings` defaults them to `""` rather
+than raising.
 DuckDB takes one writer at a time: do not run `dbt run` while another process holds the
 warehouse file open.
 

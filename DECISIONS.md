@@ -1020,3 +1020,12 @@ also marks true reports equal to the threshold (2012: 117 of 931); wages are not
 that cap through 2009. Accepted: until the 260-hour limit comes with the new model, the hourly
 table keeps outliers from tiny hours; the Katz-Murphy runs use weekly wages. The low-wage limit is
 $67 a week and $1.675 an hour in 1982 dollars, as in `cps`; the other value is $40 and $1.
+
+## D-111. No credentials in git, not even encrypted
+
+2026-12-27 (EP-90). `secrets.enc.env` leaves the repository and stays a local, gitignored file;
+`.env.example` names the variables. Why: the repository is public and has one author, the keys
+belong to one account, so others need their own, and published ciphertext rests on one private key
+for good. Rejected: keeping it, which pays off in a private repository shared by several people or
+machines; rewriting the history, since the old versions are encrypted and new keys make them
+useless.

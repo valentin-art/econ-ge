@@ -249,3 +249,13 @@ D-92, D-96, D-97 (one config per research, shared bronze), D-100, D-105 (gold fr
       codebook. Not checked against IPUMS: the next download with flags will show it. Mutations,
       each failing a test: the keyword misspelled; the per-variable request added back; the warning
       without the check of the setting, and without the check of the cache.
+- [x] **90.11** *(S)* The encrypted keys leave the repository.
+      Added on the user's request (2026-12-27); outside the topic of the phase.
+      Files: secrets.enc.env (out of git), .env.example, .gitignore, .secrets.baseline, README.md,
+      CLAUDE.md, DECISIONS.md
+      Rules: D-111. The agent guard and `diff_check.py` still protect the local file by its name.
+      Tests: none, no code changed.
+      Methodology: unchanged
+      **Done (2026-12-27):** the local file and `.envrc` are unchanged. `main` still tracks the file,
+      so a checkout and pull of `main` after the merge delete the local copy; restore it from a
+      backup outside the repository.

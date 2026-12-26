@@ -227,7 +227,9 @@ dbt/.user.yml
 dbt/package-lock.concurrent-update-lock
 .env
 .env.*
-!secrets.enc.env
+!.env.example
+# Encrypted, but local all the same: the repository is public (D-111)
+secrets.enc.env
 .sops.*
 
 # dbt
