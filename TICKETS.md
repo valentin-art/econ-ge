@@ -40,11 +40,11 @@ Decisions: D-100 (tables in YAML), D-101 (silver marks, gold selects), D-102 (go
       Tests: hand-computed means; each flag with true, false, null; null and zero weight, a null value; the copy equals `cps_wage_cells` on synthetic rows, including a row in one sample only; the comparison test finds a changed value, a missing and an extra cell (relative tolerance 1e-9, counts exact); committed files are current; a bad YAML writes nothing.
       Methodology: updated: config/gold/cps.yaml (D-100, D-101)
       STOP, user only: `dbt build --select +cps_wage_cells +cps_wage_cells_yaml`; the comparison test must pass on real data before 89.2.
-      **Done (2026-12-26):** the job writes `cps_wage_cells_yaml` and its tests from `config/gold/cps.yaml`; no formula was needed. The copy equals the mart on synthetic rows; the real-data comparison is still to be run by the user.
+      **Done (2026-12-26):** the job writes `cps_wage_cells_yaml` and its tests from `config/gold/cps.yaml`; no formula was needed. The copy equals the mart on synthetic rows; the user ran the `dbt build` and the comparison test passed on real data (2026-12-26).
       Assumptions: two outputs with one name raise `ValueError` (`ln_<column>_mean` does not carry the block name); the job deletes every file in `models/generated/` that no YAML renders; negative weights are not filtered; a table name used in two files still overwrites silently until 89.4. By D-104 a sample row with a null or zero weight leaves the copy but is counted by the SQL mart, so check that first if `n_obs` differs.
       Mutations, each failed a test: `include` ignored; `exclude` as `= false`; the zero-weight and the null-value conditions removed; blocks joined with `and`; unknown keys accepted; repeated names accepted; stale files kept; in the comparison test, `n_obs_hr` removed, tolerance 1e-2, `inner` and `left` join. Removing the `is_present` lines fails nothing: the exact counts already catch a cell on one side.
 
-- [ ] **89.2** *(M)* A YAML copy of `cps_labor_supply` without `ftfy_equivalent`.
+- [x] **89.2** *(M)* A YAML copy of `cps_labor_supply` without `ftfy_equivalent`.
       Files: src/gold/tables.py, config/gold/cps.yaml, dbt/models/generated/{cps_labor_supply_yaml.sql,_generated__models.yml}, dbt/tests/singular/cps_labor_supply_yaml_equals_sql.sql, tests/unit/gold/test_tables.py, tests/unit/dbt/test_yaml_copies.py
       Rules:
       - `mean` = sum(w*x)/sum(w), named `<column>_mean`.
@@ -53,6 +53,9 @@ Decisions: D-100 (tables in YAML), D-101 (silver marks, gold selects), D-102 (go
       Tests: the copy equals `cps_labor_supply` minus `ftfy_equivalent`, with a cell that has hours and no wage, one with a wage and no hours, and income year 1961 (D-73).
       Methodology: updated: config/gold/cps.yaml (D-100, D-102, D-104)
       STOP, user only: `dbt build` of both pairs, then a Katz-Murphy run on the copies. Its run YAML is an uncommitted copy of `katz_murphy_aa.yaml` with other `inputs`, and its name must not start with `katz_murphy_`, because the estimates view reads every such folder.
+      **Done (2026-12-26):** `mean`, `total` and `rows_from` added; `cps_labor_supply_yaml` declared with no formula and equal to the mart on synthetic rows; `cps_wage_cells_yaml.sql` unchanged. The real-data comparison and the Katz-Murphy run on the copies are still to be run by the user.
+      Assumptions: `rows_from` is a condition on the cell (`having`), so the other blocks keep their rows outside that block; a column in both `mean` and `mean_log` gets one null condition.
+      Mutations, each failed a test: `mean` without the weight; a null in a `mean` column kept; `total` ignored; `having` removed; an unknown `rows_from` block accepted; in the comparison test, tolerance 1e-2 (all seven sums and means), a null on one side ignored, counts ignored.
 
 - [ ] **89.3** *(M)* The manifest names only the silver its marts read (D-105).
       Files: src/pipelines/model_input_pipeline.py, src/pipelines/model_pipeline.py, src/jobs/run_model.py, orchestration/assets/models.py, tests/unit/pipelines/{test_model_input_pipeline,test_model_pipeline}.py, tests/unit/jobs/test_run_model.py

@@ -7,3 +7,11 @@ tables:
     blocks:
       wk: {include: [in_weekly_sample], weight: weekly_weight, mean_log: [wage_real_wk]}
       hr: {include: [in_hourly_sample], weight: hourly_weight, mean_log: [wage_real_hr]}
+  cps_labor_supply_yaml:
+    source: int_cps_wage_sample
+    cells: [income_year, sex, educ_group, educ_scheme, pexp_year]
+    rows_from: hours
+    blocks:
+      hours: {include: [in_labor_sample], weight: wgt_hrs, total: true}
+      wk: {include: [in_weekly_sample], weight: weekly_weight, mean: [wage_real_wk], mean_log: [wage_real_wk]}
+      hr: {include: [in_hourly_sample], weight: hourly_weight, mean: [wage_real_hr], mean_log: [wage_real_hr]}

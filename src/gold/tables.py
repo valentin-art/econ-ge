@@ -17,7 +17,9 @@ class Block(BaseModel):
     weight: Identifier
     include: list[Identifier] = []
     exclude: list[Identifier] = []
+    mean: list[Identifier] = []
     mean_log: list[Identifier] = []
+    total: bool = False
 
     def condition(self) -> str:
         """The rows of the block: `include` needs true, `exclude` drops only true
@@ -26,7 +28,10 @@ class Block(BaseModel):
             [f'src."{flag}"' for flag in self.include]
             + [f'src."{flag}" is not true' for flag in self.exclude]
             + [f'src."{self.weight}" != 0']
-            + [f'src."{column}" is not null' for column in self.mean_log]
+            + [
+                f'src."{column}" is not null'
+                for column in dict.fromkeys(self.mean + self.mean_log)
+            ]
         )
 
 
@@ -36,6 +41,7 @@ class Table(BaseModel):
     source: Identifier
     cells: list[Identifier] = Field(min_length=1)
     blocks: dict[Identifier, Block] = Field(min_length=1)
+    rows_from: Identifier | None = None
 
     def outputs(self) -> list[tuple[str, str]]:
         """(column name, expression) of everything after the cells."""
@@ -44,12 +50,22 @@ class Table(BaseModel):
             kept = f"filter (where {block.condition()})"
             weight = f'src."{block.weight}"'
             weight_sum = f"sum({weight}) {kept}"
+            for column in block.mean:
+                total = f'sum({weight} * src."{column}") {kept}'
+                result.append((f"{column}_mean", f"{total}\n    / {weight_sum}"))
             for column in block.mean_log:
                 total = f'sum({weight} * ln(src."{column}")) {kept}'
                 result.append((f"ln_{column}_mean", f"{total}\n    / {weight_sum}"))
             result.append((f"n_obs_{name}", f"count(*) {kept}"))
-            result.append((f"weight_sum_{name}", weight_sum))
+            sum_name = f"{name}_total" if block.total else f"weight_sum_{name}"
+            result.append((sum_name, weight_sum))
         return result
+
+    @model_validator(mode="after")
+    def _rows_from_names_a_block(self) -> "Table":
+        if self.rows_from is not None and self.rows_from not in self.blocks:
+            raise ValueError(f"rows_from: no block named {self.rows_from}")
+        return self
 
     @model_validator(mode="after")
     def _output_names_are_unique(self) -> "Table":
@@ -78,12 +94,12 @@ def parse_gold_file(content: object, origin: str) -> GoldFile:
 
 
 def select_sql(table: Table, relation: str) -> str:
-    """One row per cell in which any block has a row."""
+    """One row per cell in which any block has a row, or the `rows_from` block."""
     # qualified, so a missing column fails by name and is not read as an output alias
     cells = [f'src."{cell}"' for cell in table.cells]
     columns = cells + [f'{expr}\n    as "{name}"' for name, expr in table.outputs()]
     rows = "\n    or ".join(f"({block.condition()})" for block in table.blocks.values())
-    return (
+    sql = (
         "select\n    "
         + ",\n    ".join(columns)
         + f"\nfrom {relation} as src\nwhere\n    {rows}\n"
@@ -91,3 +107,8 @@ def select_sql(table: Table, relation: str) -> str:
         + ",\n    ".join(cells)
         + "\n"
     )
+    if table.rows_from is not None:
+        # on the cell: the other blocks keep their rows outside this one (D-104)
+        condition = table.blocks[table.rows_from].condition()
+        sql += f"having\n    count(*) filter (where {condition}) > 0\n"
+    return sql

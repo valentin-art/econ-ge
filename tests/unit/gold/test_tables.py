@@ -19,10 +19,10 @@ def _content(**table) -> dict:
     }
 
 
-def _query(rows: list[dict], blocks: dict, types: str = TYPES) -> list[dict]:
-    table = parse_gold_file(_content(blocks=blocks), "f.yaml").tables["t"]
+def _query(rows: list[dict], blocks: dict, **keys) -> list[dict]:
+    table = parse_gold_file(_content(blocks=blocks, **keys), "f.yaml").tables["t"]
     con = duckdb.connect()
-    con.execute(f"create table src_t ({types})")
+    con.execute(f"create table src_t ({TYPES})")
     for row in rows:
         values = list((ROW | row).values())
         con.execute(
@@ -92,6 +92,59 @@ def test_cell_of_any_block_and_blocks_apart():
     assert result[0]["weight_sum_b"] is None
 
 
+def test_weighted_means_of_values():
+    rows = [{"w": 1.0, "x": 2.0}, {"w": 3.0, "x": 8.0}]
+
+    (cell,) = _query(rows, {"a": {"weight": "w", "mean": ["x"], "mean_log": ["x"]}})
+
+    assert cell == {
+        "year": 1,
+        "x_mean": pytest.approx((2 + 3 * 8) / 4),
+        "ln_x_mean": pytest.approx((log(2) + 3 * log(8)) / 4),
+        "n_obs_a": 2,
+        "weight_sum_a": pytest.approx(4.0),
+    }
+
+
+def test_null_in_a_mean_column_leaves_the_block():
+    rows = [{"w": 1.0, "x": 2.0}, {"w": 5.0, "x": None}]
+
+    (cell,) = _query(rows, {"a": {"weight": "w", "mean": ["x"]}})
+
+    assert cell == {
+        "year": 1,
+        "x_mean": pytest.approx(2.0),
+        "n_obs_a": 1,
+        "weight_sum_a": pytest.approx(1.0),
+    }
+
+
+def test_total_names_the_weight_sum():
+    rows = [{"w": 1.0}, {"w": 3.0}]
+
+    (cell,) = _query(rows, {"a": {"weight": "w", "total": True}})
+
+    assert cell == {"year": 1, "n_obs_a": 2, "a_total": pytest.approx(4.0)}
+
+
+def test_rows_from_is_a_condition_on_the_cell():
+    blocks = {
+        "a": {"weight": "w", "mean": ["x"]},
+        "b": {"weight": "w", "mean": ["y"]},
+    }
+    rows = [
+        {"year": 1, "x": 2.0, "y": None},
+        {"year": 1, "x": None, "y": 5.0},
+        {"year": 2, "x": None, "y": 7.0},
+    ]
+
+    (cell,) = _query(rows, blocks, rows_from="a")
+
+    # the second row counts in `b` although it is not in `a`
+    assert (cell["year"], cell["n_obs_a"], cell["n_obs_b"]) == (1, 1, 1)
+    assert cell["y_mean"] == pytest.approx(5.0)
+
+
 def test_block_without_flags_or_values():
     (cell,) = _query([{"x": None}, {"w": 0.0}], {"a": {"weight": "w"}})
 
@@ -121,6 +174,7 @@ def test_missing_column_fails_by_name():
         (_content(blocks={}), "blocks"),
         (_content(blocks={"a": BLOCK}, cells=[]), "cells"),
         (_content(blocks={"a": BLOCK}, filter="x > 1"), "filter"),
+        (_content(blocks={"a": BLOCK}, rows_from="z"), "rows_from"),
         (_content(blocks={"a": {"include": ["inc"]}}), "weight"),
         (_content(blocks={"a": BLOCK | {"median": ["x"]}}), "median"),
         (_content(blocks={"a": BLOCK | {"weight": "w * 2"}}), "weight"),

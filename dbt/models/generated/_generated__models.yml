@@ -45,3 +45,41 @@ models:
     - not_null:
         config:
           severity: error
+- name: cps_labor_supply_yaml
+  tests:
+  - dbt_utils.unique_combination_of_columns:
+      arguments:
+        combination_of_columns:
+        - income_year
+        - sex
+        - educ_group
+        - educ_scheme
+        - pexp_year
+      config:
+        severity: error
+  columns:
+  - name: income_year
+    tests:
+    - not_null:
+        config:
+          severity: error
+  - name: sex
+    tests:
+    - not_null:
+        config:
+          severity: error
+  - name: educ_group
+    tests:
+    - not_null:
+        config:
+          severity: error
+  - name: educ_scheme
+    tests:
+    - not_null:
+        config:
+          severity: error
+  - name: pexp_year
+    tests:
+    - not_null:
+        config:
+          severity: error
