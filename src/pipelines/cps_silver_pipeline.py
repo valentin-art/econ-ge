@@ -17,7 +17,7 @@ from pathlib import Path
 import polars as pl
 import structlog
 
-from src.cleaning.base import Pipeline
+from src.cleaning.base import Pipeline, RunReport
 from src.cleaning.context import CleaningContext, DonorFrame
 from src.cleaning.steps.crosswalk_map import CrosswalkMap
 from src.cleaning.steps.function_step import FunctionStep
@@ -122,6 +122,18 @@ def _copy_config(
     # An existing copy is overwritten: the hashes do not cover comments or extract.yaml.
     shutil.copytree(config_dir, out_dir / CONFIG_COPIES_NAME / name, dirs_exist_ok=True)
     return name
+
+
+def _step_records(report: RunReport, pre1976: bool) -> tuple[list[dict], dict]:
+    """The step records and the non-empty fits by step name. A record keeps its
+    fits from 1976 on; earlier ones go to their own file.
+    """
+    steps = [asdict(step) for step in report.steps]
+    fits = {s["step_name"]: s["fits"] for s in steps if s["fits"]}
+    for s in steps:
+        if pre1976 or not s["fits"]:
+            del s["fits"]
+    return steps, fits
 
 
 def _warn_year_changed(year: int, changes: dict) -> None:
@@ -299,15 +311,14 @@ def run_cps_silver_pipeline(
             _warn_year_changed(year, changes)
             paths[year] = write_polars_parquet(silver, out_dir / f"{year}.parquet")
             rows[year] = silver.height
-            steps = [asdict(step) for step in run_report.steps]
-            step_fits = {s["step_name"]: s.pop("fits") for s in steps}
+            steps, step_fits = _step_records(run_report, pre1976)
             if pre1976:
                 assert donors is not None
                 fits_years[str(year)] = {
                     "context_hash": year_hash,
                     "pipeline_hash": pipeline_hash,
                     "donors_sha256": {str(y): h for y, h in donors.sha256.items()},
-                    "steps": {name: fits for name, fits in step_fits.items() if fits},
+                    "steps": step_fits,
                 }
                 fits_path.write_text(
                     json.dumps({"years": dict(sorted(fits_years.items()))}, indent=2)

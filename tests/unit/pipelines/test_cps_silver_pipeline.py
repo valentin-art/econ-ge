@@ -530,8 +530,18 @@ def test_pre1976_fits_go_to_their_own_file(
         "weeks_bridge",
     ]
     assert entry["steps"]["age_band_filter"] == {"b": [1.5]}
+    # From 1976 the fits are in the year's own record, and only where a step has some.
     report = json.loads((out / "_RUN_REPORT.json").read_text())["years"]
-    assert all("fits" not in s for y in report.values() for s in y["steps"])
+    recorded = {
+        year: [s["fits"] for s in record["steps"] if "fits" in s]
+        for year, record in report.items()
+    }
+    assert recorded == {
+        "1970": [],
+        "1976": [{"b": [1.5]}],
+        "1977": [{"b": [1.5]}],
+        "1978": [{"b": [1.5]}],
+    }
 
     # A second year merges with the first.
     _bronze(1971, [30], [1]).write_parquet(donor_bronze_dir / "1971.parquet")

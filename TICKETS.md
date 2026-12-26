@@ -122,7 +122,7 @@ D-92, D-96, D-97 (one config per research, shared bronze), D-100, D-105 (gold fr
       `cap` raises when the step runs. Mutations, each failing a test: an unknown value accepted;
       the cap applied under `none`; 2009 left out; the multiplier dropped; `>` as `>=`; the flag
       not null without a wage; the real wage not recomputed.
-- [ ] **90.5** *(M)* The Pareto tail, on `INCWAGE` to survey year 1987.
+- [x] **90.5** *(M)* The Pareto tail, on `INCWAGE` to survey year 1987.
       Files: src/cleaning/functions/top_values.py, src/pipelines/cps_silver_pipeline.py,
       config/cleaning/inequality/pipeline.yaml, tests
       Rules:
@@ -145,6 +145,15 @@ D-92, D-96, D-97 (one config per research, shared bronze), D-100, D-105 (gold fr
       Tests: alpha recovered on synthetic censored Pareto data; the three values; row order and
       extra rows do not change a draw; a year without hits; both errors.
       Methodology: updated: config/cleaning/inequality/pipeline.yaml (D-108)
+      **Done (2026-12-27):** 202 src lines; the cps hashes are unchanged. Every delivered hit of the
+      tail's years is replaced, also of people who are not wage workers; `fit_flag` only selects the
+      rows of the fit. A null weight leaves a row out of the fit; a hit with a null key or a null or
+      negative value raises. A run report record keeps `fits` from 1976, which changed one assertion
+      of test_pre1976_fits_go_to_their_own_file (its donor years 1976-78 now have them). Checked on
+      real data, 1962-87, output outside `data/`: no hit to 1967; alpha 3.28-3.95; 1981 mean/T 1.36
+      (Census 1.33); every draw above T; the row counts of cps. Mutations, each failing a test: the
+      censored term dropped; lo without weights; PERNUM out of the key; the method not required;
+      `fits` not kept from 1976.
 - [ ] **90.6** *(S)* Pareto tails of the 1988-93 components, self-employed on their own.
       Files: src/cleaning/functions/top_values.py, config/cleaning/inequality/pipeline.yaml, tests
       Rules:

@@ -1,13 +1,16 @@
-"""Thresholds, hit rule and records of the `inequality` top values (D-109)."""
+"""Top values of `inequality`: thresholds, hit records, Pareto tail, cap (D-108..D-110)."""
 
+import math
 from pathlib import Path
+from typing import Any
 
 import polars as pl
 import pytest
 
-from src.cleaning.base import Pipeline
+from src.cleaning.base import Pipeline, StepReport
 from src.cleaning.context import CleaningContext
-from src.cleaning.functions.top_values import hourly_wage_cap
+from src.cleaning.functions.top_values import hourly_wage_cap, pareto_top_values
+from src.cleaning.steps.function_step import FunctionResult
 from src.cleaning.steps.registry import STEP_BUILDERS
 from src.cleaning.wages import wage_rate_topcode
 
@@ -307,3 +310,302 @@ def test_the_cap_equals_the_rate_topcode_on_equal_thresholds() -> None:
     assert out["wage_nom_hr"].to_list() == expected["wage_nom_hr"].to_list()
     assert out["wage_real_hr"].to_list() == expected["wage_real_hr"].to_list()
     assert out["_prov_hourly_cap"].to_list() == [False, True] * 48
+
+
+# D-108. Positive values of wage earners, weights in brackets: 10 (6), 20 (2), 40 (1),
+# 80 = T, hit (1). Shares 0.6, 0.8, so at quantile 0.7 lo = 20.
+# alpha = (2 + 1) / (2 ln1 + 1 ln2 + 1 ln4) = 3 / (3 ln2) = 1 / ln2.
+SMALL = [(10, 6.0, False), (20, 2.0, False), (40, 1.0, False), (80, 1.0, True)]
+ALPHA = 1 / math.log(2)
+
+
+def _wages(
+    rows: list[tuple],
+    *,
+    year: int = 1980,
+    worker: bool | None = True,
+    threshold: float = 80.0,
+    first_serial: int = 1,
+) -> pl.DataFrame:
+    """Rows of (value, weight, hit) as the mark step leaves them."""
+    values, weights, hits = zip(*rows, strict=True)
+    n = len(rows)
+    return pl.DataFrame(
+        {
+            "survey_year": [year] * n,
+            "SERIAL": list(range(first_serial, first_serial + n)),
+            "PERNUM": [1] * n,
+            "weight": list(weights),
+            "wage_worker": [worker] * n,
+            "wage_annual_nom": [float(v) for v in values],
+            "_prov_wage_topcode_hit": list(hits),
+            "_prov_wage_topcode_threshold": [threshold] * n,
+            "_prov_wage_topcode_method": ["delivered" if h else None for h in hits],
+        },
+        schema={
+            "survey_year": pl.Int16,
+            "SERIAL": pl.Int64,
+            "PERNUM": pl.Int64,
+            "weight": pl.Float64,
+            "wage_worker": pl.Boolean,
+            "wage_annual_nom": pl.Float64,
+            "_prov_wage_topcode_hit": pl.Boolean,
+            "_prov_wage_topcode_threshold": pl.Float64,
+            "_prov_wage_topcode_method": pl.String,
+        },
+    )
+
+
+def _tail(df: pl.DataFrame, **changed: Any) -> FunctionResult:
+    params: dict[str, Any] = {"value": "draw", "quantile": 0.7, "seed": 1, **changed}
+    tail = {
+        "topcode_step": "wage_topcode",
+        "column": "wage_annual_nom",
+        "fit_flag": "wage_worker",
+        "start_year": 1962,
+        "end_year": 1987,
+    }
+    return pareto_top_values(df, CONTEXT, tails=[tail], **params)
+
+
+def _fits(result: FunctionResult | StepReport) -> Any:
+    return result.fits["tails"]
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        # T alpha / (alpha - 1) = 80 / (1 - ln2); T e^(1/alpha) = 80 x 2
+        ("mean", 80 / (1 - math.log(2))),
+        ("mean_log", 160.0),
+    ],
+)
+def test_the_tail_mean_and_mean_log(value: str, expected: float) -> None:
+    out = _tail(_wages(SMALL), value=value)
+
+    assert out.df["wage_annual_nom"].to_list() == pytest.approx([10, 20, 40, expected])
+    assert out.df["_prov_wage_topcode_method"].to_list() == [None] * 3 + ["pareto"]
+    fit = _fits(out)[0]
+    assert fit["alpha"] == pytest.approx(ALPHA)
+    assert {k: v for k, v in fit.items() if k != "alpha"} == {
+        "topcode_step": "wage_topcode",
+        "year": 1980,
+        "lo": 20.0,
+        "T": 80.0,
+        "n": 3,
+        "replaced": 1,
+    }
+
+
+def test_a_hit_counts_as_the_threshold_and_the_fit_skips_other_rows() -> None:
+    # The hit is delivered above T; the others are outside the fit: not a wage
+    # earner, flag unknown, not positive, no weight.
+    df = pl.concat(
+        [
+            _wages([*SMALL[:3], (95, 1.0, True)]),
+            _wages([(70, 50.0, False)], worker=False, first_serial=10),
+            _wages([(70, 50.0, False)], worker=None, first_serial=11),
+            _wages([(0, 50.0, False), (-5, 50.0, False)], first_serial=12),
+            _wages([(70, 1.0, False)], first_serial=14).with_columns(
+                pl.lit(None, dtype=pl.Float64).alias("weight")
+            ),
+        ]
+    )
+
+    out = _tail(df, value="mean_log")
+
+    assert _fits(out)[0]["alpha"] == pytest.approx(ALPHA)
+    assert out.df["wage_annual_nom"].to_list() == pytest.approx(
+        [10, 20, 40, 160, 70, 70, 0, -5, 70]
+    )
+
+
+def test_alpha_of_censored_pareto_data() -> None:
+    # Quantiles of Pareto(alpha=2, min=1000), the top 2% censored. No sampling
+    # noise, only the discreteness of 20,000 points, hence 1%.
+    n = 20_000
+    threshold = 1000 * 0.02**-0.5
+    values = [1000 * (1 - (i + 0.5) / n) ** -0.5 for i in range(n)]
+    rows = [(min(v, threshold), 1.0, v >= threshold) for v in values]
+
+    out = _tail(_wages(rows, threshold=threshold), quantile=0.9)
+
+    assert _fits(out)[0]["alpha"] == pytest.approx(2, rel=0.01)
+
+
+def test_draws_follow_the_tail() -> None:
+    # 4,000 hits outside the fit: replaced all the same. ln(draw / T) is
+    # exponential with mean and sd 1/alpha, so 5% is three standard errors.
+    others = _wages([(80, 1.0, True)] * 4000, worker=False, first_serial=10)
+
+    out = _tail(pl.concat([_wages(SMALL), others]))
+
+    draws = out.df["wage_annual_nom"].tail(4000)
+    assert (draws >= 80).all()
+    assert draws.n_unique() == 4000
+    assert (draws / 80).log().mean() == pytest.approx(1 / ALPHA, rel=0.05)
+
+
+def test_a_draw_depends_on_the_person_and_the_seed_only() -> None:
+    two = [*SMALL, (80, 0.1, True)]
+    df = _wages(two)
+    # Another year, and a hit outside the fit population.
+    extra = pl.concat(
+        [
+            _wages(SMALL, year=1979),
+            _wages([(80, 1.0, True)], worker=False, first_serial=20),
+            df.reverse(),
+        ]
+    )
+
+    alone = _tail(df).df["wage_annual_nom"].to_list()[3:]
+    among = (
+        _tail(extra)
+        .df.filter((pl.col("survey_year") == 1980) & pl.col("SERIAL").is_in([4, 5]))
+        .sort("SERIAL")
+    )
+
+    assert among["wage_annual_nom"].to_list() == alone
+    assert alone[0] != alone[1]
+    assert _tail(df, seed=2).df["wage_annual_nom"].to_list()[3:] != alone
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"survey_year": 1981},
+        {"SERIAL": 5},
+        {"PERNUM": 2},
+    ],
+)
+def test_each_key_of_a_person_moves_the_draw(change: dict[str, int]) -> None:
+    df = _wages(SMALL)
+    moved = df.with_columns(pl.lit(v).alias(k) for k, v in change.items())
+
+    assert _tail(moved).df["wage_annual_nom"][3] != _tail(df).df["wage_annual_nom"][3]
+
+
+def test_each_year_has_its_own_fit() -> None:
+    # 1981: T = 160 with weight 0.5: alpha = 3 / (ln2 + 0.5 ln8) = 3 / (2.5 ln2).
+    other = _wages(
+        [*SMALL[:3], (160, 0.5, True)], year=1981, threshold=160.0, first_serial=10
+    )
+
+    out = _tail(pl.concat([_wages(SMALL), other]), quantile=0.7)
+
+    assert [f["year"] for f in _fits(out)] == [1980, 1981]
+    assert [f["alpha"] for f in _fits(out)] == pytest.approx(
+        [ALPHA, 3 / (2.5 * math.log(2))]
+    )
+
+
+@pytest.mark.parametrize("year", [1965, 1988])
+def test_nothing_to_replace_means_no_fit_and_no_error(year: int) -> None:
+    # 1965: no hit; 1988: a hit outside the tail's years. Neither could be fitted.
+    rows = [(10, 1.0, year == 1988)]
+    df = _wages(rows, year=year)
+
+    out = _tail(df)
+
+    assert out.df.equals(df)
+    assert out.fits == {}
+
+
+def test_a_hit_of_another_method_stays() -> None:
+    df = _wages(SMALL).with_columns(
+        pl.col("_prov_wage_topcode_method").replace("delivered", "other")
+    )
+
+    assert _tail(df).df.equals(df)
+
+
+@pytest.mark.parametrize(
+    ("rows", "message"),
+    [
+        # half the weight is at T, so lo = T
+        ([(10, 1.0, False), (80, 1.0, True), (80, 1.0, True)], "lo=80.0"),
+        # lo = 1: alpha = 3 / ln80 < 1
+        ([(1, 3.0, False), (80, 1.0, True)], "alpha=0.6"),
+        # nothing above lo and no censored weight
+        ([(10, 1.0, False)], "alpha=nan"),
+        ([(0, 1.0, False)], "no weighted positive value"),
+        ([(10, 0.0, False)], "no weighted positive value"),
+    ],
+)
+def test_a_tail_that_cannot_be_fitted_raises(rows: list[tuple], message: str) -> None:
+    # The hit to replace is outside the fit population.
+    df = pl.concat(
+        [_wages(rows), _wages([(80, 1.0, True)], worker=False, first_serial=10)]
+    )
+
+    with pytest.raises(
+        ValueError, match=f"wage_topcode, survey year 1980: .*{message}"
+    ):
+        _tail(df)
+
+
+@pytest.mark.parametrize(
+    ("column", "bad"),
+    [
+        ("survey_year", None),
+        ("SERIAL", None),
+        ("PERNUM", None),
+        ("wage_annual_nom", None),
+        ("wage_annual_nom", -80.0),
+    ],
+)
+def test_a_hit_with_a_null_key_or_a_bad_value_raises(column: str, bad: object) -> None:
+    df = _wages(SMALL)
+    df = df.with_columns(
+        pl.when(pl.col("_prov_wage_topcode_hit"))
+        .then(pl.lit(bad, dtype=df.schema[column]))
+        .otherwise(pl.col(column))
+        .alias(column)
+    )
+
+    with pytest.raises(ValueError, match="1 hit"):
+        _tail(df)
+
+
+@pytest.mark.parametrize(
+    ("params", "message"),
+    [
+        ({"value": "median"}, "'median'"),
+        ({"quantile": 0.0}, "quantile=0.0"),
+        ({"quantile": 1.0}, "quantile=1.0"),
+    ],
+)
+def test_an_unknown_setting_raises(params: dict, message: str) -> None:
+    with pytest.raises(ValueError, match=message):
+        _tail(_wages(SMALL), **params)
+
+
+def test_the_configured_tail_replaces_an_adjusted_hit() -> None:
+    df = pl.DataFrame(
+        {
+            "YEAR": [1980] * 20,
+            "survey_year": [1980] * 20,
+            "SERIAL": list(range(20)),
+            "PERNUM": [1] * 20,
+            "weight": [1.0] * 20,
+            "wage_worker": [True] * 20,
+            "INCWAGE": [*range(1000, 20000, 1000), 50000],
+        }
+    )
+    for name in ("wage_topcode", "wage_topcode_mark"):
+        df, _ = STEPS[name].apply(df, CONTEXT)
+
+    out, report = STEPS["pareto_tail"].apply(df, CONTEXT)
+
+    # 18 of 20 rows reach the 90th percentile at 18000: alpha from 18000, 19000, T.
+    alpha = 2 / (math.log(19 / 18) + math.log(50 / 18))
+    fit = _fits(report)[0]
+    assert fit["alpha"] == pytest.approx(alpha)
+    assert out["wage_annual_nom"][19] > 50000
+    assert out["INCWAGE"].to_list() == df["INCWAGE"].to_list()
+
+
+def test_the_tail_precedes_the_annual_wage() -> None:
+    names = [s.name for s in PIPELINE.steps]
+
+    assert names.index("pareto_tail") == names.index("wage_annual_from_components") - 1
