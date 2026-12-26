@@ -1,6 +1,6 @@
 """CLI entry point: clean IPUMS CPS ASEC bronze into silver, one file per survey year.
 
-uv run python -m src.jobs.clean_cps_silver [--year 2019 --year 2020]
+uv run python -m src.jobs.clean_cps_silver [--config cps] [--year 2019 --year 2020]
 """
 
 import click
@@ -11,18 +11,35 @@ from src.utils.logging import configure_logging
 
 
 @click.command()
+@click.option(
+    "--config",
+    "name",
+    default="cps",
+    show_default=True,
+    help="A folder of config/cleaning/ (D-96).",
+)
 @click.option("--year", "years", type=int, multiple=True, help="Only these years.")
 @click.option(
     "--with-donors", is_flag=True, help="Also rebuild 1976-78, the pre-1976 donors."
 )
-def main(years: tuple[int, ...], with_donors: bool) -> None:
-    """Run bronze -> silver for CPS and write silver/cps/{year}.parquet."""
+def main(name: str, years: tuple[int, ...], with_donors: bool) -> None:
+    """Run bronze -> silver for CPS and write silver/<config>/{year}.parquet."""
     configure_logging()
-    out_dir = settings.paths.silver / "cps"
+    root = settings.cleaning_config_root
+    available = sorted(
+        path.parent.name
+        for path in root.glob("*/pipeline.yaml")
+        if path.parent.name != "bea"
+    )
+    if name == "bea":
+        raise click.ClickException("config 'bea' is refused: silver/bea is BEA's")
+    if name not in available:
+        raise click.ClickException(f"unknown config {name!r}; available: {available}")
+    out_dir = settings.paths.silver / name
     result = run_cps_silver_pipeline(
         bronze_dir=settings.paths.ipums_bronze_dir("cps"),
-        config_dir=settings.cleaning_config_root / "cps",
-        crosswalks_dir=settings.cleaning_config_root / "crosswalks",
+        config_dir=root / name,
+        crosswalks_dir=root / "crosswalks",
         out_dir=out_dir,
         years=list(years) or None,
         with_donors=with_donors,

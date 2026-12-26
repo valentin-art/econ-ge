@@ -72,7 +72,7 @@ Decisions: D-92 (config per research), D-93 (general silver check), D-94 (descri
       Methodology: updated: config/cleaning/cps/pipeline.yaml (D-97), a declaration only.
       **Done (2026-12-26):** as in the rules; the `health` config runs for 1970 and 2010. Both KM hashes change (`cps_educ_educ4` is no longer loaded, `hours_bridge` declares `weeks_worked`), so the stored 1976-78 donors are stale until the full rebuild. The donor columns are the same ten. `from_config` got `crosswalk_names`; None loads all, as before. `DONOR_KEY` and `DONOR_YEARS` stay constants. Without `years`, `with_donors` adds 1976-78 to the years of extract.yaml. A second config still needs a `source_profile.yaml` of the kind `ipums_cps_asec`. Hand mutations, each caught by a test: donors without a `donor_key`, crosswalk names not passed, extract.yaml not read, `with_donors` only for explicit years, donor columns overwritten instead of joined (a test was added for it).
 
-- [ ] **88.5** *(S)* Give each research its own silver folder and config copy.
+- [x] **88.5** *(S)* Give each research its own silver folder and config copy.
       Files: src/jobs/clean_cps_silver.py, src/pipelines/cps_silver_pipeline.py
       Rules:
       - `--config <name>` (default `cps`) reads `config/cleaning/<name>/` and writes `silver/<name>/`. A name without a pipeline.yaml is an error that lists the valid names; `bea` is refused, since that folder holds the BEA panel. The donor error names `--config`.
@@ -81,6 +81,7 @@ Decisions: D-92 (config per research), D-93 (general silver check), D-94 (descri
       - `cps_silver_columns.json` holds only columns that are in the data and in the schema.
       Tests: two configs do not touch each other's folder; a `--year` run after a YAML edit keeps both copies and names exactly the older years; a full run gives no warning; both name errors.
       Methodology: unchanged
+      **Done (2026-12-26):** as in the rules. The folder name uses the donor-free context hash, so a run has one copy for all its years. A copy of the same name is overwritten, because the hashes do not cover YAML comments or extract.yaml. The columns file takes the columns of every year file in the folder, so a `--year` run does not drop any. Bronze and the source stay CPS for every config. Hand mutations, each caught by a test: the columns filter, a record without `config`, the folder name without the pipeline hash, a fixed output folder, the refusal of `bea`.
 
 - [ ] **88.6** *(S)* Report changed numbers on a rebuild.
       Files: src/pipelines/silver_changes.py (new), src/pipelines/cps_silver_pipeline.py

@@ -2,12 +2,13 @@
 
 The years of the config's extract.yaml are cleaned (D-96); the year window is
 applied in gold. Years are processed one at a time to stay within memory (D-7). Writes
-`{survey_year}.parquet`, `_RUN_REPORT.json`, `_PRE1976_FITS.json` and `cps_silver_columns.json`
-into `out_dir`.
+`{survey_year}.parquet`, `_RUN_REPORT.json`, `_PRE1976_FITS.json`, `cps_silver_columns.json`
+and a copy of the config folder, `_config/<hashes>/` (D-94), into `out_dir`.
 """
 
 import hashlib
 import json
+import shutil
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
@@ -31,6 +32,7 @@ log = structlog.get_logger(__name__)
 RUN_REPORT_NAME = "_RUN_REPORT.json"
 COLUMNS_NAME = "cps_silver_columns.json"
 FITS_NAME = "_PRE1976_FITS.json"
+CONFIG_COPIES_NAME = "_config"
 DONOR_KEY = "cps_1976_78"
 DONOR_YEARS = (1976, 1977, 1978)
 
@@ -107,7 +109,34 @@ def _donor_frame(out_dir: Path, columns: list[str]) -> DonorFrame:
     )
 
 
+def _copy_config(
+    config_dir: Path, out_dir: Path, pipeline_hash: str, context_hash: str
+) -> str:
+    """Copy the config folder beside silver; returns the copy's folder name (D-94)."""
+    name = f"{pipeline_hash[:12]}_{context_hash[:12]}"
+    # An existing copy is overwritten: the hashes do not cover comments or extract.yaml.
+    shutil.copytree(config_dir, out_dir / CONFIG_COPIES_NAME / name, dirs_exist_ok=True)
+    return name
+
+
+def _warn_mixed_versions(per_year: dict[str, dict], config: str) -> None:
+    years = sorted(int(y) for y, e in per_year.items() if e.get("config") != config)
+    if years:
+        log.warning("cps_silver_mixed_versions", years=years, config=config)
+
+
+def _written_columns(out_dir: Path) -> dict[str, str]:
+    """Descriptions of the schema columns that any year file in `out_dir` holds."""
+    written: set[str] = set()
+    for path in out_dir.glob("[0-9][0-9][0-9][0-9].parquet"):
+        written.update(pl.read_parquet_schema(path))
+    return {
+        name: text for name, text in column_descriptions().items() if name in written
+    }
+
+
 def _check_donors(
+    config_name: str,
     out_dir: Path,
     bronze_dir: Path,
     per_year: dict[str, dict],
@@ -137,7 +166,7 @@ def _check_donors(
             "pre-1976 years need current 1976-78 donors:\n"
             + "\n".join(lines)
             + f"\nrun: uv run python -m src.jobs.clean_cps_silver {flags} "
-            "--with-donors"
+            f"--with-donors --config {config_name}"
         )
 
 
@@ -155,7 +184,7 @@ def run_cps_silver_pipeline(
 
     Years from 1976 go first. If a step has a `donor_key`, earlier years follow
     with the 1976-78 silver files as donors (D-53), and `with_donors` adds
-    1976-78 to the requested years.
+    1976-78 to the requested years. The name of `config_dir` is the research name.
 
     Raises:
         ValueError: The pipeline is inconsistent with itself or the context, a
@@ -207,12 +236,15 @@ def run_cps_silver_pipeline(
     fits_years: dict[str, dict] = (
         json.loads(fits_path.read_text()).get("years", {}) if fits_path.exists() else {}
     )
+    # Donor-free context hash: one run has one copy for all its years.
+    config_copy = _copy_config(config_dir, out_dir, pipeline_hash, context_hash)
 
     for year in ordered:
         bronze_file = files[year]
         pre1976 = bool(donor_columns) and year < DONOR_YEARS[0]
         if pre1976 and donors is None:
             _check_donors(
+                config_dir.name,
                 out_dir,
                 bronze_dir,
                 per_year,
@@ -262,6 +294,7 @@ def run_cps_silver_pipeline(
         per_year[str(year)] = {
             "context_hash": year_hash,
             "pipeline_hash": pipeline_hash,
+            "config": config_copy,
             "bronze_sha256": hashes[year],
             "rows_out": silver.height,
             "steps": steps,
@@ -275,9 +308,9 @@ def run_cps_silver_pipeline(
         report_path.write_text(json.dumps(report, indent=2) + "\n")
         log.info("cps_silver_year_written", year=year, rows=silver.height)
 
-    out_dir.mkdir(parents=True, exist_ok=True)
+    _warn_mixed_versions(per_year, config_copy)
     (out_dir / COLUMNS_NAME).write_text(
-        json.dumps(column_descriptions(), indent=2) + "\n"
+        json.dumps(_written_columns(out_dir), indent=2) + "\n"
     )
     return CpsSilverResult(
         paths, rows, hashes, context_hash, pipeline_hash, pre1976_context_hash

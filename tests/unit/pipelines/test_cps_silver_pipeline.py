@@ -15,6 +15,7 @@ from src.cleaning.context import CleaningContext
 from src.cleaning.steps.function_step import FunctionStep
 from src.cleaning.steps.registry import STEP_BUILDERS
 from src.pipelines.cps_silver_pipeline import _donor_columns, run_cps_silver_pipeline
+from src.schemas.silver.cps_silver import column_descriptions
 
 CONFIG_ROOT = Path(__file__).resolve().parents[3] / "config" / "cleaning"
 CONFIG_DIR = CONFIG_ROOT / "cps"
@@ -854,3 +855,55 @@ def test_a_config_that_is_not_katz_murphy_runs(tmp_path: Path) -> None:
             for s in report[str(year)]["steps"]
         }
         assert dropped["valid_weight_filter"] == 1
+
+
+def test_columns_file_holds_written_schema_columns_only(
+    bronze_dir: Path, tmp_path: Path
+) -> None:
+    config = tmp_path / "health"
+    config.mkdir()
+    (config / "source_profile.yaml").write_text("kind: ipums_cps_asec\n")
+    (config / "pipeline.yaml").write_text(HEALTH_PIPELINE)
+    bronze = tmp_path / "health_bronze"
+    bronze.mkdir()
+    pl.DataFrame(
+        {
+            "YEAR": [2010],
+            "SERIAL": [1],
+            "PERNUM": [1],
+            "ASECWT": [100.0],
+            "HEALTH": [1],
+        }
+    ).write_parquet(bronze / "2010.parquet")
+    out = tmp_path / "silver"
+
+    run_cps_silver_pipeline(bronze, config, out, crosswalks_dir=CROSSWALKS)
+
+    columns = json.loads((out / "cps_silver_columns.json").read_text())
+    assert columns["weight"] == column_descriptions()["weight"]
+    assert "pexp" not in columns  # in the schema, not written
+    assert "good_health" not in columns  # written, not in the schema
+
+    # A year of an earlier run still counts as written data.
+    run_cps_silver_pipeline(
+        bronze_dir, CONFIG_DIR, out, crosswalks_dir=CROSSWALKS, years=[2005]
+    )
+    run_cps_silver_pipeline(bronze, config, out, crosswalks_dir=CROSSWALKS)
+
+    columns = json.loads((out / "cps_silver_columns.json").read_text())
+    assert columns["pexp"] == column_descriptions()["pexp"]
+
+
+def test_donor_hint_names_the_config_folder(
+    donor_bronze_dir: Path, tmp_path: Path
+) -> None:
+    config = shutil.copytree(CONFIG_DIR, tmp_path / "mine")
+
+    with pytest.raises(ValueError, match="--with-donors --config mine"):
+        run_cps_silver_pipeline(
+            donor_bronze_dir,
+            config,
+            tmp_path / "silver",
+            crosswalks_dir=CROSSWALKS,
+            years=[1970],
+        )
