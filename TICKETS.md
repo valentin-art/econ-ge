@@ -101,7 +101,7 @@ D-92, D-96, D-97 (one config per research, shared bronze), D-100, D-105 (gold fr
       90.9 must allow for. Mutations, each failing a test: `gt` matched as `>=`; the multiplier
       left out for `gt`; the threshold kept where the flag is null; the method set for rows without
       a hit; 1968-81 set to 99999.
-- [ ] **90.4** *(S)* The hourly cap of `inequality` as a setting, off by default.
+- [x] **90.4** *(S)* The hourly cap of `inequality` as a setting, off by default.
       Files: src/cleaning/functions/top_values.py, config/cleaning/inequality/pipeline.yaml, tests
       Rules:
       - Step `hourly_cap` after `wage_rates` (function `hourly_wage_cap`): `cap: none | topcode`,
@@ -116,6 +116,12 @@ D-92, D-96, D-97 (one config per research, shared bronze), D-100, D-105 (gold fr
       Tests: both values; an unknown one; 2009 and 2010; the sum of two thresholds from 1988; with
       equal thresholds the result equals `wage_rate_topcode` with multiplier 1.5.
       Methodology: updated: config/cleaning/inequality/pipeline.yaml (D-110)
+      **Done (2026-12-27):** 66 src lines; the cps hashes are unchanged. The limit comes from
+      `wages._year_limit`, so a change there does not move the fingerprint of `hourly_cap`, and its
+      errors name `wage_rate_topcode`. A year to be capped without a threshold raises; an unknown
+      `cap` raises when the step runs. Mutations, each failing a test: an unknown value accepted;
+      the cap applied under `none`; 2009 left out; the multiplier dropped; `>` as `>=`; the flag
+      not null without a wage; the real wage not recomputed.
 - [ ] **90.5** *(M)* The Pareto tail, on `INCWAGE` to survey year 1987.
       Files: src/cleaning/functions/top_values.py, src/pipelines/cps_silver_pipeline.py,
       config/cleaning/inequality/pipeline.yaml, tests
@@ -159,7 +165,7 @@ D-92, D-96, D-97 (one config per research, shared bronze), D-100, D-105 (gold fr
       HSEQ = h_seq with PERNUM + 40 = pppos puts every `ern_val` and `ws_val` row on a person;
       LINENO + 40 does not. Every hit of 1996-2010, 2001 included, gets a value at or above T.
       Without one: 1994 19 of 1207 hits (4 INCLONGJ with no value, 15 OINCWAGE below T), 1995 27 of
-      1402 (12 and 15), so 1.6% and 1.9%. `max_unmatched_share` is set by the user before the start.
+      1402 (12 and 15), so 1.6% and 1.9%. `max_unmatched_share: 0.03` (the user, 2026-12-27).
       Files: src/cleaning/functions/top_values.py, src/cleaning/steps/function_step.py,
       src/pipelines/cps_silver_pipeline.py, src/jobs/clean_cps_silver.py, orchestration/assets/cps.py
       (only if the runner's signature requires it), config/cleaning/inequality/pipeline.yaml,

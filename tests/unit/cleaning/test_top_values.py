@@ -7,7 +7,9 @@ import pytest
 
 from src.cleaning.base import Pipeline
 from src.cleaning.context import CleaningContext
+from src.cleaning.functions.top_values import hourly_wage_cap
 from src.cleaning.steps.registry import STEP_BUILDERS
+from src.cleaning.wages import wage_rate_topcode
 
 ROOT = Path(__file__).parents[3] / "config" / "cleaning"
 CONTEXT = CleaningContext.from_config(
@@ -196,3 +198,112 @@ def test_each_mark_step_follows_its_adjuster(step: str) -> None:
 
 def test_no_rate_cap() -> None:
     assert "wage_rate_topcode" not in STEPS
+
+
+KEY_GROUPS = [["wage"], ["wage_longest_job", "wage_other"]]
+
+
+def _rates(years: list[int], hourly: list[float | None]) -> pl.DataFrame:
+    return pl.DataFrame(
+        {
+            "survey_year": years,
+            "wage_nom_wk": [1e6] * len(years),
+            "wage_nom_hr": hourly,
+            "gdp_pce_deflator": [2.0] * len(years),
+            "wage_real_hr": [None if h is None else h * 2.0 for h in hourly],
+        },
+        schema={
+            "survey_year": pl.Int16,
+            "wage_nom_wk": pl.Float64,
+            "wage_nom_hr": pl.Float64,
+            "gdp_pce_deflator": pl.Float64,
+            "wage_real_hr": pl.Float64,
+        },
+    )
+
+
+def _cap(df: pl.DataFrame, cap: str = "topcode") -> pl.DataFrame:
+    return hourly_wage_cap(
+        df,
+        CONTEXT,
+        cap=cap,
+        multiplier=1.5,
+        last_year=2009,
+        topcode_key_groups=KEY_GROUPS,
+        deflator_column="gdp_pce_deflator",
+    )
+
+
+def test_the_configured_cap_is_off() -> None:
+    df = _rates([1965, 2009, 2009], [1e6, 1e6, None])
+
+    out, _ = STEPS["hourly_cap"].apply(df, CONTEXT)
+
+    assert out.drop("_prov_hourly_cap").equals(df)
+    assert out["_prov_hourly_cap"].to_list() == [False, False, None]
+
+
+def test_the_cap_follows_wage_rates() -> None:
+    names = [s.name for s in PIPELINE.steps]
+
+    assert names[names.index("wage_rates") + 1] == "hourly_cap"
+
+
+def test_an_unknown_cap_raises() -> None:
+    with pytest.raises(ValueError, match="'rate'"):
+        _cap(_rates([2000], [10.0]), cap="rate")
+
+
+def test_topcode_cap_through_last_year_only() -> None:
+    # 2009: (200000 + 35000) x 1.5 / 1400 = 251.785714...
+    limit = 235000 * 1.5 / 1400
+
+    out = _cap(
+        _rates([2009, 2009, 2009, 2010, 2009], [limit + 1, limit, 100.0, 1e6, None])
+    )
+
+    assert out["_prov_hourly_cap"].to_list() == [True, False, False, False, None]
+    assert out["wage_nom_hr"].to_list() == [limit, limit, 100.0, 1e6, None]
+    assert out["wage_real_hr"].to_list() == [2 * limit, 2 * limit, 200.0, 2e6, None]
+    assert out["wage_nom_wk"].to_list() == [1e6] * 5
+
+
+def test_a_year_after_last_year_alone_is_not_capped() -> None:
+    out = _cap(_rates([2010], [1e6]))
+
+    assert out["wage_nom_hr"].to_list() == [1e6]
+    assert out["_prov_hourly_cap"].to_list() == [False]
+
+
+def test_the_cap_sums_both_component_thresholds_from_1988() -> None:
+    # 1987: 99999 x 1.5 / 1400; 1988: (99999 + 99999) x 1.5 / 1400
+    out = _cap(_rates([1987, 1988], [1000.0, 1000.0]))
+
+    assert out["wage_nom_hr"].to_list() == pytest.approx(
+        [99999 * 1.5 / 1400, 199998 * 1.5 / 1400]
+    )
+
+
+def test_the_cap_equals_the_rate_topcode_on_equal_thresholds() -> None:
+    context = CONTEXT.model_copy(
+        update={
+            "topcode_": {
+                key: config.model_copy(update={"multiplier": 1.5})
+                for key, config in CONTEXT.topcode.items()
+            }
+        }
+    )
+    years = [year for year in range(1962, 2010) for _ in range(2)]
+    df = _rates(years, [10.0, 1e6] * 48)
+
+    expected = wage_rate_topcode(
+        df,
+        context,
+        topcode_key_groups=KEY_GROUPS,
+        deflator_column="gdp_pce_deflator",
+    )
+    out = _cap(df)
+
+    assert out["wage_nom_hr"].to_list() == expected["wage_nom_hr"].to_list()
+    assert out["wage_real_hr"].to_list() == expected["wage_real_hr"].to_list()
+    assert out["_prov_hourly_cap"].to_list() == [False, True] * 48

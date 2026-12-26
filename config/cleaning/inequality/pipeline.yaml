@@ -346,6 +346,20 @@ steps:
     produced_columns: [wage_nom_wk, wage_nom_hr, wage_real_wk, wage_real_hr]
     params: {deflator_column: gdp_pce_deflator}
 
+  # D-110: `cap: none` (default) leaves the hourly wage as delivered; `topcode` caps it at
+  # threshold x multiplier / 1400 through survey year last_year. The weekly wage is never capped.
+  - name: hourly_cap
+    type: FunctionStep
+    function: src.cleaning.functions.top_values.hourly_wage_cap
+    required_columns: [survey_year, wage_nom_hr, wage_real_hr, gdp_pce_deflator]
+    produced_columns: [wage_nom_hr, wage_real_hr, _prov_hourly_cap]
+    params:
+      cap: none
+      multiplier: 1.5
+      last_year: 2009
+      topcode_key_groups: [[wage], [wage_longest_job, wage_other]]
+      deflator_column: gdp_pce_deflator
+
   # D-62: Katz-Murphy bottom-code flags in 1982 dollars via the PCE deflator (aa_clean §12.3);
   # the 1976-78 `3.615` typo for 53.615 is fixed, not replicated.
   - name: wage_low
