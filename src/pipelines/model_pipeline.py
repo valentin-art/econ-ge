@@ -279,6 +279,7 @@ def run_model_pipeline(
     silver_dir: Path,
     input_root: Path,
     out_root: Path,
+    dbt_root: Path,
     export: bool = True,
 ) -> dict:
     """Export the marts of `config_dir/<run_name>.yaml`, then run its model.
@@ -299,5 +300,6 @@ def run_model_pipeline(
             duckdb_path=duckdb_path,
             silver_dir=silver_dir,
             out_dir=input_dir,
+            dbt_root=dbt_root,
         )
     return run_model(spec, input_dir, out_root / run_name)

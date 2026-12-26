@@ -232,7 +232,7 @@ Drafts, in the order agreed with the user on 2026-12-23; each is one PR under th
 - **Scope:** one config and one silver folder per research; the extraction request in YAML; function
   steps over columns; a general silver check of the key and the weight; neutral column
   descriptions; a copy of the config beside silver; a report of changed numbers on a rebuild;
-  `select *` in staging. Left out: gold (next draft), BEA silver (D-24), new cleaning methods, the
+  `select *` in staging. Left out: gold (EP-89), BEA silver (D-24), new cleaning methods, the
   IPUMS download itself.
 - **Decisions:** D-92 to D-99.
 - **Done when:** a second config folder, with its own variables and steps and without income,
@@ -241,16 +241,24 @@ Drafts, in the order agreed with the user on 2026-12-23; each is one PR under th
   warns when a folder mixes versions or a rebuild changes numbers; after one full rebuild the
   Katz-Murphy silver and marts are unchanged.
 
-## Phase draft: Gold tables from YAML
+## Phase EP-89. Gold tables from YAML
 
-- **Layer:** dbt sources, staging and marts; the model-input manifest. Planned as EP-89.
-- **Goal:** the user describes an aggregate table of any research in YAML, without SQL.
-- **Scope:** a dbt source and staging view per silver folder; a macro that builds a table from
-  columns, a filter, group-by columns, and weighted means, sums and shares; the manifest names
-  only the silver folder its marts read. The Katz-Murphy marts stay SQL.
-- **Decisions:** the YAML format, its location and the allowed filters, asked at the start.
-- **Done when:** a table for a non-income research is built from YAML alone, a missing column fails
-  the build by name, and the Katz-Murphy marts are unchanged.
+- **Layer:** dbt sources, staging and marts; the model-input manifest.
+- **Goal:** a new user gets from silver to the tables of a model by declaring them in YAML, without
+  SQL and without editing dbt files. The approach is proven first on the trial Katz-Murphy model.
+- **Scope:** `config/gold/<name>.yaml` per research: its silver folder and its tables; a table has
+  cells and blocks of `include`/`exclude` flags, a weight and statistics (mean, mean of the log,
+  total). The source and staging of a new silver folder are created from the file; the manifest
+  names only the silver its marts read. Left out: medians and percentiles, comparisons between
+  cells, flags against a mean over several years (`BACKLOG.md`), moving the Katz-Murphy sample
+  settings or `int_cps_wage_sample` to YAML, sources other than CPS.
+- **Order:** a copy of `cps_wage_cells` first, beside the SQL mart; then `cps_labor_supply` without
+  `ftfy_equivalent`, which no model reads; then a Katz-Murphy run on both copies; then a synthetic
+  non-income research. If a copy needs a formula in the YAML, stop and ask the user.
+- **Decisions:** D-100 to D-105.
+- **Done when:** the copies built from YAML equal the SQL marts, which are unchanged; a Katz-Murphy
+  run on them gives the same estimates; the synthetic research gets a table from YAML alone; a
+  missing column, also one missing from a single year's file, fails by name.
 
 ## Phase draft: Occupation mapping
 

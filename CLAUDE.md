@@ -67,13 +67,16 @@ uv run pre-commit run --all-files
 uv run pre-commit run --files <paths>       # only the changed files
 uv run pre-commit run ruff --all-files      # a single hook
 
-# Objective checks of the uncommitted change (pre-commit on changed files + pytest + size)
+# Objective checks of the uncommitted change (pre-commit and Pyright on changed files + pytest + size)
 .claude/scripts/gate.sh
 
 # CPS for one research: config/cleaning/<name>/
 uv run python -m src.jobs.extract_ipums --config <name>   # what is missing; --submit downloads (spends IPUMS quota)
 uv run python -m src.jobs.ipums_bronze parse              # raw -> bronze
 uv run python -m src.jobs.clean_cps_silver --config <name>   # silver/<name>/; default cps
+
+# Gold tables: config/gold/<name>.yaml -> committed dbt models and tests in generated/ (D-103)
+uv run python -m src.jobs.build_gold_models
 
 # Model: export its marts, run config/models/<run>.yaml
 uv run python -m src.jobs.run_model <run>   # --no-export reuses the snapshot
@@ -169,7 +172,7 @@ Documents, each with one job:
   and the files to `git add`.
 - Review reports go to `reviews/` (gitignored), in Russian; they are not committed.
 
-Closed phases with this workflow: EP-68, EP-73, EP-74, EP-75, EP-76, EP-77, EP-78, EP-79, EP-80, EP-81, EP-82, EP-83, EP-84, EP-85, EP-86, EP-87, EP-88 (`docs/tickets/EP-n.md`).
+Closed phases with this workflow: EP-68, EP-73, EP-74, EP-75, EP-76, EP-77, EP-78, EP-79, EP-80, EP-81, EP-82, EP-83, EP-84, EP-85, EP-86, EP-87, EP-88, EP-89 (`docs/tickets/EP-n.md`).
 
 ## Autonomous mode
 
@@ -185,7 +188,8 @@ Closed phases with this workflow: EP-68, EP-73, EP-74, EP-75, EP-76, EP-77, EP-7
 - `TESTS=user|agent` in `.claude/run-phase.env` (D-11). With `user`, `developer` returns a
   test brief and the orchestrator waits for the user's tests.
 - `.claude/scripts/gate.sh` — checks without an LLM: pre-commit on the changed files (its
-  fixers run first, then a checking run), `pytest tests/unit` without the deliberate
+  fixers run first, then a checking run), Pyright on the changed files in `src/` and `tests/`
+  (`type_check.py`; only errors that `HEAD` lacks fail), `pytest tests/unit` without the deliberate
   failures in `KNOWN_FAILING`, `dbt parse` when `dbt/` changed, and `diff_check.py`. Protected files (docs,
   `.claude/`, dependencies, secrets, dbt project config, `aa_clean/`) make it red for an agent
   change; methodology and schema files (`config/**`, `src/config/sources.py`,

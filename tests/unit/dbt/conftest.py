@@ -14,7 +14,7 @@ import yaml
 
 DBT_DIR = Path(__file__).resolve().parents[3] / "dbt"
 
-# The stg_cps_asec columns the CPS models read.
+# The stg_cps_asec columns the CPS models read, and nilf, which no sample may read.
 STG_COLUMNS = {
     "survey_year": "integer",
     "income_year": "integer",

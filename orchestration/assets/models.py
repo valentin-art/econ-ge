@@ -33,6 +33,7 @@ def _model_asset(config_path: Path) -> AssetsDefinition:
             silver_dir=settings.paths.silver,
             input_root=settings.paths.model_input,
             out_root=out_root,
+            dbt_root=settings.dbt_root,
         )
         rows = {name: table["rows"] for name, table in record["tables"].items()}
         return Output(

@@ -251,6 +251,7 @@ def test_run_model_pipeline_only_runs_a_yaml_of_the_config_folder(tmp_path, name
             silver_dir=tmp_path / "silver",
             input_root=tmp_path / "input",
             out_root=tmp_path / "out",
+            dbt_root=tmp_path / "dbt",
         )
 
 

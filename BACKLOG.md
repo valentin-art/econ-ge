@@ -23,6 +23,8 @@ Ideas outside phases. They become a phase or a ticket when they are needed.
 - **Measure the setup.** Run one real ticket through `/run-phase` and compare tokens and time
   with `anthropic-skills:skill-creator` before and after a change to the agents.
 
+- **Type errors of the repository.** Pyright found 110 in `src/` and `tests/` when it entered the gate (EP-89), which fails only on new ones. `orchestration/` is not checked.
+
 ## Code
 
 - **BEA silver revisit (D-24).** At the model specification, decide whether the BEA panel's grain change and bronze trim move to gold, ending the BEA exception.
@@ -50,6 +52,13 @@ Ideas outside phases. They become a phase or a ticket when they are needed.
 ## Gold
 
 - **Interface for the CPS mart settings.** Today they are `vars` in `dbt/dbt_project.yml` (D-68), changed in the file or with `dbt build --vars`. Give the user a convenient way to choose them (a small settings file with allowed values, a CLI or a form) and keep the results of different settings apart: today a new run overwrites the same marts. After the first model runs.
+- **Flags that need a mean over several years or over a chosen sample.** For example "wage above the period mean". Prepared in gold in SQL for now (D-102). Decide how to handle such cases and whether they can be simpler: two passes over silver, as with the 1976-78 donors, or a ready pattern in gold. When a model needs one.
+- **Does gold stay on dbt?** Kept for EP-89 (D-103), decided later. Signs for leaving it: automatic runs from gold to the model; several variants of the same tables side by side; most tables come from YAML; the generator needs more of dbt than a SELECT, a source and simple tests; a statistic DuckDB SQL cannot express; the dbt and root environments need different DuckDB versions. What would have to be rebuilt: about 130 data tests, the stop on a failed one, column comments, lineage in Dagster. Roughly 4-6 tickets if the SQL is kept.
+- **Share of a yes/no column.** `mean` of a Boolean column, for example the share of insured people, fails the build: DuckDB does not multiply a weight by a Boolean (EP-89). Decide whether the generated SQL casts it. A likely first need of a non-income research.
+- **Medians and percentiles in YAML tables.** They need the individual records, so they belong to gold (D-102); the YAML has only means and totals (EP-89). When a model needs one.
+- **NaN in silver.** NaN is not null, so one NaN in a value or a weight makes the mean of its cell NaN, in the SQL marts too (EP-89). Better refused by the silver schema than dropped in gold.
+- **Silver read without a staging view.** A mart that calls `source()` directly leaves no silver in the model manifest, with no error; an intermediate model that is a table or ephemeral is refused by the export (D-105). None exists; fix with the first one.
+- **Lineage of a new research in Dagster.** The generated source has no `dagster.asset_key`, so its silver folder is not linked to the asset that writes it (EP-89).
 - **CPI deflator table.** Rebuild `cpi.yaml` for income years 1961–2024 from one CPI-U vintage (D-60) and set `uncovered_years: error`; no mart reads it yet (D-65).
 
 ## Models

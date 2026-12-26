@@ -1,11 +1,15 @@
 """stg_cps_asec passes every silver column through (D-99)."""
 
+import re
+
 import duckdb
 import pytest
+import yaml
 from conftest import BASE_ROW, DBT_DIR, STG_COLUMNS, render_model
 
 from src.cleaning.base import Pipeline
 from src.cleaning.steps.registry import STEP_BUILDERS
+from src.gold.tables import parse_gold_file
 
 # Source codes are UPPERCASE in silver; the models read them in lowercase.
 SILVER_NAMES = {name: name for name in STG_COLUMNS} | {"classwly": "CLASSWLY"}
@@ -93,3 +97,68 @@ def test_fixture_columns_come_from_the_km_config():
     inputs = {c.lower() for c in pipeline.known_input_columns - renamed}
 
     assert set(STG_COLUMNS) - produced - inputs == set()
+
+
+def missing_columns(tmp_path, *year_columns: list[str]) -> list[tuple[str, str]]:
+    """Run the hand-written check over one silver file per list of columns."""
+    silver_dir = tmp_path / "silver" / "cps"
+    silver_dir.mkdir(parents=True)
+    for year, names in enumerate(year_columns):
+        columns = ", ".join(f"null::integer as {name}" for name in names)
+        duckdb.execute(f"copy (select {columns}) to '{silver_dir}/{year}.parquet'")
+    sql = (DBT_DIR / "tests" / "singular" / f"{COLUMNS_TEST}.sql").read_text()
+    sql = sql.replace("{{ config(severity='error') }}", "")
+    sql = sql.replace("{{ env_var('DATA_ROOT') }}", str(tmp_path))
+    return duckdb.execute(sql).fetchall()
+
+
+COLUMNS_TEST = "cps_silver_columns_every_year"
+
+
+def test_columns_check_names_the_file_and_the_missing_column(tmp_path):
+    full = list(SILVER_NAMES.values())
+    short = [name for name in full if name != "race3"]
+
+    found = missing_columns(tmp_path, full, short)
+
+    assert found == [(str(tmp_path / "silver" / "cps" / "1.parquet"), "race3")]
+
+
+def test_columns_check_takes_null_columns_and_any_case(tmp_path):
+    # every value is null; CLASSWLY is uppercase in silver
+    full = list(SILVER_NAMES.values())
+
+    assert not missing_columns(tmp_path, full, [name.upper() for name in full])
+
+
+# What int_cps_wage_sample computes: no silver file needs to hold these.
+SAMPLE_COLUMNS = {
+    "pexp_year",
+    "pexp_bin",
+    "in_weekly_sample",
+    "in_hourly_sample",
+    "in_labor_sample",
+    "weekly_weight",
+    "hourly_weight",
+}
+
+
+def test_columns_check_covers_the_gold_tables_of_cps():
+    path = DBT_DIR.parent / "config" / "gold" / "cps.yaml"
+    gold = parse_gold_file(yaml.safe_load(path.read_text()), "config/gold/cps.yaml")
+    sql = (DBT_DIR / "tests" / "singular" / f"{COLUMNS_TEST}.sql").read_text()
+    listed = set(re.findall(r"(?m)^ +\('(\w+)'\),?$", sql))
+
+    used = {c.lower() for t in gold.tables.values() for c in t.used_columns()}
+
+    assert used - SAMPLE_COLUMNS - listed == set()
+
+
+def test_columns_check_lists_the_fixture_columns():
+    sql = (DBT_DIR / "tests" / "singular" / f"{COLUMNS_TEST}.sql").read_text()
+
+    # no gold model reads nilf, so a year without it loses nothing (D-99)
+    listed = [name for name in STG_COLUMNS if name != "nilf"]
+    assert re.findall(r"(?m)^ +\('(\w+)'\),?$", sql) == listed
+    assert "-- depends_on: {{ ref('stg_cps_asec') }}" in sql
+    assert "{{ config(severity='error') }}" in sql

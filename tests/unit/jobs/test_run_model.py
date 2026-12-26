@@ -38,6 +38,10 @@ def paths(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     config_root.mkdir()
     (config_root / "college_gap.yaml").write_text(SPEC)
     monkeypatch.setattr(run_model.settings, "models_config_root", config_root)
+    models = tmp_path / "dbt" / "models"
+    models.mkdir(parents=True)
+    (models / "cps_wages_weekly.sql").write_text("select 1")
+    monkeypatch.setattr(run_model.settings, "dbt_root", tmp_path / "dbt")
     paths = run_model.settings.paths
     paths.silver.mkdir()
     paths.warehouse.mkdir()

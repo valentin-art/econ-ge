@@ -8,6 +8,7 @@ import importlib.util
 import json
 import subprocess
 import sys
+from collections import Counter
 from pathlib import Path
 from types import ModuleType
 
@@ -28,6 +29,7 @@ def load(name: str, path: Path) -> ModuleType:
 
 
 diff_check = load("diff_check", SCRIPTS / "diff_check.py")
+type_check = load("type_check", SCRIPTS / "type_check.py")
 
 
 def run_guard(role: str, stdin: str, env: dict[str, str] | None = None):
@@ -176,7 +178,7 @@ def test_a_broken_guard_blocks(role, stdin):
     assert run_guard(role, stdin).returncode == 2
 
 
-@pytest.mark.parametrize("script", ["guard.py", "diff_check.py"])
+@pytest.mark.parametrize("script", ["guard.py", "diff_check.py", "type_check.py"])
 def test_scripts_compile_on_the_system_python(script):
     # The hooks run on the system python3, not on the project venv.
     result = subprocess.run(
@@ -211,6 +213,7 @@ def test_protected_and_watched_files_are_listed():
         "src/cleaning/base.py": 5,
         "DECISIONS.md": 3,
         "config/cleaning/cps/topcode/wage.yaml": 2,
+        "config/gold/cps.yaml": 2,
         "config/models/college_gap.yaml": 6,
         "src/config/sources.py": 1,
         "src/schemas/silver/bea_silver.py": 4,
@@ -219,12 +222,13 @@ def test_protected_and_watched_files_are_listed():
     assert report.protected == ["DECISIONS.md"]
     assert report.watched == [
         "config/cleaning/cps/topcode/wage.yaml",
+        "config/gold/cps.yaml",
         "config/models/college_gap.yaml",
         "src/config/sources.py",
         "src/schemas/silver/bea_silver.py",
     ]
     # Watched files are still code: they count toward the size.
-    assert report.src_lines == 18
+    assert report.src_lines == 20
 
 
 def git(root: Path, *args: str) -> None:
@@ -278,3 +282,39 @@ def test_limits_come_from_the_settings_file(tmp_path):
 def test_the_project_settings_file_is_readable():
     limits = diff_check.load_limits(ROOT)
     assert set(limits) == {"MAX_SRC_LINES", "MAX_FILES"}
+
+
+def test_only_type_errors_that_head_lacks_are_new():
+    def error(line, message="bad", path="src/a.py"):
+        start = {"range": {"start": {"line": line}}}
+        return {"path": path, "rule": "r", "message": message} | start
+
+    root = Path("/repo")
+    before = Counter([type_check.key(error(3), root)])
+
+    # the old error moved from line 3 to 9; a second one like it is new
+    now = [error(1, path="src/b.py"), error(9), error(12), error(1, "other")]
+
+    assert type_check.new_errors(now, root, before) == [now[0], now[2], now[3]]
+
+
+def test_type_check_skips_what_it_does_not_cover(capsys):
+    assert type_check.main(["README.md", "src/a.sql", "orchestration/a.py"]) == 0
+    assert "no Python file" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(("code", "out"), [(1, ""), (2, ""), (3, "{}")])
+def test_type_check_fails_when_pyright_does_not_run(monkeypatch, code, out):
+    run = subprocess.CompletedProcess([], code, stdout=out, stderr="no network")
+    monkeypatch.setattr(type_check.subprocess, "run", lambda *_, **__: run)
+
+    with pytest.raises((SystemExit, ValueError)):  # both exit with 1
+        type_check.main(["src/a.py"])
+
+
+def test_a_new_type_error_fails_the_check(monkeypatch):
+    error = {"path": "src/a.py", "message": "bad", "range": {"start": {"line": 0}}}
+    monkeypatch.setattr(type_check, "pyright", lambda *_: [error])
+    monkeypatch.setattr(type_check, "errors_at_head", lambda *_: Counter())
+
+    assert type_check.main(["src/a.py"]) == 1
