@@ -2,7 +2,8 @@
 {{ config(severity='error') }}
 
 -- D-101: union_by_name reads a column absent from one year's file as null, and
--- that year would leave the marts silently. The list is STG_COLUMNS of tests/unit/dbt.
+-- that year would leave the marts silently. The list is STG_COLUMNS of tests/unit/dbt
+-- without nilf, which no gold model reads (D-99).
 
 with schema_elements as (
 
@@ -36,7 +37,6 @@ needed (column_name) as (
     ('full_year'),
     ('full_time'),
     ('full_time_self'),
-    ('nilf'),
     ('wgt_wks'),
     ('wgt_hrs'),
     ('_prov_wage_allocation_allocated'),

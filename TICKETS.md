@@ -92,3 +92,17 @@ Decisions: D-100 (tables in YAML), D-101 (silver marks, gold selects), D-102 (go
       **Done (2026-12-26):** each silver folder with generated staging gets `dbt/tests/generated/stg_<silver>_columns_every_year.sql`, and Katz-Murphy has the hand-written `cps_silver_columns_every_year.sql`. `dbt parse` shows severity error and a dependency on the staging view only. Neither check has run through dbt or on real silver yet.
       Assumptions: the job removes `dbt/tests/generated/` when there is nothing to put there (true today); columns are compared without case and reported in the first YAML spelling. The Katz-Murphy list follows `STG_COLUMNS`, which holds `nilf` although no gold model reads it now.
       Mutations, each failed a test: `include` left out of the columns; the YAML or the Parquet name compared with case; the file ignored in the join; tables with their own `source` counted; `depends_on` removed; severity `warn`; stale tests or an empty folder kept; the hand-written list without `nilf`.
+
+- [x] **89.R** *(M)* Review fixes, round 1.
+      Files: src/gold/tables.py, src/pipelines/gold_tables_pipeline.py, dbt/models/generated/{cps_labor_supply_yaml,cps_wage_cells_yaml}.sql, dbt/tests/singular/{cps_silver_columns_every_year,cps_wage_cells_yaml_equals_sql}.sql, tests/unit/dbt/{conftest,test_stg_cps_asec}.py, tests/unit/gold/test_tables.py, tests/unit/pipelines/test_gold_tables_pipeline.py
+      Rules:
+      - `source: stg_<own silver>` counts as no `source`; the generated staging of another silver raises `ValueError`. A unit test ties `config/gold/cps.yaml` to the hand-written Katz-Murphy columns check.
+      - The generated columns test also returns a flag whose Parquet type is not Boolean: codes 1 and 2 would both be read as true (D-101).
+      - `ln` sees only the rows of its block; a zero or negative value inside the block still fails the build.
+      - A key written twice in one YAML, output names equal without case, a config folder without `*.yaml`, a `*.yml` file and a YAML syntax error raise `ValueError` by name and change nothing.
+      - `nilf` left the Katz-Murphy columns check: no gold model reads it (D-99).
+      Methodology: unchanged
+      **Done (2026-12-26):** all must-fix and cheap-fix findings; four type errors found by Pyright and Pylance fixed. The generated SQL of both copies changed in the `ln` expression only; the copies equal the marts on synthetic rows and are to be compared again on real data.
+      Deferred: a mart that reads `source()` without a view leaves no silver in the manifest; an intermediate model that is a table or ephemeral is refused by the export; NaN is not null, so one NaN makes the mean of its cell NaN.
+      Assumptions: two YAML files may share one silver folder; a flag that is all null must still be typed Boolean; a table over a hand-written `source` has no generated columns check, and only `cps.yaml` is tied to a hand-written one.
+      Mutations, each failed a test: own staging not taken as no `source`; a hand-written view of that name ignored; another silver's staging accepted; `wgt_hrs` off the hand-written list; the plain YAML loader; the flag type not checked; `ln` of every row; names compared with case; `nilf` back in the list; an empty folder or a `*.yml` accepted; a YAML syntax error not caught.

@@ -178,9 +178,9 @@ def test_new_research_from_yaml_to_a_table(tmp_path):
     columns = [row[0] for row in con.execute("describe stg_health").fetchall()]
     assert "transformed_at" in columns
     # the model manifest reads the folder from the view (D-105)
-    (view,) = con.execute(
+    ((view,),) = con.execute(
         "select sql from duckdb_views() where view_name = 'stg_health'"
-    ).fetchone()
+    ).fetchall()
     assert _SILVER_FOLDER.findall(view) == ["health"]
 
 
@@ -270,7 +270,9 @@ def test_removed_research_loses_its_staging(dirs):
 COLUMNS_TEST = "stg_health_columns_every_year.sql"
 
 
-def _missing_columns(tmp_path: Path, second_year: str) -> list[tuple[str, str]]:
+def _missing_columns(
+    tmp_path: Path, second_year: str, second_types: dict[str, str] | None = None
+) -> list[tuple[str, str, str]]:
     """Run the generated test over two yearly files; the second holds `second_year`."""
     config_dir = tmp_path / "gold"
     config_dir.mkdir()
@@ -287,8 +289,14 @@ def _missing_columns(tmp_path: Path, second_year: str) -> list[tuple[str, str]]:
 
     silver = tmp_path / "silver" / "health"
     full = "region, year, insured, proxy, pwt, visits, cost"
-    for year, columns in (("2001", full), ("2002", second_year)):
-        row = ", ".join("null" for _ in columns.split(","))
+    boolean: dict[str, str] = dict.fromkeys(("insured", "proxy"), "null::boolean")
+    for year, columns, types in (
+        ("2001", full, boolean),
+        ("2002", second_year, boolean | (second_types or {})),
+    ):
+        row = ", ".join(
+            types.get(name.strip().lower(), "null") for name in columns.split(",")
+        )
         _write_parquet(silver / f"{year}.parquet", columns, f"({row})")
 
     assert "-- depends_on: {{ ref('stg_health') }}" in sql
@@ -301,7 +309,15 @@ def _missing_columns(tmp_path: Path, second_year: str) -> list[tuple[str, str]]:
 def test_columns_test_names_the_file_and_the_missing_column(tmp_path):
     found = _missing_columns(tmp_path, "region, year, insured, proxy, pwt, visits")
 
-    assert found == [(str(tmp_path / "silver" / "health" / "2002.parquet"), "Cost")]
+    file = str(tmp_path / "silver" / "health" / "2002.parquet")
+    assert found == [(file, "Cost", "missing")]
+
+
+def test_columns_test_calls_an_absent_flag_missing(tmp_path):
+    found = _missing_columns(tmp_path, "region, year, insured, pwt, visits, cost")
+
+    file = str(tmp_path / "silver" / "health" / "2002.parquet")
+    assert found == [(file, "proxy", "missing")]
 
 
 def test_columns_test_takes_null_columns_and_any_case(tmp_path):
@@ -309,6 +325,16 @@ def test_columns_test_takes_null_columns_and_any_case(tmp_path):
     assert not _missing_columns(
         tmp_path, "Region, YEAR, insured, proxy, PWT, visits, cost"
     )
+
+
+@pytest.mark.parametrize("flag", ["insured", "proxy"])
+@pytest.mark.parametrize("value", ["1", "2", "'true'", "null"])
+def test_columns_test_names_a_flag_that_is_not_boolean(tmp_path, flag, value):
+    full = "region, year, insured, proxy, pwt, visits, cost"
+    found = _missing_columns(tmp_path, full, {flag: value})
+
+    file = str(tmp_path / "silver" / "health" / "2002.parquet")
+    assert found == [(file, flag, "not boolean")]
 
 
 def test_one_columns_test_per_silver_over_every_table(dirs):
@@ -323,14 +349,15 @@ def test_one_columns_test_per_silver_over_every_table(dirs):
     files = _files(dbt_dir / GENERATED_TESTS_DIR)
     assert set(files) == {COLUMNS_TEST}
     assert dbt_dir / GENERATED_TESTS_DIR / COLUMNS_TEST in written
-    assert re.findall(r"(?m)^ +\('(\w+)'\),?$", files[COLUMNS_TEST]) == [
-        "region",
-        "year",
-        "pwt",
-        "insured",
-        "proxy",
-        "visits",
-        "bmi",
+    needed = re.findall(r"(?m)^ +\('(\w+)', (true|false)\),?$", files[COLUMNS_TEST])
+    assert needed == [
+        ("region", "false"),
+        ("year", "false"),
+        ("pwt", "false"),
+        ("insured", "true"),
+        ("proxy", "true"),
+        ("visits", "false"),
+        ("bmi", "false"),
     ]
 
 
@@ -354,3 +381,97 @@ def test_stale_columns_test_is_deleted(dirs):
     build_gold_models(config_dir=config_dir, dbt_dir=dbt_dir)
 
     assert set(_files(dbt_dir / GENERATED_TESTS_DIR)) == {COLUMNS_TEST}
+
+
+@pytest.mark.parametrize("source", ["stg_health", "STG_Health"])
+def test_own_staging_as_source_is_no_source(tmp_path, source):
+    config_dir = tmp_path / "gold"
+    config_dir.mkdir()
+    (config_dir / "health.yaml").write_text(
+        HEALTH.replace("    cells:", f"    source: {source}\n    cells:")
+    )
+
+    build_gold_models(config_dir=config_dir, dbt_dir=tmp_path / "dbt")
+
+    files = _files(tmp_path / "dbt" / GENERATED_DIR)
+    assert set(files) == {"visits.sql", "stg_health.sql", TESTS_NAME}
+    assert "from {{ ref('stg_health') }} as src" in files["visits.sql"]
+    (sql,) = _files(tmp_path / "dbt" / GENERATED_TESTS_DIR).values()
+    assert "('insured', true)" in sql
+
+
+def test_hand_written_staging_of_the_own_name_stays_a_source(dirs):
+    config_dir, dbt_dir = dirs
+    (dbt_dir / "models").mkdir(parents=True)
+    (dbt_dir / "models" / "stg_health.sql").write_text("select 1")
+    (config_dir / "a.yaml").write_text(
+        HEALTH.replace("    cells:", "    source: stg_health\n    cells:")
+    )
+
+    build_gold_models(config_dir=config_dir, dbt_dir=dbt_dir)
+
+    assert set(_files(dbt_dir / GENERATED_DIR)) == {"visits.sql", TESTS_NAME}
+
+
+@pytest.mark.parametrize("source", ["stg_health", "STG_Health"])
+def test_staging_of_another_silver_is_not_a_source(dirs, source):
+    config_dir, dbt_dir = dirs
+    (config_dir / "a.yaml").write_text(HEALTH)
+    (config_dir / "b.yaml").write_text(
+        GOOD.replace("silver: s", "silver: diet").replace("src_t", source)
+    )
+
+    with pytest.raises(ValueError, match=r"b\.yaml: t: source .* reads silver health"):
+        build_gold_models(config_dir=config_dir, dbt_dir=dbt_dir)
+
+    assert not dbt_dir.exists()
+
+
+@pytest.mark.parametrize(
+    ("text", "key"),
+    [
+        (GOOD.replace("{weight: w}", "{weight: w, weight: v}"), "weight"),
+        (GOOD + "      a: {weight: v}\n", "a"),
+        (GOOD + "  t:\n    cells: [year]\n    blocks: {a: {weight: w}}\n", "t"),
+        (GOOD + "silver: other\n", "silver"),
+    ],
+    ids=["in-a-block", "block", "table", "top"],
+)
+def test_key_written_twice(dirs, text, key):
+    config_dir, dbt_dir = dirs
+    (config_dir / "a.yaml").write_text(text)
+
+    match = rf"config/gold/a\.yaml: key written twice: {key} "
+    with pytest.raises(ValueError, match=match):
+        build_gold_models(config_dir=config_dir, dbt_dir=dbt_dir)
+
+    assert not dbt_dir.exists()
+
+
+def test_yaml_syntax_error_names_the_file(dirs):
+    config_dir, dbt_dir = dirs
+    (config_dir / "a.yaml").write_text("silver: [s\n")
+
+    with pytest.raises(ValueError, match=r"config/gold/a\.yaml"):
+        build_gold_models(config_dir=config_dir, dbt_dir=dbt_dir)
+
+
+@pytest.mark.parametrize(
+    ("names", "match"),
+    [([], r"no \*\.yaml"), (["a.yaml", "b.yml"], r"rename to \.yaml: b\.yml")],
+    ids=["empty", "yml"],
+)
+def test_folder_that_would_lose_tables(dirs, names, match):
+    config_dir, dbt_dir = dirs
+    (config_dir / "a.yaml").write_text(HEALTH)
+    build_gold_models(config_dir=config_dir, dbt_dir=dbt_dir)
+    before = _files(dbt_dir / GENERATED_DIR), _files(dbt_dir / GENERATED_TESTS_DIR)
+    (config_dir / "a.yaml").unlink()
+    for name in names:
+        (config_dir / name).write_text(GOOD)
+
+    with pytest.raises(ValueError, match=match):
+        build_gold_models(config_dir=config_dir, dbt_dir=dbt_dir)
+
+    after = _files(dbt_dir / GENERATED_DIR), _files(dbt_dir / GENERATED_TESTS_DIR)
+    assert after == before

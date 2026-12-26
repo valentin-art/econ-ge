@@ -2,24 +2,6 @@
 -- is on one side only. Sums to 1e-9 relative, counts exact.
 {{ config(severity='error') }}
 
-with original as (
-
-    select
-        *,
-        true as is_present
-    from {{ ref('cps_wage_cells') }}
-
-),
-
-generated as (
-
-    select
-        *,
-        true as is_present
-    from {{ ref('cps_wage_cells_yaml') }}
-
-)
-
 select
     original.n_obs_wk as original_n_obs_wk,
     generated.n_obs_wk as generated_n_obs_wk,
@@ -29,8 +11,8 @@ select
     coalesce(original.educ_scheme, generated.educ_scheme) as educ_scheme,
     coalesce(original.race3, generated.race3) as race3,
     coalesce(original.pexp_year, generated.pexp_year) as pexp_year
-from original
-full outer join generated
+from {{ ref('cps_wage_cells') }} as original
+full outer join {{ ref('cps_wage_cells_yaml') }} as generated
     on
         original.income_year is not distinct from generated.income_year
         and original.sex is not distinct from generated.sex
@@ -39,9 +21,7 @@ full outer join generated
         and original.race3 is not distinct from generated.race3
         and original.pexp_year is not distinct from generated.pexp_year
 where
-    original.is_present is null
-    or generated.is_present is null
-    or original.n_obs_wk is distinct from generated.n_obs_wk
+    original.n_obs_wk is distinct from generated.n_obs_wk
     or original.n_obs_hr is distinct from generated.n_obs_hr
     or (original.ln_wage_real_wk_mean is null)
     != (generated.ln_wage_real_wk_mean is null)

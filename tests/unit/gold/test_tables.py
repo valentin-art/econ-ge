@@ -199,6 +199,40 @@ def test_source_is_optional():
     assert parse_gold_file(content, "f.yaml").tables["t"].source is None
 
 
+@pytest.mark.parametrize(
+    ("table", "names"),
+    [
+        ({"blocks": {"a": {"weight": "w"}, "A": {"weight": "w"}}}, "n_obs_A, n_obs_a"),
+        ({"cells": ["year", "Year"], "blocks": {"a": {"weight": "w"}}}, "Year, year"),
+        ({"cells": ["N_obs_a"], "blocks": {"a": {"weight": "w"}}}, "N_obs_a, n_obs_a"),
+    ],
+    ids=["blocks", "cells", "cell-and-output"],
+)
+def test_column_written_twice_in_another_case(table, names):
+    with pytest.raises(ValueError, match=f"written twice: {names}"):
+        parse_gold_file(_content(**table), "f.yaml")
+
+
+@pytest.mark.parametrize("value", [0.0, -1.0])
+def test_log_is_not_taken_outside_the_block(value):
+    rows = [{"x": 2.0}, {"inc": False, "x": value}]
+
+    # block `all` keeps the second row past `where`, so the sum of `a` meets it
+    blocks = {
+        "a": {"weight": "w", "include": ["inc"], "mean_log": ["x"]},
+        "all": {"weight": "w"},
+    }
+    (cell,) = _query(rows, blocks)
+
+    assert cell["ln_x_mean"] == pytest.approx(log(2))
+
+
+@pytest.mark.parametrize("value", [0.0, -1.0])
+def test_log_of_a_non_positive_value_in_the_block_fails(value):
+    with pytest.raises(duckdb.OutOfRangeException, match="logarithm"):
+        _query([{"x": value}], {"a": {"weight": "w", "mean_log": ["x"]}})
+
+
 def test_column_written_twice():
     blocks = {"a": BLOCK, "b": BLOCK}
 

@@ -8,14 +8,14 @@ select
     src."educ_scheme",
     src."race3",
     src."pexp_year",
-    sum(src."weekly_weight" * ln(src."wage_real_wk")) filter (where src."in_weekly_sample" and src."weekly_weight" != 0 and src."wage_real_wk" is not null)
+    sum(src."weekly_weight" * ln(case when src."in_weekly_sample" and src."weekly_weight" != 0 and src."wage_real_wk" is not null then src."wage_real_wk" end)) filter (where src."in_weekly_sample" and src."weekly_weight" != 0 and src."wage_real_wk" is not null)
     / sum(src."weekly_weight") filter (where src."in_weekly_sample" and src."weekly_weight" != 0 and src."wage_real_wk" is not null)
     as "ln_wage_real_wk_mean",
     count(*) filter (where src."in_weekly_sample" and src."weekly_weight" != 0 and src."wage_real_wk" is not null)
     as "n_obs_wk",
     sum(src."weekly_weight") filter (where src."in_weekly_sample" and src."weekly_weight" != 0 and src."wage_real_wk" is not null)
     as "weight_sum_wk",
-    sum(src."hourly_weight" * ln(src."wage_real_hr")) filter (where src."in_hourly_sample" and src."hourly_weight" != 0 and src."wage_real_hr" is not null)
+    sum(src."hourly_weight" * ln(case when src."in_hourly_sample" and src."hourly_weight" != 0 and src."wage_real_hr" is not null then src."wage_real_hr" end)) filter (where src."in_hourly_sample" and src."hourly_weight" != 0 and src."wage_real_hr" is not null)
     / sum(src."hourly_weight") filter (where src."in_hourly_sample" and src."hourly_weight" != 0 and src."wage_real_hr" is not null)
     as "ln_wage_real_hr_mean",
     count(*) filter (where src."in_hourly_sample" and src."hourly_weight" != 0 and src."wage_real_hr" is not null)

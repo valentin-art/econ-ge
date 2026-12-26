@@ -4,7 +4,7 @@ Plain SQL: how the source relation is written is the caller's business (D-103).
 """
 
 from collections import Counter
-from typing import Annotated
+from typing import Annotated, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -52,6 +52,13 @@ class Table(BaseModel):
             result += block.mean + block.mean_log
         return result
 
+    def flag_columns(self) -> list[str]:
+        """The source columns that `include` and `exclude` read."""
+        result = []
+        for block in self.blocks.values():
+            result += block.include + block.exclude
+        return result
+
     def outputs(self) -> list[tuple[str, str]]:
         """(column name, expression) of everything after the cells."""
         result = []
@@ -63,7 +70,9 @@ class Table(BaseModel):
                 total = f'sum({weight} * src."{column}") {kept}'
                 result.append((f"{column}_mean", f"{total}\n    / {weight_sum}"))
             for column in block.mean_log:
-                total = f'sum({weight} * ln(src."{column}")) {kept}'
+                # `filter` does not stop ln from seeing the rows outside the block
+                value = f'case when {block.condition()} then src."{column}" end'
+                total = f"sum({weight} * ln({value})) {kept}"
                 result.append((f"ln_{column}_mean", f"{total}\n    / {weight_sum}"))
             result.append((f"n_obs_{name}", f"count(*) {kept}"))
             sum_name = f"{name}_total" if block.total else f"weight_sum_{name}"
@@ -71,15 +80,17 @@ class Table(BaseModel):
         return result
 
     @model_validator(mode="after")
-    def _rows_from_names_a_block(self) -> "Table":
+    def _rows_from_names_a_block(self) -> Self:
         if self.rows_from is not None and self.rows_from not in self.blocks:
             raise ValueError(f"rows_from: no block named {self.rows_from}")
         return self
 
     @model_validator(mode="after")
-    def _output_names_are_unique(self) -> "Table":
+    def _output_names_are_unique(self) -> Self:
         names = self.cells + [name for name, _ in self.outputs()]
-        repeated = sorted(name for name, count in Counter(names).items() if count > 1)
+        # without case: DuckDB renames the second `a` or `A` to `a_1` in silence
+        counts = Counter(name.lower() for name in names)
+        repeated = sorted({name for name in names if counts[name.lower()] > 1})
         if repeated:
             raise ValueError(f"columns written twice: {', '.join(repeated)}")
         return self
