@@ -46,7 +46,7 @@ D-92, D-96, D-97 (one config per research, shared bronze), D-100, D-105 (gold fr
       four variables, so `ipums_bronze parse` takes it before 90.7 widens the column contract.
       Mutations: HSEQ removed from extract.yaml failed the request test; a changed `min_value` in
       pipeline.yaml failed the parity test.
-- [ ] **90.2** *(M)* Census swap values from the zip to bronze.
+- [x] **90.2** *(M)* Census swap values from the zip to bronze.
       Files: src/parsers/cps/swap_values.py, src/pipelines/cps_swap_pipeline.py,
       src/jobs/parse_cps_swap.py, tests/unit/parsers/, tests/unit/pipelines/
       Rules:
@@ -61,6 +61,12 @@ D-92, D-96, D-97 (one config per research, shared bronze), D-100, D-105 (gold fr
       - A missing zip fails with its expected path; no network.
       Tests: the tidy function on synthetic frames; the SAS reader replaced by a stub.
       Methodology: unchanged
+      **Done (2026-12-27):** 149 src lines. A year without exactly one member in the zip raises
+      ValueError; a blank `incsrc` is a null key; a null value is kept. Years are written one at a
+      time, so a bad later year leaves the earlier files. Checked on the real archive with the
+      output outside `data/`: 17 years, no null values, `ern_val` 1184 (1994), 1361 (1995), 460
+      (1996). Mutations, each failing a test: the whole-number, asecyr, null-key and repeated-key
+      checks disabled; the years widened to 1988.
 - [ ] **90.3** *(M)* Thresholds, hit flag and method for every survey year in `inequality`.
       Files: src/cleaning/context.py, src/cleaning/steps/topcode_adjuster.py,
       src/cleaning/functions/top_values.py, config/cleaning/inequality/pipeline.yaml,
