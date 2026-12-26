@@ -917,13 +917,18 @@ def _edit_deflator(config: Path) -> None:
     path.write_text(yaml.safe_dump(deflator))
 
 
-def test_failed_rebuild_still_warns_about_the_years_it_replaced(
-    bronze_dir: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+@pytest.fixture
+def fresh_loggers(monkeypatch: pytest.MonkeyPatch) -> None:
     # An earlier job test may have cached the loggers, which blinds capture_logs.
     structlog.reset_defaults()
     for module in (silver_changes, cps_silver_pipeline):
         monkeypatch.setattr(module, "log", structlog.get_logger())
+
+
+@pytest.mark.usefixtures("fresh_loggers")
+def test_failed_rebuild_still_warns_about_the_years_it_replaced(
+    bronze_dir: Path, tmp_path: Path
+) -> None:
     config = tmp_path / "cps"
     shutil.copytree(CONFIG_DIR, config)
     out = tmp_path / "silver"
@@ -932,6 +937,10 @@ def test_failed_rebuild_still_warns_about_the_years_it_replaced(
     _bronze(2000, [30], [1]).write_parquet(bronze_dir / "2000.parquet")
     _edit_deflator(config)
     _bronze(2004, [25], [1]).write_parquet(bronze_dir / "2005.parquet")
+    # 2005 is not reached, so what an earlier run recorded for it is not repeated.
+    report = json.loads((out / "_RUN_REPORT.json").read_text())
+    report["years"]["2005"]["changes"] = {"rows": {"old": 9, "new": 3}}
+    (out / "_RUN_REPORT.json").write_text(json.dumps(report))
 
     with structlog.testing.capture_logs() as logs:
         with pytest.raises(ValueError, match="2005.parquet"):
@@ -1004,3 +1013,51 @@ def test_config_of_another_collection_is_refused(
                 years=years,
             )
     assert not (tmp_path / "silver").exists()
+
+
+@pytest.mark.usefixtures("fresh_loggers")
+def test_changed_year_is_warned_before_its_file_is_replaced(
+    bronze_dir: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    out = tmp_path / "silver"
+    run_cps_silver_pipeline(bronze_dir, CONFIG_DIR, out, crosswalks_dir=CROSSWALKS)
+    old = (out / "2000.parquet").read_bytes()
+    _bronze(2000, [30], [1]).write_parquet(bronze_dir / "2000.parquet")
+
+    def killed(df, path):
+        raise OSError("killed")
+
+    monkeypatch.setattr(cps_silver_pipeline, "write_polars_parquet", killed)
+    with structlog.testing.capture_logs() as logs:
+        with pytest.raises(OSError, match="killed"):
+            run_cps_silver_pipeline(
+                bronze_dir, CONFIG_DIR, out, crosswalks_dir=CROSSWALKS, years=[2000]
+            )
+
+    [warning] = [e for e in logs if e["event"] == "cps_silver_year_changed"]
+    assert (warning["log_level"], warning["year"]) == ("warning", 2000)
+    assert warning["rows"] == {"old": 2, "new": 1}
+    assert (out / "2000.parquet").read_bytes() == old
+
+
+@pytest.mark.usefixtures("fresh_loggers")
+def test_run_that_writes_nothing_does_not_warn_of_mixed_versions(
+    donor_bronze_dir: Path, tmp_path: Path
+) -> None:
+    config = tmp_path / "cps"
+    shutil.copytree(CONFIG_DIR, config)
+    out = tmp_path / "silver"
+    _build_donors(donor_bronze_dir, out)
+    _edit_deflator(config)
+
+    with structlog.testing.capture_logs() as logs:
+        with pytest.raises(ValueError, match="stale"):
+            run_cps_silver_pipeline(
+                donor_bronze_dir,
+                config,
+                out,
+                crosswalks_dir=CROSSWALKS,
+                years=[1970],
+            )
+
+    assert "cps_silver_mixed_versions" not in [e["event"] for e in logs]

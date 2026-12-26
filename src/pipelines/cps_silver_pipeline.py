@@ -124,6 +124,17 @@ def _copy_config(
     return name
 
 
+def _warn_year_changed(year: int, changes: dict) -> None:
+    """One warning naming the changed columns; the statistics are in the report."""
+    if changes:
+        log.warning(
+            "cps_silver_year_changed",
+            year=year,
+            columns=list(changes.get("columns", {})),
+            rows=changes.get("rows"),
+        )
+
+
 def _warn_mixed_versions(per_year: dict[str, dict], config: str) -> None:
     years = sorted(int(y) for y, e in per_year.items() if e.get("config") != config)
     if years:
@@ -284,6 +295,8 @@ def run_cps_silver_pipeline(
             validate_cps_silver(silver)
             hashes[year] = _sha256(bronze_file)
             changes = changes_from_previous(out_dir / f"{year}.parquet", silver)
+            # Before the replacement: a killed run cannot warn later.
+            _warn_year_changed(year, changes)
             paths[year] = write_polars_parquet(silver, out_dir / f"{year}.parquet")
             rows[year] = silver.height
             steps = [asdict(step) for step in run_report.steps]
@@ -321,7 +334,8 @@ def run_cps_silver_pipeline(
     finally:
         # A failed run has already replaced files, and a rerun would not see it.
         warn_changes(per_year, written)
-        _warn_mixed_versions(per_year, config_copy)
+        if written:  # a run that replaced nothing has mixed nothing
+            _warn_mixed_versions(per_year, config_copy)
     (out_dir / COLUMNS_NAME).write_text(
         json.dumps(_written_columns(out_dir), indent=2) + "\n"
     )

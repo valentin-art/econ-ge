@@ -119,4 +119,4 @@ Decisions: D-92 (config per research), D-93 (general silver check), D-94 (descri
       - `extract_ipums --submit` with nothing missing ends before the extractor, without a key.
       Tests (added): test_failed_rebuild_still_warns_about_the_years_it_replaced, test_pre1976_context_ignores_a_config_edit_during_the_run, test_config_of_another_collection_is_refused, test_failing_write_leaves_the_old_file_intact, test_full_coverage_with_submit_builds_no_client.
       Methodology: unchanged
-      **Done (2026-12-26):** as in the rules; both KM hashes stay the same. A crash between the replacement of a year's file and its report record still gives no warning for that year. Each rule has a hand mutation caught by its test.
+      **Done (2026-12-26):** as in the rules; both KM hashes stay the same. Second round: each changed year is also warned about before its file is replaced, so a killed process loses no warning, and a run that wrote nothing no longer warns of mixed versions (tests test_changed_year_is_warned_before_its_file_is_replaced, test_run_that_writes_nothing_does_not_warn_of_mixed_versions). Each rule has a hand mutation caught by its test.
