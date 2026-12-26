@@ -44,7 +44,7 @@ Layers (D-20, D-23). Each layer drops only what its row allows.
 |---|---|---|---|---|---|
 | raw | downloads as delivered, `_MANIFEST.yaml` with sha256 | — | change or drop anything | file | `src/extractors/`; `Settings.paths.raw` (`data/raw/`, D-23); manifest paths relative to their directory (D-29) |
 | bronze | parsed, typed raw | split a file by record type | rename, recode, drop rows or columns; missing codes stay | source × extract × year | `src/parsers/`, `src/schemas/bronze/`; Parquet by year |
-| silver | one source, cleaned and harmonized to the core contract | drop invalid/technical records and records outside the project-wide universe (counted in `StepReport`); row-level methodology (missing codes, topcodes, allocation, deflation, bridges, experience, crosswalks) with `_prov_*` flags; analysis samples as boolean flags | change grain, combine sources, apply an analysis sample | source record (CPS person × survey year, PSID person × wave) | `src/cleaning/` (CPS), `src/transforms/bea/` (BEA, D-24), `src/schemas/silver/`; Parquet |
+| silver | one source, cleaned and harmonized to the core contract | drop invalid/technical records and records outside the research's universe (D-92; counted in `StepReport`); row-level methodology (missing codes, topcodes, allocation, deflation, bridges, experience, crosswalks) with `_prov_*` flags; analysis samples as boolean flags | change grain, combine sources, apply an analysis sample | source record (CPS person × survey year, PSID person × wave) | `src/cleaning/` (CPS), `src/transforms/bea/` (BEA, D-24), `src/schemas/silver/`; Parquet |
 | gold | model concepts | dbt staging (views one-to-one over silver: rename, cast), intermediate (apply sample flags, assign cells, union sources), marts (cell × year and year series) | — | cell × year, year | `dbt/models/{staging,intermediate,marts}/`; DuckDB file `data/warehouse/econ_ge.duckdb`, no load step |
 | model input | the marts one model version reads, with a manifest of upstream hashes | select and export | hold any logic | as the mart | `Settings.paths.model_input` (`data/model_input/`, D-23); Parquet |
 | outputs | model results | — | — | — | `Settings.paths.outputs`; read back by dbt as a source |
@@ -61,10 +61,21 @@ topcode, allocation and imputation flags are never dropped. Real wages (nominal 
 them) and potential experience are row-level silver variables. The NBER CPS bronze only
 validates IPUMS CPS; it does not feed silver (D-25).
 
-**Core column contract (D-28).** Lowercase columns are harmonized project variables with one
-meaning in every source; UPPERCASE columns are source codes as delivered (`INCWAGE`,
-`CLASSWLY`), and the codes behind a harmonized variable stay beside it. Every source's silver
-carries: `survey_year`, `income_year`, `sex`, `age`, `educ_group` with `educ_scheme` (the
+**One config per research (D-92, D-96, D-97).** `config/cleaning/<name>/` holds the extraction
+request (`extract.yaml`), the steps (`pipeline.yaml`), `source_profile.yaml` and the tables the
+steps need, and builds `silver/<name>/`. `cps` is the Katz-Murphy research. Bronze is shared, one
+sample per year. A run cleans the years its request names and loads only the donors and crosswalks
+its steps name.
+
+**General silver check (D-93, D-94).** `survey_year`, `SERIAL`, `PERNUM` and `weight` are required,
+the key is unique per year, and other schema columns are checked only if present. A description
+gives a column's meaning, not its method: the method is in the config folder, copied beside silver
+for every version that built a year. A rebuild warns about changed numbers (D-98).
+
+**Column names (D-28) and the Katz-Murphy core.** Lowercase columns are harmonized project
+variables with one meaning in every source; UPPERCASE columns are source codes as delivered
+(`INCWAGE`, `CLASSWLY`), and the codes behind a harmonized variable stay beside it. The silver of
+the Katz-Murphy research, and of any source combined with it in gold, carries: `survey_year`, `income_year`, `sex`, `age`, `educ_group` with `educ_scheme` (the
 grouping's name, D-79), `pexp` (potential experience),
 `wage_real_wk`, `wage_real_hr`, `weight` (the source's cross-section person weight, e.g.
 `ASECWT`), `occ_quadrant`. Types, units and codes live in `src/schemas/silver/`; CPS silver
@@ -138,8 +149,9 @@ Full spec: `docs/instructions/cleaning_architecture.md`.
 - **Assembly from YAML.** `Pipeline.from_config(path, STEP_BUILDERS)` builds the step list
   from `config/cleaning/<source>/pipeline.yaml`. `STEP_BUILDERS`
   (`src/cleaning/steps/registry.py`) is an explicit whitelist. One-off logic goes through
-  `type: FunctionStep` with a dotted `function:` path into `custom_functions.py` — an import
-  path, not a DSL.
+  `type: FunctionStep` with a dotted `function:` path into `custom_functions.py` or
+  `src/cleaning/functions/` — an import path, not a DSL. A function over columns gets its
+  columns from `inputs` and `output` in YAML (D-95).
 - **Current steps:** `BandFilter`, `MembershipFilter`, `TopcodeCapStep`, `TopcodeAdjuster`,
   `DeflatorMergeStep`, `DerivedWeightsStep`, `AllocationFlag`, `MembershipFlag`
   (`absent_column="null"` gives a null flag with a warning when the column is missing),
@@ -147,7 +159,7 @@ Full spec: `docs/instructions/cleaning_architecture.md`.
   `RangeCheck`, `BandFlag`, `FunctionStep`. A phase "without new steps"
   may add `custom_functions.py` functions and optional step parameters, not `Step`
   classes (D-31).
-- **CPS universe (D-30).** Silver drops only rows outside `POPSTAT` = 1, `AGE` ≥ 17 at the
+- **CPS universe (D-30), Katz-Murphy config.** Silver drops only rows outside `POPSTAT` = 1, `AGE` ≥ 17 at the
   survey and non-null `ASECWT` ≥ 0; class of worker and age caps are gold flags. `weight` is
   `ASECWT`, scaled in survey year 2014 by 5/8 (`HFLAG` 0) and 3/8 (`HFLAG` 1), because each part
   of the split sample sums to the whole population (D-71).
@@ -155,7 +167,7 @@ Full spec: `docs/instructions/cleaning_architecture.md`.
   (`Int8` 1/2, else null + flag), `age`, `weight`, `educ_group`, `educ_scheme`, `pexp`, `wage_real_wk`, `wage_real_hr`; derived columns lowercase; bronze
   UPPERCASE columns pass through unchanged, except those equal to a core name
   case-insensitively, which take `_SRC` (`AGE_SRC`, `SEX_SRC`; DuckDB is case-insensitive,
-  D-36). dbt models name every column in lowercase, source codes included (D-37). Topcode steps write `wage_annual_nom` and `age` beside the source, with a Boolean `_prov_{step}_hit`.
+  D-36). Staging is `select *`, so source codes stay UPPERCASE there (D-99); later dbt models name columns in lowercase (D-37). Topcode steps write `wage_annual_nom` and `age` beside the source, with a Boolean `_prov_{step}_hit`.
 - **CPS silver run (D-34).** One apply per survey-year bronze file, all years, into
   `silver/cps/{survey_year}.parquet` (`uv run python -m src.jobs.clean_cps_silver [--year N]`,
   Dagster asset `cps_silver`, job `cps_silver_refresh`) with `_RUN_REPORT.json` (hashes, bronze
@@ -221,8 +233,7 @@ Full spec: `docs/instructions/cleaning_architecture.md`.
   hash.
 - **Null `YEAR` (D-19)** is an input fault: `TopcodeAdjuster`, `DeflatorMergeStep`, `AllocationFlag`, `RangeCheck` and `CrosswalkMap` raise
   `ValueError` whatever `uncovered_years` says.
-- **Known gaps:** `QUESTIONS.md` (`RACE` 999 as missing or other, Q-9;
-  configurable silver contract, Q-10). The CPS silver run needs `INCLONGJ`, `OINCWAGE`,
+- **Known gaps:** `QUESTIONS.md` (`RACE` 999 as missing or other, Q-9). The CPS silver run needs `INCLONGJ`, `OINCWAGE`,
   `SRCEARN` in every bronze year;
   the wage topcode multipliers, thresholds after 2009 and CPI values after income year 2008
   await the user's values (TODO in the yaml).

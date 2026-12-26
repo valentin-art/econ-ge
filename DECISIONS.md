@@ -841,3 +841,67 @@ it needs further data sources, occupations, a generalised framework and harmonis
 start before the phases ahead of it are closed. So Q-5 on occupations no longer waits for the
 specification and is answered at the start of the occupation phase. The BEA exception (D-24) stays
 until the specification, as before.
+
+## D-92. One config and one silver folder per research
+
+2026-12-26 (EP-88). `config/cleaning/<name>/` builds `silver/<name>/`; `cps` is the Katz-Murphy
+research. Its universe, core columns and its wage, education and labour rules bind that config
+only. Why: the user chooses the microdata variables and the cleaning steps, also for research
+that is not about income, and a trial must not touch the published numbers. Amends D-20, D-28,
+D-30 and D-32. Rejected: one configurable pipeline for every research.
+
+## D-93. The general silver check is a key and a weight
+
+2026-12-26 (EP-88). `survey_year`, `SERIAL`, `PERNUM` and `weight` are required, and the first
+three are non-null and unique together. Any other schema column is checked only if present. General
+limits: `usual_hours` 0-99, `age` >= 0 and nullable, `educ_years` >= 0. Checked on real silver:
+the key holds in all 64 years, while `CPSIDP` is empty in part or whole in 27. Accepted: a lost
+Katz-Murphy column is caught by a config test or by dbt, not by the schema, and no check caps
+`educ_years`. Rejected: the ten core columns as required; `income_year` as required.
+
+## D-94. Descriptions give the meaning, the config gives the method
+
+2026-12-26 (EP-88, Q-10). A silver column's description says what it means, its unit, codes and
+what null means; the schema and dbt staging share the text. The method is in the function and in
+`pipeline.yaml`. The config folder that built a year is copied beside silver, in
+`_config/<pipeline hash>_<context hash>/`, and named in the year's report record; crosswalk CSVs
+are not copied, the hash covers them. A run warns when a folder mixes versions. Extends D-38,
+amends D-26 (the base year is in the copy). Rejected: method text generated from the steps; a
+method text in YAML; copying `pipeline.yaml` alone, which hides a topcode change.
+
+## D-95. A function step may work on columns
+
+2026-12-26 (EP-88). `inputs: {argument: column}` and `output: <column>` in YAML bind a function
+that takes and returns Polars expressions, so column names are not fixed in the code;
+`potential_experience` is the first. Functions that write several columns or read the context
+keep the table form. A research's own functions go to `src/cleaning/functions/`, because
+`custom_functions.py` is hashed whole and a new function there would change the hash of every
+config. Amends D-18.
+
+## D-96. The extraction request is `extract.yaml` in the research's config
+
+2026-12-26 (EP-88). It lists the IPUMS samples and variables, and replaces `CPS_VARS` and
+`IPUMS_EXTRACTS`. Its samples also set the years a run cleans by default. Bronze stays shared,
+with one sample per year, and its column contract stays in `config/parsing/`. Amends D-34.
+Rejected: a separate `config/extraction/`; cleaning every bronze year, which breaks one research
+when another downloads a year.
+
+## D-97. Shared inputs do not leak between researches
+
+2026-12-26 (EP-88). Donors are read only for steps that have a `donor_key`, and a crosswalk is
+loaded, and hashed, only if a step names it. Accepted: a variable downloaded for one research also
+appears as a source column in the others' silver. Amends D-46 and D-53.
+
+## D-98. A rebuild reports changed numbers
+
+2026-12-26 (EP-88). Before a year's file is replaced, row counts, null shares and means are
+compared, and a difference is a warning, not an error. A change that keeps all three is not seen.
+A test keeps `split_sample_weight` and `wage_rate_topcode` in the Katz-Murphy config, because
+dropping them changes numbers without failing any check.
+
+## D-99. CPS staging is `select *`
+
+2026-12-26 (EP-88). The view passes every silver column, so only columns that gold names are
+needed. Source codes keep their UPPERCASE names there and lose their DuckDB comments; queries
+work in either case. Amends D-37. Rejected: an explicit list; filling a missing column with nulls,
+which empties the samples silently.
