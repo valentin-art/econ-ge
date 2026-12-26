@@ -44,6 +44,14 @@ class Table(BaseModel):
     blocks: dict[Identifier, Block] = Field(min_length=1)
     rows_from: Identifier | None = None
 
+    def used_columns(self) -> list[str]:
+        """The source columns the table reads."""
+        result = list(self.cells)
+        for block in self.blocks.values():
+            result += [block.weight, *block.include, *block.exclude]
+            result += block.mean + block.mean_log
+        return result
+
     def outputs(self) -> list[tuple[str, str]]:
         """(column name, expression) of everything after the cells."""
         result = []

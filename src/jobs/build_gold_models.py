@@ -1,4 +1,4 @@
-"""CLI entry point: write the dbt models of the tables in config/gold/.
+"""CLI entry point: write the dbt models and tests of the tables in config/gold/.
 
 uv run python -m src.jobs.build_gold_models
 """
@@ -12,7 +12,7 @@ from src.utils.logging import configure_logging
 
 @click.command()
 def main() -> None:
-    """Write dbt/models/generated/ from config/gold/."""
+    """Write the generated/ folders of dbt models and tests from config/gold/."""
     configure_logging()
     try:
         written = build_gold_models(

@@ -81,7 +81,7 @@ Decisions: D-100 (tables in YAML), D-101 (silver marks, gold selects), D-102 (go
       Assumptions: names are compared without case, as DuckDB does, and include the generated `stg_` names. The source has no `dagster.asset_key`, so Dagster shows no lineage to the asset that writes the silver folder. A key written twice inside one YAML file is still dropped silently by `yaml.safe_load`.
       Mutations, each failed a test: `union_by_name` dropped; names compared with case; no check for a repeated name; `stg_` names or hand-written models left out of it; the `sources` key always written; the view without schema `staging`; `transformed_at` dropped; a YAML repeated in the header; `source` required again; stale `stg_` files kept.
 
-- [ ] **89.5** *(S)* A column absent from one year's silver file fails by name (D-101).
+- [x] **89.5** *(S)* A column absent from one year's silver file fails by name (D-101).
       Files: src/gold/tables.py, src/pipelines/gold_tables_pipeline.py, dbt/tests/singular/cps_silver_columns_every_year.sql, tests/unit/pipelines/test_gold_tables_pipeline.py, tests/unit/dbt/test_stg_cps_asec.py
       Rules:
       - For tables on generated staging, the job writes `dbt/tests/generated/` tests, `severity: error`, returning each file and YAML column that is missing; case is ignored.
@@ -89,3 +89,6 @@ Decisions: D-100 (tables in YAML), D-101 (silver marks, gold selects), D-102 (go
       Tests: two synthetic yearly files, one without a column; a column present but all null passes; the hand-written list equals `STG_COLUMNS`.
       Methodology: unchanged
       User only: full `dbt build`; Dagster loads the project.
+      **Done (2026-12-26):** each silver folder with generated staging gets `dbt/tests/generated/stg_<silver>_columns_every_year.sql`, and Katz-Murphy has the hand-written `cps_silver_columns_every_year.sql`. `dbt parse` shows severity error and a dependency on the staging view only. Neither check has run through dbt or on real silver yet.
+      Assumptions: the job removes `dbt/tests/generated/` when there is nothing to put there (true today); columns are compared without case and reported in the first YAML spelling. The Katz-Murphy list follows `STG_COLUMNS`, which holds `nilf` although no gold model reads it now.
+      Mutations, each failed a test: `include` left out of the columns; the YAML or the Parquet name compared with case; the file ignored in the join; tables with their own `source` counted; `depends_on` removed; severity `warn`; stale tests or an empty folder kept; the hand-written list without `nilf`.

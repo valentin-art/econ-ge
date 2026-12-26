@@ -9,6 +9,7 @@ import yaml
 
 from src.pipelines.gold_tables_pipeline import (
     GENERATED_DIR,
+    GENERATED_TESTS_DIR,
     TESTS_NAME,
     build_gold_models,
     render_gold_models,
@@ -29,6 +30,8 @@ tables:
 
 
 def _files(directory: Path) -> dict[str, str]:
+    if not directory.exists():
+        return {}
     return {path.name: path.read_text() for path in directory.iterdir()}
 
 
@@ -41,9 +44,10 @@ def dirs(tmp_path: Path) -> tuple[Path, Path]:
 
 
 def test_committed_files_are_current():
-    rendered = render_gold_models(REPO / "config" / "gold")
+    models, column_tests = render_gold_models(REPO / "config" / "gold")
 
-    assert _files(REPO / "dbt" / GENERATED_DIR) == rendered
+    assert _files(REPO / "dbt" / GENERATED_DIR) == models
+    assert _files(REPO / "dbt" / GENERATED_TESTS_DIR) == column_tests
 
 
 def test_writes_model_and_tests(dirs):
@@ -246,6 +250,7 @@ def test_name_collision_writes_nothing(dirs, second, names):
         build_gold_models(config_dir=config_dir, dbt_dir=dbt_dir)
 
     assert _files(dbt_dir / GENERATED_DIR) == before
+    assert not (dbt_dir / GENERATED_TESTS_DIR).exists()
 
 
 def test_removed_research_loses_its_staging(dirs):
@@ -253,8 +258,99 @@ def test_removed_research_loses_its_staging(dirs):
     (config_dir / "b.yaml").write_text(HEALTH)
     build_gold_models(config_dir=config_dir, dbt_dir=dbt_dir)
     assert (dbt_dir / GENERATED_DIR / "stg_health.sql").exists()
+    assert (dbt_dir / "tests" / "generated").exists()
     (config_dir / "b.yaml").unlink()
 
     build_gold_models(config_dir=config_dir, dbt_dir=dbt_dir)
 
     assert set(_files(dbt_dir / GENERATED_DIR)) == {"t.sql", TESTS_NAME}
+    assert not (dbt_dir / GENERATED_TESTS_DIR).exists()
+
+
+COLUMNS_TEST = "stg_health_columns_every_year.sql"
+
+
+def _missing_columns(tmp_path: Path, second_year: str) -> list[tuple[str, str]]:
+    """Run the generated test over two yearly files; the second holds `second_year`."""
+    config_dir = tmp_path / "gold"
+    config_dir.mkdir()
+    # a second table on the folder, and one on its own source
+    (config_dir / "health.yaml").write_text(
+        HEALTH
+        + "  costs:\n    cells: [Year]\n"
+        + "    blocks:\n      a: {weight: pwt, mean_log: [Cost]}\n"
+        + "  other:\n    source: src_t\n    cells: [elsewhere]\n"
+        + "    blocks:\n      a: {weight: w}\n"
+    )
+    build_gold_models(config_dir=config_dir, dbt_dir=tmp_path / "dbt")
+    (sql,) = _files(tmp_path / "dbt" / GENERATED_TESTS_DIR).values()
+
+    silver = tmp_path / "silver" / "health"
+    full = "region, year, insured, proxy, pwt, visits, cost"
+    for year, columns in (("2001", full), ("2002", second_year)):
+        row = ", ".join("null" for _ in columns.split(","))
+        _write_parquet(silver / f"{year}.parquet", columns, f"({row})")
+
+    assert "-- depends_on: {{ ref('stg_health') }}" in sql
+    assert "{{ config(severity='error') }}" in sql
+    sql = sql.replace("{{ config(severity='error') }}", "")
+    sql = sql.replace("{{ env_var('DATA_ROOT') }}", str(tmp_path))
+    return duckdb.execute(sql).fetchall()
+
+
+def test_columns_test_names_the_file_and_the_missing_column(tmp_path):
+    found = _missing_columns(tmp_path, "region, year, insured, proxy, pwt, visits")
+
+    assert found == [(str(tmp_path / "silver" / "health" / "2002.parquet"), "Cost")]
+
+
+def test_columns_test_takes_null_columns_and_any_case(tmp_path):
+    # every value is null in both files
+    assert not _missing_columns(
+        tmp_path, "Region, YEAR, insured, proxy, PWT, visits, cost"
+    )
+
+
+def test_one_columns_test_per_silver_over_every_table(dirs):
+    config_dir, dbt_dir = dirs
+    (config_dir / "b.yaml").write_text(HEALTH)
+    (config_dir / "c.yaml").write_text(
+        HEALTH.replace("  visits:", "  visits_c:").replace("[visits]", "[Visits, bmi]")
+    )
+
+    written = build_gold_models(config_dir=config_dir, dbt_dir=dbt_dir)
+
+    files = _files(dbt_dir / GENERATED_TESTS_DIR)
+    assert set(files) == {COLUMNS_TEST}
+    assert dbt_dir / GENERATED_TESTS_DIR / COLUMNS_TEST in written
+    assert re.findall(r"(?m)^ +\('(\w+)'\),?$", files[COLUMNS_TEST]) == [
+        "region",
+        "year",
+        "pwt",
+        "insured",
+        "proxy",
+        "visits",
+        "bmi",
+    ]
+
+
+def test_no_columns_test_without_generated_staging(dirs):
+    config_dir, dbt_dir = dirs
+
+    build_gold_models(config_dir=config_dir, dbt_dir=dbt_dir)
+
+    assert not (dbt_dir / GENERATED_TESTS_DIR).exists()
+
+
+def test_stale_columns_test_is_deleted(dirs):
+    config_dir, dbt_dir = dirs
+    (config_dir / "b.yaml").write_text(HEALTH)
+    (config_dir / "c.yaml").write_text(
+        HEALTH.replace("silver: health", "silver: diet").replace("visits:", "meals:")
+    )
+    build_gold_models(config_dir=config_dir, dbt_dir=dbt_dir)
+    (config_dir / "c.yaml").unlink()
+
+    build_gold_models(config_dir=config_dir, dbt_dir=dbt_dir)
+
+    assert set(_files(dbt_dir / GENERATED_TESTS_DIR)) == {COLUMNS_TEST}
