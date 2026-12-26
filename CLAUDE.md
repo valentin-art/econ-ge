@@ -185,7 +185,8 @@ Closed phases with this workflow: EP-68, EP-73, EP-74, EP-75, EP-76, EP-77, EP-7
 - `TESTS=user|agent` in `.claude/run-phase.env` (D-11). With `user`, `developer` returns a
   test brief and the orchestrator waits for the user's tests.
 - `.claude/scripts/gate.sh` — checks without an LLM: pre-commit on the changed files (its
-  fixers run first, then a checking run), `pytest tests/unit` without the deliberate
+  fixers run first, then a checking run), Pyright on the changed files in `src/` and `tests/`
+  (`type_check.py`; only errors that `HEAD` lacks fail), `pytest tests/unit` without the deliberate
   failures in `KNOWN_FAILING`, `dbt parse` when `dbt/` changed, and `diff_check.py`. Protected files (docs,
   `.claude/`, dependencies, secrets, dbt project config, `aa_clean/`) make it red for an agent
   change; methodology and schema files (`config/**`, `src/config/sources.py`,

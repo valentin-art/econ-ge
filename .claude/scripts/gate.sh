@@ -42,6 +42,12 @@ if [ "${#changed[@]}" -gt 0 ]; then
   check "pre-commit" uv run pre-commit run --files "${changed[@]}"
 fi
 
+# What Pylance shows in the editor; mypy above sees src/ only. Errors that HEAD
+# already has do not fail the gate.
+if [ "${#changed[@]}" -gt 0 ]; then
+  check "pyright (new errors)" python3 "$root/.claude/scripts/type_check.py" "${changed[@]}"
+fi
+
 # tests/integration needs the live warehouse, which agents never touch. Tests
 # that fail on purpose (KNOWN_FAILING in run-phase.env) are deselected.
 deselect=()

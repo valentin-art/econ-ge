@@ -106,3 +106,10 @@ Decisions: D-100 (tables in YAML), D-101 (silver marks, gold selects), D-102 (go
       Deferred: a mart that reads `source()` without a view leaves no silver in the manifest; an intermediate model that is a table or ephemeral is refused by the export; NaN is not null, so one NaN makes the mean of its cell NaN.
       Assumptions: two YAML files may share one silver folder; a flag that is all null must still be typed Boolean; a table over a hand-written `source` has no generated columns check, and only `cps.yaml` is tied to a hand-written one.
       Mutations, each failed a test: own staging not taken as no `source`; a hand-written view of that name ignored; another silver's staging accepted; `wgt_hrs` off the hand-written list; the plain YAML loader; the flag type not checked; `ln` of every row; names compared with case; `nilf` back in the list; an empty folder or a `*.yml` accepted; a YAML syntax error not caught.
+
+- [x] **89.T** *(S)* Pyright in the gate (allowed by the user, 2026-12-26).
+      Files: .claude/scripts/{gate.sh,type_check.py}, tests/unit/agent_tools/test_agent_tools.py, CLAUDE.md
+      Rules: Pyright runs on the changed files in `src/` and `tests/`; an error that `HEAD` lacks fails the gate, whatever its line. If Pyright cannot run, the gate fails.
+      Methodology: unchanged
+      **Done (2026-12-26):** the editor analyses only open files, so `getDiagnostics` returned an empty list for the others and four type errors passed the tickets. Not covered: an error that a change causes in a file it does not touch, `orchestration/` (its own environment), and errors that only the editor's Pylance reports.
+      Mutations, each failed a test: the count of old errors not used up; the file left out of the comparison; every error taken as new.

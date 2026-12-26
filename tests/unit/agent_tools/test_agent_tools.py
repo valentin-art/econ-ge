@@ -8,6 +8,7 @@ import importlib.util
 import json
 import subprocess
 import sys
+from collections import Counter
 from pathlib import Path
 from types import ModuleType
 
@@ -28,6 +29,7 @@ def load(name: str, path: Path) -> ModuleType:
 
 
 diff_check = load("diff_check", SCRIPTS / "diff_check.py")
+type_check = load("type_check", SCRIPTS / "type_check.py")
 
 
 def run_guard(role: str, stdin: str, env: dict[str, str] | None = None):
@@ -176,7 +178,7 @@ def test_a_broken_guard_blocks(role, stdin):
     assert run_guard(role, stdin).returncode == 2
 
 
-@pytest.mark.parametrize("script", ["guard.py", "diff_check.py"])
+@pytest.mark.parametrize("script", ["guard.py", "diff_check.py", "type_check.py"])
 def test_scripts_compile_on_the_system_python(script):
     # The hooks run on the system python3, not on the project venv.
     result = subprocess.run(
@@ -280,3 +282,22 @@ def test_limits_come_from_the_settings_file(tmp_path):
 def test_the_project_settings_file_is_readable():
     limits = diff_check.load_limits(ROOT)
     assert set(limits) == {"MAX_SRC_LINES", "MAX_FILES"}
+
+
+def test_only_type_errors_that_head_lacks_are_new():
+    def error(line, message="bad", path="src/a.py"):
+        start = {"range": {"start": {"line": line}}}
+        return {"path": path, "rule": "r", "message": message} | start
+
+    root = Path("/repo")
+    before = Counter([type_check.key(error(3), root)])
+
+    # the old error moved from line 3 to 9; a second one like it is new
+    now = [error(1, path="src/b.py"), error(9), error(12), error(1, "other")]
+
+    assert type_check.new_errors(now, root, before) == [now[0], now[2], now[3]]
+
+
+def test_type_check_skips_what_it_does_not_cover(capsys):
+    assert type_check.main(["README.md", "src/a.sql", "orchestration/a.py"]) == 0
+    assert "no Python file" in capsys.readouterr().out
