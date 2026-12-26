@@ -117,7 +117,8 @@ parsing — `docs/ipums_cps_parsing.md`, `docs/ipums_bronze_cli.md`; BEA silver 
 | `src/pipelines/` | stage orchestration in plain Python (`cps_silver_pipeline.py`, `model_input_pipeline.py`, `model_pipeline.py`) |
 | `src/models/` | models as pure functions (D-74) |
 | `src/jobs/` | thin `click` CLIs over pipelines (`uv run python -m src.jobs.<name>`) |
-| `config/cleaning/<source>/`, `config/parsing/<source>/` | versioned methodology YAML (`pipeline.yaml`, `source_profile.yaml`, `topcode/`, `deflators/`) |
+| `config/cleaning/<name>/` | one research (D-92): `extract.yaml`, `pipeline.yaml`, `source_profile.yaml` and, if its steps need them, `topcode/`, `deflators/`, `allocation/`; `crosswalks/` is shared |
+| `config/parsing/<source>/` | the bronze column contract |
 | `config/models/` | one YAML per model run: function, input marts, parameters |
 | `dbt/`, `orchestration/` | separate environments (CLAUDE.md, «Environments») |
 | `aa_clean/` | legacy Stata reference implementation (AKK/KM cleaning, 1962–2009); read-only, see `docs/aa_clean_cleaning_procedures.md` |
@@ -168,10 +169,15 @@ Full spec: `docs/instructions/cleaning_architecture.md`.
   UPPERCASE columns pass through unchanged, except those equal to a core name
   case-insensitively, which take `_SRC` (`AGE_SRC`, `SEX_SRC`; DuckDB is case-insensitive,
   D-36). Staging is `select *`, so source codes stay UPPERCASE there (D-99); later dbt models name columns in lowercase (D-37). Topcode steps write `wage_annual_nom` and `age` beside the source, with a Boolean `_prov_{step}_hit`.
-- **CPS silver run (D-34).** One apply per survey-year bronze file, all years, into
-  `silver/cps/{survey_year}.parquet` (`uv run python -m src.jobs.clean_cps_silver [--year N]`,
-  Dagster asset `cps_silver`, job `cps_silver_refresh`) with `_RUN_REPORT.json` (hashes, bronze
-  sha256, StepReports) and `cps_silver_columns.json`, one report record per year merged in as each file is written (D-38).
+- **CPS silver run (D-34, D-92).** One apply per survey-year bronze file, for the years of
+  `extract.yaml`, into `silver/<name>/{survey_year}.parquet`
+  (`uv run python -m src.jobs.clean_cps_silver [--config cps] [--year N]`; the Dagster asset
+  `cps_silver`, job `cps_silver_refresh`, builds `cps`). Beside the data: `_RUN_REPORT.json`
+  (hashes, bronze sha256, StepReports, the config copy and the `changes` of the last rebuild; one
+  record per year, merged in as each file is written, D-38), `_config/<hashes>/` (D-94) and
+  `cps_silver_columns.json`.
+- **2014 weights in another research.** `ASECWT` counts the 2014 population twice; a config that
+  does not use `split_sample_weight` (D-71) gets doubled weights, and no check notices.
 - **CPS wage-sample flags (D-39..D-44).** `MembershipFlag` writes `wage_worker`,
   `self_employed`, `government_worker` from `CLASSWLY` (99/null → null; 20 → null for
   government; a code in no list is False with a warning, D-44); `AllocationFlag` writes `_prov_wage_allocation_allocated` from `QINCWAGE`
@@ -273,7 +279,8 @@ until the model-specification phase decides the capital concepts.
 ## Deliberately simple (do not over-build)
 
 - No step-level parallelism (Polars parallelises internally).
-- No automatic before/after DataFrame diffing; `n_in`/`n_out`/drop reasons cover it.
+- No before/after diffing between steps; a rebuild compares only rows, null shares and means of a
+  year's file (D-98).
 - No generic multi-source cleaning framework until a second source (PSID) needs it.
 - No `git_commit` in `RunReport`; code/config versioning is left to future MLflow work.
 - `src/cleaning/expressions.py` is created only when the first duplicated expression appears.

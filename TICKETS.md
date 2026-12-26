@@ -100,10 +100,23 @@ Decisions: D-92 (config per research), D-93 (general silver check), D-94 (descri
       Methodology: unchanged
       **Done (2026-12-26):** as in the rules. `_stg__models.yml` documents `SERIAL` and `PERNUM` and no other source code: dbt-duckdb would drop a comment whose case differs, and dbt warns about a documented column that is absent. The warning that ASECWT counts 2014 twice moved to the model description. A column missing in only some years is still null there (union_by_name). Hand mutations, each caught by a test: the explicit list restored, the int model not reading `wage_low_wk_km`, a source code documented, `SERIAL` not documented, an unknown column in the test fixture.
 
-- [ ] **88.8** *(M)* Bring the pipeline and model notebooks up to date. Asked for by the user on 2026-12-26.
+- [x] **88.8** *(M)* Bring the pipeline and model notebooks up to date. Asked for by the user on 2026-12-26.
       Files: notebooks/pipeline_get_ipums.ipynb, notebooks/katz_murphy_model.ipynb (gitignored, D-15: changed on the user's disk only)
       Rules:
       - pipeline_get_ipums: a `RESEARCH` setting selects the config and silver folder; the request comes from extract.yaml, the plan is always shown and a download needs a flag that is off by default; the freshness check uses the same crosswalks, donor columns and years as the runner; new reports show the config version of each year and the `changes` of the last rebuild; `educ4` becomes `educ_group` with five groups; the reports on wages, samples and labour supply run only for `cps`.
       - katz_murphy_model: the freshness check compares only the hashes of `silver/cps`.
       Tests: none in the repository; every code cell compiles, every imported project name exists, and the read-only cells run on the data on disk where they do not need the rebuild.
       Methodology: unchanged
+      **Done (2026-12-26):** as in the rules. Every code cell ran read-only on the data on disk with the build flags off, and the general part ran to the end on a small synthetic research. dbt, downloads, the silver rebuild and the models were not run. The college / high-school gap joins groups 4 and 5 through src/models/college_gap.py with common cell shares, as the notebook did before; the `college_gap` run uses own shares (D-87). The previous versions are in notebooks/backup_ep88/.
+
+- [x] **88.R** *(S)* Review fixes of phase EP-88.
+      Files: src/pipelines/cps_silver_pipeline.py, src/input_output/parquet.py, src/jobs/extract_ipums.py, ARCHITECTURE.md
+      Rules:
+      - A run that fails midway still warns about the years it replaced and about mixed versions; the error propagates.
+      - A Parquet file is written beside the old one and renamed, so a killed process leaves no truncated file.
+      - The pre-1976 context is built from the run's own context, not read from disk again.
+      - A `collection` other than `cps` in extract.yaml is an error in the silver run, also with explicit years.
+      - `extract_ipums --submit` with nothing missing ends before the extractor, without a key.
+      Tests (added): test_failed_rebuild_still_warns_about_the_years_it_replaced, test_pre1976_context_ignores_a_config_edit_during_the_run, test_config_of_another_collection_is_refused, test_failing_write_leaves_the_old_file_intact, test_full_coverage_with_submit_builds_no_client.
+      Methodology: unchanged
+      **Done (2026-12-26):** as in the rules; both KM hashes stay the same. A crash between the replacement of a year's file and its report record still gives no warning for that year. Each rule has a hand mutation caught by its test.

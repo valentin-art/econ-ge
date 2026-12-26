@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import pandas as pd
+import polars as pl
 import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
@@ -10,6 +11,7 @@ from src.input_output.parquet import (
     read_parquet,
     read_parquet_columns,
     write_parquet,
+    write_polars_parquet,
 )
 
 
@@ -88,3 +90,20 @@ def test_read_parquet_columns_rejects_a_file_with_unparseable_pandas_metadata(
 
     with pytest.raises(ParquetUnreadableError):
         read_parquet_columns(path)
+
+
+def test_failing_write_leaves_the_old_file_intact(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = write_polars_parquet(pl.DataFrame({"x": [1]}), tmp_path / "2000.parquet")
+
+    def killed(self, target):
+        Path(target).write_bytes(b"PAR1 half")
+        raise OSError("killed")
+
+    monkeypatch.setattr(pl.DataFrame, "write_parquet", killed)
+    with pytest.raises(OSError, match="killed"):
+        write_polars_parquet(pl.DataFrame({"x": [2]}), path)
+
+    assert pl.read_parquet(path)["x"].to_list() == [1]
+    assert list(tmp_path.glob("*.parquet")) == [path]

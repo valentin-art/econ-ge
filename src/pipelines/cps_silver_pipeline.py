@@ -63,8 +63,12 @@ def _sample_years(config_dir: Path) -> list[int] | None:
     path = config_dir / "extract.yaml"
     if not path.exists():
         return None
-    samples = load_extract_request(path).samples
-    return [year for s in samples if (year := parse_sample_year(s)) is not None]
+    request = load_extract_request(path)
+    if request.collection != "cps":
+        raise ValueError(
+            f"{path}: collection {request.collection!r}, but only 'cps' is cleaned"
+        )
+    return [y for s in request.samples if (y := parse_sample_year(s)) is not None]
 
 
 def _bronze_files(
@@ -190,7 +194,7 @@ def run_cps_silver_pipeline(
     Raises:
         ValueError: The pipeline is inconsistent with itself or the context, a
             bronze file's YEAR values differ from its file name, or a pre-1976
-            year has missing or stale donors.
+            year has missing or stale donors, or extract.yaml is not for `cps`.
         FileNotFoundError: A year in `years` has no bronze file.
     """
     pipeline = Pipeline.from_config(config_dir / "pipeline.yaml", STEP_BUILDERS)
@@ -210,8 +214,10 @@ def run_cps_silver_pipeline(
         raise ValueError(f"pipeline.yaml is not internally consistent: {issues}")
     donor_columns = _donor_columns(pipeline)
     strict = years is not None
+    # Read even with explicit `years`, so another collection is always rejected.
+    sample_years = _sample_years(config_dir)
     if years is None:
-        years = _sample_years(config_dir)
+        years = sample_years
     if with_donors and donor_columns and years is not None:
         years = [*years, *DONOR_YEARS]
     files = _bronze_files(bronze_dir, years, strict=strict)
@@ -240,79 +246,82 @@ def run_cps_silver_pipeline(
     # Donor-free context hash: one run has one copy for all its years.
     config_copy = _copy_config(config_dir, out_dir, pipeline_hash, context_hash)
 
-    for year in ordered:
-        bronze_file = files[year]
-        pre1976 = bool(donor_columns) and year < DONOR_YEARS[0]
-        if pre1976 and donors is None:
-            _check_donors(
-                config_dir.name,
-                out_dir,
-                bronze_dir,
-                per_year,
-                {"pipeline_hash": pipeline_hash, "context_hash": context_hash},
-                [y for y in ordered if y < DONOR_YEARS[0]],
-            )
-            donors = _donor_frame(out_dir, donor_columns)
-            pre1976_context = CleaningContext.from_config(
-                config_dir=config_dir,
-                source="ipums_cps_asec",
-                crosswalks_dir=crosswalks_dir,
-                crosswalk_names=crosswalk_names,
-                donors={DONOR_KEY: donors},
-            )
-            pre1976_context_hash = pre1976_context.compute_hash()
-        year_context = context
-        year_hash: str | None = context_hash
-        if pre1976:
-            assert pre1976_context is not None
-            year_context, year_hash = pre1976_context, pre1976_context_hash
+    written: list[int] = []
+    try:
+        for year in ordered:
+            bronze_file = files[year]
+            pre1976 = bool(donor_columns) and year < DONOR_YEARS[0]
+            if pre1976 and donors is None:
+                _check_donors(
+                    config_dir.name,
+                    out_dir,
+                    bronze_dir,
+                    per_year,
+                    {"pipeline_hash": pipeline_hash, "context_hash": context_hash},
+                    [y for y in ordered if y < DONOR_YEARS[0]],
+                )
+                donors = _donor_frame(out_dir, donor_columns)
+                # Not re-read from disk: the folder may be edited during a long run.
+                # model_copy takes the field name, not the `donors` alias.
+                pre1976_context = context.model_copy(
+                    update={"donors_": {DONOR_KEY: donors}}
+                )
+                pre1976_context_hash = pre1976_context.compute_hash()
+            year_context = context
+            year_hash: str | None = context_hash
+            if pre1976:
+                assert pre1976_context is not None
+                year_context, year_hash = pre1976_context, pre1976_context_hash
 
-        bronze = pl.read_parquet(bronze_file)
-        found = bronze["YEAR"].unique().to_list()
-        if found != [year]:
-            raise ValueError(
-                f"{bronze_file.name}: YEAR values {found} differ from the file name"
-            )
-        silver, run_report = pipeline.apply(bronze, year_context)
-        del bronze
-        validate_cps_silver(silver)
-        hashes[year] = _sha256(bronze_file)
-        changes = changes_from_previous(out_dir / f"{year}.parquet", silver)
-        paths[year] = write_polars_parquet(silver, out_dir / f"{year}.parquet")
-        rows[year] = silver.height
-        steps = [asdict(step) for step in run_report.steps]
-        step_fits = {s["step_name"]: s.pop("fits") for s in steps}
-        if pre1976:
-            assert donors is not None
-            fits_years[str(year)] = {
+            bronze = pl.read_parquet(bronze_file)
+            found = bronze["YEAR"].unique().to_list()
+            if found != [year]:
+                raise ValueError(
+                    f"{bronze_file.name}: YEAR values {found} differ from the file name"
+                )
+            silver, run_report = pipeline.apply(bronze, year_context)
+            del bronze
+            validate_cps_silver(silver)
+            hashes[year] = _sha256(bronze_file)
+            changes = changes_from_previous(out_dir / f"{year}.parquet", silver)
+            paths[year] = write_polars_parquet(silver, out_dir / f"{year}.parquet")
+            rows[year] = silver.height
+            steps = [asdict(step) for step in run_report.steps]
+            step_fits = {s["step_name"]: s.pop("fits") for s in steps}
+            if pre1976:
+                assert donors is not None
+                fits_years[str(year)] = {
+                    "context_hash": year_hash,
+                    "pipeline_hash": pipeline_hash,
+                    "donors_sha256": {str(y): h for y, h in donors.sha256.items()},
+                    "steps": {name: fits for name, fits in step_fits.items() if fits},
+                }
+                fits_path.write_text(
+                    json.dumps({"years": dict(sorted(fits_years.items()))}, indent=2)
+                    + "\n"
+                )
+            per_year[str(year)] = {
                 "context_hash": year_hash,
                 "pipeline_hash": pipeline_hash,
-                "donors_sha256": {str(y): h for y, h in donors.sha256.items()},
-                "steps": {name: fits for name, fits in step_fits.items() if fits},
+                "config": config_copy,
+                "bronze_sha256": hashes[year],
+                "rows_out": silver.height,
+                "steps": steps,
+                **({"changes": changes} if changes else {}),
             }
-            fits_path.write_text(
-                json.dumps({"years": dict(sorted(fits_years.items()))}, indent=2) + "\n"
-            )
-        per_year[str(year)] = {
-            "context_hash": year_hash,
-            "pipeline_hash": pipeline_hash,
-            "config": config_copy,
-            "bronze_sha256": hashes[year],
-            "rows_out": silver.height,
-            "steps": steps,
-            **({"changes": changes} if changes else {}),
-        }
-        report = {
-            "pipeline_name": pipeline.name,
-            "started_at": started_at.isoformat(),
-            "finished_at": datetime.now(tz=UTC).isoformat(),
-            "years": dict(sorted(per_year.items())),
-        }
-        report_path.write_text(json.dumps(report, indent=2) + "\n")
-        log.info("cps_silver_year_written", year=year, rows=silver.height)
-
-    warn_changes(per_year, ordered)
-    _warn_mixed_versions(per_year, config_copy)
+            written.append(year)
+            report = {
+                "pipeline_name": pipeline.name,
+                "started_at": started_at.isoformat(),
+                "finished_at": datetime.now(tz=UTC).isoformat(),
+                "years": dict(sorted(per_year.items())),
+            }
+            report_path.write_text(json.dumps(report, indent=2) + "\n")
+            log.info("cps_silver_year_written", year=year, rows=silver.height)
+    finally:
+        # A failed run has already replaced files, and a rerun would not see it.
+        warn_changes(per_year, written)
+        _warn_mixed_versions(per_year, config_copy)
     (out_dir / COLUMNS_NAME).write_text(
         json.dumps(_written_columns(out_dir), indent=2) + "\n"
     )

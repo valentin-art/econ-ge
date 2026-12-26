@@ -88,6 +88,17 @@ def test_full_coverage_plans_nothing(research: Path) -> None:
     assert "--submit" not in result.output
 
 
+def test_full_coverage_with_submit_builds_no_client(research: Path) -> None:
+    _config(research, ["cps2006_03s"], ["AGE"])
+    _on_disk(research, 1, ["cps2006_03s"], ["AGE"])
+
+    # the fixture leaves no API key, and its client raises when built
+    result = _run("--config", "probe", "--submit")
+
+    assert result.exit_code == 0, result.output
+    assert "downloaded" not in result.output
+
+
 def test_plan_lists_what_each_sample_lacks(research: Path) -> None:
     _config(research, ["cps2005_03s", "cps2006_03s"], ["AGE", "SEX"])
     _on_disk(research, 1, ["cps2006_03s"], ["AGE"])

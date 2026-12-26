@@ -47,9 +47,10 @@ def main(name: str, submit: bool) -> None:
         else:
             click.echo(f"  {sample}: add {', '.join(plan.variables)}")
 
+    if not missing:
+        return
     if not submit:
-        if missing:
-            click.echo("Nothing submitted; pass --submit to download.")
+        click.echo("Nothing submitted; pass --submit to download.")
         return
 
     records = extract_ipums_extracts(settings.ipums_api_key, [request])

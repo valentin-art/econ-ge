@@ -11,9 +11,10 @@ import structlog
 import yaml
 
 from src.cleaning.base import Pipeline
-from src.cleaning.context import CleaningContext
+from src.cleaning.context import CleaningContext, DonorFrame
 from src.cleaning.steps.function_step import FunctionStep
 from src.cleaning.steps.registry import STEP_BUILDERS
+from src.pipelines import cps_silver_pipeline, silver_changes
 from src.pipelines.cps_silver_pipeline import _donor_columns, run_cps_silver_pipeline
 from src.schemas.silver.cps_silver import column_descriptions
 
@@ -907,3 +908,99 @@ def test_donor_hint_names_the_config_folder(
             crosswalks_dir=CROSSWALKS,
             years=[1970],
         )
+
+
+def _edit_deflator(config: Path) -> None:
+    path = config / "deflators" / "cpi.yaml"
+    deflator = yaml.safe_load(path.read_text())
+    deflator["values"][1999] *= 2
+    path.write_text(yaml.safe_dump(deflator))
+
+
+def test_failed_rebuild_still_warns_about_the_years_it_replaced(
+    bronze_dir: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # An earlier job test may have cached the loggers, which blinds capture_logs.
+    structlog.reset_defaults()
+    for module in (silver_changes, cps_silver_pipeline):
+        monkeypatch.setattr(module, "log", structlog.get_logger())
+    config = tmp_path / "cps"
+    shutil.copytree(CONFIG_DIR, config)
+    out = tmp_path / "silver"
+    run_cps_silver_pipeline(bronze_dir, config, out, crosswalks_dir=CROSSWALKS)
+    # 2000 loses a row and the config changes; 2005 then fails on its YEAR values.
+    _bronze(2000, [30], [1]).write_parquet(bronze_dir / "2000.parquet")
+    _edit_deflator(config)
+    _bronze(2004, [25], [1]).write_parquet(bronze_dir / "2005.parquet")
+
+    with structlog.testing.capture_logs() as logs:
+        with pytest.raises(ValueError, match="2005.parquet"):
+            run_cps_silver_pipeline(
+                bronze_dir, config, out, crosswalks_dir=CROSSWALKS, years=[2000, 2005]
+            )
+
+    warnings = {e["event"]: e for e in logs if e["log_level"] == "warning"}
+    assert warnings["cps_silver_values_changed"]["rows_changed"] == [2000]
+    assert warnings["cps_silver_mixed_versions"]["years"] == [2005]
+
+
+def test_pre1976_context_ignores_a_config_edit_during_the_run(
+    donor_bronze_dir: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    config = tmp_path / "cps"
+    shutil.copytree(CONFIG_DIR, config)
+    original = Pipeline.apply
+
+    def apply_then_edit(self, df, context):
+        result = original(self, df, context)
+        if df["YEAR"][0] == 1978:
+            _edit_deflator(config)
+        return result
+
+    monkeypatch.setattr(Pipeline, "apply", apply_then_edit)
+    out = tmp_path / "silver"
+    result = run_cps_silver_pipeline(
+        donor_bronze_dir,
+        config,
+        out,
+        crosswalks_dir=CROSSWALKS,
+        years=[1970, 1976, 1977, 1978],
+    )
+
+    pipeline = Pipeline.from_config(CONFIG_DIR / "pipeline.yaml", STEP_BUILDERS)
+    donors = DonorFrame(
+        frame=pl.DataFrame(),
+        sha256={
+            y: hashlib.sha256((out / f"{y}.parquet").read_bytes()).hexdigest()
+            for y in (1976, 1977, 1978)
+        },
+    )
+    unedited = CleaningContext.from_config(
+        CONFIG_DIR,
+        source="ipums_cps_asec",
+        crosswalks_dir=CROSSWALKS,
+        crosswalk_names={
+            s.crosswalk_key for s in pipeline.steps if hasattr(s, "crosswalk_key")
+        },
+        donors={"cps_1976_78": donors},
+    )
+    assert result.pre1976_context_hash == unedited.compute_hash()
+
+
+def test_config_of_another_collection_is_refused(
+    bronze_dir: Path, tmp_path: Path
+) -> None:
+    config = _config_with_samples(tmp_path, [2005])
+    path = config / "extract.yaml"
+    path.write_text(path.read_text().replace("collection: cps", "collection: usa"))
+
+    for years in (None, [2005]):
+        with pytest.raises(ValueError, match="extract.yaml: collection 'usa'"):
+            run_cps_silver_pipeline(
+                bronze_dir,
+                config,
+                tmp_path / "silver",
+                crosswalks_dir=CROSSWALKS,
+                years=years,
+            )
+    assert not (tmp_path / "silver").exists()
