@@ -211,6 +211,7 @@ def test_protected_and_watched_files_are_listed():
         "src/cleaning/base.py": 5,
         "DECISIONS.md": 3,
         "config/cleaning/cps/topcode/wage.yaml": 2,
+        "config/gold/cps.yaml": 2,
         "config/models/college_gap.yaml": 6,
         "src/config/sources.py": 1,
         "src/schemas/silver/bea_silver.py": 4,
@@ -219,12 +220,13 @@ def test_protected_and_watched_files_are_listed():
     assert report.protected == ["DECISIONS.md"]
     assert report.watched == [
         "config/cleaning/cps/topcode/wage.yaml",
+        "config/gold/cps.yaml",
         "config/models/college_gap.yaml",
         "src/config/sources.py",
         "src/schemas/silver/bea_silver.py",
     ]
     # Watched files are still code: they count toward the size.
-    assert report.src_lines == 18
+    assert report.src_lines == 20
 
 
 def git(root: Path, *args: str) -> None:

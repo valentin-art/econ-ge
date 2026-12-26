@@ -255,7 +255,7 @@ Drafts, in the order agreed with the user on 2026-12-23; each is one PR under th
 - **Order:** a copy of `cps_wage_cells` first, beside the SQL mart; then `cps_labor_supply` without
   `ftfy_equivalent`, which no model reads; then a Katz-Murphy run on both copies; then a synthetic
   non-income research. If a copy needs a formula in the YAML, stop and ask the user.
-- **Decisions:** D-100 to D-102; Q-11 to Q-13 are settled with the tickets.
+- **Decisions:** D-100 to D-105.
 - **Done when:** the copies built from YAML equal the SQL marts, which are unchanged; a Katz-Murphy
   run on them gives the same estimates; the synthetic research gets a table from YAML alone; a
   missing column, also one missing from a single year's file, fails by name.

@@ -18,3 +18,62 @@ Ticket format:
 After the work: **Done (YYYY-MM-DD):** what was done, assumptions, the hand mutations.
 
 ---
+
+## Phase EP-89 — Gold tables from YAML
+
+Commit prefix: `EP-89`. Tests: written by the agent (`TESTS=agent`).
+
+Decisions: D-100 (tables in YAML), D-101 (silver marks, gold selects), D-102 (gold and model), D-103 (a command writes the SQL), D-104 (rows, nulls, totals), D-105 (manifest). The SQL marts and `int_cps_wage_sample.sql` stay unchanged. If a copy needs a formula in the YAML, stop and ask the user.
+
+- [x] **89.0** *(S)* Decisions, the ticket list, `config/gold` among the watched files.
+      Files: DECISIONS.md, ARCHITECTURE.md, BACKLOG.md, README.md, implementation-plan.md, TICKETS.md, .claude/scripts/diff_check.py (allowed by the user), its test
+      Methodology: unchanged
+
+- [ ] **89.1** *(L)* A YAML copy of `cps_wage_cells`.
+      Files: src/gold/__init__.py, src/gold/tables.py, src/pipelines/gold_tables_pipeline.py, src/jobs/build_gold_models.py, src/config/settings.py, config/gold/cps.yaml, dbt/models/generated/{cps_wage_cells_yaml.sql,_generated__models.yml}, dbt/tests/singular/cps_wage_cells_yaml_equals_sql.sql, .sqlfluffignore, tests/unit/gold/test_tables.py, tests/unit/pipelines/test_gold_tables_pipeline.py, tests/unit/jobs/test_build_gold_models.py, tests/unit/dbt/test_yaml_copies.py
+      Rules:
+      - Keys: `silver`, `tables`; per table `cells`, `blocks`, and `source` (required until 89.4); per block `weight`, optional `include`, `exclude`, `mean_log`. An unknown or missing key, or a name that is not a plain identifier, raises `ValueError` with the file and key.
+      - `include` needs true, `exclude` drops only true (D-101). A row leaves the whole block if its weight is null or zero or any value of the block is null (D-104). A cell appears if any block has a row.
+      - Output: `ln_<column>_mean`, `n_obs_<block>`, `weight_sum_<block>`; the copy has the columns of `cps_wage_cells`.
+      - `src/gold/` returns a plain SELECT and knows nothing of dbt. The pipeline checks every file before writing and owns only `dbt/models/generated/` (`Settings.dbt_root`, `Settings.gold_config_root`); models get schema `marts` inline.
+      - Generated tests, `severity: error`: cells unique together, each cell column not null.
+      Tests: hand-computed means; each flag with true, false, null; null and zero weight, a null value; the copy equals `cps_wage_cells` on synthetic rows, including a row in one sample only; the comparison test finds a changed value, a missing and an extra cell (relative tolerance 1e-9, counts exact); committed files are current; a bad YAML writes nothing.
+      Methodology: updated: config/gold/cps.yaml (D-100, D-101)
+      STOP, user only: `dbt build --select +cps_wage_cells +cps_wage_cells_yaml`; the comparison test must pass on real data before 89.2.
+
+- [ ] **89.2** *(M)* A YAML copy of `cps_labor_supply` without `ftfy_equivalent`.
+      Files: src/gold/tables.py, config/gold/cps.yaml, dbt/models/generated/{cps_labor_supply_yaml.sql,_generated__models.yml}, dbt/tests/singular/cps_labor_supply_yaml_equals_sql.sql, tests/unit/gold/test_tables.py, tests/unit/dbt/test_yaml_copies.py
+      Rules:
+      - `mean` = sum(w*x)/sum(w), named `<column>_mean`.
+      - `total: true` writes the weight sum as `<block>_total` instead of `weight_sum_<block>`.
+      - `rows_from: <block>` keeps only cells with a row in that block; an unknown block raises `ValueError`.
+      Tests: the copy equals `cps_labor_supply` minus `ftfy_equivalent`, with a cell that has hours and no wage, one with a wage and no hours, and income year 1961 (D-73).
+      Methodology: updated: config/gold/cps.yaml (D-100, D-102, D-104)
+      STOP, user only: `dbt build` of both pairs, then a Katz-Murphy run on the copies. Its run YAML is an uncommitted copy of `katz_murphy_aa.yaml` with other `inputs`, and its name must not start with `katz_murphy_`, because the estimates view reads every such folder.
+
+- [ ] **89.3** *(M)* The manifest names only the silver its marts read (D-105).
+      Files: src/pipelines/model_input_pipeline.py, src/pipelines/model_pipeline.py, src/jobs/run_model.py, orchestration/assets/models.py, tests/unit/pipelines/{test_model_input_pipeline,test_model_pipeline}.py, tests/unit/jobs/test_run_model.py
+      Rules:
+      - `ref()` is followed from each mart through `.sql` files under `dbt/models`; `views` holds only the staging and intermediate views reached.
+      - `silver_hashes` and `untraced_silver` cover only the folders after `/silver/` in those views' SQL.
+      - A mart or model without a `.sql` file raises `ValueError` with its name; the old snapshot stays. Manifest keys do not change (D-75).
+      Tests: two researches and `bea`; mart -> intermediate -> staging; a missing file; the shipped CPS marts and both copies resolve to `stg_cps_asec`.
+      Methodology: unchanged
+
+- [ ] **89.4** *(M)* A new research gets its source and staging from the file.
+      Files: src/gold/tables.py, src/pipelines/gold_tables_pipeline.py, tests/unit/gold/test_tables.py, tests/unit/pipelines/test_gold_tables_pipeline.py
+      Rules:
+      - `source` becomes optional. If a table omits it, the job writes `stg_<silver>.sql` (`select *` plus `transformed_at`, a view in schema `staging`, D-99) and a table in the dbt source `silver_research` over `silver/<silver>/*.parquet`, `union_by_name=true`.
+      - Each silver folder gets them once; a file no YAML needs any more is deleted.
+      - A table name used twice, or by a model outside `generated/`, raises `ValueError`.
+      Tests: a synthetic health research (no sex, age, income or education) from YAML and Parquet files to a queried table; a column missing from every year fails by name. Developer check: a temporary YAML, the job, `dbt parse`, then clean up.
+      Methodology: unchanged
+
+- [ ] **89.5** *(S)* A column absent from one year's silver file fails by name (D-101).
+      Files: src/gold/tables.py, src/pipelines/gold_tables_pipeline.py, dbt/tests/singular/cps_silver_columns_every_year.sql, tests/unit/pipelines/test_gold_tables_pipeline.py, tests/unit/dbt/test_stg_cps_asec.py
+      Rules:
+      - For tables on generated staging, the job writes `dbt/tests/generated/` tests, `severity: error`, returning each file and YAML column that is missing; case is ignored.
+      - For Katz-Murphy the same check is written by hand over `STG_COLUMNS`.
+      Tests: two synthetic yearly files, one without a column; a column present but all null passes; the hand-written list equals `STG_COLUMNS`.
+      Methodology: unchanged
+      User only: full `dbt build`; Dagster loads the project.

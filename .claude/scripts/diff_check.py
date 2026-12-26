@@ -24,7 +24,7 @@ PROTECTED = re.compile(
 )
 # Methodology (D-6) and data contracts: a ticket names each one it changes.
 WATCHED = re.compile(
-    r"^(?:config/(?:cleaning|models|parsing)/.*|src/config/sources\.py|src/schemas/.*)$"
+    r"^(?:config/(?:cleaning|gold|models|parsing)/.*|src/config/sources\.py|src/schemas/.*)$"
 )
 TESTS = re.compile(r"^tests/")
 DOCS = re.compile(r"\.md$")
