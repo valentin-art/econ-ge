@@ -3,11 +3,9 @@
 (True, True) below reads as (in_weekly_sample, in_hourly_sample).
 """
 
-import re
-
 import duckdb
 import pytest
-from conftest import DBT_DIR, STG_COLUMNS, project_vars
+from conftest import project_vars
 
 MODEL = "int_cps_wage_sample"
 IN = (True, True)
@@ -42,13 +40,6 @@ def test_defaults_are_d68():
         "cps_labor_sample": "wage_and_self_employed",
         "cps_experience_rounding": "nearest",
     }
-
-
-def test_fixture_columns_exist_in_staging():
-    staging = (DBT_DIR / "models" / "staging" / "stg_cps_asec.sql").read_text()
-    staged = set(re.findall(r"^\s+(\w+),$", staging, flags=re.MULTILINE))
-
-    assert set(STG_COLUMNS) <= staged
 
 
 @pytest.mark.parametrize(

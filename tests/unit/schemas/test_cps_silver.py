@@ -234,11 +234,14 @@ def _stg_columns() -> dict[str, str]:
 
 def test_staging_repeats_the_schema_descriptions() -> None:
     schema, staging = column_descriptions(), _stg_columns()
-    # The two key columns are not selected by staging.
-    assert set(schema) - set(staging) == {"SERIAL", "PERNUM"}
-    assert {c: staging[c] for c in schema if c in staging} == {
-        c: text for c, text in schema.items() if c in staging
-    }
+    assert {c: staging.get(c) for c in schema} == schema
+
+
+def test_staging_documents_no_source_code() -> None:
+    # D-99: a research may lack any source code, and dbt warns on a documented
+    # column the view does not have.
+    known = set(column_descriptions()) | {"transformed_at"}
+    assert {c for c in _stg_columns() if not c.startswith("_prov_")} == known
 
 
 def test_descriptions_give_meaning_not_method() -> None:

@@ -90,12 +90,17 @@ models:
 
   - name: stg_cps_asec
     description: >
-      One-to-one staging pass over silver.cps_asec: core columns, wages
-      (nominal, real, bottom-code flags), deflators, provenance flags and a selection of source
-      codes (lowercase names, D-37), plus transformed_at. One row per person-year.
+      One-to-one staging pass over silver.cps_asec: every silver column plus
+      transformed_at (D-99). One row per person-year. Source codes keep their
+      UPPERCASE IPUMS names and have no column descriptions. ASECWT is unscaled:
+      in survey year 2014 it counts the population twice; use weight.
     columns:
       - name: survey_year
         description: "Survey year"
+      - name: SERIAL
+        description: "Household identifier within a survey year"
+      - name: PERNUM
+        description: "Person number within the household"
       - name: income_year
         description: "Calendar year the income refers to"
       - name: sex
@@ -224,45 +229,5 @@ models:
         description: "True where the weeks worked are imputed, False otherwise; never null."
       - name: _prov_hours_bridge_imputed
         description: "True where the usual hours are imputed, False otherwise; never null."
-      - name: incwage
-        description: "Source wage and salary income."
-      - name: inclongj
-        description: "Source earnings from longest job (from 1988)."
-      - name: oincwage
-        description: "Source other wage and salary income (from 1988)."
-      - name: srcearn
-        description: "Source of the largest earnings."
-      - name: age_src
-        description: "Source age code."
-      - name: sex_src
-        description: "Source sex code."
-      - name: asecwt
-        description: "Source ASEC weight, unscaled: in survey year 2014 it counts the population twice; use weight."
-      - name: popstat
-        description: "Source population status."
-      - name: classwly
-        description: "Source class of worker, last year."
-      - name: wkswork1
-        description: "Source weeks worked last year."
-      - name: wkswork2
-        description: "Source weeks worked last year, intervalled."
-      - name: uhrsworkly
-        description: "Source usual hours worked per week, last year."
-      - name: empstat
-        description: "Source employment status."
-      - name: ahrsworkt
-        description: "Source hours worked last week."
-      - name: fullpart
-        description: "Source full-time/part-time status."
-      - name: educ
-        description: "Source educational attainment."
-      - name: occly
-        description: "Source occupation, last year."
-      - name: qincwage
-        description: "Source allocation flag for INCWAGE."
-      - name: qinclong
-        description: "Source allocation flag for INCLONGJ."
-      - name: qoincwage
-        description: "Source allocation flag for OINCWAGE."
       - name: transformed_at
         description: "current_timestamp at query time (view)."

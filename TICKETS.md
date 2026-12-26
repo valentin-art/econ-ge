@@ -92,12 +92,13 @@ Decisions: D-92 (config per research), D-93 (general silver check), D-94 (descri
       Methodology: unchanged
       **Done (2026-12-26):** as in the rules; a dtype change also counts. An unchanged year and a first build have no `changes` key. Means have no absolute tolerance, so 0 against 1e-12 is a change. `changes` describes only the latest rewrite of a year: after a failed run read it in the report, because the warning comes at the end and a rerun is silent for the years already replaced. Hand mutations, each caught by a test: the comparison after the file is replaced, NaN, the tolerance, lost columns, the row count.
 
-- [ ] **88.7** *(S)* Pass every silver column through staging.
+- [x] **88.7** *(S)* Pass every silver column through staging.
       Files: dbt/models/staging/stg_cps_asec.sql, dbt/models/staging/_stg__models.yml
       Rules:
       - The view is `select *, current_timestamp as transformed_at` over the silver source (D-99).
       Tests: in in-memory DuckDB, int_cps_wage_sample gives the same rows over the new view as over the old column list, with source columns in UPPERCASE; every column in `STG_COLUMNS` is produced by the KM config or is a known input (replaces test_fixture_columns_exist_in_staging).
       Methodology: unchanged
+      **Done (2026-12-26):** as in the rules. `_stg__models.yml` documents `SERIAL` and `PERNUM` and no other source code: dbt-duckdb would drop a comment whose case differs, and dbt warns about a documented column that is absent. The warning that ASECWT counts 2014 twice moved to the model description. A column missing in only some years is still null there (union_by_name). Hand mutations, each caught by a test: the explicit list restored, the int model not reading `wage_low_wk_km`, a source code documented, `SERIAL` not documented, an unknown column in the test fixture.
 
 - [ ] **88.8** *(M)* Bring the pipeline and model notebooks up to date. Asked for by the user on 2026-12-26.
       Files: notebooks/pipeline_get_ipums.ipynb, notebooks/katz_murphy_model.ipynb (gitignored, D-15: changed on the user's disk only)
