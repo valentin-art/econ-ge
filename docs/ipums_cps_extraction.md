@@ -2,8 +2,8 @@
 
 How raw IPUMS CPS microdata gets from the IPUMS API onto disk. Covers
 `src/extractors/ipums/ipums_api.py`, `src/extractors/ipums/ipums_coverage.py`,
-`src/pipelines/ipums_extract_pipeline.py`, and the relevant bits of
-`src/config/sources.py`.
+`src/extractors/ipums/ipums_request.py`, `src/pipelines/ipums_extract_pipeline.py`,
+`src/jobs/extract_ipums.py`, and the relevant bits of `src/config/sources.py`.
 
 ## Why this isn't a simple "download and save"
 

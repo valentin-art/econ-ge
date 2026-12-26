@@ -1,5 +1,10 @@
 # Cleaning Pipeline Architecture — Implementation Instructions
 
+Status (EP-88): the design still holds, but the layouts and YAML examples below are the original
+ones. Since then each research has its own `config/cleaning/<name>/` with `extract.yaml` (D-92,
+D-96), a `FunctionStep` can also take `inputs`/`output` and a function over columns, and a
+research's own functions go to `src/cleaning/functions/` (D-95). `ARCHITECTURE.md` is current.
+
 ## Purpose of this document
 
 Instructions for Claude Code to plan and implement a **microdata cleaning pipeline layer** inside the `econ-ge-model` project. The layer must support CPS ASEC (primary target) with a path to PSID and other microdata sources without architectural change.

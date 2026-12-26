@@ -9,6 +9,7 @@ progress, calibrated from microdata (CPS ASEC, IPUMS, US Census) and macro serie
 CPI). Data flows one direction: raw -> bronze (parsed, schema-validated) -> silver
 (cleaned/harmonized) -> gold (DuckDB, dbt reads silver Parquet in place; staging -> intermediate -> marts) ->
 model input (`data/model_input/`), with model outputs stored back for analysis. `src/` subpackages map onto those stages.
+Each research has its own folder `config/cleaning/<name>/` and builds `silver/<name>/` (D-92); `cps` is Katz-Murphy.
 
 ## Setup
 
@@ -69,6 +70,11 @@ uv run pre-commit run ruff --all-files      # a single hook
 # Objective checks of the uncommitted change (pre-commit on changed files + pytest + size)
 .claude/scripts/gate.sh
 
+# CPS for one research: config/cleaning/<name>/
+uv run python -m src.jobs.extract_ipums --config <name>   # what is missing; --submit downloads (spends IPUMS quota)
+uv run python -m src.jobs.ipums_bronze parse              # raw -> bronze
+uv run python -m src.jobs.clean_cps_silver --config <name>   # silver/<name>/; default cps
+
 # Model: export its marts, run config/models/<run>.yaml
 uv run python -m src.jobs.run_model <run>   # --no-export reuses the snapshot
 
@@ -102,7 +108,7 @@ or to find regression side effects of code changes.
   — paths, API keys. Changes freely, never affects scientific results.
 - **`CleaningContext`** (`src/cleaning/context.py`, immutable by convention, D-16): methodology —
   per-year tables, crosswalks, source profile, from versioned YAML under
-  `config/cleaning/<source>/`. Every change is a methodological decision.
+  `config/cleaning/<name>/`, one folder per research (D-92). Every change is a methodological decision.
 - **`src/config/sources.py`**: plain constants (table names, sample window, reference
   year) — fixed source parameters, neither env-driven nor per-run methodology.
 

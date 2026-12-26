@@ -110,7 +110,7 @@ parsing — `docs/ipums_cps_parsing.md`, `docs/ipums_bronze_cli.md`; BEA silver 
 | `src/extractors/` | download and cache raw data; `base.py`, `manifest.py`, one subpackage per source |
 | `src/parsers/` | raw → bronze per source; `cps/dictionary_lookup.py` resolves code meanings from saved dictionaries |
 | `src/schemas/` | bronze and silver column contracts |
-| `src/cleaning/` | CPS cleaning layer: `base.py` (`Step`, `Pipeline`, reports), `context.py` (`CleaningContext`), `steps/`, `custom_functions.py`, `pre1976.py` (donor-based bridges), `wages.py` (annual wage from components, wage rates, rate topcode and bottom-code flags) |
+| `src/cleaning/` | CPS cleaning layer: `base.py` (`Step`, `Pipeline`, reports), `context.py` (`CleaningContext`), `steps/`, `custom_functions.py`, `functions/` (a research's own functions, D-95), `pre1976.py` (donor-based bridges), `wages.py` (annual wage from components, wage rates, rate topcode and bottom-code flags) |
 | `src/harmonization/` | `cps_tables.py` only: transcribed constants, the transcription source for `config/cleaning/cps/*.yaml` (not `deflators/gdp_pce.yaml`, D-65); no cleaning logic (D-17) |
 | `src/transforms/bea/` | BEA capital services, rental prices, deflators, diagnostics |
 | `src/input_output/` | the IO boundary: csv, parquet |
@@ -130,7 +130,7 @@ parsing — `docs/ipums_cps_parsing.md`, `docs/ipums_bronze_cli.md`; BEA silver 
 - **`Settings`** (`src/config/settings.py`): paths, API keys. Changes freely,
   never affects results.
 - **`CleaningContext`** (`src/cleaning/context.py`): methodology, built once from
-  `config/cleaning/<source>/` and immutable by convention: never mutate it after
+  `config/cleaning/<name>/` and immutable by convention: never mutate it after
   `from_config` (D-16). Its `compute_hash()` identifies the methodology of a run.
 - **`src/config/sources.py`**: fixed source parameters (sample window `YEAR_START`…`YEAR_END`,
   `REF_YEAR`).
@@ -148,7 +148,7 @@ Full spec: `docs/instructions/cleaning_architecture.md`.
   `apply(df, context) -> (df, StepReport)`. Inside a step, plain Polars expressions; no
   custom atomic layer, no sklearn-style `fit`/`transform`.
 - **Assembly from YAML.** `Pipeline.from_config(path, STEP_BUILDERS)` builds the step list
-  from `config/cleaning/<source>/pipeline.yaml`. `STEP_BUILDERS`
+  from `config/cleaning/<name>/pipeline.yaml`. `STEP_BUILDERS`
   (`src/cleaning/steps/registry.py`) is an explicit whitelist. One-off logic goes through
   `type: FunctionStep` with a dotted `function:` path into `custom_functions.py` or
   `src/cleaning/functions/` — an import path, not a DSL. A function over columns gets its
@@ -230,7 +230,7 @@ Full spec: `docs/instructions/cleaning_architecture.md`.
   command to run, if a donor year is missing or its record in `_RUN_REPORT.json` differs in
   `pipeline_hash`, donor-free `context_hash` or `bronze_sha256`; `--with-donors` rebuilds
   1976–78 in the same run. Fits are reported through `FunctionResult` and `StepReport.fits`
-  and written to `silver/cps/_PRE1976_FITS.json` (pre-1976 years only).
+  and written to `silver/<name>/_PRE1976_FITS.json` (pre-1976 years only).
 - **Pipeline hash (D-18).** `Pipeline.compute_hash()` hashes each step's class, name and
   parameters in order, however the pipeline was built, and runs before the first step, so
   `RunReport.pipeline_hash` is always a `str`. A `FunctionStep` adds the sha256 of its
