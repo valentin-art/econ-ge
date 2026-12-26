@@ -198,6 +198,11 @@ Full spec: `docs/instructions/cleaning_architecture.md`.
   vintage for income years 1961–2024, and an uncovered year raises (D-65). A `gte` hit becomes threshold × multiplier, or keeps its value where the multiplier is 1.0 (D-63, D-64). Rates for any row with wage and weeks > 0; rate flags and
   the hourly cap on survey-year bands in every year with the topcode's own multiplier;
   bottom-code flags null where the rate is null. aa_clean quirks are fixed, not replicated.
+- **Top values of `inequality` (D-107..D-110).** Topcoded wages: through survey year 1993 a draw from a
+  yearly Pareto tail, 1994–2010 the Census swap value (the Pareto tail if a row has none), from 2011
+  as delivered. Official IPUMS thresholds, except `INCWAGE` 1968–75 at 50,000; a hit is `>=`, but `>`
+  in 1996–2010. The tail's value and percentile, the hourly cap (off) and the low-wage limit are
+  settings. `cps` keeps D-59 to D-64.
 - **CPS education (D-45, D-46, D-79).** `CrosswalkMap` step `education_bridge` maps `EDUC` to
   `educ_group` (`Int8`) through the crosswalk chosen by `crosswalk_key` in `pipeline.yaml`
   (`cps_educ_educ5` by default, or `cps_educ_educ4`) and writes that key to `educ_scheme`; the CSV
