@@ -83,17 +83,26 @@ Decisions: D-92 (config per research), D-93 (general silver check), D-94 (descri
       Methodology: unchanged
       **Done (2026-12-26):** as in the rules. The folder name uses the donor-free context hash, so a run has one copy for all its years. A copy of the same name is overwritten, because the hashes do not cover YAML comments or extract.yaml. The columns file takes the columns of every year file in the folder, so a `--year` run does not drop any. Bronze and the source stay CPS for every config. Hand mutations, each caught by a test: the columns filter, a record without `config`, the folder name without the pipeline hash, a fixed output folder, the refusal of `bea`.
 
-- [ ] **88.6** *(S)* Report changed numbers on a rebuild.
+- [x] **88.6** *(S)* Report changed numbers on a rebuild.
       Files: src/pipelines/silver_changes.py (new), src/pipelines/cps_silver_pipeline.py
       Rules:
       - Before a year's file is replaced, old and new are compared: row count and, per column, null share and unweighted mean (numeric and Boolean). Means are equal within a relative 1e-9. Added and removed columns count as changes (D-98).
       - The details go to the year's record as `changes`; the run ends with one warning, `cps_silver_values_changed`, listing columns with their years. The file is still replaced.
       Tests: an identical rebuild is silent; dropping `split_sample_weight` reports `weight` for 2014 only; a changed null share, a lost column and a changed row count are reported; NaN equals NaN; a first build is silent.
       Methodology: unchanged
+      **Done (2026-12-26):** as in the rules; a dtype change also counts. An unchanged year and a first build have no `changes` key. Means have no absolute tolerance, so 0 against 1e-12 is a change. `changes` describes only the latest rewrite of a year: after a failed run read it in the report, because the warning comes at the end and a rerun is silent for the years already replaced. Hand mutations, each caught by a test: the comparison after the file is replaced, NaN, the tolerance, lost columns, the row count.
 
 - [ ] **88.7** *(S)* Pass every silver column through staging.
       Files: dbt/models/staging/stg_cps_asec.sql, dbt/models/staging/_stg__models.yml
       Rules:
       - The view is `select *, current_timestamp as transformed_at` over the silver source (D-99).
       Tests: in in-memory DuckDB, int_cps_wage_sample gives the same rows over the new view as over the old column list, with source columns in UPPERCASE; every column in `STG_COLUMNS` is produced by the KM config or is a known input (replaces test_fixture_columns_exist_in_staging).
+      Methodology: unchanged
+
+- [ ] **88.8** *(M)* Bring the pipeline and model notebooks up to date. Asked for by the user on 2026-12-26.
+      Files: notebooks/pipeline_get_ipums.ipynb, notebooks/katz_murphy_model.ipynb (gitignored, D-15: changed on the user's disk only)
+      Rules:
+      - pipeline_get_ipums: a `RESEARCH` setting selects the config and silver folder; the request comes from extract.yaml, the plan is always shown and a download needs a flag that is off by default; the freshness check uses the same crosswalks, donor columns and years as the runner; new reports show the config version of each year and the `changes` of the last rebuild; `educ4` becomes `educ_group` with five groups; the reports on wages, samples and labour supply run only for `cps`.
+      - katz_murphy_model: the freshness check compares only the hashes of `silver/cps`.
+      Tests: none in the repository; every code cell compiles, every imported project name exists, and the read-only cells run on the data on disk where they do not need the rebuild.
       Methodology: unchanged

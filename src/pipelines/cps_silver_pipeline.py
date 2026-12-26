@@ -25,6 +25,7 @@ from src.cleaning.steps.registry import STEP_BUILDERS
 from src.extractors.ipums.ipums_coverage import parse_sample_year
 from src.extractors.ipums.ipums_request import load_extract_request
 from src.input_output.parquet import write_polars_parquet
+from src.pipelines.silver_changes import changes_from_previous, warn_changes
 from src.schemas.silver.cps_silver import column_descriptions, validate_cps_silver
 
 log = structlog.get_logger(__name__)
@@ -276,6 +277,7 @@ def run_cps_silver_pipeline(
         del bronze
         validate_cps_silver(silver)
         hashes[year] = _sha256(bronze_file)
+        changes = changes_from_previous(out_dir / f"{year}.parquet", silver)
         paths[year] = write_polars_parquet(silver, out_dir / f"{year}.parquet")
         rows[year] = silver.height
         steps = [asdict(step) for step in run_report.steps]
@@ -298,6 +300,7 @@ def run_cps_silver_pipeline(
             "bronze_sha256": hashes[year],
             "rows_out": silver.height,
             "steps": steps,
+            **({"changes": changes} if changes else {}),
         }
         report = {
             "pipeline_name": pipeline.name,
@@ -308,6 +311,7 @@ def run_cps_silver_pipeline(
         report_path.write_text(json.dumps(report, indent=2) + "\n")
         log.info("cps_silver_year_written", year=year, rows=silver.height)
 
+    warn_changes(per_year, ordered)
     _warn_mixed_versions(per_year, config_copy)
     (out_dir / COLUMNS_NAME).write_text(
         json.dumps(_written_columns(out_dir), indent=2) + "\n"
