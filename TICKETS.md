@@ -18,3 +18,176 @@ Ticket format:
 After the work: **Done (YYYY-MM-DD):** what was done, assumptions, the hand mutations.
 
 ---
+
+## Phase EP-90 — Topcodes and labour-supply methodology
+
+Commit prefix: `EP-90`. Decisions: D-107 to D-110 (top values, Pareto tail, thresholds, settings);
+D-92, D-96, D-97 (one config per research, shared bronze), D-100, D-105 (gold from YAML, manifest).
+`cps` keeps its numbers and its context and pipeline hashes. Order: 90.1, then the user downloads
+`HSEQ`; meanwhile 90.2–90.6 and 90.8; then 90.7 and 90.9.
+
+- [x] **90.0** Phase plan, decisions and tickets.
+- [ ] **90.1** *(M)* The `inequality` config: a copy of `cps` with four more variables.
+      Files: config/cleaning/inequality/{extract,pipeline,source_profile}.yaml,
+      config/cleaning/inequality/{topcode,deflators,allocation}/*.yaml,
+      tests/unit/extractors/test_ipums_request.py, tests/unit/cleaning/test_inequality_config.py
+      Rules:
+      - extract.yaml: samples and variables of cps plus HSEQ, LINENO, OCC90LY, OCC10LY (41 in all);
+        cps/extract.yaml unchanged.
+      - pipeline.yaml: `name: inequality`, otherwise the steps of cps.
+      - The parity test compares step fingerprints, deflators and allocation with cps; its list of
+        allowed differences is empty here, and later tickets add names to it.
+      Tests: the request; parity; the pipeline and context build and validate.
+      Methodology: updated: config/cleaning/inequality/** (new; D-92, D-96)
+- [ ] **90.2** *(M)* Census swap values from the zip to bronze.
+      Files: src/parsers/cps/swap_values.py, src/pipelines/cps_swap_pipeline.py,
+      src/jobs/parse_cps_swap.py, tests/unit/parsers/, tests/unit/pipelines/
+      Rules:
+      - `exswap{year}.sas7bdat`, 1994-2010, of
+        `asec-incometopcodes-swappingmethod-corrected-110514.zip` in `cps_raw_dir("supplementals")`
+        -> `cps_bronze_dir("swap")/{year}.parquet`: survey_year, h_seq, pppos (Int64), source
+        (`incsrc`, stripped, lowercase), value (Float64). All rows and sources kept, also below T.
+      - In the files h_seq is a float, pppos and asecyr are strings; a value that is not a whole
+        number in one of the three raises ValueError.
+      - ValueError if `asecyr` differs from the file name, a key is null, or
+        (h_seq, pppos, source) repeats.
+      - A missing zip fails with its expected path; no network.
+      Tests: the tidy function on synthetic frames; the SAS reader replaced by a stub.
+      Methodology: unchanged
+- [ ] **90.3** *(M)* Thresholds, hit flag and method for every survey year in `inequality`.
+      Files: src/cleaning/context.py, src/cleaning/steps/topcode_adjuster.py,
+      src/cleaning/functions/top_values.py, config/cleaning/inequality/pipeline.yaml,
+      config/cleaning/inequality/topcode/{wage,wage_longest_job,wage_other}.yaml, tests
+      Rules:
+      - `match_mode: gt` (value > T). With multiplier 1.0 the value is kept (D-64). Counted with
+        `gte_match`.
+      - multiplier 1.0, `uncovered_years: error`, `thresholds:` bands in survey years (D-109):
+        wage (gte): 1962-67 99999, 1968-81 50000 (1968-75 departs from IPUMS, noted in the YAML),
+        1982-84 75000, 1985-87 99999;
+        wage_longest_job: gte 1988-95 99999; gt 1996-2002 150000, 2003-10 200000; gte 2011-14
+        250000, 2015 280000, 2016-18 300000, 2019 310000, 2020 360000, 2021 350000,
+        2022-23 400000, 2024 415000, 2025 458000;
+        wage_other: gte 1988-95 99999; gt 1996-2002 25000, 2003-10 35000; gte 2011 47000,
+        2012-13 50000, 2014 46000, 2015 56000, 2016-17 55000, 2018 56000, 2019 60000, 2020 70000,
+        2021 65000, 2022 75000, 2023 83991, 2024 85000, 2025 90000.
+      - Steps `{step}_mark` (function `mark_topcode`, params topcode_key, topcode_step) follow the
+        adjusters wage_topcode, longest_job_topcode and other_wage_topcode, and write
+        `_prov_{step}_threshold` (Float64, null where the hit flag is null) and
+        `_prov_{step}_method` (String, 'delivered' for a hit, else null).
+      - The step `wage_rate_topcode` is removed: with multiplier 1.0 it would cap at T / 1400.
+      Tests: a value equal to T in 1995, 1996, 2010, 2011; 99900 in 1965 is no hit; every year
+      1962-2025 is covered; null and missing codes; the cps context and pipeline hashes are the
+      same as before the ticket (compared by hand, reported).
+      Methodology: updated: config/cleaning/inequality/pipeline.yaml,
+      config/cleaning/inequality/topcode/* (D-109)
+- [ ] **90.4** *(S)* The hourly cap of `inequality` as a setting, off by default.
+      Files: src/cleaning/functions/top_values.py, config/cleaning/inequality/pipeline.yaml, tests
+      Rules:
+      - Step `hourly_cap` after `wage_rates` (function `hourly_wage_cap`): `cap: none | topcode`,
+        `multiplier: 1.5`, `last_year: 2009`,
+        `topcode_key_groups: [[wage], [wage_longest_job, wage_other]]`, `deflator_column`.
+        Another value of `cap` raises ValueError.
+      - `none` (default): the wages are unchanged.
+      - `topcode`: to survey year `last_year`, wage_nom_hr above T x multiplier / 1400 becomes that
+        limit and wage_real_hr is recomputed (D-62); T is the sum over the key group covering the
+        year, from this research's thresholds. The weekly wage is never capped.
+      - `_prov_hourly_cap` (Boolean): True where capped, null where the hourly wage is null.
+      Tests: both values; an unknown one; 2009 and 2010; the sum of two thresholds from 1988; with
+      equal thresholds the result equals `wage_rate_topcode` with multiplier 1.5.
+      Methodology: updated: config/cleaning/inequality/pipeline.yaml (D-110)
+- [ ] **90.5** *(M)* The Pareto tail, on `INCWAGE` to survey year 1987.
+      Files: src/cleaning/functions/top_values.py, src/pipelines/cps_silver_pipeline.py,
+      config/cleaning/inequality/pipeline.yaml, tests
+      Rules:
+      - Step `pareto_tail` (function `pareto_top_values`), before `wage_annual_from_components`:
+        `value: draw | mean | mean_log` (default draw), `quantile: 0.90`, `seed`, `tails: [...]`.
+        First tail: topcode_step wage_topcode, column wage_annual_nom, fit_flag wage_worker,
+        1962-1987.
+      - alpha = sum(w, uncensored) / [sum(w ln(x/lo), uncensored) + ln(T/lo) sum(w, censored)] over
+        rows of the fit population with x >= lo; hits are the censored rows and count as T; w is
+        `weight`; lo is the smallest positive value at which the cumulative weight share reaches
+        `quantile`. Allocated rows are included.
+      - Every hit whose method is 'delivered' and whose year is in the tail gets, by `value`,
+        T U^(-1/alpha), T alpha/(alpha-1) or T e^(1/alpha), and the method 'pareto'. U is in (0, 1),
+        from hashlib.blake2b over seed, survey year, SERIAL, PERNUM and topcode_step. Source columns
+        and rows without a hit are unchanged.
+      - No row to replace: no fit and no error (1962-67). Otherwise ValueError, naming year and
+        tail, if lo >= T or alpha <= 1.
+      - alpha, lo, T, n and the number replaced go to `fits`: from 1976 into the year's record in
+        `_RUN_REPORT.json`, before 1976 into `_PRE1976_FITS.json` as now. cps reports are unchanged.
+      Tests: alpha recovered on synthetic censored Pareto data; the three values; row order and
+      extra rows do not change a draw; a year without hits; both errors.
+      Methodology: updated: config/cleaning/inequality/pipeline.yaml (D-108)
+- [ ] **90.6** *(S)* Pareto tails of the 1988-93 components, self-employed on their own.
+      Files: src/cleaning/functions/top_values.py, config/cleaning/inequality/pipeline.yaml, tests
+      Rules:
+      - Two tails of longest_job_topcode, column earn_longest_job_nom, 1988-1993, split by
+        `wage_srcearn_codes: [1]`: `srcearn: wage` (fit_flag wage_worker) and `srcearn: not_wage`
+        (any other or null SRCEARN; fit on its positive values, so losses and zeros stay out). Each
+        has its own alpha per year.
+      - The tail of other_wage_topcode, column wage_other_nom, 1988-1993, has no fit: `alpha_from`
+        names the `srcearn: wage` tail of the same year, which is then fitted even if it has no
+        row to replace.
+      - The settings `value`, `quantile` and `seed` are those of the step.
+      - A null SRCEARN counts as not a wage code, as in `wage_annual_from_components`.
+      Tests: two groups with different alphas; negative earnings; a year with a hit only in
+      OINCWAGE; 1988, 1993 and 1994; an `alpha_from` that names no tail.
+      Methodology: updated: config/cleaning/inequality/pipeline.yaml (D-108)
+- [ ] **90.7** *(M)* Census swap values for 1994-2010, with Pareto for the rows without one.
+      Needs the downloaded HSEQ: check the join and set `max_unmatched_share` before the start.
+      Files: src/cleaning/functions/top_values.py, src/cleaning/steps/function_step.py,
+      src/pipelines/cps_silver_pipeline.py, src/jobs/clean_cps_silver.py, orchestration/assets/cps.py
+      (only if the runner's signature requires it), config/cleaning/inequality/pipeline.yaml,
+      config/parsing/ipums/cps.yaml, notebooks/pipeline_get_ipums.ipynb (it recomputes the hashes),
+      tests
+      Rules:
+      - A step with `swap_key: census_swap` makes the pipeline load the swap bronze into
+        `context.donors`, with its file hashes; the pre-1976 donors are merged with it, not put in
+        its place. Without such a step nothing is loaded or hashed (cps). Missing swap bronze fails
+        with the command that builds it.
+      - Step `census_swap` (function `swap_top_values`), before `pareto_tail`, 1994-2010: a hit takes
+        `value` of `ern_val` (earn_longest_job_nom, any SRCEARN) or `ws_val` (wage_other_nom), joined
+        on HSEQ = h_seq and PERNUM + 40 = pppos; method 'swap'. A row without a hit is never
+        changed. A swap value equal to T is used; one below T counts as absent.
+      - The component tails of `pareto_tail` run to 2010, so an unmatched hit gets the same-year
+        tail; no hit to 2010 stays 'delivered'. The hits at or above T remain the censored rows of
+        the fit also where swap replaced them.
+      - hits, swapped, equal to T, below T and unmatched go to `branches_taken`, per variable.
+        ValueError if the year's unmatched share, both variables together, exceeds
+        `max_unmatched_share`, which has no default in the code.
+      - HSEQ, LINENO, OCC90LY, OCC10LY and TOINCWAGE join the bronze column contract.
+      Tests: 1993, 1994, 2010, 2011; unmatched, equal to T, below T; the limit; the context hash
+      changes with a swap file; cps loads none; a pre-1976 context holds both inputs.
+      Methodology: updated: config/cleaning/inequality/pipeline.yaml, config/parsing/ipums/cps.yaml
+      (D-107)
+- [ ] **90.8** *(M)* The wage sample as a macro; `cps` unchanged.
+      Files: dbt/macros/cps_wage_sample.sql, dbt/macros/silver_columns_every_year.sql,
+      dbt/models/intermediate/int_cps_wage_sample.sql,
+      dbt/tests/singular/cps_silver_columns_every_year.sql, dbt/.sqlfluff,
+      tests/unit/dbt/{conftest,test_stg_cps_asec}.py
+      Rules:
+      - `cps_wage_sample(relation, low_wk, low_hr)` holds the present SQL; the cps model calls it
+        with ref('stg_cps_asec'), wage_low_wk_km and wage_low_hr_km. `ref()` stays in the model
+        file (D-105).
+      - The yearly column check becomes a macro with the silver folder as its parameter.
+      - render_model expands these two macros without a new dependency.
+      Tests: the existing dbt tests pass with unchanged expectations.
+      Methodology: unchanged
+- [ ] **90.9** *(M)* Gold tables and the Katz-Murphy run of `inequality`.
+      Files: dbt/models/staging/stg_inequality.sql,
+      dbt/models/intermediate/int_inequality_wage_sample.sql, dbt/models/sources.yml,
+      dbt/models/{staging/_stg__models,intermediate/_int__models}.yml,
+      dbt/tests/singular/inequality_{silver_columns_every_year,tables_cover_silver_years}.sql,
+      config/gold/inequality.yaml, dbt/models/generated/*, config/models/katz_murphy_inequality.yaml,
+      tests; dbt/dbt_project.yml (protected: the orchestrator adds the variable before the start)
+      Rules:
+      - int_inequality_wage_sample is the macro over stg_inequality; the cps_* settings apply to it.
+      - `inequality_low_wage`: usd_67 (default; wage_low_wk_km, wage_low_hr_km) | usd_40
+        (wage_low_wk, wage_low_hr); another value fails the build (D-68).
+      - inequality_wage_cells and inequality_labor_supply have the cells and blocks of
+        cps_wage_cells_yaml and cps_labor_supply_yaml.
+      - katz_murphy_inequality equals katz_murphy_akk except for `inputs`.
+      Tests: on the same rows both sample models give the same flags; both values of the setting and
+      a wrong one; the generated files are up to date; the manifest reaches only silver/inequality.
+      Methodology: updated: config/gold/inequality.yaml, config/models/katz_murphy_inequality.yaml
+      (D-68, D-100, D-110)
