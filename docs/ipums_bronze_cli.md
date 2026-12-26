@@ -1,5 +1,8 @@
 # A general IPUMS bronze `parse` job with modes
 
+Status: a proposal. Since EP-88 the CLI has a plain `parse [--collection]`, the incremental mode
+only; `check` and `repair` stay separate commands, and the modes below are not built.
+
 ## Context
 
 `src/pipelines/ipums_parse_pipeline.py` exposes three entry points —

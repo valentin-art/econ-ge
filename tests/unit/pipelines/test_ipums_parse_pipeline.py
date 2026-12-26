@@ -855,6 +855,38 @@ def test_variable_delta_merge_still_drops_untouched_technical_columns(
     assert "ASECWT" not in columns
 
 
+def test_variable_delta_outside_the_contract_is_merged(
+    tmp_path: Path, make_ddi_xml, make_fixed_width_dat
+) -> None:
+    # D-96: a research may add a variable the bronze contract does not name.
+    external_dir, bronze_dir, reference_dir = _seed_bronze_and_delta(
+        tmp_path,
+        make_ddi_xml,
+        make_fixed_width_dat,
+        [*_DELTA_MERGE_KEYS, ("NEWVAR", "Outside the contract", 1)],
+        requested=("NEWVAR",),
+    )
+
+    parse_ipums_extracts(
+        external_dir,
+        bronze_dir,
+        collection="cps",
+        dictionaries_dir=reference_dir,
+        expected_columns=["YEAR", "MONTH", "SERIAL", "PERNUM", "AGE", "SEX"],
+    )
+
+    bronze = pd.read_parquet(bronze_path(bronze_dir, "cps", 2006))
+    assert bronze["NEWVAR"].tolist() == [7, 8]
+    assert bronze.drop(columns="NEWVAR").to_dict("list") == {
+        "YEAR": [2006, 2006],
+        "MONTH": [1, 2],
+        "SERIAL": [1, 3],
+        "PERNUM": [1, 1],
+        "AGE": [25, 30],
+        "SEX": [1, 2],
+    }
+
+
 def test_variable_delta_dictionary_records_only_merged_columns(
     tmp_path: Path, make_ddi_xml, make_fixed_width_dat
 ) -> None:

@@ -58,9 +58,18 @@ and renamed into place), never itself consulted for correctness.
 
 ## Usage example
 
-The normal entry point is the pipeline function, which loops
-`IPUMSExtractor.extract_incremental` over a list of requests (defaulting to
-`sources.IPUMS_EXTRACTS` if you don't pass any):
+The request of a research is `config/cleaning/<name>/extract.yaml` (D-96). The job prints what is
+still missing on disk, without network, and downloads it only with `--submit`:
+
+```bash
+uv run python -m src.jobs.extract_ipums --config cps            # the plan
+uv run python -m src.jobs.extract_ipums --config cps --submit   # spends the extract quota
+uv run python -m src.jobs.ipums_bronze parse                    # raw -> bronze
+```
+
+A new sample is refused when its year is already held from another sample, because bronze is one
+file per year. From Python, the pipeline function loops `IPUMSExtractor.extract_incremental` over a
+list of requests, without that check:
 
 ```python
 from src.config.settings import settings
@@ -69,7 +78,7 @@ from src.pipelines.ipums_extract_pipeline import extract_ipums_extracts
 
 request = IPUMSExtractRequest(
     collection="cps",
-    samples=("cps2006_09s",),
+    samples=("cps2006_03s",),
     variables=("AGE", "SEX"),
     description="econ-ge CPS extract",
 )
@@ -82,7 +91,7 @@ records = extract_ipums_extracts(
 # empty if this exact request was already fully covered on disk.
 ```
 
-For a single request outside the `sources.py`-driven pipeline (e.g. ad hoc
+For a single request outside that pipeline (e.g. ad hoc
 in a notebook), call the extractor directly - this is what
 `extract_ipums_extracts` does under the hood, one request at a time:
 
@@ -270,16 +279,16 @@ just without the missing-variable diffing that decides *whether* to act.
 ## Worked example (this repo's real `cps` collection)
 
 ```
-Request:  samples=[cps1962_03s ... cps2025_03s] (64), variables=CPS_VARS (34)
+Request:  samples=[cps1962_03s ... cps2025_03s] (64), 34 variables
 
 Step 1 (already happened, weeks ago):
   coverage is empty → plan = [new_samples: all 64 samples, all 34 vars]
   → submitted as cps_00030 ... except IPUMS's extract only ended up with
     28 of the 34 requested variables actually resolvable at the time
     (STATEFIP, FULLPART, AHRSWORKT, WHYNWLY, POPSTAT, SRCEARN were added
-    to CPS_VARS later)
+    to the request later)
 
-Step 2 (later, same 64 samples + full CPS_VARS requested again):
+Step 2 (later, same 64 samples + all 34 variables requested again):
   coverage: all 64 samples covered, but each is missing 6 variables
   → plan = [variable_delta: those samples, variables=[the 6 missing ones]]
   → submitted as cps_00033 (partial run) / cps_00034 (the rest)
@@ -304,10 +313,8 @@ Requests are defined explicitly as exact sample ID strings:
 
 - `sources.IPUMSExtractRequest(collection, samples, variables, description)`
   - a plain `NamedTuple` of tuples, not tied to the API in any way.
-- `sources.IPUMS_EXTRACTS` - the default list `extract_ipums_extracts` pulls
-  from if no explicit list is passed.
-- `sources.CPS_VARS` - the "everything we currently care about" variable
-  list used for the real CPS pull.
+- `config/cleaning/<name>/extract.yaml` - the samples and variables of one research, read by
+  `ipums_request.load_extract_request`. The Katz-Murphy list is in `config/cleaning/cps/`.
 
 "Years" only ever show up as a *derived label*
 (`extractors.ipums.ipums_coverage.parse_sample_year`, a best-effort first-4-digits

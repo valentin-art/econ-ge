@@ -51,7 +51,7 @@ Decisions: D-92 (config per research), D-93 (general silver check), D-94 (descri
       Methodology: updated: src/schemas/silver/cps_silver.py (D-93, D-94).
       **Done (2026-12-26):** as in the rules. `educ_scheme` and `income_year` stay non-null when present. `SERIAL` and `PERNUM` are the only schema columns `_stg__models.yml` does not list yet (88.7). The `usual_hours` test in sources.yml has no `not_null`, hours are nullable. Removed tests: the base year in the deflator descriptions and the wage descriptions without a provisional mark; the cases for 91 years, 18.5 years of schooling, 99 and 0 hours became the general limits. Hand mutations, each caught by a test: the required columns, the duplicate key, hours up to 100, a D-n in a description, the hours ceiling of the KM config.
 
-- [ ] **88.3** *(M)* Describe the extraction request in YAML.
+- [x] **88.3** *(M)* Describe the extraction request in YAML.
       Files: config/cleaning/cps/extract.yaml (new), src/extractors/ipums/ipums_request.py (new), src/jobs/extract_ipums.py (new), src/jobs/ipums_bronze.py, src/pipelines/ipums_extract_pipeline.py, src/config/sources.py
       Rules:
       - Keys: `collection`, `samples`, `variables`, optional `description` and `data_quality_flags` (default true). An unknown key, an empty or repeated entry, a sample without a year, or two samples of one year is an error.
@@ -60,6 +60,7 @@ Decisions: D-92 (config per research), D-93 (general silver check), D-94 (descri
       - `ipums_bronze parse` runs the existing parser with the declared contract.
       Tests: each loader error; the KM file has 64 samples and 37 variables and no HFLAG; full coverage plans nothing; a new variable plans one delta; cps2006_09s is refused; without `--submit` the client is never called. A fake delta with a variable outside the contract is merged, and the other columns are unchanged.
       Methodology: updated: config/cleaning/cps/extract.yaml, src/config/sources.py (D-96).
+      **Done (2026-12-26):** as in the rules; docs/ipums_cps_extraction.md follows. On real coverage the plan of the KM file is empty (0 of 64 samples lack data). Variable names are upper-cased, so `AGE` and `age` count as a repeat. The refusal of a second sample in a year is in `plan_ipums_extract`, which the job always calls; a direct Python call to `extract_ipums_extracts` skips it. `ipums_bronze parse` takes only `--collection`. tests/unit/config/test_sources.py is deleted, its D-59 check moved to the test of the KM file. Hand mutations, each caught by a test: two samples of one year, the unknown key, the refusal, the plan-only return, the declared contract in `parse`.
 
 - [ ] **88.4** *(M)* Run a config that is not KM.
       Files: src/pipelines/cps_silver_pipeline.py, src/cleaning/context.py, src/cleaning/steps/function_step.py, config/cleaning/cps/pipeline.yaml

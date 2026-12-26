@@ -1,8 +1,8 @@
-"""CLI entry point: report and repair the column structure of IPUMS bronze.
+"""CLI entry point: parse IPUMS extracts into bronze, check and repair its columns.
 
-Operates on parquet already written by the parse pipeline - no network, no
-re-download:
+Works from the extracts on disk - no network, no re-download:
 
+    uv run python -m src.jobs.ipums_bronze parse
     uv run python -m src.jobs.ipums_bronze check
     uv run python -m src.jobs.ipums_bronze repair --year 2006
 """
@@ -16,6 +16,7 @@ from src.config.settings import settings
 from src.parsers.ipums.parser_ipums import bronze_columns_by_year
 from src.pipelines.ipums_parse_pipeline import (
     check_bronze_columns,
+    parse_ipums_extracts,
     repair_bronze_years,
 )
 from src.utils.logging import configure_logging
@@ -48,7 +49,25 @@ def _expected_columns(collection: str) -> frozenset[str] | None:
 
 @click.group()
 def main() -> None:
-    """Inspect and repair the bronze layer of an IPUMS collection."""
+    """Build, inspect and repair the bronze layer of an IPUMS collection."""
+
+
+@main.command()
+@click.option("--collection", default="cps", show_default=True)
+def parse(collection: str) -> None:
+    """Parse downloaded extracts not yet in bronze, against the declared contract."""
+    configure_logging()
+    try:
+        bronze_paths = parse_ipums_extracts(
+            settings.paths.raw / "ipums",
+            settings.paths.bronze / "ipums",
+            collection,
+            expected_columns=_expected_columns(collection),
+        )
+    except RuntimeError as exc:
+        raise click.ClickException(str(exc)) from exc
+
+    click.echo(f"{collection}: wrote {len(set(bronze_paths))} bronze file(s).")
 
 
 @main.command()
