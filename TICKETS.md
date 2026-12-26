@@ -18,3 +18,77 @@ Ticket format:
 After the work: **Done (YYYY-MM-DD):** what was done, assumptions, the hand mutations.
 
 ---
+
+## Phase EP-88 — Configurable silver contract
+
+Commit prefix: `EP-88`. Tests: written by the agent (`TESTS=agent`).
+
+Decisions: D-92 (config per research), D-93 (general silver check), D-94 (descriptions and config copy), D-95 (function over columns), D-96 (extraction request), D-97 (no leaks), D-98 (changed numbers), D-99 (staging). Katz-Murphy (KM) values stay the same in every ticket; silver is rebuilt once, by the user, after the last one.
+
+- [x] **88.0** *(S)* Decisions and the ticket list.
+      Files: DECISIONS.md, ARCHITECTURE.md, QUESTIONS.md, implementation-plan.md, TICKETS.md
+      Methodology: unchanged
+
+- [ ] **88.1** *(M)* Let FunctionStep call a function over columns.
+      Files: src/cleaning/steps/function_step.py, src/cleaning/custom_functions.py, src/cleaning/functions/__init__.py (new), config/cleaning/cps/pipeline.yaml
+      Rules:
+      - With `inputs: {arg: column}` and `output: <column>`, the function gets `pl.col(column)` per argument plus `params`, and returns a `pl.Expr` written to `output`. Required and produced columns follow from these keys; giving them as well is an error. So is only one of the two keys, an unknown or missing argument, or a result that is not a `pl.Expr`.
+      - `potential_experience(age, educ_years, *, school_offset, earliest_work_age)` returns max(min(age - educ_years - school_offset, age - earliest_work_age), 0), Float64; null `educ_years` gives null (D-51). The YAML comment with the formula stays word for word.
+      - `as_float(column)` casts to Float64.
+      - `function:` may also point into `src.cleaning.functions.` (D-95).
+      Tests: the D-51 cases of test_custom_functions.py with the same expected values, null included; other input and output names work; each error case; `inputs`, `output` and `params` change the hash; the table form still works.
+      Methodology: updated: config/cleaning/cps/pipeline.yaml (D-95), form only, same values.
+
+- [ ] **88.2** *(M)* Reduce the silver check to what every research has.
+      Files: src/schemas/silver/cps_silver.py, dbt/models/staging/_stg__models.yml, dbt/models/sources.yml
+      Rules:
+      - Required: `survey_year`, `SERIAL`, `PERNUM`, `weight`. The first three are non-null and unique together in a file. Any other schema column is checked only if present, and so is `income_year = survey_year - 1`. The case-insensitive name check stays (D-36).
+      - Limits: `usual_hours` 0-99, `age` >= 0 and nullable, `educ_years` >= 0 (D-93).
+      - Descriptions give meaning, unit, codes and what null means: no formula, threshold, deflator, base year or D-n. `_stg__models.yml` has the same text; its `_prov_*` texts are neutral too (D-94).
+      - KM limits stay on real data in sources.yml: `age` 17-90 (exists), `usual_hours` 1-98 (new).
+      Tests: a missing required column, a null key and a duplicate key fail; a frame with only the four columns passes; a present optional column with a bad value fails; schema and staging texts are equal. New KM config test: it produces all 35 columns described today, caps age at 90 and hours at 98, and holds `split_sample_weight` (2014, 0.625, 0.375) and `wage_rate_topcode`. Bronze fixtures gain SERIAL and PERNUM.
+      Methodology: updated: src/schemas/silver/cps_silver.py (D-93, D-94).
+
+- [ ] **88.3** *(M)* Describe the extraction request in YAML.
+      Files: config/cleaning/cps/extract.yaml (new), src/extractors/ipums/ipums_request.py (new), src/jobs/extract_ipums.py (new), src/jobs/ipums_bronze.py, src/pipelines/ipums_extract_pipeline.py, src/config/sources.py
+      Rules:
+      - Keys: `collection`, `samples`, `variables`, optional `description` and `data_quality_flags` (default true). An unknown key, an empty or repeated entry, a sample without a year, or two samples of one year is an error.
+      - The KM file lists cps1962_03s..cps2025_03s and 37 variables (`CPS_VARS` plus `ACTNLFLY`). `CPS_VARS` and `IPUMS_EXTRACTS` go; `extracts` becomes a required argument (D-96).
+      - `extract_ipums --config <name>` prints the plan without network; `--submit` downloads. A new sample whose year the collection already holds is refused before submission.
+      - `ipums_bronze parse` runs the existing parser with the declared contract.
+      Tests: each loader error; the KM file has 64 samples and 37 variables and no HFLAG; full coverage plans nothing; a new variable plans one delta; cps2006_09s is refused; without `--submit` the client is never called. A fake delta with a variable outside the contract is merged, and the other columns are unchanged.
+      Methodology: updated: config/cleaning/cps/extract.yaml, src/config/sources.py (D-96).
+
+- [ ] **88.4** *(M)* Run a config that is not KM.
+      Files: src/pipelines/cps_silver_pipeline.py, src/cleaning/context.py, src/cleaning/steps/function_step.py, config/cleaning/cps/pipeline.yaml
+      Rules:
+      - Donors are read only if a step has the param `donor_key`; without one, pre-1976 years use the ordinary context and `with_donors` adds no years. Donor columns are the union of those steps' `required_columns`; `DONOR_COLUMNS` goes. `hours_bridge` declares `weeks_worked` (D-97).
+      - The context loads only the crosswalks named by the pipeline's `CrosswalkMap` steps.
+      - Without `years`, the run takes the bronze years named in `extract.yaml`, or every bronze year if the file is absent (D-96); requested years without bronze are logged.
+      Tests: for KM the donor columns equal today's ten; an unrelated new CSV does not change KM's `context_hash`; an extra bronze year is not cleaned. End to end, a fixture config `health` on synthetic bronze for 1970 and 2010: survey year, `weight` through `as_float`, a weight filter, and a `MembershipFlag` on an unfamiliar `HEALTH` column; no sex, age, pexp, wages, education, topcode or deflator files. Both years are written with the flag, no donors are asked for, and dropped rows are counted.
+      Methodology: updated: config/cleaning/cps/pipeline.yaml (D-97), a declaration only.
+
+- [ ] **88.5** *(S)* Give each research its own silver folder and config copy.
+      Files: src/jobs/clean_cps_silver.py, src/pipelines/cps_silver_pipeline.py
+      Rules:
+      - `--config <name>` (default `cps`) reads `config/cleaning/<name>/` and writes `silver/<name>/`. A name without a pipeline.yaml is an error that lists the valid names; `bea` is refused, since that folder holds the BEA panel. The donor error names `--config`.
+      - Before the first year is written, the config folder is copied to `silver/<name>/_config/<pipeline hash>_<context hash>/` (12 characters each); each year's record gets the key `config` (D-94).
+      - After a run, `cps_silver_mixed_versions` names the years whose `config` differs from the current one or is missing.
+      - `cps_silver_columns.json` holds only columns that are in the data and in the schema.
+      Tests: two configs do not touch each other's folder; a `--year` run after a YAML edit keeps both copies and names exactly the older years; a full run gives no warning; both name errors.
+      Methodology: unchanged
+
+- [ ] **88.6** *(S)* Report changed numbers on a rebuild.
+      Files: src/pipelines/silver_changes.py (new), src/pipelines/cps_silver_pipeline.py
+      Rules:
+      - Before a year's file is replaced, old and new are compared: row count and, per column, null share and unweighted mean (numeric and Boolean). Means are equal within a relative 1e-9. Added and removed columns count as changes (D-98).
+      - The details go to the year's record as `changes`; the run ends with one warning, `cps_silver_values_changed`, listing columns with their years. The file is still replaced.
+      Tests: an identical rebuild is silent; dropping `split_sample_weight` reports `weight` for 2014 only; a changed null share, a lost column and a changed row count are reported; NaN equals NaN; a first build is silent.
+      Methodology: unchanged
+
+- [ ] **88.7** *(S)* Pass every silver column through staging.
+      Files: dbt/models/staging/stg_cps_asec.sql, dbt/models/staging/_stg__models.yml
+      Rules:
+      - The view is `select *, current_timestamp as transformed_at` over the silver source (D-99).
+      Tests: in in-memory DuckDB, int_cps_wage_sample gives the same rows over the new view as over the old column list, with source columns in UPPERCASE; every column in `STG_COLUMNS` is produced by the KM config or is a known input (replaces test_fixture_columns_exist_in_staging).
+      Methodology: unchanged
