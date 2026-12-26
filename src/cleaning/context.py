@@ -29,7 +29,7 @@ from __future__ import annotations
 import hashlib
 import json
 import uuid
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from itertools import pairwise
 from pathlib import Path
 from types import MappingProxyType
@@ -349,9 +349,9 @@ class CleaningContext(BaseModel):
             Named allocation-flag rules, loaded from `config_dir/allocation/*.yaml`,
             keyed by filename stem. Empty when no `allocation/` directory exists.
         crosswalks (dict[str, pl.DataFrame]):
-            Named crosswalk tables, loaded from `crosswalks_dir/*.csv`,
-            keyed by filename stem. Empty when `crosswalks_dir` is not
-            given or doesn't exist.
+            Named crosswalk tables, loaded from `crosswalks_dir/*.csv`
+            (only `crosswalk_names` if given), keyed by filename stem. Empty
+            when `crosswalks_dir` is not given or doesn't exist.
         donors (dict[str, DonorFrame]):
             Side-input frames the pipeline passes in (D-53), e.g. `cps_1976_78`.
             Empty by default; only their sha256 enters `compute_hash()`.
@@ -396,6 +396,7 @@ class CleaningContext(BaseModel):
         crosswalks_dir: Path | None = None,
         overrides: dict[str, object] | None = None,
         donors: dict[str, DonorFrame] | None = None,
+        crosswalk_names: Collection[str] | None = None,
     ) -> CleaningContext:
         """Build a CleaningContext for given data source from YAML config.
 
@@ -414,12 +415,15 @@ class CleaningContext(BaseModel):
                 reaches only `source_profile`, not `topcode` or `crosswalks`.
             donors (dict[str, DonorFrame] | None):
                 Side-input frames, already read by the caller (no paths here).
+            crosswalk_names (Collection[str] | None):
+                Load, and so hash, only these crosswalks (D-97); all if None.
 
         Raises:
             ValueError if `config_dir/source_profile.yaml` is missing or
                 doesn't parse into a valid SourceProfile matching `source`,
                 or if any `config_dir/{topcode,deflators,allocation}/*.yaml` fails to
-                validate as its model.
+                validate as its model, or a name in `crosswalk_names` has no
+                CSV in `crosswalks_dir`.
         """
         source_profile = _load_source_profile(config_dir, source, overrides)
         topcode = _load_yaml_models(config_dir / "topcode", TopcodeConfig)
@@ -429,8 +433,14 @@ class CleaningContext(BaseModel):
         # Load optional crosswalk tables
         crosswalks: dict[str, pl.DataFrame] = {}
         if crosswalks_dir is not None and crosswalks_dir.exists():
-            for crosswalk_path in sorted(crosswalks_dir.glob("*.csv")):
-                crosswalks[crosswalk_path.stem] = pl.read_csv(crosswalk_path)
+            paths = {p.stem: p for p in sorted(crosswalks_dir.glob("*.csv"))}
+            names = paths if crosswalk_names is None else sorted(set(crosswalk_names))
+            if unknown := [name for name in names if name not in paths]:
+                raise ValueError(
+                    f"no crosswalk named {unknown} in {crosswalks_dir} "
+                    f"(available: {sorted(paths)})"
+                )
+            crosswalks = {name: pl.read_csv(paths[name]) for name in names}
 
         return cls(
             source_profile=source_profile,

@@ -124,8 +124,8 @@ steps:
   - name: potential_experience
     type: FunctionStep
     function: src.cleaning.custom_functions.potential_experience
-    required_columns: [age, educ_years]
-    produced_columns: [pexp]
+    inputs: {age: age, educ_years: educ_years}
+    output: pexp
     params: {school_offset: 7, earliest_work_age: 17}
 
   # D-59: INCWAGE only through survey year 1987 (83.3 fills 1988+ from components).
@@ -280,7 +280,7 @@ steps:
     type: FunctionStep
     function: src.cleaning.custom_functions.impute_hours_aa_regression
     required_columns:
-      [survey_year, sex, race3, WKSWORK2, AHRSWORKT, full_time_self, nilf, weight, usual_hours]
+      [survey_year, sex, race3, WKSWORK2, weeks_worked, AHRSWORKT, full_time_self, nilf, weight, usual_hours]
     produced_columns: [usual_hours, _prov_hours_bridge_imputed]
     params: {donor_key: cps_1976_78, first_observed_year: 1976}
 

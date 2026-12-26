@@ -1,3 +1,4 @@
+import functools
 import hashlib
 import json
 import shutil
@@ -6,12 +7,16 @@ from pathlib import Path
 
 import polars as pl
 import pytest
+import structlog
 import yaml
 
 from src.cleaning.base import Pipeline
-from src.cleaning.context import CleaningContext
+from src.cleaning.context import CleaningContext, DonorFrame
+from src.cleaning.steps.function_step import FunctionStep
 from src.cleaning.steps.registry import STEP_BUILDERS
-from src.pipelines.cps_silver_pipeline import run_cps_silver_pipeline
+from src.pipelines import cps_silver_pipeline, silver_changes
+from src.pipelines.cps_silver_pipeline import _donor_columns, run_cps_silver_pipeline
+from src.schemas.silver.cps_silver import column_descriptions
 
 CONFIG_ROOT = Path(__file__).resolve().parents[3] / "config" / "cleaning"
 CONFIG_DIR = CONFIG_ROOT / "cps"
@@ -23,6 +28,8 @@ def _bronze(year: int, ages: list[int], popstat: list[int]) -> pl.DataFrame:
     return pl.DataFrame(
         {
             "YEAR": [year] * n,
+            "SERIAL": list(range(1, n + 1)),
+            "PERNUM": [1] * n,
             "AGE": ages,
             "POPSTAT": popstat,
             "ASECWT": [100.0] * n,
@@ -176,7 +183,10 @@ def test_sidecar_counts_drops_and_hashes(bronze_dir: Path, tmp_path: Path) -> No
 
     report = json.loads((out / "_RUN_REPORT.json").read_text())
     context = CleaningContext.from_config(
-        CONFIG_DIR, source="ipums_cps_asec", crosswalks_dir=CROSSWALKS
+        CONFIG_DIR,
+        source="ipums_cps_asec",
+        crosswalks_dir=CROSSWALKS,
+        crosswalk_names=["cps_educ_educ5", "cps_educ_years", "cps_race_race3"],
     )
     pipeline = Pipeline.from_config(CONFIG_DIR / "pipeline.yaml", STEP_BUILDERS)
     assert "context_hash" not in report and "pipeline_hash" not in report
@@ -600,3 +610,454 @@ def test_pre1976_row_gets_bridged_weeks_and_regression_hours(
     assert new["usual_hours"].to_list() == [44.0]
     assert new["_prov_hours_bridge_imputed"].to_list() == [False]
     assert new["full_time"].to_list() == [True]
+
+
+def test_km_donor_columns_are_what_the_donor_steps_require(
+    donor_bronze_dir: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    original = Pipeline.apply
+    seen: list[list[str]] = []
+
+    def spy(self, df, context):
+        seen.extend(sorted(d.frame.columns) for d in context.donors.values())
+        return original(self, df, context)
+
+    monkeypatch.setattr(Pipeline, "apply", spy)
+    run_cps_silver_pipeline(
+        donor_bronze_dir,
+        CONFIG_DIR,
+        tmp_path / "silver",
+        crosswalks_dir=CROSSWALKS,
+        years=[1970],
+        with_donors=True,
+    )
+
+    # What bridge_weeks_aa_cell_means and impute_hours_aa_regression read (D-53).
+    assert seen == [
+        sorted(
+            [
+                "survey_year",
+                "sex",
+                "race3",
+                "WKSWORK2",
+                "weeks_worked",
+                "usual_hours",
+                "AHRSWORKT",
+                "full_time_self",
+                "nilf",
+                "weight",
+            ]
+        )
+    ]
+
+
+def test_donor_columns_are_the_union_over_the_steps_with_a_donor_key() -> None:
+    def step(name: str, column: str, **params: str) -> FunctionStep:
+        fn = functools.partial(lambda df, context, **kw: df, **params)
+        return FunctionStep(name, fn, frozenset({column}), frozenset())
+
+    pipeline = Pipeline(
+        [
+            step("first", "x", donor_key="k"),
+            step("second", "y", donor_key="k"),
+            step("no_donors", "z"),
+        ],
+        name="p",
+    )
+
+    assert _donor_columns(pipeline) == ["x", "y"]
+
+
+def test_context_hash_follows_only_the_crosswalks_the_pipeline_names(
+    bronze_dir: Path, tmp_path: Path
+) -> None:
+    crosswalks = tmp_path / "crosswalks"
+    shutil.copytree(CROSSWALKS, crosswalks)
+
+    def context_hash() -> str:
+        return run_cps_silver_pipeline(
+            bronze_dir,
+            CONFIG_DIR,
+            tmp_path / "silver",
+            crosswalks_dir=crosswalks,
+            years=[2000],
+        ).context_hash
+
+    before = context_hash()
+    (crosswalks / "health_codes.csv").write_text("code,group\n1,1\n")
+    assert context_hash() == before
+
+    race = crosswalks / "cps_race_race3.csv"
+    race.write_text(race.read_text().replace("White", "white"))
+    assert context_hash() != before
+
+
+def test_unknown_crosswalk_key_lists_the_folder(
+    bronze_dir: Path, tmp_path: Path
+) -> None:
+    crosswalks = tmp_path / "crosswalks"
+    shutil.copytree(CROSSWALKS, crosswalks)
+    (crosswalks / "cps_race_race3.csv").unlink()
+
+    with pytest.raises(
+        ValueError,
+        match=r"no crosswalk named \['cps_race_race3'\].*available.*cps_educ_years",
+    ):
+        run_cps_silver_pipeline(
+            bronze_dir, CONFIG_DIR, tmp_path / "silver", crosswalks_dir=crosswalks
+        )
+
+
+def _config_with_samples(tmp_path: Path, years: list[int]) -> Path:
+    config = tmp_path / "config"
+    shutil.copytree(CONFIG_DIR, config)
+    (config / "extract.yaml").write_text(
+        yaml.safe_dump(
+            {
+                "collection": "cps",
+                "samples": [f"cps{year}_03s" for year in years],
+                "variables": ["AGE"],
+            }
+        )
+    )
+    return config
+
+
+def test_without_years_only_the_samples_of_extract_yaml_are_cleaned(
+    bronze_dir: Path, tmp_path: Path
+) -> None:
+    # Bronze has 2000 and 2005; the config asks for 2005 and 2007.
+    config = _config_with_samples(tmp_path, [2005, 2007])
+
+    with structlog.testing.capture_logs() as logs:
+        result = run_cps_silver_pipeline(
+            bronze_dir, config, tmp_path / "silver", crosswalks_dir=CROSSWALKS
+        )
+
+    assert list(result.paths) == [2005]
+    missing = [e for e in logs if e["event"] == "cps_silver_years_without_bronze"]
+    assert [(e["log_level"], e["years"]) for e in missing] == [("warning", [2007])]
+
+    # An explicit year need not be in extract.yaml.
+    explicit = run_cps_silver_pipeline(
+        bronze_dir,
+        config,
+        tmp_path / "other",
+        crosswalks_dir=CROSSWALKS,
+        years=[2000],
+    )
+    assert list(explicit.paths) == [2000]
+
+
+def test_without_extract_yaml_every_bronze_year_is_cleaned(
+    bronze_dir: Path, tmp_path: Path
+) -> None:
+    config = tmp_path / "config"
+    shutil.copytree(CONFIG_DIR, config)
+    (config / "extract.yaml").unlink()
+
+    result = run_cps_silver_pipeline(
+        bronze_dir, config, tmp_path / "silver", crosswalks_dir=CROSSWALKS
+    )
+
+    assert list(result.paths) == [2000, 2005]
+
+
+def test_with_donors_adds_them_to_the_years_of_extract_yaml(
+    donor_bronze_dir: Path, tmp_path: Path
+) -> None:
+    config = _config_with_samples(tmp_path, [1970])
+
+    result = run_cps_silver_pipeline(
+        donor_bronze_dir,
+        config,
+        tmp_path / "silver",
+        crosswalks_dir=CROSSWALKS,
+        with_donors=True,
+    )
+
+    assert list(result.paths) == [1976, 1977, 1978, 1970]
+
+
+HEALTH_PIPELINE = """
+name: health
+known_input_columns: [YEAR, SERIAL, PERNUM, ASECWT, HEALTH]
+validate_between_steps: true
+steps:
+  - name: survey_income_year
+    type: FunctionStep
+    function: src.cleaning.custom_functions.survey_and_income_year
+    required_columns: [YEAR]
+    produced_columns: [survey_year, income_year]
+    params: {income_year_lag: 1}
+  - name: weight
+    type: FunctionStep
+    function: src.cleaning.custom_functions.as_float
+    inputs: {column: ASECWT}
+    output: weight
+  - name: valid_weight_filter
+    type: BandFilter
+    column: weight
+    min_value: 0
+  - name: good_health
+    type: MembershipFlag
+    column: HEALTH
+    true_values: [1, 2, 3]
+    false_values: [4, 5]
+    missing_values: [9]
+    output_column: good_health
+"""
+
+
+def test_a_config_that_is_not_katz_murphy_runs(tmp_path: Path) -> None:
+    config = tmp_path / "health"
+    config.mkdir()
+    (config / "source_profile.yaml").write_text("kind: ipums_cps_asec\n")
+    (config / "pipeline.yaml").write_text(HEALTH_PIPELINE)
+    bronze = tmp_path / "bronze"
+    bronze.mkdir()
+    for year in (1970, 2010):
+        pl.DataFrame(
+            {
+                "YEAR": [year] * 4,
+                "SERIAL": [1, 2, 3, 4],
+                "PERNUM": [1] * 4,
+                "ASECWT": [100.0, -1.0, 50.0, 25.0],
+                "HEALTH": [1, 2, 4, 9],
+            }
+        ).write_parquet(bronze / f"{year}.parquet")
+    out = tmp_path / "silver"
+
+    # A pre-1976 year without donor steps needs no donors, even with `with_donors`.
+    result = run_cps_silver_pipeline(
+        bronze,
+        config,
+        out,
+        crosswalks_dir=CROSSWALKS,
+        years=[1970],
+        with_donors=True,
+    )
+    assert list(result.paths) == [1970]
+    assert result.pre1976_context_hash is None
+
+    result = run_cps_silver_pipeline(bronze, config, out, crosswalks_dir=CROSSWALKS)
+
+    assert result.rows == {1970: 3, 2010: 3}
+    assert not (out / "_PRE1976_FITS.json").exists()
+    report = json.loads((out / "_RUN_REPORT.json").read_text())["years"]
+    for year in (1970, 2010):
+        silver = pl.read_parquet(out / f"{year}.parquet")
+        assert silver["survey_year"].to_list() == [year] * 3
+        assert silver["weight"].to_list() == [100.0, 50.0, 25.0]
+        assert silver["good_health"].to_list() == [True, False, None]
+        assert report[str(year)]["context_hash"] == result.context_hash
+        dropped = {
+            s["step_name"]: sum(s["dropped_reason_counts"].values())
+            for s in report[str(year)]["steps"]
+        }
+        assert dropped["valid_weight_filter"] == 1
+
+
+def test_columns_file_holds_written_schema_columns_only(
+    bronze_dir: Path, tmp_path: Path
+) -> None:
+    config = tmp_path / "health"
+    config.mkdir()
+    (config / "source_profile.yaml").write_text("kind: ipums_cps_asec\n")
+    (config / "pipeline.yaml").write_text(HEALTH_PIPELINE)
+    bronze = tmp_path / "health_bronze"
+    bronze.mkdir()
+    pl.DataFrame(
+        {
+            "YEAR": [2010],
+            "SERIAL": [1],
+            "PERNUM": [1],
+            "ASECWT": [100.0],
+            "HEALTH": [1],
+        }
+    ).write_parquet(bronze / "2010.parquet")
+    out = tmp_path / "silver"
+
+    run_cps_silver_pipeline(bronze, config, out, crosswalks_dir=CROSSWALKS)
+
+    columns = json.loads((out / "cps_silver_columns.json").read_text())
+    assert columns["weight"] == column_descriptions()["weight"]
+    assert "pexp" not in columns  # in the schema, not written
+    assert "good_health" not in columns  # written, not in the schema
+
+    # A year of an earlier run still counts as written data.
+    run_cps_silver_pipeline(
+        bronze_dir, CONFIG_DIR, out, crosswalks_dir=CROSSWALKS, years=[2005]
+    )
+    run_cps_silver_pipeline(bronze, config, out, crosswalks_dir=CROSSWALKS)
+
+    columns = json.loads((out / "cps_silver_columns.json").read_text())
+    assert columns["pexp"] == column_descriptions()["pexp"]
+
+
+def test_donor_hint_names_the_config_folder(
+    donor_bronze_dir: Path, tmp_path: Path
+) -> None:
+    config = shutil.copytree(CONFIG_DIR, tmp_path / "mine")
+
+    with pytest.raises(ValueError, match="--with-donors --config mine"):
+        run_cps_silver_pipeline(
+            donor_bronze_dir,
+            config,
+            tmp_path / "silver",
+            crosswalks_dir=CROSSWALKS,
+            years=[1970],
+        )
+
+
+def _edit_deflator(config: Path) -> None:
+    path = config / "deflators" / "cpi.yaml"
+    deflator = yaml.safe_load(path.read_text())
+    deflator["values"][1999] *= 2
+    path.write_text(yaml.safe_dump(deflator))
+
+
+@pytest.fixture
+def fresh_loggers(monkeypatch: pytest.MonkeyPatch) -> None:
+    # An earlier job test may have cached the loggers, which blinds capture_logs.
+    structlog.reset_defaults()
+    for module in (silver_changes, cps_silver_pipeline):
+        monkeypatch.setattr(module, "log", structlog.get_logger())
+
+
+@pytest.mark.usefixtures("fresh_loggers")
+def test_failed_rebuild_still_warns_about_the_years_it_replaced(
+    bronze_dir: Path, tmp_path: Path
+) -> None:
+    config = tmp_path / "cps"
+    shutil.copytree(CONFIG_DIR, config)
+    out = tmp_path / "silver"
+    run_cps_silver_pipeline(bronze_dir, config, out, crosswalks_dir=CROSSWALKS)
+    # 2000 loses a row and the config changes; 2005 then fails on its YEAR values.
+    _bronze(2000, [30], [1]).write_parquet(bronze_dir / "2000.parquet")
+    _edit_deflator(config)
+    _bronze(2004, [25], [1]).write_parquet(bronze_dir / "2005.parquet")
+    # 2005 is not reached, so what an earlier run recorded for it is not repeated.
+    report = json.loads((out / "_RUN_REPORT.json").read_text())
+    report["years"]["2005"]["changes"] = {"rows": {"old": 9, "new": 3}}
+    (out / "_RUN_REPORT.json").write_text(json.dumps(report))
+
+    with structlog.testing.capture_logs() as logs:
+        with pytest.raises(ValueError, match="2005.parquet"):
+            run_cps_silver_pipeline(
+                bronze_dir, config, out, crosswalks_dir=CROSSWALKS, years=[2000, 2005]
+            )
+
+    warnings = {e["event"]: e for e in logs if e["log_level"] == "warning"}
+    assert warnings["cps_silver_values_changed"]["rows_changed"] == [2000]
+    assert warnings["cps_silver_mixed_versions"]["years"] == [2005]
+
+
+def test_pre1976_context_ignores_a_config_edit_during_the_run(
+    donor_bronze_dir: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    config = tmp_path / "cps"
+    shutil.copytree(CONFIG_DIR, config)
+    original = Pipeline.apply
+
+    def apply_then_edit(self, df, context):
+        result = original(self, df, context)
+        if df["YEAR"][0] == 1978:
+            _edit_deflator(config)
+        return result
+
+    monkeypatch.setattr(Pipeline, "apply", apply_then_edit)
+    out = tmp_path / "silver"
+    result = run_cps_silver_pipeline(
+        donor_bronze_dir,
+        config,
+        out,
+        crosswalks_dir=CROSSWALKS,
+        years=[1970, 1976, 1977, 1978],
+    )
+
+    pipeline = Pipeline.from_config(CONFIG_DIR / "pipeline.yaml", STEP_BUILDERS)
+    donors = DonorFrame(
+        frame=pl.DataFrame(),
+        sha256={
+            y: hashlib.sha256((out / f"{y}.parquet").read_bytes()).hexdigest()
+            for y in (1976, 1977, 1978)
+        },
+    )
+    unedited = CleaningContext.from_config(
+        CONFIG_DIR,
+        source="ipums_cps_asec",
+        crosswalks_dir=CROSSWALKS,
+        crosswalk_names={
+            s.crosswalk_key for s in pipeline.steps if hasattr(s, "crosswalk_key")
+        },
+        donors={"cps_1976_78": donors},
+    )
+    assert result.pre1976_context_hash == unedited.compute_hash()
+
+
+def test_config_of_another_collection_is_refused(
+    bronze_dir: Path, tmp_path: Path
+) -> None:
+    config = _config_with_samples(tmp_path, [2005])
+    path = config / "extract.yaml"
+    path.write_text(path.read_text().replace("collection: cps", "collection: usa"))
+
+    for years in (None, [2005]):
+        with pytest.raises(ValueError, match="extract.yaml: collection 'usa'"):
+            run_cps_silver_pipeline(
+                bronze_dir,
+                config,
+                tmp_path / "silver",
+                crosswalks_dir=CROSSWALKS,
+                years=years,
+            )
+    assert not (tmp_path / "silver").exists()
+
+
+@pytest.mark.usefixtures("fresh_loggers")
+def test_changed_year_is_warned_before_its_file_is_replaced(
+    bronze_dir: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    out = tmp_path / "silver"
+    run_cps_silver_pipeline(bronze_dir, CONFIG_DIR, out, crosswalks_dir=CROSSWALKS)
+    old = (out / "2000.parquet").read_bytes()
+    _bronze(2000, [30], [1]).write_parquet(bronze_dir / "2000.parquet")
+
+    def killed(df, path):
+        raise OSError("killed")
+
+    monkeypatch.setattr(cps_silver_pipeline, "write_polars_parquet", killed)
+    with structlog.testing.capture_logs() as logs:
+        with pytest.raises(OSError, match="killed"):
+            run_cps_silver_pipeline(
+                bronze_dir, CONFIG_DIR, out, crosswalks_dir=CROSSWALKS, years=[2000]
+            )
+
+    [warning] = [e for e in logs if e["event"] == "cps_silver_year_changed"]
+    assert (warning["log_level"], warning["year"]) == ("warning", 2000)
+    assert warning["rows"] == {"old": 2, "new": 1}
+    assert (out / "2000.parquet").read_bytes() == old
+
+
+@pytest.mark.usefixtures("fresh_loggers")
+def test_run_that_writes_nothing_does_not_warn_of_mixed_versions(
+    donor_bronze_dir: Path, tmp_path: Path
+) -> None:
+    config = tmp_path / "cps"
+    shutil.copytree(CONFIG_DIR, config)
+    out = tmp_path / "silver"
+    _build_donors(donor_bronze_dir, out)
+    _edit_deflator(config)
+
+    with structlog.testing.capture_logs() as logs:
+        with pytest.raises(ValueError, match="stale"):
+            run_cps_silver_pipeline(
+                donor_bronze_dir,
+                config,
+                out,
+                crosswalks_dir=CROSSWALKS,
+                years=[1970],
+            )
+
+    assert "cps_silver_mixed_versions" not in [e["event"] for e in logs]

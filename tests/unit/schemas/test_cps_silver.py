@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 
 import polars as pl
@@ -7,11 +8,15 @@ from patito.exceptions import DataFrameValidationError
 
 from src.schemas.silver.cps_silver import column_descriptions, validate_cps_silver
 
+ROOT = Path(__file__).parents[3]
+
 
 def _valid_df() -> pl.DataFrame:
     return pl.DataFrame(
         {
             "survey_year": [1990, 2015],
+            "SERIAL": [1, 1],
+            "PERNUM": [1, 2],
             "income_year": [1989, 2014],
             "sex": [1, 2],
             "age": [17, 90],
@@ -136,18 +141,21 @@ def test_extra_source_and_prov_columns_pass() -> None:
         ("educ_scheme", None),
         ("race3", 4),
         ("race3", 0),
-        ("educ_years", 18.5),
         ("educ_years", -1.0),
         ("pexp", -0.5),
-        ("age", 91),
-        ("usual_hours", 99.0),
-        ("usual_hours", 0.0),
+        ("age", -1),
+        ("usual_hours", 100.0),
+        ("usual_hours", -1.0),
         ("weeks_worked", 53.0),
         ("weeks_worked", -1.0),
         ("weight", -1.0),
         ("weight", None),
         ("sex", 9),
         ("survey_year", 1961),
+        ("survey_year", None),
+        ("SERIAL", None),
+        ("PERNUM", None),
+        ("income_year", None),
         ("wage_annual_nom", -5.0),
         ("wage_other_nom", -5.0),
         ("wage_nom_wk", 0.0),
@@ -177,17 +185,68 @@ def test_rejects_case_insensitive_column_pair() -> None:
         validate_cps_silver(df)
 
 
-def test_column_descriptions_cover_wage_without_provisional_mark() -> None:
-    descriptions = column_descriptions()
-    assert "D-35" not in descriptions["wage_annual_nom"]
-    assert set(descriptions) >= {"survey_year", "income_year", "sex", "age", "weight"}
+REQUIRED = ["survey_year", "SERIAL", "PERNUM", "weight"]
 
 
-def test_deflator_descriptions_name_the_yaml_base_year() -> None:
-    # D-26: the schema text must not drift from config/cleaning/cps/deflators/*.yaml.
-    root = Path(__file__).parents[3] / "config" / "cleaning" / "cps" / "deflators"
-    descriptions = column_descriptions()
+def test_key_and_weight_alone_pass() -> None:
+    validate_cps_silver(_valid_df().select(REQUIRED))
 
-    for table, column in (("cpi", "cpi_deflator"), ("gdp_pce", "gdp_pce_deflator")):
-        base_year = yaml.safe_load((root / f"{table}.yaml").read_text())["base_year"]
-        assert f"base year {base_year}" in descriptions[column]
+
+@pytest.mark.parametrize("column", REQUIRED)
+def test_missing_required_column_is_named(column: str) -> None:
+    with pytest.raises(ValueError, match=f"required columns missing.*{column}"):
+        validate_cps_silver(_valid_df().drop(column))
+
+
+@pytest.mark.parametrize(
+    "column", [c for c in _valid_df().columns if c not in REQUIRED]
+)
+def test_each_optional_column_may_be_absent(column: str) -> None:
+    validate_cps_silver(_valid_df().drop(column))
+
+
+def test_rejects_duplicate_key() -> None:
+    df = _valid_df()
+    with pytest.raises(ValueError, match="not unique"):
+        validate_cps_silver(pl.concat([df, df.head(1)]))
+
+
+def test_same_serial_and_pernum_in_another_year_pass() -> None:
+    validate_cps_silver(_valid_df().with_columns(PERNUM=pl.lit(1)))
+
+
+def test_general_limits_have_no_katz_murphy_bounds() -> None:
+    # D-93: hours 0-99, any age >= 0 or null, no upper limit on schooling.
+    df = _valid_df().with_columns(
+        usual_hours=pl.Series([0.0, 99.0]),
+        age=pl.Series([0, None]),
+        educ_years=pl.Series([25.0, 0.0]),
+    )
+    validate_cps_silver(df)
+
+
+def _stg_columns() -> dict[str, str]:
+    path = ROOT / "dbt" / "models" / "staging" / "_stg__models.yml"
+    models = yaml.safe_load(path.read_text())["models"]
+    model = next(m for m in models if m["name"] == "stg_cps_asec")
+    return {c["name"]: c["description"] for c in model["columns"]}
+
+
+def test_staging_repeats_the_schema_descriptions() -> None:
+    schema, staging = column_descriptions(), _stg_columns()
+    assert {c: staging.get(c) for c in schema} == schema
+
+
+def test_staging_documents_no_source_code() -> None:
+    # D-99: a research may lack any source code, and dbt warns on a documented
+    # column the view does not have.
+    known = set(column_descriptions()) | {"transformed_at"}
+    assert {c for c in _stg_columns() if not c.startswith("_prov_")} == known
+
+
+def test_descriptions_give_meaning_not_method() -> None:
+    # D-94: no decision ids, base year or source codes; PCE only names its deflator.
+    prov = {c: t for c, t in _stg_columns().items() if c.startswith("_prov_")}
+    for column, text in (column_descriptions() | prov).items():
+        assert not re.search(r"D-\d|2008|\b[A-Z_]{4,}\b", text), column
+        assert column == "gdp_pce_deflator" or "PCE" not in text, column

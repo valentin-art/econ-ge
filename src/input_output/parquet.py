@@ -66,5 +66,8 @@ def write_parquet(df: pd.DataFrame, path: Path) -> Path:
 def write_polars_parquet(df: pl.DataFrame, path: Path) -> Path:
     """Write a Polars DataFrame to Parquet, creating the parent directory if needed."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    df.write_parquet(path)
+    # Renamed into place, so a killed process leaves no truncated file at `path`.
+    temporary = path.with_name(f"{path.name}.tmp")
+    df.write_parquet(temporary)
+    temporary.replace(path)
     return path

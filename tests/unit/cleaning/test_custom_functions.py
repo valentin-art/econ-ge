@@ -6,6 +6,7 @@ import pytest
 from src.cleaning.base import Pipeline
 from src.cleaning.context import CleaningContext, SourceProfile
 from src.cleaning.custom_functions import (
+    as_float,
     asec_core_columns,
     potential_experience,
     suffix_colliding_source_codes,
@@ -163,15 +164,43 @@ def test_potential_experience_follows_the_d51_rule() -> None:
     # max(min(age - educ_years - 7, age - 17), 0); null educ_years gives null.
     # (30,16): min(7, 13)=7; (18,0): min(11, 1)=1; (17,12): min(-2, 0)=0 floored;
     # (25,11.99): min(6.01, 8)=6.01; (90,17.83): min(65.17, 73)=65.17.
+    # A null age gives null too.
     df = pl.DataFrame(
         {
-            "age": [30, 18, 17, 25, 90, 40],
-            "educ_years": [16.0, 0.0, 12.0, 11.99, 17.83, None],
+            "age": [30, 18, 17, 25, 90, 40, None],
+            "educ_years": [16.0, 0.0, 12.0, 11.99, 17.83, None, 12.0],
         }
     )
 
-    result = potential_experience(df, _context())
+    result = df.select(
+        pexp=potential_experience(
+            pl.col("age"),
+            pl.col("educ_years"),
+            school_offset=7,
+            earliest_work_age=17,
+        )
+    )
 
     assert result["pexp"].dtype == pl.Float64
     assert result["pexp"].to_list()[:5] == pytest.approx([7, 1, 0, 6.01, 65.17])
-    assert result["pexp"][5] is None
+    assert result["pexp"].to_list()[5:] == [None, None]
+
+
+def test_cps_pipeline_writes_pexp_from_age_and_educ_years() -> None:
+    steps = Pipeline.from_config(PIPELINE, STEP_BUILDERS).steps
+    step = next(s for s in steps if s.name == "potential_experience")
+
+    result, _ = step.apply(
+        pl.DataFrame({"age": [30], "educ_years": [16.0]}), _context()
+    )
+
+    assert step.required_columns == {"age", "educ_years"}
+    assert step.produced_columns == {"pexp"}
+    assert result["pexp"].to_list() == [7.0]
+
+
+def test_as_float_casts_to_float64() -> None:
+    result = pl.DataFrame({"X": [1, None]}).select(as_float(pl.col("X")))
+
+    assert result["X"].dtype == pl.Float64
+    assert result["X"].to_list() == [1.0, None]

@@ -181,52 +181,6 @@ def cps_basic_sps_filename(year: int, month: int) -> str:
 
 # -- IPUMS ------------------------------------------------------------------
 
-CPS_VARS = [
-    # Identifiers
-    "YEAR",
-    "SERIAL",
-    "PERNUM",
-    "STATEFIP",
-    "CPSID",
-    "CPSIDP",
-    "MISH",
-    "ASECFLAG",
-    # Weights
-    "ASECWT",
-    "ASECWTH",
-    # Demography
-    "AGE",
-    "SEX",
-    "RACE",
-    "HISPAN",
-    "RELATE",
-    "MARST",
-    # Schooling
-    "EDUC",
-    # Labor supply
-    "POPSTAT",
-    "EMPSTAT",
-    "LABFORCE",
-    "FULLPART",
-    "AHRSWORKT",
-    "UHRSWORKLY",
-    "WKSWORK1",
-    "WKSWORK2",
-    "WHYNWLY",
-    "INDLY",
-    "CLASSWLY",
-    "OCCLY",
-    "OCC",
-    # Earnings
-    "INCWAGE",
-    "INCBUS",
-    "INCFARM",
-    "SRCEARN",
-    # D-59: from survey year 1988 annual wage = INCLONGJ + OINCWAGE
-    "INCLONGJ",
-    "OINCWAGE",
-]
-
 
 class IPUMSExtractRequest(NamedTuple):
     collection: str
@@ -244,14 +198,3 @@ class IPUMSExtractRequest(NamedTuple):
     # change this to an immutable shape first. The dict form is what ipumspy's
     # MicrodataExtract takes, hence the choice.
     data_structure: dict[str, dict[str, str]] | None = None
-
-
-# Microdata extracts pulled by the IPUMS extract/parse pipeline.
-IPUMS_EXTRACTS: list[IPUMSExtractRequest] = [
-    IPUMSExtractRequest(
-        collection="cps",
-        samples=("cps2006_09s",),
-        variables=("AGE", "SEX"),
-        description="econ-ge CPS extract",
-    ),
-]

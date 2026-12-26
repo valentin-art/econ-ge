@@ -224,6 +224,34 @@ Drafts, in the order agreed with the user on 2026-12-23; each is one PR under th
   and the user reviews one real run against the published estimates and the year-by-year series of
   Acemoglu and Autor.
 
+## Phase EP-88. Configurable silver contract
+
+- **Layer:** extraction request, cleaning pipeline, silver schema, dbt staging.
+- **Goal:** make the framework less dependent on the data: the user chooses the microdata
+  variables and the cleaning steps, also for research that is not about income.
+- **Scope:** one config and one silver folder per research; the extraction request in YAML; function
+  steps over columns; a general silver check of the key and the weight; neutral column
+  descriptions; a copy of the config beside silver; a report of changed numbers on a rebuild;
+  `select *` in staging. Left out: gold (next draft), BEA silver (D-24), new cleaning methods, the
+  IPUMS download itself.
+- **Decisions:** D-92 to D-99.
+- **Done when:** a second config folder, with its own variables and steps and without income,
+  education or experience, runs from bronze to its own silver folder without code edits; the
+  extraction request is a YAML file; each silver year names the config copy that built it; a run
+  warns when a folder mixes versions or a rebuild changes numbers; after one full rebuild the
+  Katz-Murphy silver and marts are unchanged.
+
+## Phase draft: Gold tables from YAML
+
+- **Layer:** dbt sources, staging and marts; the model-input manifest. Planned as EP-89.
+- **Goal:** the user describes an aggregate table of any research in YAML, without SQL.
+- **Scope:** a dbt source and staging view per silver folder; a macro that builds a table from
+  columns, a filter, group-by columns, and weighted means, sums and shares; the manifest names
+  only the silver folder its marts read. The Katz-Murphy marts stay SQL.
+- **Decisions:** the YAML format, its location and the allowed filters, asked at the start.
+- **Done when:** a table for a non-income research is built from YAML alone, a missing column fails
+  the build by name, and the Katz-Murphy marts are unchanged.
+
 ## Phase draft: Occupation mapping
 
 - **Layer:** silver; produces `occ_quadrant` (D-28), the crosswalk is a side input under `config/`.
@@ -249,22 +277,6 @@ Drafts, in the order agreed with the user on 2026-12-23; each is one PR under th
 - **Decisions:** D-59, D-63, D-64, D-69; the user's choices at the start. Needs a trial model.
 - **Done when:** every survey year has a checked multiplier and threshold, and the
   labour-supply choices are recorded as decisions.
-
-## Phase draft: Configurable silver contract
-
-- **Layer:** silver schema, cleaning pipeline, dbt staging.
-- **Goal:** give the user full freedom over which variables to extract, which steps to run
-  and which method each step uses, with no hard links between the schema and one method.
-- **Scope:** today a column's method is described in three places (`cps_silver.py`
-  `description=`, dbt `_stg__models.yml`, the `pipeline.yaml` comment), and the schema
-  requires every column. A step swapped for another option or skipped leaves a wrong
-  description, and a missing column fails validation. Candidates: the schema keeps name,
-  type, range and a method-neutral meaning; the step describes its method from its params;
-  `_columns.json` is written from the steps that ran; columns of optional steps are optional.
-  Covers every silver column, closed phases included.
-- **Decisions:** Q-10.
-- **Done when:** a step can be replaced or dropped in `pipeline.yaml` without code edits, and
-  every column description matches the method that produced it.
 
 ## Phase draft: Data methodology documentation
 

@@ -90,179 +90,144 @@ models:
 
   - name: stg_cps_asec
     description: >
-      One-to-one staging pass over silver.cps_asec: core columns, wages
-      (nominal, real, bottom-code flags), deflators, provenance flags and a selection of source
-      codes (lowercase names, D-37), plus transformed_at. One row per person-year.
+      One-to-one staging pass over silver.cps_asec: every silver column plus
+      transformed_at (D-99). One row per person-year. Source codes keep their
+      UPPERCASE IPUMS names and have no column descriptions. ASECWT is unscaled:
+      in survey year 2014 it counts the population twice; use weight.
     columns:
       - name: survey_year
-        description: "ASEC survey year."
+        description: "Survey year"
+      - name: SERIAL
+        description: "Household identifier within a survey year"
+      - name: PERNUM
+        description: "Person number within the household"
       - name: income_year
-        description: "Income reference year, survey_year - 1."
+        description: "Calendar year the income refers to"
       - name: sex
-        description: "1 = male, 2 = female; null otherwise."
+        description: "Sex: 1 = male, 2 = female; null if unknown"
       - name: age
-        description: "Age in years."
+        description: "Age, years; null if unknown"
       - name: weight
-        description: "ASEC person weight (ASECWT); in survey year 2014 times 5/8 (HFLAG 0) or 3/8 (HFLAG 1) (D-71)."
+        description: "Person sampling weight"
       - name: wage_annual_nom
-        description: "Annual wage, nominal USD, topcode applied: INCWAGE through survey year 1987, INCLONGJ + OINCWAGE from 1988 (D-59); null where missing."
+        description: "Annual wage and salary income, nominal USD; null if unknown"
       - name: earn_longest_job_nom
-        description: "Longest-job earnings (INCLONGJ), nominal USD, for the self-employed a profit or a loss (negative, D-70), topcode-adjusted (D-59); null before survey year 1988 or if missing."
+        description: "Earnings from the longest job, nominal USD; negative values are losses; null if unknown"
       - name: wage_other_nom
-        description: "Other wage and salary income (OINCWAGE), nominal USD, topcode-adjusted (D-59); null before survey year 1988 or if missing."
+        description: "Other wage and salary income, nominal USD; null if unknown"
       - name: wage_nom_wk
-        description: "Weekly wage, nominal USD = wage_annual_nom / weeks_worked; null if the wage or weeks_worked is not > 0."
+        description: "Weekly wage, nominal USD; null if unknown or not positive"
       - name: wage_nom_hr
-        description: "Hourly wage, nominal USD = wage_nom_wk / usual_hours, capped at the annual topcode limit / 1400 (D-62); null if wage_nom_wk or usual_hours is not > 0."
+        description: "Hourly wage, nominal USD; null if unknown or not positive"
       - name: wage_real_wk
-        description: "Weekly wage, real USD (PCE deflator, base year 2008); null if the nominal wage or the deflator is null."
+        description: "Weekly wage in dollars of the deflator's base year; null if unknown"
       - name: wage_real_hr
-        description: "Hourly wage, real USD (PCE deflator, base year 2008), from the capped wage_nom_hr (D-62); null if the nominal wage or the deflator is null."
+        description: "Hourly wage in dollars of the deflator's base year; null if unknown"
       - name: wage_low_wk
-        description: "Weekly wage below $40 in 1982 dollars (PCE deflator; D-62); null if wage_nom_wk or the deflator is null."
+        description: "Weekly wage below the low-wage threshold; null if unknown"
       - name: wage_low_hr
-        description: "Hourly wage (uncapped) below $1 in 1982 dollars (PCE deflator; D-62); null if the rate or the deflator is null."
+        description: "Hourly wage below the low-wage threshold; null if unknown"
       - name: wage_low_wk_km
-        description: "Weekly wage below $67 in 1982 dollars, Katz-Murphy (PCE deflator; D-62); null if wage_nom_wk or the deflator is null."
+        description: "Weekly wage below the Katz-Murphy low-wage threshold; null if unknown"
       - name: wage_low_hr_km
-        description: "Hourly wage (uncapped) below $1.675 in 1982 dollars, Katz-Murphy (PCE deflator; D-62); null if the rate or the deflator is null."
+        description: "Hourly wage below the Katz-Murphy low-wage threshold; null if unknown"
       - name: wage_worker
-        description: "Wage and salary worker, private or government (CLASSWLY); null if unknown."
+        description: "Wage and salary worker, private or government; null if unknown"
       - name: self_employed
-        description: "True for the self-employed (CLASSWLY); null if unknown."
+        description: "Self-employed; null if unknown"
       - name: government_worker
-        description: "True for government workers (CLASSWLY); null if unknown or sector unstated."
+        description: "Government worker; null if unknown or the sector is not stated"
       - name: educ_group
-        description: "Education group from EDUC, codes of the crosswalk named in educ_scheme; null if unknown."
+        description: "Education group, codes of the classification named in educ_scheme; null if unknown"
         tests:
           - dbt_utils.accepted_range:
               arguments:
                 min_value: 1
       - name: educ_scheme
-        description: "Crosswalk that defines the educ_group codes (D-79)."
+        description: "Classification that defines the educ_group codes"
         tests:
           - not_null:
               config:
                 severity: error
       - name: race3
-        description: "Race from RACE: 1 = white, 2 = black, 3 = other; null if unknown."
+        description: "Race: 1 = white, 2 = black, 3 = other; null if unknown"
         tests:
           - accepted_values:
               arguments:
                 values: [1, 2, 3]
       - name: educ_years
-        description: "Years of schooling from EDUC x sex x race3 (D-51): grade completed before 1992, aa_clean cell means from 1992; null if unknown."
+        description: "Years of schooling; null if unknown"
       - name: pexp
-        description: "Potential experience (D-51): max(min(age - educ_years - 7, age - 17), 0) on topcoded survey age; null if educ_years is null."
+        description: "Potential labour-market experience, years; null if unknown"
       - name: usual_hours
-        description: "Usual weekly hours last year, topcoded at 98; null if missing or out of bounds; before 1976 imputed from 1976-78 donors (D-53)."
+        description: "Usual hours worked per week last year; null if unknown"
       - name: weeks_worked
-        description: "Weeks worked last year (0-52); null if missing or out of bounds; before 1976 the 1976-78 donor cell mean (D-53)."
+        description: "Weeks worked last year, 0 if none; null if unknown"
       - name: full_year
-        description: "Full year (D-49): True where WKSWORK2 is 4-6 (40+ weeks), False for 0-3; null if WKSWORK2 is missing."
+        description: "Full-year worker; null if unknown"
       - name: full_time
-        description: "Full time (D-49): True where usual_hours >= 35; null if usual_hours is null, and where hours are imputed before 1976 (D-53)."
+        description: "Full-time by usual weekly hours; null if unknown"
       - name: full_time_self
-        description: "Self-reported full time (D-49): True where FULLPART is 1, False for 0 and 2; null if FULLPART is missing or not extracted."
+        description: "Full-time as reported by the respondent; null if unknown"
       - name: nilf
-        description: "Not in labour force (D-53): True where EMPSTAT is 30-36; null if EMPSTAT is 0 (NIU) or missing. Not a sample filter."
+        description: "Not in the labour force; null if unknown"
       - name: wgt_wks
-        description: "Weight * weeks_worked (D-52); null if weeks_worked is null."
+        description: "Weeks-weighted person weight; null if unknown"
       - name: wgt_hrs
-        description: "Weight * weeks_worked * usual_hours (D-52); null if either is null."
+        description: "Hours-weighted person weight, annual hours; null if unknown"
       - name: wgt_hrs_ft
-        description: "Weight * usual_hours, no weeks term (D-52); null if usual_hours is null."
+        description: "Person weight weighted by usual weekly hours; null if unknown"
       - name: cpi_deflator
-        description: "CPI deflator, base year 2008; null for income years after 2008."
+        description: "CPI price deflator; null if unknown"
       - name: gdp_pce_deflator
-        description: "GDP PCE deflator, base year 2008; income years 1961-2024."
+        description: "GDP PCE price deflator; null if unknown"
       - name: _prov_core_demographics_sex_missing
-        description: "True where the source sex code was outside 1/2."
+        description: "True where the sex code is not recognised."
       - name: _prov_education_bridge_missing
-        description: "True where educ_group is null (null, missing or unmapped EDUC)."
+        description: "True where educ_group is unknown."
       - name: _prov_race_bridge_missing
-        description: "True where race3 is null (null, missing or unmapped RACE)."
+        description: "True where race3 is unknown."
       - name: _prov_schooling_years_missing
-        description: "True where educ_years is null (null, missing or unmapped EDUC, sex or race3)."
+        description: "True where educ_years is unknown."
       - name: _prov_usual_hours_missing
-        description: "True where UHRSWORKLY is null or 999; null for years outside the band."
+        description: "True where usual hours are not reported; null for years without the question."
       - name: _prov_usual_hours_out_of_bounds
-        description: "True where UHRSWORKLY is a value outside 1-99; null for years outside the band."
+        description: "True where the reported usual hours are out of range; null for years without the question."
       - name: _prov_weeks_worked_missing
-        description: "True where WKSWORK1 is null; null for years outside the band."
+        description: "True where weeks worked are not reported; null for years without the question."
       - name: _prov_weeks_worked_out_of_bounds
-        description: "True where WKSWORK1 is a value outside 0-52; null for years outside the band."
+        description: "True where the reported weeks worked are out of range; null for years without the question."
       - name: _prov_age_topcode_hit
         description: "True where the age topcode was applied."
       - name: _prov_wage_topcode_hit
         description: "True where the wage topcode was applied."
       - name: _prov_wage_topcode_missing
-        description: "True where INCWAGE is a missing code (99999998/99999999) through survey year 1987; from 1988 True where a needed INCLONGJ/OINCWAGE component is a missing code (D-59)."
+        description: "True where the wage, or a component it needs, is a missing code."
       - name: _prov_longest_job_topcode_hit
-        description: "True where the INCLONGJ topcode was applied (D-59); null before survey year 1988."
+        description: "True where the longest-job earnings topcode was applied; null for years without the variable."
       - name: _prov_longest_job_topcode_missing
-        description: "True where INCLONGJ is a missing code and earn_longest_job_nom is null (D-59); null before survey year 1988."
+        description: "True where the longest-job earnings are a missing code; null for years without the variable."
       - name: _prov_other_wage_topcode_hit
-        description: "True where the OINCWAGE topcode was applied (D-59); null before survey year 1988."
+        description: "True where the other-wage topcode was applied; null for years without the variable."
       - name: _prov_other_wage_topcode_missing
-        description: "True where OINCWAGE is a missing code and wage_other_nom is null (D-59); null before survey year 1988."
+        description: "True where the other wage income is a missing code; null for years without the variable."
       - name: _prov_wage_rate_topcode_wk
-        description: "True where the weekly wage reaches the topcode-based flag threshold (D-62); null where no threshold exists."
+        description: "True where the weekly wage is flagged as topcoded; null if unknown."
       - name: _prov_wage_rate_topcode_hr
-        description: "True where the hourly wage reaches the topcode-based flag threshold or is capped (D-62); null where no threshold exists."
+        description: "True where the hourly wage is flagged as topcoded or was capped; null if unknown."
       - name: _prov_wage_allocation_allocated
-        description: "Wage allocated by the Census Bureau. Through survey year 1987 from QINCWAGE (1-3 True, 0 False, else null). From 1988 (D-66): for SRCEARN = 1, True if either component flag is True, else null if either is null, else False; False for any other or null SRCEARN."
+        description: "True where the wage was allocated by the Census Bureau, False where not; null if unknown."
       - name: _prov_longest_job_allocation_allocated
-        description: "True where QINCLONG is 1-3, False for 0; null if QINCLONG is absent, null or another code (D-66)."
+        description: "True where the longest-job earnings were allocated by the Census Bureau, False where not; null if unknown."
       - name: _prov_other_wage_allocation_allocated
-        description: "True where QOINCWAGE is 1, False for 0; null if QOINCWAGE is absent, null or another code (D-66)."
+        description: "True where the other wage income was allocated by the Census Bureau, False where not; null if unknown."
       - name: _prov_weeks_allocation_allocated
-        description: "True where QWKSWORK marks the weeks as allocated (1), False for 0; null if QWKSWORK is absent, null or another code."
+        description: "True where the weeks worked were allocated by the Census Bureau, False where not; null if unknown."
       - name: _prov_hours_allocation_allocated
-        description: "True where QUHRSWORKLY marks the hours as allocated (1), False for 0; null if QUHRSWORKLY is absent, null or another code."
+        description: "True where the usual hours were allocated by the Census Bureau, False where not; null if unknown."
       - name: _prov_weeks_bridge_imputed
-        description: "True where weeks_worked is the 1976-78 donor cell mean (D-53); False otherwise, in every year, never null."
+        description: "True where the weeks worked are imputed, False otherwise; never null."
       - name: _prov_hours_bridge_imputed
-        description: "True where usual_hours is the pre-1976 regression imputation (D-53); False otherwise, in every year, never null."
-      - name: incwage
-        description: "Source wage and salary income."
-      - name: inclongj
-        description: "Source earnings from longest job (from 1988)."
-      - name: oincwage
-        description: "Source other wage and salary income (from 1988)."
-      - name: srcearn
-        description: "Source of the largest earnings."
-      - name: age_src
-        description: "Source age code."
-      - name: sex_src
-        description: "Source sex code."
-      - name: asecwt
-        description: "Source ASEC weight, unscaled: in survey year 2014 it counts the population twice; use weight (D-71)."
-      - name: popstat
-        description: "Source population status."
-      - name: classwly
-        description: "Source class of worker, last year."
-      - name: wkswork1
-        description: "Source weeks worked last year."
-      - name: wkswork2
-        description: "Source weeks worked last year, intervalled."
-      - name: uhrsworkly
-        description: "Source usual hours worked per week, last year."
-      - name: empstat
-        description: "Source employment status."
-      - name: ahrsworkt
-        description: "Source hours worked last week."
-      - name: fullpart
-        description: "Source full-time/part-time status."
-      - name: educ
-        description: "Source educational attainment."
-      - name: occly
-        description: "Source occupation, last year."
-      - name: qincwage
-        description: "Source allocation flag for INCWAGE."
-      - name: qinclong
-        description: "Source allocation flag for INCLONGJ."
-      - name: qoincwage
-        description: "Source allocation flag for OINCWAGE."
+        description: "True where the usual hours are imputed, False otherwise; never null."
       - name: transformed_at
         description: "current_timestamp at query time (view)."
