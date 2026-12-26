@@ -137,6 +137,14 @@ steps:
     year_range: {start_year: 1962, end_year: 1987}
     missing_values: [99999998, 99999999]
 
+  # D-109: threshold and method of each hit, on the adjuster's own flag.
+  - name: wage_topcode_mark
+    type: FunctionStep
+    function: src.cleaning.functions.top_values.mark_topcode
+    required_columns: [YEAR, _prov_wage_topcode_hit]
+    produced_columns: [_prov_wage_topcode_threshold, _prov_wage_topcode_method]
+    params: {topcode_key: wage, topcode_step: wage_topcode}
+
   # D-59: from survey year 1988 the annual wage is INCLONGJ (wage earners only, by
   # SRCEARN) + OINCWAGE, each against its own topcode (aa_clean/clean7909km.do:526-588).
   # TODO (user): missing codes and SRCEARN wage codes (1) are the IPUMS conventions,
@@ -149,6 +157,13 @@ steps:
     year_range: {start_year: 1988, end_year: 2025}
     missing_values: [99999998, 99999999]
 
+  - name: longest_job_topcode_mark
+    type: FunctionStep
+    function: src.cleaning.functions.top_values.mark_topcode
+    required_columns: [YEAR, _prov_longest_job_topcode_hit]
+    produced_columns: [_prov_longest_job_topcode_threshold, _prov_longest_job_topcode_method]
+    params: {topcode_key: wage_longest_job, topcode_step: longest_job_topcode}
+
   - name: other_wage_topcode
     type: TopcodeAdjuster
     column: OINCWAGE
@@ -156,6 +171,13 @@ steps:
     output_column: wage_other_nom
     year_range: {start_year: 1988, end_year: 2025}
     missing_values: [99999998, 99999999]
+
+  - name: other_wage_topcode_mark
+    type: FunctionStep
+    function: src.cleaning.functions.top_values.mark_topcode
+    required_columns: [YEAR, _prov_other_wage_topcode_hit]
+    produced_columns: [_prov_other_wage_topcode_threshold, _prov_other_wage_topcode_method]
+    params: {topcode_key: wage_other, topcode_step: other_wage_topcode}
 
   - name: wage_annual_from_components
     type: FunctionStep
@@ -323,18 +345,6 @@ steps:
     required_columns: [wage_annual_nom, weeks_worked, usual_hours, gdp_pce_deflator]
     produced_columns: [wage_nom_wk, wage_nom_hr, wage_real_wk, wage_real_hr]
     params: {deflator_column: gdp_pce_deflator}
-
-  # D-62: rate flags at annual limit / 40 and / 1400 (aa_clean §12.2); the hourly wage is
-  # capped at limit / 1400 (§12.4) in every year, bands on survey year.
-  - name: wage_rate_topcode
-    type: FunctionStep
-    function: src.cleaning.custom_functions.wage_rate_topcode
-    required_columns: [survey_year, wage_nom_wk, wage_nom_hr, gdp_pce_deflator]
-    produced_columns:
-      [_prov_wage_rate_topcode_wk, _prov_wage_rate_topcode_hr, wage_nom_hr, wage_real_hr]
-    params:
-      topcode_key_groups: [[wage], [wage_longest_job, wage_other]]
-      deflator_column: gdp_pce_deflator
 
   # D-62: Katz-Murphy bottom-code flags in 1982 dollars via the PCE deflator (aa_clean §12.3);
   # the 1976-78 `3.615` typo for 53.615 is fixed, not replicated.

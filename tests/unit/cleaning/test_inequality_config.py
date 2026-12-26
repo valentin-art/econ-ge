@@ -9,7 +9,14 @@ ROOT = Path(__file__).parents[3] / "config" / "cleaning"
 
 # Where inequality departs from cps (D-107), as "step/<name>", "deflators/<key>"
 # or "allocation/<key>". A ticket that changes one adds its name here.
-ALLOWED_DIFFERENCES: frozenset[str] = frozenset()
+ALLOWED_DIFFERENCES: frozenset[str] = frozenset(
+    {
+        "step/wage_topcode_mark",
+        "step/longest_job_topcode_mark",
+        "step/other_wage_topcode_mark",
+        "step/wage_rate_topcode",
+    }
+)
 
 
 def _build(research: str) -> tuple[CleaningContext, Pipeline]:

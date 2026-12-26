@@ -1,4 +1,5 @@
 from pathlib import Path
+from typing import Literal
 
 import polars as pl
 import pytest
@@ -181,6 +182,35 @@ def test_gte_hit_with_multiplier_one_keeps_value() -> None:
 
     assert result["wage_adj"].to_list() == [450000.0, 100000.0]
     assert result["_prov_wage_topcode_hit"].to_list() == [True, False]
+    assert report.branches_taken["gte_match"] == 1
+
+
+def test_gt_hit_is_strictly_above_and_takes_threshold_times_multiplier() -> None:
+    # D-109 `gt`: 150000 is not above 150000; 160000 is, and becomes 150000 x 1.5.
+    context = CleaningContext(
+        source_profile=SourceProfile(kind="ipums_cps_asec"),
+        topcode={
+            "wage": TopcodeConfig(
+                multiplier=1.5,
+                uncovered_years="error",
+                thresholds=(
+                    YearBandThreshold(
+                        start_year=1996,
+                        end_year=1996,
+                        threshold=150000,
+                        match_mode="gt",
+                    ),
+                ),
+            )
+        },
+    )
+    df = pl.DataFrame({"YEAR": [1996, 1996], "INCWAGE": [150000, 160000]})
+    step = TopcodeAdjuster("wage_topcode", output_column="wage_adj")
+
+    result, report = step.apply(df, context)
+
+    assert result["wage_adj"].to_list() == [150000.0, 225000.0]
+    assert result["_prov_wage_topcode_hit"].to_list() == [False, True]
     assert report.branches_taken["gte_match"] == 1
 
 
@@ -380,7 +410,9 @@ def _step_ctx(
 
 
 @pytest.mark.parametrize("mode", ["exact", "gte"])
-def test_missing_code_gives_null_value_null_hit_and_missing_flag(mode: str) -> None:
+def test_missing_code_gives_null_value_null_hit_and_missing_flag(
+    mode: Literal["exact", "gte"],
+) -> None:
     # D-59: 99999999 would pass `gte` (>= 50000) and 99999999 == threshold under
     # exact; either way it is a missing code, not a topcode hit.
     threshold = 50000 if mode == "gte" else 99999999

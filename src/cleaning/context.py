@@ -137,15 +137,15 @@ class RunMetadata(BaseModel):
 
 class YearBandThreshold(BaseModel):
     """One year-banded topcode threshold: applies to `[start_year, end_year]`
-    inclusive, matched either by exact equality (aa_clean's pre-1988 style)
-    or `>=` (aa_clean's 1988+ style, `match_mode="gte"`).
+    inclusive, matched by exact equality (aa_clean's pre-1988 style), `>=`
+    (aa_clean's 1988+ style, `match_mode="gte"`) or `>` (`"gt"`, D-109).
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
     start_year: int
     end_year: int
     threshold: float
-    match_mode: Literal["exact", "gte"]
+    match_mode: Literal["exact", "gte", "gt"]
     multiplier: float | None = None  # None: the config's default multiplier
 
 

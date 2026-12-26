@@ -67,7 +67,7 @@ D-92, D-96, D-97 (one config per research, shared bronze), D-100, D-105 (gold fr
       output outside `data/`: 17 years, no null values, `ern_val` 1184 (1994), 1361 (1995), 460
       (1996). Mutations, each failing a test: the whole-number, asecyr, null-key and repeated-key
       checks disabled; the years widened to 1988.
-- [ ] **90.3** *(M)* Thresholds, hit flag and method for every survey year in `inequality`.
+- [x] **90.3** *(M)* Thresholds, hit flag and method for every survey year in `inequality`.
       Files: src/cleaning/context.py, src/cleaning/steps/topcode_adjuster.py,
       src/cleaning/functions/top_values.py, config/cleaning/inequality/pipeline.yaml,
       config/cleaning/inequality/topcode/{wage,wage_longest_job,wage_other}.yaml, tests
@@ -93,6 +93,13 @@ D-92, D-96, D-97 (one config per research, shared bronze), D-100, D-105 (gold fr
       same as before the ticket (compared by hand, reported).
       Methodology: updated: config/cleaning/inequality/pipeline.yaml,
       config/cleaning/inequality/topcode/* (D-109)
+      **Done (2026-12-27):** 272 src lines. The cps hashes are the same before and after: context
+      5a0fd7c3df0f..., pipeline db83a9e3e474.... From 1988 the combined flag
+      `_prov_wage_topcode_hit` has no threshold or method of its own; the component columns carry
+      them. The silver of `inequality` has no `_prov_wage_rate_topcode_wk` / `_hr`, which 90.8 and
+      90.9 must allow for. Mutations, each failing a test: `gt` matched as `>=`; the multiplier
+      left out for `gt`; the threshold kept where the flag is null; the method set for rows without
+      a hit; 1968-81 set to 99999.
 - [ ] **90.4** *(S)* The hourly cap of `inequality` as a setting, off by default.
       Files: src/cleaning/functions/top_values.py, config/cleaning/inequality/pipeline.yaml, tests
       Rules:
