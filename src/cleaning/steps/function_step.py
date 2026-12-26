@@ -53,6 +53,13 @@ class FunctionStep(Step):
         self.required_columns = required_columns
         self.produced_columns = produced_columns
 
+    @property
+    def donor_key(self) -> str | None:
+        """The `donor_key` param bound to `fn`; a step with one reads donors (D-97)."""
+        if isinstance(self.fn, functools.partial):
+            return self.fn.keywords.get("donor_key")
+        return None
+
     def fingerprint(self) -> dict:
         """`fn` is replaced by its dotted name, bound params and the sha256
         of its module's source file, so editing the module changes the hash

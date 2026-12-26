@@ -62,7 +62,7 @@ Decisions: D-92 (config per research), D-93 (general silver check), D-94 (descri
       Methodology: updated: config/cleaning/cps/extract.yaml, src/config/sources.py (D-96).
       **Done (2026-12-26):** as in the rules; docs/ipums_cps_extraction.md follows. On real coverage the plan of the KM file is empty (0 of 64 samples lack data). Variable names are upper-cased, so `AGE` and `age` count as a repeat. The refusal of a second sample in a year is in `plan_ipums_extract`, which the job always calls; a direct Python call to `extract_ipums_extracts` skips it. `ipums_bronze parse` takes only `--collection`. tests/unit/config/test_sources.py is deleted, its D-59 check moved to the test of the KM file. Hand mutations, each caught by a test: two samples of one year, the unknown key, the refusal, the plan-only return, the declared contract in `parse`.
 
-- [ ] **88.4** *(M)* Run a config that is not KM.
+- [x] **88.4** *(M)* Run a config that is not KM.
       Files: src/pipelines/cps_silver_pipeline.py, src/cleaning/context.py, src/cleaning/steps/function_step.py, config/cleaning/cps/pipeline.yaml
       Rules:
       - Donors are read only if a step has the param `donor_key`; without one, pre-1976 years use the ordinary context and `with_donors` adds no years. Donor columns are the union of those steps' `required_columns`; `DONOR_COLUMNS` goes. `hours_bridge` declares `weeks_worked` (D-97).
@@ -70,6 +70,7 @@ Decisions: D-92 (config per research), D-93 (general silver check), D-94 (descri
       - Without `years`, the run takes the bronze years named in `extract.yaml`, or every bronze year if the file is absent (D-96); requested years without bronze are logged.
       Tests: for KM the donor columns equal today's ten; an unrelated new CSV does not change KM's `context_hash`; an extra bronze year is not cleaned. End to end, a fixture config `health` on synthetic bronze for 1970 and 2010: survey year, `weight` through `as_float`, a weight filter, and a `MembershipFlag` on an unfamiliar `HEALTH` column; no sex, age, pexp, wages, education, topcode or deflator files. Both years are written with the flag, no donors are asked for, and dropped rows are counted.
       Methodology: updated: config/cleaning/cps/pipeline.yaml (D-97), a declaration only.
+      **Done (2026-12-26):** as in the rules; the `health` config runs for 1970 and 2010. Both KM hashes change (`cps_educ_educ4` is no longer loaded, `hours_bridge` declares `weeks_worked`), so the stored 1976-78 donors are stale until the full rebuild. The donor columns are the same ten. `from_config` got `crosswalk_names`; None loads all, as before. `DONOR_KEY` and `DONOR_YEARS` stay constants. Without `years`, `with_donors` adds 1976-78 to the years of extract.yaml. A second config still needs a `source_profile.yaml` of the kind `ipums_cps_asec`. Hand mutations, each caught by a test: donors without a `donor_key`, crosswalk names not passed, extract.yaml not read, `with_donors` only for explicit years, donor columns overwritten instead of joined (a test was added for it).
 
 - [ ] **88.5** *(S)* Give each research its own silver folder and config copy.
       Files: src/jobs/clean_cps_silver.py, src/pipelines/cps_silver_pipeline.py

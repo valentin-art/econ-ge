@@ -1,7 +1,7 @@
 """Bronze -> silver for IPUMS CPS ASEC: one Pipeline.apply per survey-year file (D-34).
 
-Every bronze year is cleaned; the year window is applied in gold. Years are
-processed one at a time to stay within memory (D-7). Writes
+The years of the config's extract.yaml are cleaned (D-96); the year window is
+applied in gold. Years are processed one at a time to stay within memory (D-7). Writes
 `{survey_year}.parquet`, `_RUN_REPORT.json`, `_PRE1976_FITS.json` and `cps_silver_columns.json`
 into `out_dir`.
 """
@@ -18,7 +18,11 @@ import structlog
 
 from src.cleaning.base import Pipeline
 from src.cleaning.context import CleaningContext, DonorFrame
+from src.cleaning.steps.crosswalk_map import CrosswalkMap
+from src.cleaning.steps.function_step import FunctionStep
 from src.cleaning.steps.registry import STEP_BUILDERS
+from src.extractors.ipums.ipums_coverage import parse_sample_year
+from src.extractors.ipums.ipums_request import load_extract_request
 from src.input_output.parquet import write_polars_parquet
 from src.schemas.silver.cps_silver import column_descriptions, validate_cps_silver
 
@@ -29,18 +33,6 @@ COLUMNS_NAME = "cps_silver_columns.json"
 FITS_NAME = "_PRE1976_FITS.json"
 DONOR_KEY = "cps_1976_78"
 DONOR_YEARS = (1976, 1977, 1978)
-DONOR_COLUMNS = (
-    "survey_year",
-    "sex",
-    "race3",
-    "WKSWORK2",
-    "weeks_worked",
-    "usual_hours",
-    "AHRSWORKT",
-    "full_time_self",
-    "nilf",
-    "weight",
-)
 
 
 @dataclass(frozen=True)
@@ -63,7 +55,21 @@ def _sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-def _bronze_files(bronze_dir: Path, years: Sequence[int] | None) -> dict[int, Path]:
+def _sample_years(config_dir: Path) -> list[int] | None:
+    """The years of the samples in extract.yaml, or None without the file (D-96)."""
+    path = config_dir / "extract.yaml"
+    if not path.exists():
+        return None
+    samples = load_extract_request(path).samples
+    return [year for s in samples if (year := parse_sample_year(s)) is not None]
+
+
+def _bronze_files(
+    bronze_dir: Path, years: Sequence[int] | None, *, strict: bool
+) -> dict[int, Path]:
+    """Bronze files of `years`, or of every bronze year if None. A missing year
+    raises if `strict`, else it is logged and left out.
+    """
     if years is None:
         files = {
             int(p.stem): p for p in bronze_dir.glob("[0-9][0-9][0-9][0-9].parquet")
@@ -71,15 +77,30 @@ def _bronze_files(bronze_dir: Path, years: Sequence[int] | None) -> dict[int, Pa
         return dict(sorted(files.items()))
     files = {year: bronze_dir / f"{year}.parquet" for year in sorted(set(years))}
     missing = [year for year, path in files.items() if not path.exists()]
-    if missing:
+    if missing and strict:
         raise FileNotFoundError(f"no bronze file for years {missing} in {bronze_dir}")
-    return files
+    if missing:
+        log.warning(
+            "cps_silver_years_without_bronze",
+            years=missing,
+            bronze_dir=str(bronze_dir),
+        )
+    return {year: path for year, path in files.items() if year not in missing}
 
 
-def _donor_frame(out_dir: Path) -> DonorFrame:
-    """The 1976-78 silver files reduced to `DONOR_COLUMNS` (D-53)."""
+def _donor_columns(pipeline: Pipeline) -> list[str]:
+    """What the steps with a `donor_key` require; empty if there are none (D-97)."""
+    columns: set[str] = set()
+    for step in pipeline.steps:
+        if isinstance(step, FunctionStep) and step.donor_key:
+            columns |= step.required_columns
+    return sorted(columns)
+
+
+def _donor_frame(out_dir: Path, columns: list[str]) -> DonorFrame:
+    """The 1976-78 silver files reduced to `columns` (D-53)."""
     paths = [out_dir / f"{year}.parquet" for year in DONOR_YEARS]
-    frames = [pl.read_parquet(path, columns=list(DONOR_COLUMNS)) for path in paths]
+    frames = [pl.read_parquet(path, columns=columns) for path in paths]
     return DonorFrame(
         frame=pl.concat(frames),
         sha256={y: _sha256(p) for y, p in zip(DONOR_YEARS, paths, strict=True)},
@@ -129,31 +150,41 @@ def run_cps_silver_pipeline(
     years: Sequence[int] | None = None,
     with_donors: bool = False,
 ) -> CpsSilverResult:
-    """Clean every bronze CPS year (or only `years`) into `out_dir`.
+    """Clean `years` into `out_dir`; without them, the bronze years of the
+    config's extract.yaml, or every bronze year if it has none (D-96).
 
-    Years from 1976 go first; earlier years follow with the 1976-78 silver files
-    as donors (D-53). `with_donors` adds 1976-78 to the requested years.
+    Years from 1976 go first. If a step has a `donor_key`, earlier years follow
+    with the 1976-78 silver files as donors (D-53), and `with_donors` adds
+    1976-78 to the requested years.
 
     Raises:
         ValueError: The pipeline is inconsistent with itself or the context, a
             bronze file's YEAR values differ from its file name, or a pre-1976
             year has missing or stale donors.
-        FileNotFoundError: A requested year has no bronze file.
+        FileNotFoundError: A year in `years` has no bronze file.
     """
+    pipeline = Pipeline.from_config(config_dir / "pipeline.yaml", STEP_BUILDERS)
+    crosswalk_names = {
+        s.crosswalk_key for s in pipeline.steps if isinstance(s, CrosswalkMap)
+    }
     context = CleaningContext.from_config(
         config_dir=config_dir,
         source="ipums_cps_asec",
         crosswalks_dir=crosswalks_dir,
+        crosswalk_names=crosswalk_names,
     )
-    pipeline = Pipeline.from_config(config_dir / "pipeline.yaml", STEP_BUILDERS)
     issues = pipeline.validate_compatibility() + pipeline.validate_against_context(
         context
     )
     if issues:
         raise ValueError(f"pipeline.yaml is not internally consistent: {issues}")
-    if with_donors and years is not None:
+    donor_columns = _donor_columns(pipeline)
+    strict = years is not None
+    if years is None:
+        years = _sample_years(config_dir)
+    if with_donors and donor_columns and years is not None:
         years = [*years, *DONOR_YEARS]
-    files = _bronze_files(bronze_dir, years)
+    files = _bronze_files(bronze_dir, years, strict=strict)
     ordered = sorted(files, key=lambda y: (y < DONOR_YEARS[0], y))
 
     context_hash = context.compute_hash()
@@ -179,7 +210,7 @@ def run_cps_silver_pipeline(
 
     for year in ordered:
         bronze_file = files[year]
-        pre1976 = year < DONOR_YEARS[0]
+        pre1976 = bool(donor_columns) and year < DONOR_YEARS[0]
         if pre1976 and donors is None:
             _check_donors(
                 out_dir,
@@ -188,11 +219,12 @@ def run_cps_silver_pipeline(
                 {"pipeline_hash": pipeline_hash, "context_hash": context_hash},
                 [y for y in ordered if y < DONOR_YEARS[0]],
             )
-            donors = _donor_frame(out_dir)
+            donors = _donor_frame(out_dir, donor_columns)
             pre1976_context = CleaningContext.from_config(
                 config_dir=config_dir,
                 source="ipums_cps_asec",
                 crosswalks_dir=crosswalks_dir,
+                crosswalk_names=crosswalk_names,
                 donors={DONOR_KEY: donors},
             )
             pre1976_context_hash = pre1976_context.compute_hash()

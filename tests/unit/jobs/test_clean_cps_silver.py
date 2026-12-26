@@ -2,11 +2,20 @@ from pathlib import Path
 
 import polars as pl
 import pytest
+import structlog
 from click.testing import CliRunner
 
 from src.jobs import clean_cps_silver
 
 CONFIG_ROOT = Path(__file__).resolve().parents[3] / "config" / "cleaning"
+
+
+@pytest.fixture(autouse=True)
+def _keep_structlog_config(monkeypatch: pytest.MonkeyPatch) -> None:
+    # configure_logging caches loggers, which blinds capture_logs in later tests;
+    # an earlier job test may have configured it already, hence the reset.
+    monkeypatch.setattr(clean_cps_silver, "configure_logging", structlog.reset_defaults)
+    structlog.reset_defaults()
 
 
 def test_job_writes_requested_year_under_settings_silver(
