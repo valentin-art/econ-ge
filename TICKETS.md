@@ -69,7 +69,7 @@ Decisions: D-100 (tables in YAML), D-101 (silver marks, gold selects), D-102 (go
       Assumptions, beyond the rules: a reached model that is neither a view nor a mart in the warehouse raises `ValueError`, and a silver folder that a view names but the disk lacks raises `FileNotFoundError`. Not traced: a mart that reads silver through `source()` without a view (none does), and a table older than its `.sql` file (D-105). A commented-out `ref()` is followed too.
       Mutations, each failed a test: views not limited to the reached ones; `ref()` not followed past the mart; the pattern without double quotes and spaces; folders taken from the whole of silver; a missing `.sql` skipped; the absent-view check removed; an absent silver folder accepted.
 
-- [ ] **89.4** *(M)* A new research gets its source and staging from the file.
+- [x] **89.4** *(M)* A new research gets its source and staging from the file.
       Files: src/gold/tables.py, src/pipelines/gold_tables_pipeline.py, tests/unit/gold/test_tables.py, tests/unit/pipelines/test_gold_tables_pipeline.py
       Rules:
       - `source` becomes optional. If a table omits it, the job writes `stg_<silver>.sql` (`select *` plus `transformed_at`, a view in schema `staging`, D-99) and a table in the dbt source `silver_research` over `silver/<silver>/*.parquet`, `union_by_name=true`.
@@ -77,6 +77,9 @@ Decisions: D-100 (tables in YAML), D-101 (silver marks, gold selects), D-102 (go
       - A table name used twice, or by a model outside `generated/`, raises `ValueError`.
       Tests: a synthetic health research (no sex, age, income or education) from YAML and Parquet files to a queried table; a column missing from every year fails by name. Developer check: a temporary YAML, the job, `dbt parse`, then clean up.
       Methodology: unchanged
+      **Done (2026-12-26):** a table without `source` gets `stg_<silver>.sql` and a `silver_research` source, once per silver folder; the output for `cps.yaml` is unchanged. `dbt parse` passed with a temporary synthetic research, since removed; no dbt build of a new research has been run.
+      Assumptions: names are compared without case, as DuckDB does, and include the generated `stg_` names. The source has no `dagster.asset_key`, so Dagster shows no lineage to the asset that writes the silver folder. A key written twice inside one YAML file is still dropped silently by `yaml.safe_load`.
+      Mutations, each failed a test: `union_by_name` dropped; names compared with case; no check for a repeated name; `stg_` names or hand-written models left out of it; the `sources` key always written; the view without schema `staging`; `transformed_at` dropped; a YAML repeated in the header; `source` required again; stale `stg_` files kept.
 
 - [ ] **89.5** *(S)* A column absent from one year's silver file fails by name (D-101).
       Files: src/gold/tables.py, src/pipelines/gold_tables_pipeline.py, dbt/tests/singular/cps_silver_columns_every_year.sql, tests/unit/pipelines/test_gold_tables_pipeline.py, tests/unit/dbt/test_stg_cps_asec.py

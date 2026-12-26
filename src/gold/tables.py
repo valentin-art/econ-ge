@@ -38,7 +38,8 @@ class Block(BaseModel):
 class Table(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    source: Identifier
+    # None: the rows of the file's `silver` folder
+    source: Identifier | None = None
     cells: list[Identifier] = Field(min_length=1)
     blocks: dict[Identifier, Block] = Field(min_length=1)
     rows_from: Identifier | None = None

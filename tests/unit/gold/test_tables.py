@@ -169,7 +169,7 @@ def test_missing_column_fails_by_name():
         ({"tables": _content(blocks={"a": BLOCK})["tables"]}, "silver"),
         (_content(blocks={"a": BLOCK}) | {"extra": 1}, "extra"),
         ({"silver": "s", "tables": {}}, "tables"),
-        ({"silver": "s", "tables": {"t": {"cells": ["year"]}}}, "source"),
+        (_content(blocks={"a": BLOCK}, source="src t"), "source"),
         (_content(), "blocks"),
         (_content(blocks={}), "blocks"),
         (_content(blocks={"a": BLOCK}, cells=[]), "cells"),
@@ -188,6 +188,15 @@ def test_bad_file_names_the_file_and_key(content, key):
         parse_gold_file(content, "f.yaml")
 
     assert key in str(error.value)
+
+
+def test_source_is_optional():
+    content = {
+        "silver": "s",
+        "tables": {"t": {"cells": ["year"], "blocks": {"a": BLOCK}}},
+    }
+
+    assert parse_gold_file(content, "f.yaml").tables["t"].source is None
 
 
 def test_column_written_twice():
