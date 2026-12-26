@@ -111,5 +111,5 @@ Decisions: D-100 (tables in YAML), D-101 (silver marks, gold selects), D-102 (go
       Files: .claude/scripts/{gate.sh,type_check.py}, tests/unit/agent_tools/test_agent_tools.py, CLAUDE.md
       Rules: Pyright runs on the changed files in `src/` and `tests/`; an error that `HEAD` lacks fails the gate, whatever its line. If Pyright cannot run, the gate fails.
       Methodology: unchanged
-      **Done (2026-12-26):** the editor analyses only open files, so `getDiagnostics` returned an empty list for the others and four type errors passed the tickets. Not covered: an error that a change causes in a file it does not touch, `orchestration/` (its own environment), and errors that only the editor's Pylance reports.
-      Mutations, each failed a test: the count of old errors not used up; the file left out of the comparison; every error taken as new.
+      **Done (2026-12-26):** the editor analyses only open files, so `getDiagnostics` returned an empty list for the others and four type errors passed the tickets. Not covered: a new error with the same text as one fixed in the same file, a renamed file (its old errors count as new), an error that a change causes in a file it does not touch, `orchestration/` (its own environment), and errors that only the editor's Pylance reports.
+      Mutations, each failed a test: the count of old errors not used up; the file left out of the comparison; every error taken as new; exit code 0 with new errors; a Pyright that did not run taken as no errors (the last two after review round 2).

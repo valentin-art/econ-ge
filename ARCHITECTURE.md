@@ -45,7 +45,7 @@ Layers (D-20, D-23). Each layer drops only what its row allows.
 | raw | downloads as delivered, `_MANIFEST.yaml` with sha256 | — | change or drop anything | file | `src/extractors/`; `Settings.paths.raw` (`data/raw/`, D-23); manifest paths relative to their directory (D-29) |
 | bronze | parsed, typed raw | split a file by record type | rename, recode, drop rows or columns; missing codes stay | source × extract × year | `src/parsers/`, `src/schemas/bronze/`; Parquet by year |
 | silver | one source, cleaned and harmonized to the core contract | drop invalid/technical records and records outside the research's universe (D-92; counted in `StepReport`); row-level methodology (missing codes, topcodes, allocation, deflation, bridges, experience, crosswalks) with `_prov_*` flags; analysis samples as boolean flags | change grain, combine sources, apply an analysis sample | source record (CPS person × survey year, PSID person × wave) | `src/cleaning/` (CPS), `src/transforms/bea/` (BEA, D-24), `src/schemas/silver/`; Parquet |
-| gold | model concepts | dbt staging (views one-to-one over silver: rename, cast), intermediate (apply sample flags, assign cells, union sources), marts (cell × year and year series) | — | cell × year, year | `dbt/models/{staging,intermediate,marts}/`; DuckDB file `data/warehouse/econ_ge.duckdb`, no load step |
+| gold | model concepts | dbt staging (views one-to-one over silver: rename, cast), intermediate (apply sample flags, assign cells, union sources), marts (cell × year and year series) | — | cell × year, year | `dbt/models/{staging,intermediate,marts}/`, `config/gold/` → `src/gold/` → `dbt/models/generated/`; DuckDB file `data/warehouse/econ_ge.duckdb`, no load step |
 | model input | the marts one model version reads, with a manifest of upstream hashes | select and export | hold any logic | as the mart | `Settings.paths.model_input` (`data/model_input/`, D-23); Parquet |
 | outputs | model results | — | — | — | `Settings.paths.outputs`; read back by dbt as a source |
 
@@ -84,6 +84,9 @@ grouping's name, D-79), `pexp` (potential experience),
 **Provenance chain (D-27).** raw sha256 in `_MANIFEST.yaml` → bronze → silver
 `context_hash` and `pipeline_hash` → model-input `_MANIFEST.json` (these hashes, the SQL of the
 warehouse views, sha256 of each file; not dbt `manifest.json`, D-75) → `_RUN.json` of the model run.
+The manifest names only the staging and intermediate views reached from the exported marts through
+`ref()` in the `.sql` files, and the hashes of the silver folders those views read (D-105). A table
+older than its `.sql` file is not detected.
 
 **Models (D-74, D-76..D-78, D-80..D-87).** A model is pure functions in `src/models/` that import
 nothing else from `src`: Polars frames and parameters in, result tables and diagnostics out. The
@@ -114,14 +117,16 @@ parsing — `docs/ipums_cps_parsing.md`, `docs/ipums_bronze_cli.md`; BEA silver 
 | `src/harmonization/` | `cps_tables.py` only: transcribed constants, the transcription source for `config/cleaning/cps/*.yaml` (not `deflators/gdp_pce.yaml`, D-65); no cleaning logic (D-17) |
 | `src/transforms/bea/` | BEA capital services, rental prices, deflators, diagnostics |
 | `src/input_output/` | the IO boundary: csv, parquet |
-| `src/pipelines/` | stage orchestration in plain Python (`cps_silver_pipeline.py`, `model_input_pipeline.py`, `model_pipeline.py`) |
+| `src/pipelines/` | stage orchestration in plain Python (`cps_silver_pipeline.py`, `model_input_pipeline.py`, `model_pipeline.py`, `gold_tables_pipeline.py`) |
+| `src/gold/` | tables of `config/gold/`: YAML content in, a plain SELECT out; knows nothing of dbt (D-103) |
 | `src/models/` | models as pure functions (D-74) |
 | `src/jobs/` | thin `click` CLIs over pipelines (`uv run python -m src.jobs.<name>`) |
 | `config/cleaning/<name>/` | one research (D-92): `extract.yaml`, `pipeline.yaml`, `source_profile.yaml` and, if its steps need them, `topcode/`, `deflators/`, `allocation/`; `crosswalks/` is shared |
 | `config/parsing/<source>/` | the bronze column contract |
-| `config/gold/` | one YAML per research: its gold tables (D-100; being built in EP-89) |
+| `config/gold/` | one YAML per research: its gold tables (D-100) |
 | `config/models/` | one YAML per model run: function, input marts, parameters |
 | `dbt/`, `orchestration/` | separate environments (CLAUDE.md, «Environments») |
+| `dbt/models/generated/`, `dbt/tests/generated/` | written from `config/gold/` by `src.jobs.build_gold_models`, committed, never edited by hand (D-103); the second exists only when a research has generated staging |
 | `aa_clean/` | legacy Stata reference implementation (AKK/KM cleaning, 1962–2009); read-only, see `docs/aa_clean_cleaning_procedures.md` |
 | `notebooks/` | local exploration, gitignored for now (D-15); `nbstripout` strips outputs if tracked |
 | `data/` | gitignored at every depth |
@@ -206,15 +211,6 @@ Full spec: `docs/instructions/cleaning_architecture.md`.
   after rounding to the nearest year (D-88). The sample choices are `vars` in `dbt/dbt_project.yml`,
   and an unknown value fails the build. These models use only `config`, `ref` and `var`, because
   pytest runs their SQL in in-memory DuckDB.
-- **Gold tables from YAML (D-100..D-104; being built in EP-89).** `config/gold/<name>.yaml` declares
-  a research's tables: cells, and blocks of `include`/`exclude` flags, a weight and statistics from
-  a closed list, without formulas. Silver marks, gold selects and aggregates records, the model
-  compares cells. `include` needs true, `exclude` drops only true, so a null flag fails the first
-  and passes the second. A column absent from a year's silver file is an error. What does not fit,
-  such as a flag against a mean over several years, stays SQL in gold.
-  `src.jobs.build_gold_models` writes the committed SQL in `dbt/models/generated/`, never edited by
-  hand (D-103). A null cell fails the build; a null value or a null or zero weight takes the row out
-  of its whole block (D-104).
 - **Provenance columns:** `_prov_{step_name}_{aspect}`; each step's docstring documents the
   columns it produces, their values and meaning. The silver schema accepts them.
 - **Statistical fits** come from the DataFrame itself when the switch is a structural fact
@@ -254,6 +250,37 @@ Full spec: `docs/instructions/cleaning_architecture.md`.
   the wage topcode multipliers, thresholds after 2009 and CPI values after income year 2008
   await the user's values (TODO in the yaml).
 
+## Gold tables from YAML (D-100..D-104)
+
+`config/gold/<name>.yaml` names a `silver` folder and `tables`; each table is a dbt model of that
+name in schema `marts`. A table has `cells`, `blocks` and, optionally, `source` and `rows_from`. A
+block has a `weight`, `include`/`exclude` flags and statistics from a closed list, without
+formulas:
+
+| Key of a block | Output column |
+|---|---|
+| `mean: [c]` | `c_mean` |
+| `mean_log: [c]` | `ln_c_mean` |
+| `total: true` | `<block>_total`, the sum of the weights; without it, `weight_sum_<block>` |
+| always | `n_obs_<block>` |
+
+- Silver marks, gold selects and aggregates records, the model compares cells (D-101, D-102).
+  What does not fit, such as a flag against a mean over several years, stays SQL in gold.
+- Flags must be Boolean. `include` needs true, `exclude` drops only true, so a null flag fails the
+  first and passes the second.
+- A null cell fails the build; a null value or a null or zero weight takes the row out of its whole
+  block. A cell appears if any block has a row, or only if the `rows_from` block has one (D-104).
+- `uv run python -m src.jobs.build_gold_models` writes the SQL and its tests; a unit test fails
+  when the committed files are out of date (D-103).
+- A table without `source` reads a generated view `stg_<silver>` over the dbt source
+  `silver_research` (`silver/<silver>/*.parquet`); a hand-written model of that name is read by
+  naming it in `source`, otherwise the job stops. A table that reads the generated staging of
+  another silver is refused.
+- A column absent from a year's silver file is an error (D-101). For generated staging the test
+  `dbt/tests/generated/stg_<silver>_columns_every_year.sql` checks this and that the flags are
+  Boolean; the hand-written `dbt/tests/singular/cps_silver_columns_every_year.sql` checks only that
+  the `cps` columns are present.
+
 ## BEA silver
 
 `src/transforms/bea/` builds the yearly BEA silver panel in pandas: asset dimension and wide
@@ -273,8 +300,9 @@ until the model-specification phase decides the capital concepts.
 - Filesystem paths only via `Settings.paths`.
 - Imports of project code start with `src.`, monkeypatch targets too; every package has an
   `__init__.py` (D-14).
-- Lint/type/format only through pre-commit (`.pre-commit-config.yaml`): ruff, ruff-format,
-  mypy on `src/`, sqlfluff on `dbt/models/`, detect-secrets, nbstripout.
+- Lint/type/format through pre-commit (`.pre-commit-config.yaml`): ruff, ruff-format,
+  mypy on `src/`, sqlfluff on `dbt/models/` (not `generated/`), detect-secrets, nbstripout.
+  `gate.sh` also runs Pyright on changed files in `src/` and `tests/`.
 - Naming is deliberately inconsistent (`econ-model` / `src` / `econ-ge` / `econ_ge`, D-8).
 
 ## Testing

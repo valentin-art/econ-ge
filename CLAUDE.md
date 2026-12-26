@@ -67,13 +67,16 @@ uv run pre-commit run --all-files
 uv run pre-commit run --files <paths>       # only the changed files
 uv run pre-commit run ruff --all-files      # a single hook
 
-# Objective checks of the uncommitted change (pre-commit on changed files + pytest + size)
+# Objective checks of the uncommitted change (pre-commit and Pyright on changed files + pytest + size)
 .claude/scripts/gate.sh
 
 # CPS for one research: config/cleaning/<name>/
 uv run python -m src.jobs.extract_ipums --config <name>   # what is missing; --submit downloads (spends IPUMS quota)
 uv run python -m src.jobs.ipums_bronze parse              # raw -> bronze
 uv run python -m src.jobs.clean_cps_silver --config <name>   # silver/<name>/; default cps
+
+# Gold tables: config/gold/<name>.yaml -> committed dbt models and tests in generated/ (D-103)
+uv run python -m src.jobs.build_gold_models
 
 # Model: export its marts, run config/models/<run>.yaml
 uv run python -m src.jobs.run_model <run>   # --no-export reuses the snapshot

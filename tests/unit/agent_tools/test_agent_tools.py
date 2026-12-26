@@ -301,3 +301,20 @@ def test_only_type_errors_that_head_lacks_are_new():
 def test_type_check_skips_what_it_does_not_cover(capsys):
     assert type_check.main(["README.md", "src/a.sql", "orchestration/a.py"]) == 0
     assert "no Python file" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(("code", "out"), [(1, ""), (2, ""), (3, "{}")])
+def test_type_check_fails_when_pyright_does_not_run(monkeypatch, code, out):
+    run = subprocess.CompletedProcess([], code, stdout=out, stderr="no network")
+    monkeypatch.setattr(type_check.subprocess, "run", lambda *_, **__: run)
+
+    with pytest.raises((SystemExit, ValueError)):  # both exit with 1
+        type_check.main(["src/a.py"])
+
+
+def test_a_new_type_error_fails_the_check(monkeypatch):
+    error = {"path": "src/a.py", "message": "bad", "range": {"start": {"line": 0}}}
+    monkeypatch.setattr(type_check, "pyright", lambda *_: [error])
+    monkeypatch.setattr(type_check, "errors_at_head", lambda *_: Counter())
+
+    assert type_check.main(["src/a.py"]) == 1

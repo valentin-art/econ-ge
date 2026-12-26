@@ -31,12 +31,29 @@ For CPS ASEC data; another source needs its own extractor and parser first.
 
 1. Data and cleaning: `config/cleaning/<name>/` (`extract.yaml`, `pipeline.yaml`). Silver holds
    variables, weights and yes/no flags.
-2. Tables: dbt models in SQL. Gold selects by the flags and aggregates people into cells. Declaring
-   simple tables in `config/gold/<name>.yaml` instead is being built (EP-89).
+2. Tables: `config/gold/<name>.yaml`. Gold selects by the flags and aggregates people into cells.
+   A table that needs a formula or a condition stays a dbt model in SQL.
+
+   ```yaml
+   silver: health                # the folder silver/health/
+   tables:
+     visits_by_region:
+       cells: [region, year]     # one row per combination
+       blocks:
+         insured:                # one sample with its weight
+           include: [insured]    # keep rows where the flag is true
+           exclude: [proxy]      # drop rows where the flag is true
+           weight: pwt
+           mean: [visits]        # also mean_log; `total: true` for the sum of the weights
+   ```
+
+   `uv run python -m src.jobs.build_gold_models` turns the file into dbt models and tests; then run
+   `dbt build`. The table has `visits_mean`, `n_obs_insured` and `weight_sum_insured`. Flags must be
+   yes/no columns, not codes.
 3. Model: a function in `src/models/`. It works with the finished cells.
 4. Run: `config/models/<run>.yaml` names the function, its input tables and parameters.
 
-The commands are in `CLAUDE.md`; the reasons for this split are D-100 to D-102 in `DECISIONS.md`.
+The commands are in `CLAUDE.md`; the reasons for this split are D-100 to D-105 in `DECISIONS.md`.
 
 ## Tools required
 - Warehouse: DuckDB (silver Parquet read in place by dbt)
