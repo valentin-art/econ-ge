@@ -1,0 +1,93 @@
+"""Tables declared in `config/gold/` (D-100): YAML content in, a SELECT out.
+
+Plain SQL: how the source relation is written is the caller's business (D-103).
+"""
+
+from collections import Counter
+from typing import Annotated
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+Identifier = Annotated[str, Field(pattern=r"^[A-Za-z_][A-Za-z0-9_]*$")]
+
+
+class Block(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    weight: Identifier
+    include: list[Identifier] = []
+    exclude: list[Identifier] = []
+    mean_log: list[Identifier] = []
+
+    def condition(self) -> str:
+        """The rows of the block: `include` needs true, `exclude` drops only true
+        (D-101); a null or zero weight or a null value leaves the block (D-104)."""
+        return " and ".join(
+            [f'src."{flag}"' for flag in self.include]
+            + [f'src."{flag}" is not true' for flag in self.exclude]
+            + [f'src."{self.weight}" != 0']
+            + [f'src."{column}" is not null' for column in self.mean_log]
+        )
+
+
+class Table(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    source: Identifier
+    cells: list[Identifier] = Field(min_length=1)
+    blocks: dict[Identifier, Block] = Field(min_length=1)
+
+    def outputs(self) -> list[tuple[str, str]]:
+        """(column name, expression) of everything after the cells."""
+        result = []
+        for name, block in self.blocks.items():
+            kept = f"filter (where {block.condition()})"
+            weight = f'src."{block.weight}"'
+            weight_sum = f"sum({weight}) {kept}"
+            for column in block.mean_log:
+                total = f'sum({weight} * ln(src."{column}")) {kept}'
+                result.append((f"ln_{column}_mean", f"{total}\n    / {weight_sum}"))
+            result.append((f"n_obs_{name}", f"count(*) {kept}"))
+            result.append((f"weight_sum_{name}", weight_sum))
+        return result
+
+    @model_validator(mode="after")
+    def _output_names_are_unique(self) -> "Table":
+        names = self.cells + [name for name, _ in self.outputs()]
+        repeated = sorted(name for name, count in Counter(names).items() if count > 1)
+        if repeated:
+            raise ValueError(f"columns written twice: {', '.join(repeated)}")
+        return self
+
+
+class GoldFile(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    silver: Identifier
+    tables: dict[Identifier, Table] = Field(min_length=1)
+
+
+def parse_gold_file(content: object, origin: str) -> GoldFile:
+    """Raises:
+    ValueError: an unknown or missing key or a bad name, with `origin` and the key.
+    """
+    try:
+        return GoldFile.model_validate(content)
+    except ValueError as exc:
+        raise ValueError(f"{origin}: {exc}") from exc
+
+
+def select_sql(table: Table, relation: str) -> str:
+    """One row per cell in which any block has a row."""
+    # qualified, so a missing column fails by name and is not read as an output alias
+    cells = [f'src."{cell}"' for cell in table.cells]
+    columns = cells + [f'{expr}\n    as "{name}"' for name, expr in table.outputs()]
+    rows = "\n    or ".join(f"({block.condition()})" for block in table.blocks.values())
+    return (
+        "select\n    "
+        + ",\n    ".join(columns)
+        + f"\nfrom {relation} as src\nwhere\n    {rows}\n"
+        + "group by\n    "
+        + ",\n    ".join(cells)
+        + "\n"
+    )

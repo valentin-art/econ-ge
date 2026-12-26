@@ -99,6 +99,12 @@ class Settings(BaseSettings):
         default=_REPO_ROOT / "config" / "models",
         alias="MODELS_CONFIG_ROOT",
     )
+    # The tables of each research (D-100) and the dbt project they are written into.
+    gold_config_root: Path = Field(
+        default=_REPO_ROOT / "config" / "gold",
+        alias="GOLD_CONFIG_ROOT",
+    )
+    dbt_root: Path = Field(default=_REPO_ROOT / "dbt", alias="DBT_ROOT")
     bea_api_key: str = Field(default="", alias="BEA_API_KEY")
     ipums_api_key: str = Field(default="", alias="IPUMS_API_KEY")
     cps_mw_base_url: str = Field(

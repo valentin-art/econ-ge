@@ -1,0 +1,143 @@
+"""YAML tables against D-100, D-101 and D-104, run in in-memory DuckDB."""
+
+from math import log
+
+import duckdb
+import pytest
+
+from src.gold.tables import parse_gold_file, select_sql
+
+BLOCK = {"weight": "w", "include": ["inc"], "exclude": ["exc"], "mean_log": ["x", "y"]}
+ROW = {"year": 1, "inc": True, "exc": False, "w": 1.0, "x": 2.0, "y": 3.0}
+TYPES = "year integer, inc boolean, exc boolean, w double, x double, y double"
+
+
+def _content(**table) -> dict:
+    return {
+        "silver": "s",
+        "tables": {"t": {"source": "src_t", "cells": ["year"], **table}},
+    }
+
+
+def _query(rows: list[dict], blocks: dict, types: str = TYPES) -> list[dict]:
+    table = parse_gold_file(_content(blocks=blocks), "f.yaml").tables["t"]
+    con = duckdb.connect()
+    con.execute(f"create table src_t ({types})")
+    for row in rows:
+        values = list((ROW | row).values())
+        con.execute(
+            f"insert into src_t values ({', '.join('?' * len(values))})", values
+        )
+    result = con.execute(select_sql(table, "src_t") + " order by all")
+    names = [column[0] for column in result.description]
+    return [dict(zip(names, row, strict=True)) for row in result.fetchall()]
+
+
+def test_weighted_means_of_logs():
+    rows = [{"w": 1.0, "x": 2.0, "y": 3.0}, {"w": 3.0, "x": 8.0, "y": 27.0}]
+
+    (cell,) = _query(rows, {"a": BLOCK})
+
+    assert cell == {
+        "year": 1,
+        "ln_x_mean": pytest.approx((log(2) + 3 * log(8)) / 4),
+        "ln_y_mean": pytest.approx((log(3) + 3 * log(27)) / 4),
+        "n_obs_a": 2,
+        "weight_sum_a": pytest.approx(4.0),
+    }
+
+
+@pytest.mark.parametrize(
+    ("row", "kept"),
+    [
+        ({"inc": True}, True),
+        ({"inc": False}, False),
+        ({"inc": None}, False),
+        ({"exc": True}, False),
+        ({"exc": False}, True),
+        ({"exc": None}, True),
+        ({"w": None}, False),
+        ({"w": 0.0}, False),
+        # one null value takes the row out of every number of the block
+        ({"x": None}, False),
+        ({"y": None}, False),
+    ],
+)
+def test_rows_of_a_block(row, kept):
+    # a second, plain row keeps the cell
+    (cell,) = _query([{}, row], {"a": BLOCK})
+
+    assert cell["n_obs_a"] == 1 + kept
+    assert cell["weight_sum_a"] == pytest.approx(1.0 + kept)
+
+
+def test_cell_of_any_block_and_blocks_apart():
+    blocks = {
+        "a": {"weight": "w", "mean_log": ["x"]},
+        "b": {"weight": "w", "mean_log": ["y"]},
+    }
+    rows = [
+        {"year": 1, "y": None},
+        {"year": 2, "x": None},
+        {"year": 3, "x": None, "y": None},
+    ]
+
+    result = _query(rows, blocks)
+
+    assert [(c["year"], c["n_obs_a"], c["n_obs_b"]) for c in result] == [
+        (1, 1, 0),
+        (2, 0, 1),
+    ]
+    assert result[0]["ln_y_mean"] is None
+    assert result[0]["weight_sum_b"] is None
+
+
+def test_block_without_flags_or_values():
+    (cell,) = _query([{"x": None}, {"w": 0.0}], {"a": {"weight": "w"}})
+
+    assert cell == {"year": 1, "n_obs_a": 1, "weight_sum_a": pytest.approx(1.0)}
+
+
+def test_null_cell_stays_a_row():
+    result = _query([{"year": None}], {"a": BLOCK})
+
+    assert [(c["year"], c["n_obs_a"]) for c in result] == [(None, 1)]
+
+
+def test_missing_column_fails_by_name():
+    # `n_obs_a` is also an output name, which an unqualified weight would resolve to
+    with pytest.raises(duckdb.BinderException, match="n_obs_a"):
+        _query([], {"a": {"weight": "n_obs_a"}})
+
+
+@pytest.mark.parametrize(
+    ("content", "key"),
+    [
+        ({"tables": _content(blocks={"a": BLOCK})["tables"]}, "silver"),
+        (_content(blocks={"a": BLOCK}) | {"extra": 1}, "extra"),
+        ({"silver": "s", "tables": {}}, "tables"),
+        ({"silver": "s", "tables": {"t": {"cells": ["year"]}}}, "source"),
+        (_content(), "blocks"),
+        (_content(blocks={}), "blocks"),
+        (_content(blocks={"a": BLOCK}, cells=[]), "cells"),
+        (_content(blocks={"a": BLOCK}, filter="x > 1"), "filter"),
+        (_content(blocks={"a": {"include": ["inc"]}}), "weight"),
+        (_content(blocks={"a": BLOCK | {"median": ["x"]}}), "median"),
+        (_content(blocks={"a": BLOCK | {"weight": "w * 2"}}), "weight"),
+        (_content(blocks={"a": BLOCK | {"include": "inc"}}), "include"),
+        (_content(blocks={"a b": BLOCK}), "a b"),
+        (None, "f.yaml"),
+    ],
+)
+def test_bad_file_names_the_file_and_key(content, key):
+    with pytest.raises(ValueError, match=r"f\.yaml") as error:
+        parse_gold_file(content, "f.yaml")
+
+    assert key in str(error.value)
+
+
+def test_column_written_twice():
+    blocks = {"a": BLOCK, "b": BLOCK}
+
+    with pytest.raises(ValueError, match="ln_x_mean, ln_y_mean"):
+        parse_gold_file(_content(blocks=blocks), "f.yaml")

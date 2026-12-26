@@ -29,7 +29,7 @@ Decisions: D-100 (tables in YAML), D-101 (silver marks, gold selects), D-102 (go
       Files: DECISIONS.md, ARCHITECTURE.md, BACKLOG.md, README.md, implementation-plan.md, TICKETS.md, .claude/scripts/diff_check.py (allowed by the user), its test
       Methodology: unchanged
 
-- [ ] **89.1** *(L)* A YAML copy of `cps_wage_cells`.
+- [x] **89.1** *(L)* A YAML copy of `cps_wage_cells`.
       Files: src/gold/__init__.py, src/gold/tables.py, src/pipelines/gold_tables_pipeline.py, src/jobs/build_gold_models.py, src/config/settings.py, config/gold/cps.yaml, dbt/models/generated/{cps_wage_cells_yaml.sql,_generated__models.yml}, dbt/tests/singular/cps_wage_cells_yaml_equals_sql.sql, .sqlfluffignore, tests/unit/gold/test_tables.py, tests/unit/pipelines/test_gold_tables_pipeline.py, tests/unit/jobs/test_build_gold_models.py, tests/unit/dbt/test_yaml_copies.py
       Rules:
       - Keys: `silver`, `tables`; per table `cells`, `blocks`, and `source` (required until 89.4); per block `weight`, optional `include`, `exclude`, `mean_log`. An unknown or missing key, or a name that is not a plain identifier, raises `ValueError` with the file and key.
@@ -40,6 +40,9 @@ Decisions: D-100 (tables in YAML), D-101 (silver marks, gold selects), D-102 (go
       Tests: hand-computed means; each flag with true, false, null; null and zero weight, a null value; the copy equals `cps_wage_cells` on synthetic rows, including a row in one sample only; the comparison test finds a changed value, a missing and an extra cell (relative tolerance 1e-9, counts exact); committed files are current; a bad YAML writes nothing.
       Methodology: updated: config/gold/cps.yaml (D-100, D-101)
       STOP, user only: `dbt build --select +cps_wage_cells +cps_wage_cells_yaml`; the comparison test must pass on real data before 89.2.
+      **Done (2026-12-26):** the job writes `cps_wage_cells_yaml` and its tests from `config/gold/cps.yaml`; no formula was needed. The copy equals the mart on synthetic rows; the real-data comparison is still to be run by the user.
+      Assumptions: two outputs with one name raise `ValueError` (`ln_<column>_mean` does not carry the block name); the job deletes every file in `models/generated/` that no YAML renders; negative weights are not filtered; a table name used in two files still overwrites silently until 89.4. By D-104 a sample row with a null or zero weight leaves the copy but is counted by the SQL mart, so check that first if `n_obs` differs.
+      Mutations, each failed a test: `include` ignored; `exclude` as `= false`; the zero-weight and the null-value conditions removed; blocks joined with `and`; unknown keys accepted; repeated names accepted; stale files kept; in the comparison test, `n_obs_hr` removed, tolerance 1e-2, `inner` and `left` join. Removing the `is_present` lines fails nothing: the exact counts already catch a cell on one side.
 
 - [ ] **89.2** *(M)* A YAML copy of `cps_labor_supply` without `ftfy_equivalent`.
       Files: src/gold/tables.py, config/gold/cps.yaml, dbt/models/generated/{cps_labor_supply_yaml.sql,_generated__models.yml}, dbt/tests/singular/cps_labor_supply_yaml_equals_sql.sql, tests/unit/gold/test_tables.py, tests/unit/dbt/test_yaml_copies.py

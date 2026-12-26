@@ -1,0 +1,9 @@
+# Gold tables of the cps silver (D-100, D-101).
+silver: cps
+tables:
+  cps_wage_cells_yaml:
+    source: int_cps_wage_sample
+    cells: [income_year, sex, educ_group, educ_scheme, race3, pexp_year]
+    blocks:
+      wk: {include: [in_weekly_sample], weight: weekly_weight, mean_log: [wage_real_wk]}
+      hr: {include: [in_hourly_sample], weight: hourly_weight, mean_log: [wage_real_hr]}
