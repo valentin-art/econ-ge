@@ -32,6 +32,8 @@ Ideas outside phases. They become a phase or a ticket when they are needed.
   covered by tests, low priority (the module stays, D-17).
 - **Misleading IPUMS log under `force`.** `extract_incremental(force=True, samples=[])`
   submits nothing, as it should, but reports it as "already covered"; the wording misleads.
+- **Silver years removed from `extract.yaml`.** A removed year stays in `silver/<name>/`, and in the KM marts for `cps`, with no warning (EP-88). Remove or report such years, so that no unneeded data is kept.
+- **2014 ASEC weights in a new research.** `ASECWT` counts the 2014 population twice, and a config without `split_sample_weight` (D-71) gets doubled weights unnoticed (EP-88). Decide: add the step automatically, or warn or fail when 2014 is requested without it.
 
 ## Education
 
