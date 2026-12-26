@@ -4,6 +4,7 @@ import importlib
 import json
 import linecache
 import sys
+import types
 from dataclasses import asdict
 
 import polars as pl
@@ -11,6 +12,7 @@ import pytest
 
 from src.cleaning.context import CleaningContext, SourceProfile
 from src.cleaning.steps.function_step import FunctionResult, FunctionStep
+from src.cleaning.steps.registry import _build_function_step
 
 
 def _context() -> CleaningContext:
@@ -266,3 +268,103 @@ def test_fingerprint_of_function_whose_source_file_is_missing_raises_value_error
             _step(namespace["fn"], name="my_step").fingerprint()
     finally:
         linecache.cache.pop(path, None)
+
+
+_PEXP = "src.cleaning.custom_functions.potential_experience"
+_PARAMS = {"school_offset": 7, "earliest_work_age": 17}
+
+
+def _column_step(**overrides) -> FunctionStep:
+    block = {
+        "name": "pexp",
+        "function": _PEXP,
+        "inputs": {"age": "years_old", "educ_years": "school"},
+        "output": "experience",
+        "params": _PARAMS,
+    }
+    return _build_function_step(**{**block, **overrides})
+
+
+def test_inputs_and_output_bind_any_column_names() -> None:
+    step = _column_step()
+    df = pl.DataFrame({"years_old": [30], "school": [16.0]})
+
+    result, report = step.apply(df, _context())
+
+    # min(30 - 16 - 7, 30 - 17) = 7
+    assert result["experience"].to_list() == [7.0]
+    assert result.columns == ["years_old", "school", "experience"]
+    assert step.required_columns == frozenset({"years_old", "school"})
+    assert step.produced_columns == frozenset({"experience"})
+    assert (report.step_name, report.n_in, report.n_out) == ("pexp", 1, 1)
+
+
+@pytest.mark.parametrize(
+    ("overrides", "match"),
+    [
+        ({"required_columns": ["years_old"]}, "remove them"),
+        ({"produced_columns": ["experience"]}, "remove them"),
+        ({"output": None}, "given together"),
+        ({"inputs": None}, "given together"),
+        (
+            {"inputs": {"age": "a", "educ_years": "e", "sex": "s"}},
+            "do not match",
+        ),
+        ({"inputs": {"age": "a"}}, "do not match"),
+        ({"params": {"school_offset": 7}}, "do not match"),
+        ({"params": {**_PARAMS, "age": 1}}, "do not match"),
+        (
+            {"inputs": None, "output": None},
+            "give required_columns and produced_columns",
+        ),
+    ],
+    ids=[
+        "required_too",
+        "produced_too",
+        "inputs_only",
+        "output_only",
+        "unknown_argument",
+        "missing_column",
+        "missing_param",
+        "argument_twice",
+        "neither_form",
+    ],
+)
+def test_bad_column_form_fails_when_built(overrides: dict, match: str) -> None:
+    with pytest.raises(ValueError, match=match):
+        _column_step(**overrides)
+
+
+def test_column_function_returning_a_non_expression_raises(monkeypatch) -> None:
+    module = types.ModuleType("src.cleaning.functions.toy")
+    module.constant = lambda column: 1  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, module.__name__, module)
+    step = _build_function_step(
+        "bad",
+        "src.cleaning.functions.toy.constant",
+        inputs={"column": "X"},
+        output="Y",
+    )
+
+    with pytest.raises(TypeError, match="expected a pl.Expr"):
+        step.apply(pl.DataFrame({"X": [1]}), _context())
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        # the same columns bound the other way round
+        {"inputs": {"age": "school", "educ_years": "years_old"}},
+        {"output": "other"},
+        {"params": {**_PARAMS, "school_offset": 6}},
+    ],
+    ids=["inputs", "output", "params"],
+)
+def test_column_form_fingerprint_changes_with_the_yaml(overrides: dict) -> None:
+    assert _column_step(**overrides).fingerprint() != _column_step().fingerprint()
+
+
+def test_table_form_fingerprint_has_no_column_form_keys() -> None:
+    fp = _step(_fill_missing_weeks_with_flat_default).fingerprint()
+
+    assert set(fp) == {"type", "name", "required_columns", "produced_columns", "fn"}

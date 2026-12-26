@@ -124,8 +124,8 @@ steps:
   - name: potential_experience
     type: FunctionStep
     function: src.cleaning.custom_functions.potential_experience
-    required_columns: [age, educ_years]
-    produced_columns: [pexp]
+    inputs: {age: age, educ_years: educ_years}
+    output: pexp
     params: {school_offset: 7, earliest_work_age: 17}
 
   # D-59: INCWAGE only through survey year 1987 (83.3 fills 1988+ from components).

@@ -34,27 +34,30 @@ def age_last_year(
 
 
 def potential_experience(
-    df: pl.DataFrame,
-    context: CleaningContext,
-    school_offset: int = 7,
-    earliest_work_age: int = 17,
-) -> pl.DataFrame:
-    """pexp = max(min(age - educ_years - school_offset, age - earliest_work_age), 0)
+    age: pl.Expr,
+    educ_years: pl.Expr,
+    *,
+    school_offset: int,
+    earliest_work_age: int,
+) -> pl.Expr:
+    """max(min(age - educ_years - school_offset, age - earliest_work_age), 0)
     on survey age after the topcode (D-51; `clean7909km.do:103`,
-    `cps_exper_post92.do:104`). Null `educ_years` gives null; no rounding.
+    `cps_exper_post92.do:104`). Null `age` or `educ_years` gives null; no rounding.
     """
-    age = pl.col("age").cast(pl.Float64)
-    pexp = pl.min_horizontal(
-        age - pl.col("educ_years") - school_offset, age - earliest_work_age
-    )
+    age = age.cast(pl.Float64)
+    pexp = pl.min_horizontal(age - educ_years - school_offset, age - earliest_work_age)
     # min_horizontal skips nulls, so a null educ_years is restored explicitly.
-    return df.with_columns(
-        pl.when(pl.col("educ_years").is_null())
+    return (
+        pl.when(educ_years.is_null())
         .then(None)
         .otherwise(pexp.clip(lower_bound=0))
         .cast(pl.Float64)
-        .alias("pexp")
     )
+
+
+def as_float(column: pl.Expr) -> pl.Expr:
+    """`column` cast to Float64."""
+    return column.cast(pl.Float64)
 
 
 def survey_and_income_year(

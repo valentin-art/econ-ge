@@ -29,7 +29,7 @@ Decisions: D-92 (config per research), D-93 (general silver check), D-94 (descri
       Files: DECISIONS.md, ARCHITECTURE.md, QUESTIONS.md, implementation-plan.md, TICKETS.md
       Methodology: unchanged
 
-- [ ] **88.1** *(M)* Let FunctionStep call a function over columns.
+- [x] **88.1** *(M)* Let FunctionStep call a function over columns.
       Files: src/cleaning/steps/function_step.py, src/cleaning/custom_functions.py, src/cleaning/functions/__init__.py (new), config/cleaning/cps/pipeline.yaml
       Rules:
       - With `inputs: {arg: column}` and `output: <column>`, the function gets `pl.col(column)` per argument plus `params`, and returns a `pl.Expr` written to `output`. Required and produced columns follow from these keys; giving them as well is an error. So is only one of the two keys, an unknown or missing argument, or a result that is not a `pl.Expr`.
@@ -38,6 +38,7 @@ Decisions: D-92 (config per research), D-93 (general silver check), D-94 (descri
       - `function:` may also point into `src.cleaning.functions.` (D-95).
       Tests: the D-51 cases of test_custom_functions.py with the same expected values, null included; other input and output names work; each error case; `inputs`, `output` and `params` change the hash; the table form still works.
       Methodology: updated: config/cleaning/cps/pipeline.yaml (D-95), form only, same values.
+      **Done (2026-12-26):** the column form is `ColumnFunctionStep`, a subclass, so table-form fingerprints keep their keys. Arguments are checked when the pipeline is built, a result that is not a `pl.Expr` when the step runs. Null `age` gives null `pexp`, as before; the two offsets have no defaults. A column function written in the table form fails at the run, not at the build. Hand mutations, each caught by a test: the null `educ_years` rule, the ban on giving both forms, the argument check, `inputs` in the hash, the second allowed package.
 
 - [ ] **88.2** *(M)* Reduce the silver check to what every research has.
       Files: src/schemas/silver/cps_silver.py, dbt/models/staging/_stg__models.yml, dbt/models/sources.yml
