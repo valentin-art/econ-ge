@@ -27,7 +27,7 @@ D-92, D-96, D-97 (one config per research, shared bronze), D-100, D-105 (gold fr
 `HSEQ`; meanwhile 90.2–90.6 and 90.8; then 90.7 and 90.9.
 
 - [x] **90.0** Phase plan, decisions and tickets.
-- [ ] **90.1** *(M)* The `inequality` config: a copy of `cps` with four more variables.
+- [x] **90.1** *(M)* The `inequality` config: a copy of `cps` with four more variables.
       Files: config/cleaning/inequality/{extract,pipeline,source_profile}.yaml,
       config/cleaning/inequality/{topcode,deflators,allocation}/*.yaml,
       tests/unit/extractors/test_ipums_request.py, tests/unit/cleaning/test_inequality_config.py
@@ -39,6 +39,13 @@ D-92, D-96, D-97 (one config per research, shared bronze), D-100, D-105 (gold fr
         allowed differences is empty here, and later tickets add names to it.
       Tests: the request; parity; the pipeline and context build and validate.
       Methodology: updated: config/cleaning/inequality/** (new; D-92, D-96)
+      **Done (2026-12-27):** 795 lines, over the limit, approved as a plain copy. The parity test
+      names a difference `step/<name>`, `deflators/<key>` or `allocation/<key>` and compares the set
+      exactly, so a stale entry fails too; a third test pins the step order. It does not cover
+      topcode/*.yaml and source_profile.yaml. The extract plan is 64 samples, each only adding the
+      four variables, so `ipums_bronze parse` takes it before 90.7 widens the column contract.
+      Mutations: HSEQ removed from extract.yaml failed the request test; a changed `min_value` in
+      pipeline.yaml failed the parity test.
 - [ ] **90.2** *(M)* Census swap values from the zip to bronze.
       Files: src/parsers/cps/swap_values.py, src/pipelines/cps_swap_pipeline.py,
       src/jobs/parse_cps_swap.py, tests/unit/parsers/, tests/unit/pipelines/
