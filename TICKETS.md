@@ -25,6 +25,7 @@ Commit prefix: `EP-90`. Decisions: D-107 to D-110 (top values, Pareto tail, thre
 D-92, D-96, D-97 (one config per research, shared bronze), D-100, D-105 (gold from YAML, manifest).
 `cps` keeps its numbers and its context and pipeline hashes. Order: 90.1, then the user downloads
 `HSEQ`; meanwhile 90.2–90.6 and 90.8; then 90.7 and 90.9.
+90.10 can be done at any point.
 
 - [x] **90.0** Phase plan, decisions and tickets.
 - [x] **90.1** *(M)* The `inequality` config: a copy of `cps` with four more variables.
@@ -154,7 +155,11 @@ D-92, D-96, D-97 (one config per research, shared bronze), D-100, D-105 (gold fr
       OINCWAGE; 1988, 1993 and 1994; an `alpha_from` that names no tail.
       Methodology: updated: config/cleaning/inequality/pipeline.yaml (D-108)
 - [ ] **90.7** *(M)* Census swap values for 1994-2010, with Pareto for the rows without one.
-      Needs the downloaded HSEQ: check the join and set `max_unmatched_share` before the start.
+      Checked on the download of 2026-12-27 (cps_00039): (HSEQ, PERNUM) is unique in 1994-2010 and
+      HSEQ = h_seq with PERNUM + 40 = pppos puts every `ern_val` and `ws_val` row on a person;
+      LINENO + 40 does not. Every hit of 1996-2010, 2001 included, gets a value at or above T.
+      Without one: 1994 19 of 1207 hits (4 INCLONGJ with no value, 15 OINCWAGE below T), 1995 27 of
+      1402 (12 and 15), so 1.6% and 1.9%. `max_unmatched_share` is set by the user before the start.
       Files: src/cleaning/functions/top_values.py, src/cleaning/steps/function_step.py,
       src/pipelines/cps_silver_pipeline.py, src/jobs/clean_cps_silver.py, orchestration/assets/cps.py
       (only if the runner's signature requires it), config/cleaning/inequality/pipeline.yaml,
@@ -211,3 +216,16 @@ D-92, D-96, D-97 (one config per research, shared bronze), D-100, D-105 (gold fr
       a wrong one; the generated files are up to date; the manifest reaches only silver/inequality.
       Methodology: updated: config/gold/inequality.yaml, config/models/katz_murphy_inequality.yaml
       (D-68, D-100, D-110)
+- [ ] **90.10** *(S)* IPUMS quality flags requested once for the whole extract.
+      Added on the user's request (2026-12-27): IPUMS refused an extract, because since 8c0f197 the
+      flag is requested per variable, and HSEQ, LINENO, OCC90LY and OCC10LY have none.
+      Files: src/extractors/ipums/ipums_api.py, tests/unit/extractors/test_ipums_api.py
+      Rules:
+      - With `data_quality_flags=True` the request has the extract-level `dataQualityFlags: true`
+        and no per-variable flag request; with False it has neither.
+      - Flags requested and none delivered: a warning in the log with the requested variables. Not
+        an error, since a delta may hold only variables without flags.
+      - The comment that IPUMS ignores the request for a variable without a flag is corrected.
+      Tests: the exact field name in the built request (ipumspy sends a misspelled one unchecked);
+      both values; the warning, and none when a flag arrives or none was requested.
+      Methodology: unchanged
