@@ -222,7 +222,7 @@ D-92, D-96, D-97 (one config per research, shared bronze), D-100, D-105 (gold fr
       a wrong one; the generated files are up to date; the manifest reaches only silver/inequality.
       Methodology: updated: config/gold/inequality.yaml, config/models/katz_murphy_inequality.yaml
       (D-68, D-100, D-110)
-- [ ] **90.10** *(S)* IPUMS quality flags requested once for the whole extract.
+- [x] **90.10** *(S)* IPUMS quality flags requested once for the whole extract.
       Added on the user's request (2026-12-27): IPUMS refused an extract, because since 8c0f197 the
       flag is requested per variable, and HSEQ, LINENO, OCC90LY and OCC10LY have none.
       Files: src/extractors/ipums/ipums_api.py, tests/unit/extractors/test_ipums_api.py
@@ -235,3 +235,8 @@ D-92, D-96, D-97 (one config per research, shared bronze), D-100, D-105 (gold fr
       Tests: the exact field name in the built request (ipumspy sends a misspelled one unchecked);
       both values; the warning, and none when a flag arrives or none was requested.
       Methodology: unchanged
+      **Done (2026-12-27):** 17 src lines. With False the request carries `dataQualityFlags: false`.
+      The warning `ipums_no_quality_flags_delivered` needs a fresh download with a readable
+      codebook. Not checked against IPUMS: the next download with flags will show it. Mutations,
+      each failing a test: the keyword misspelled; the per-variable request added back; the warning
+      without the check of the setting, and without the check of the cache.
