@@ -58,8 +58,9 @@ sources both happen in silver; sources are combined only in gold. `survey_year` 
 `income_year` are separate columns; partitions follow the survey year, analysis the income
 year. Source weights are carried unnormalized. Missing codes become null plus a flag, and
 topcode, allocation and imputation flags are never dropped. Real wages (nominal kept beside
-them) and potential experience are row-level silver variables. The NBER CPS bronze only
-validates IPUMS CPS; it does not feed silver (D-25).
+them) and potential experience are row-level silver variables. IPUMS ASEC is
+the main CPS source; Census March and ORG files may feed silver folders of their own, not built
+yet. The NBER bronze loaded now only validates IPUMS CPS (D-25, D-106).
 
 **One config per research (D-92, D-96, D-97).** `config/cleaning/<name>/` holds the extraction
 request (`extract.yaml`), the steps (`pipeline.yaml`), `source_profile.yaml` and the tables the

@@ -967,3 +967,13 @@ staging views, and the silver folder is read from the SQL of those views in the 
 holds only the views reached. A table older than its `.sql` file is not detected. The Katz-Murphy
 manifest hash changes once, the data do not. Amends D-75. Rejected: a `silver` key in the model
 YAML, which nothing checks; dbt's `manifest.json`.
+
+## D-106. Census and NBER CPS files may build their own silver
+
+2026-12-26. IPUMS ASEC stays the main CPS source. Beside it, the March files of the Census Bureau
+and the ORG files (NBER and IPUMS) may each feed a silver folder of their own (D-92), so that a
+consistent series exists when IPUMS is unavailable or unwanted. A research names one source, and
+series from different sources are compared, not spliced. The Mare-Winship and basic monthly bronze
+already loaded keeps its role of validation. Amends D-25, which rejected a second CPS silver.
+Rejected: only thresholds changed in the IPUMS config, since the ORG measures another wage and the
+Census files have other codes.

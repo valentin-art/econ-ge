@@ -272,19 +272,150 @@ Drafts, in the order agreed with the user on 2026-12-23; each is one PR under th
 
 ## Phase draft: Topcodes and labour-supply methodology
 
-- **Layer:** silver topcodes (`config/cleaning/cps/topcode/`), gold labour supply.
-- **Goal:** settle the topcode values and the methodology of labour supply once the trial model
-  runs (the user's decision, 2026-12-25).
-- **Scope:** per-year topcode multipliers 1962–2009 and thresholds 2010–2025 from the IPUMS
-  "Income Top Codes" table (D-59); the `SRCEARN` wage codes and the missing codes of
-  `INCLONGJ`/`OINCWAGE`; why the allocated share of wage workers halves at survey year 1988
-  (17% to 9%), where the flag changes source (D-66); why hours rise by 8.5% in income year 1965; the labour-supply choices of D-69; a silver flag for unpaid family workers in place of the
-  raw `classwly` = 29 in `int_cps_wage_sample`. Until then every year through 2009
-  uses 1.5, and from 2010 there are no topcode flags and no hourly cap, so mean wages may jump
-  at 2009/2010.
-- **Decisions:** D-59, D-63, D-64, D-69; the user's choices at the start. Needs a trial model.
-- **Done when:** every survey year has a checked multiplier and threshold, and the
-  labour-supply choices are recorded as decisions.
+- **Remind the user first, before any ticket:** they add `HSEQ`, `LINENO`, `OCC90LY`, `OCC10LY` to
+  `extract.yaml` at the start of this phase (the user's decision, 2026-12-26); the Census swap values
+  cannot be joined without `HSEQ`. Settle before `--submit`: `HSEQ` starts in 1976 and `OCC90LY`,
+  `OCC10LY` in 1968, the samples in 1962, and the run without `--submit` does not ask IPUMS whether
+  a sample accepts a variable.
+- **Layer:** a new research folder `config/cleaning/<name>/` (D-92), silver flags, gold samples.
+  `cps` stays the Katz-Murphy replication and keeps its 1.5 multiplier.
+- **Goal:** wages, hours and samples for the new research (general equilibrium, occupational
+  choice, wage and earnings inequality), not for replication (the user's decision, 2026-12-26).
+- **Scope, top values** (survey years): through 1993 a Pareto tail estimated per year; 1994–2010
+  the Census rank-proximity swap values, joined on `HSEQ` and the person number; from 2011 the
+  values as delivered. Thresholds 2010–2025 from the IPUMS "Income Top Codes" table. Silver keeps
+  the hit flag and the threshold, so a likelihood can treat the value as censored. A topcoded row
+  without a swap value needs a stated fallback. The hourly cap (D-62) must not follow a
+  multiplier of 1.0, which would cut it from $187.5 to $125 in 1996–2002.
+- **Scope, low values:** $1.675 an hour in 1982 dollars, and at least 260 hours a year for
+  dispersion measures.
+- **Scope, four gold samples:** (1) hours and occupational choice: all workers, self-employed,
+  part-time and allocated included, no wage filter, non-employment as an option; (2) prices by
+  cell: mean log wage of full-time wage workers without allocated earnings, reweighted for
+  nonresponse; (3) hourly wage inequality: P90/P50, P50/P10, variance of logs; (4) annual earnings
+  inequality, self-employed with their losses. No top-1% share as a target before 1994.
+- **Robustness:** half the current federal minimum wage; with and without allocated earnings;
+  cell means as delivered in 1996–2010.
+- **Scope, left from the earlier draft:** why the allocated share of wage workers halves at survey
+  year 1988 (17% to 9%), where the flag changes source (D-66); why hours rise by 8.5% in income
+  year 1965; the labour-supply choices of D-69; a silver flag for unpaid family workers in place
+  of the raw `classwly` = 29 in `int_cps_wage_sample`.
+- **Checked on 2026-12-26:** `SRCEARN` 1 is "Wage and salary"; `INCLONGJ`/`OINCWAGE` have only the
+  code 99999999; the `OINCWAGE` threshold of 25,000 in 1996–2002 is right.
+- **Variables, new in the IPUMS extract** (the rest of `config/cleaning/cps/extract.yaml` stays):
+  - `HSEQ` (1976+): joins the Census swap values, with the person number;
+  - `LINENO` (1962+): fallback for the person number if `PERNUM` + 40 is not the Census `pppos`;
+  - `OCC90LY`, `OCC10LY` (1968+): harmonized occupation of the longest job, proposed for the same
+    extract to spend the quota once; the choice of mapping stays with Q-5.
+- **Variables already in bronze:** `INCWAGE` (to 1987), `INCLONGJ`, `OINCWAGE`, `SRCEARN` (1988+);
+  `TINCLONGJ`, `TOINCWAGE` (Census topcode flags, filled from 2011); `QINCWAGE`, `QINCLONG`,
+  `QOINCWAGE`, `QWKSWORK`, `QUHRSWORKLY` (allocation); `INCBUS`, `INCFARM` (self-employed);
+  `WKSWORK1`, `WKSWORK2`, `UHRSWORKLY`, `AHRSWORKT`, `FULLPART`, `EMPSTAT`, `CLASSWLY`, `OCCLY`,
+  `HFLAG`.
+- **Files:**
+  - `asec-incometopcodes-swappingmethod-corrected-110514.zip` (Census, open; in
+    `data/raw/cps/supplementals/`): the swap values, `exswap1975`–`exswap2010.sas7bdat`; the main
+    source;
+  - `pu-swaptopcodes-readme.docx` (Census, open; same folder): their layout and join keys;
+  - `swapvalues.csv` (IPUMS; in `data/raw/ipums/supplementals/`): the same values with IPUMS keys, but
+    without the lowest ones in most years, so a direct use biases the tail upwards. It checks the
+    `HSEQ` join and is complete for `INCLONGJ` in 1988, 1996, 2004 and 2005;
+  - `topcodes.txt` (IPUMS; same folder): cell means of Larrimore et al., 1976–2000, joined on year,
+    `SERIAL`, `PERNUM`; covers every topcoded wage row of these years; the fallback for a row without
+    a swap value, and a check of the Pareto tail. It has no `INCLONGJ` column.
+- **Context:** `plans/topcodes-and-cps-sources.md` (local, not in git): measurements, thresholds,
+  method details, open checks.
+- **Decisions:** D-59, D-62 to D-64, D-69, D-92; the main method above becomes a `D-n` when the
+  phase opens.
+- **Done when:** every survey year has a checked top-value method and threshold, the four samples
+  build, and the labour-supply choices are recorded as decisions.
+
+## Phase draft: March CPS from the Census files (`asec_census`)
+
+After the topcode phase above. An alternative series for when IPUMS is unavailable or unwanted;
+IPUMS ASEC stays the main source (D-106).
+
+- **Layer:** raw, bronze, a config folder `config/cleaning/asec_census/`, silver, gold.
+- **Goal:** the wage, hours and sample definitions of the topcode phase, built without IPUMS.
+- **Sources:** `cpsmar{YYYY}.zip` and its `.sps` dictionary from `data.nber.org/cps_asec`, or the
+  Census originals (from 1994); the Census swap archive for 1975–2010. The Mare-Winship bronze is
+  not enough: it ends in 1992 and has total wages only.
+- **Scope, first part:** survey years 1988–2025, where primary and secondary earnings are separate.
+  Extraction, parsing, Census columns renamed to the common names, code tables for education, race,
+  class of worker and occupation, `SERIAL` and `PERNUM` for the silver key (D-93), the same
+  top-value methods, the comparison with the IPUMS series.
+- **Scope, second part:** survey years before 1988, after the first part agrees with IPUMS. The
+  NBER folder has no 1963, 1965 or 1970.
+- **To check:** the swap join from 1988; the two layouts of 1988; the two files of 2014 (D-71); the
+  separate CHIP file of 2001. Checked on 2026-12-26 on Mare-Winship: all topcoded rows of 1976, 1983
+  and 1987 found their swap value, in 1980 only 640 of 772.
+- **Variables** (names in the NBER dictionaries of 1988, 2003, 2019 and 2025; the 1995 dictionary
+  names some of them differently, e.g. `peage`, `pesex`, `perace`):
+  - keys: `h_seq`, `pppos`, `ph_seq`, `a_lineno`; weight: `marsupwt`;
+  - earnings: `ern_val` (longest job), `ern_srce` (its source), `ws_val` (other wages), `wsal_val`
+    (total wages), `se_val`, `frm_val`, `semp_val`, `frse_val` (self-employed);
+  - topcode flags `tcernval`, `tcwsval`; allocation flags `i_ernval`, `i_ernsrc`, `i_wsval`,
+    `i_wkswk`, `i_hrswk`;
+  - labour: `wkswork`, `hrswk`, `workyn`, `wewkrs`, `ptweeks`, `a_lfsr`, `ljcw` and `clwk` (class of
+    worker), `occup`, `poccu2`, `industry`;
+  - person: `a_age`, `a_sex`, `a_race` (1988) or `prdtrace` (2003+), `a_hga`, `p_stat`.
+- **Files:**
+  - `cpsmar{YYYY}.zip` (`data.nber.org/cps_asec/raw/{YYYY}/`): the raw records, one per year;
+  - `cpsmar{YYYY}.sps` (`data.nber.org/cps_asec/{YYYY}/`): the column layout for our parser;
+  - `cpsmar{YYYY}.pdf` or `.ddf`: the code books, for the code tables;
+  - `cpsmar1988.oldformat.Z`: the old layout of 1988, only if the new file does not match IPUMS;
+  - `cpsmar2014r.zip`: the redesigned 3/8 part of 2014 (D-71);
+  - `cpsmar2001chip.zip`: the separate CHIP file of 2001, whose role is to be checked;
+  - `asec{YYYY}_pubuse.zip` (`www2.census.gov/programs-surveys/cps/datasets/{YYYY}/march/`, 1994+,
+    names vary by year): the same data from Census, the fallback for NBER;
+  - the Census swap archive of the topcode phase; it joins on `h_seq` and `pppos` directly.
+- **Context:** `plans/topcodes-and-cps-sources.md` (local, not in git): measurements, thresholds,
+  method details, open checks.
+- **Decisions:** D-71, D-92, D-93, D-106; the tolerance of the comparison, asked at the start.
+- **Done when:** counts, topcoded shares, mean log wages and P90/P50 are compared with IPUMS per
+  year, and each gap above the tolerance has a reason.
+
+## Phase draft: Hourly and weekly wages from the CPS ORG
+
+After `asec_census`. A wage on the current job, not a copy of the March wage: ORG has no annual
+earnings and no weeks worked, so annual hours and earnings inequality stay with the March data.
+
+- **Layer:** raw, bronze, config folders `org_nber` and `org_ipums`, silver, gold.
+- **Goal:** consistent hourly and weekly wage series for prices by cell and wage inequality.
+- **Sources:** first NBER MORG `morg{YY}.dta`, 1979–2024, which spends no IPUMS quota; then an IPUMS
+  extract of the basic months with `EARNWEEK2`, `HOURWAGE2`, `EARNWT` and `MISH`, from 1982.
+- **Scope, topcodes:** weekly thresholds 999, 1,923 and 2,884.61 with a Pareto tail; from April 2023
+  the value is already the mean of the top 3% and is kept as delivered. From April 2023 to March 2024
+  only `MISH` 4 has the new rule, so a threshold needs the month and `MISH`, not only the year. The
+  change years of the thresholds are checked in the data, since the sources disagree on them.
+- **Scope, other:** the rounding from April 2023 applied to earlier months; allocated earnings,
+  whose flags are missing from January 1994 to August 1995; the low-wage limit of $1.675.
+- **Robustness:** every year censored at one common percentile, below P92 because about 7.5% were
+  topcoded by 2022, with a Pareto tail everywhere.
+- **Variables, NBER MORG** (names read from the files of 1979, 1988, 1993, 1995, 2003, 2015, 2024):
+  - `hhid`, `hhnum`, `lineno`, `minsamp` (month in sample), `intmonth`, `year`, and `serial` and
+    `hrhhid2` where present: the key; `earnwt`: the weight;
+  - `earnwke` (weekly earnings), `earnhre` (hourly pay), `paidhre` (paid by the hour), `uhourse`
+    (usual hours), `hourslw` (hours last week);
+  - `i25a`–`i25d`: allocation flags; `uearnwke` (to 1988) and `uearnwk` (to 1993): unedited earnings,
+    to find allocated rows without a flag in 1989–1993;
+  - `age`, `sex`, `race`, `ethnic`; `gradeat` and `gradecp` (to 1991), `grade92` (from 1992);
+  - `class`, `classer`, `class94`; `occ70`, `occ80`, `occ00`, `occ002`, `occ2012`, `occ18` by period.
+- **Variables, IPUMS basic monthly:** `EARNWEEK2`, `HOURWAGE2` (1982+, rounded alike in all years),
+  `EARNWEEK`, `HOURWAGE` (unrounded, to March 2023), `EARNWT`, `MISH`, `ELIGORG`, `PAIDHOUR`,
+  `UHRSWORK1`, `UHRSWORKORG` (1989+), `AHRSWORKT`; `QEARNWEE`, `QHOURWAG`, `QPAIDHOU`,
+  `QUHRSWORKORG`; `CLASSWKR`, `OCC1990`, `OCC2010`, `EDUC`, `AGE`, `SEX`, `RACE`, `CPSIDP`.
+- **Files:**
+  - `morg79.dta` … `morg24.dta` (`data.nber.org/morg/annual/`): one file per year;
+  - `cpsx.pdf` (`data.nber.org/morg/docs/`): the code book; `errata.txt`
+    (`data.nber.org/morg/sources/`): known errors. The docs folder refused an automated download, so
+    the user may have to save `cpsx.pdf`.
+- **Context:** `plans/topcodes-and-cps-sources.md` (local, not in git): measurements, thresholds,
+  method details, open checks.
+- **Decisions:** D-92, D-93, D-106; the ORG silver key and the hours measure for workers not paid by
+  the hour, asked at the start.
+- **Done when:** `org_nber` and `org_ipums` agree per year within a set tolerance, and their trends
+  are compared with the March hourly wage.
 
 ## Phase draft: Data methodology documentation
 

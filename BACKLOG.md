@@ -28,7 +28,7 @@ Ideas outside phases. They become a phase or a ticket when they are needed.
 ## Code
 
 - **BEA silver revisit (D-24).** At the model specification, decide whether the BEA panel's grain change and bronze trim move to gold, ending the BEA exception.
-- **NBER CPS validation (D-25).** Use the NBER CPS bronze only to cross-check the IPUMS CPS silver (counts, weighted means per year); the order of checks is decided later.
+- **NBER CPS validation (D-25, D-106).** Use the NBER CPS bronze only to cross-check the IPUMS CPS silver (counts, weighted means per year); the order of checks is decided later.
 - **Notebook → `src/` extraction** for logic that still lives only in `notebooks/`.
 - **Module-level `assert`s** in `src/harmonization/cps_tables.py` vanish under `python -O`;
   covered by tests, low priority (the module stays, D-17).
