@@ -206,12 +206,15 @@ Full spec: `docs/instructions/cleaning_architecture.md`.
   after rounding to the nearest year (D-88). The sample choices are `vars` in `dbt/dbt_project.yml`,
   and an unknown value fails the build. These models use only `config`, `ref` and `var`, because
   pytest runs their SQL in in-memory DuckDB.
-- **Gold tables from YAML (D-100..D-102; being built in EP-89).** `config/gold/<name>.yaml` declares
+- **Gold tables from YAML (D-100..D-104; being built in EP-89).** `config/gold/<name>.yaml` declares
   a research's tables: cells, and blocks of `include`/`exclude` flags, a weight and statistics from
   a closed list, without formulas. Silver marks, gold selects and aggregates records, the model
   compares cells. `include` needs true, `exclude` drops only true, so a null flag fails the first
   and passes the second. A column absent from a year's silver file is an error. What does not fit,
   such as a flag against a mean over several years, stays SQL in gold.
+  `src.jobs.build_gold_models` writes the committed SQL in `dbt/models/generated/`, never edited by
+  hand (D-103). A null cell fails the build; a null value or a null or zero weight takes the row out
+  of its whole block (D-104).
 - **Provenance columns:** `_prov_{step_name}_{aspect}`; each step's docstring documents the
   columns it produces, their values and meaning. The silver schema accepts them.
 - **Statistical fits** come from the DataFrame itself when the switch is a structural fact

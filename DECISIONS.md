@@ -938,3 +938,32 @@ can confirm. The number of observations is always in the table and shows thin ce
 compares a record with a mean over several years, or over a sample that varies, is prepared in gold
 in SQL, because the cleaning pipeline sees one year at a time and the sample is chosen in gold.
 Rejected: such a mean as a cleaning step, which would silently give the mean of one year.
+
+## D-103. A command writes the dbt SQL; dbt stays for EP-89
+
+2026-12-26 (EP-89). dbt cannot build a model from a YAML file, so `src.jobs.build_gold_models`
+writes plain SQL from `config/gold/` to `dbt/models/generated/`, which is committed; a unit test
+fails when the files are out of date. `src/gold/` returns a SELECT and knows nothing of dbt, so
+leaving dbt later does not touch the format. Whether dbt stays after EP-89 is decided later
+(`BACKLOG.md`): it is more tool than ten models need, but its tests and the stop on a failed one
+would have to be rebuilt, and changing it now would blur the cause of a difference in numbers.
+Rejected: a macro, which the tests cannot run; generated SQL outside git; YAML tables built by
+Python beside dbt marts, which keeps every cost of dbt and adds a second builder.
+
+## D-104. Rows, nulls and totals of a YAML table
+
+2026-12-26 (EP-89). A null in a cell column fails the build by the column's name. Within a block's
+sample, a row leaves the whole block if its weight is null or zero or any value of the block is
+null, so `n_obs` describes every number of the block; statistics with different samples need
+different blocks. A cell appears if any block has a row, or, with `rows_from: <block>`, only if
+that block has one. `total: true` is the sum of the weights themselves (hours, people), written as
+`<block>_total`; the total of weight times value is the mean times the weight sum. Rejected:
+dropping rows with a null cell, a silent loss; a separate sample per statistic within a block.
+
+## D-105. The manifest follows `ref()` to its silver
+
+2026-12-26 (EP-89). From each exported mart, `ref()` is followed through the `.sql` files to the
+staging views, and the silver folder is read from the SQL of those views in the warehouse. `views`
+holds only the views reached. A table older than its `.sql` file is not detected. The Katz-Murphy
+manifest hash changes once, the data do not. Amends D-75. Rejected: a `silver` key in the model
+YAML, which nothing checks; dbt's `manifest.json`.
