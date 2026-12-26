@@ -20,6 +20,8 @@ def test_job_writes_requested_year_under_settings_silver(
         pl.DataFrame(
             {
                 "YEAR": [year],
+                "SERIAL": [1],
+                "PERNUM": [1],
                 "AGE": [30],
                 "POPSTAT": [1],
                 "ASECWT": [100.0],

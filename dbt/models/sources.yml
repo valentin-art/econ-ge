@@ -167,6 +167,10 @@ sources:
             tests:
               - not_null
               - dbt_utils.expression_is_true: {arguments: {expression: "between 17 and 90"}}
+          - name: usual_hours
+            description: "Usual hours worked per week last year."
+            tests:
+              - dbt_utils.expression_is_true: {arguments: {expression: "between 1 and 98"}}
           - name: weight
             description: "ASEC person weight."
             tests:

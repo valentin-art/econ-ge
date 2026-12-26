@@ -1,7 +1,8 @@
 """Schema for the CPS silver table built by the CPS production pipeline.
 
-Lowercase columns are harmonized (D-28); bronze UPPERCASE source codes and
-`_prov_*` Boolean flags pass through as superfluous columns. Case-insensitive
+Only a key and a weight are required (D-93); the other columns are checked if
+present. Lowercase columns are harmonized (D-28); source codes and `_prov_*`
+flags pass through. Case-insensitive
 name pairs are rejected: DuckDB would silently read one for the other (D-36).
 """
 
@@ -11,181 +12,171 @@ import polars as pl
 
 class CpsSilverRow(pt.Model):
     survey_year: int = pt.Field(
-        dtype=pl.Int16, ge=1962, le=2100, description="ASEC survey year"
+        dtype=pl.Int16, ge=1962, le=2100, description="Survey year"
     )
+    SERIAL: int = pt.Field(description="Household identifier within a survey year")
+    PERNUM: int = pt.Field(description="Person number within the household")
+    weight: float = pt.Field(ge=0, description="Person sampling weight")
     income_year: int = pt.Field(
-        dtype=pl.Int16, description="Income reference year, = survey_year - 1"
+        dtype=pl.Int16, description="Calendar year the income refers to"
     )
     sex: int | None = pt.Field(
-        dtype=pl.Int8, ge=1, le=2, description="Sex: 1 = male, 2 = female; else null"
+        dtype=pl.Int8,
+        ge=1,
+        le=2,
+        description="Sex: 1 = male, 2 = female; null if unknown",
     )
-    age: int = pt.Field(ge=17, le=90, description="Age in years, topcoded at 90")
-    weight: float = pt.Field(
-        ge=0,
-        description="ASEC person weight (ASECWT); in survey year 2014 times 5/8 "
-        "(HFLAG 0) or 3/8 (HFLAG 1) (D-71)",
-    )
+    age: int | None = pt.Field(ge=0, description="Age, years; null if unknown")
     wage_annual_nom: float | None = pt.Field(
-        ge=0,
-        description="Annual wage and salary income, nominal USD; null where missing",
+        ge=0, description="Annual wage and salary income, nominal USD; null if unknown"
     )
     earn_longest_job_nom: float | None = pt.Field(
         dtype=pl.Float64,
-        description="Longest-job earnings (INCLONGJ), nominal USD, for the "
-        "self-employed a profit or a loss (negative, D-70), topcode-adjusted "
-        "(D-59); null before survey year 1988 or if missing",
+        description="Earnings from the longest job, nominal USD; negative values are losses; null if unknown",
     )
     wage_other_nom: float | None = pt.Field(
         dtype=pl.Float64,
         ge=0,
-        description="Other wage and salary income (OINCWAGE), nominal USD, "
-        "topcode-adjusted (D-59); null before survey year 1988 or if missing",
+        description="Other wage and salary income, nominal USD; null if unknown",
     )
     wage_worker: bool | None = pt.Field(
         dtype=pl.Boolean,
-        description="Wage and salary worker, private or government (CLASSWLY); null if unknown",
+        description="Wage and salary worker, private or government; null if unknown",
     )
     self_employed: bool | None = pt.Field(
-        dtype=pl.Boolean,
-        description="Self-employed (CLASSWLY); null if unknown",
+        dtype=pl.Boolean, description="Self-employed; null if unknown"
     )
     government_worker: bool | None = pt.Field(
         dtype=pl.Boolean,
-        description="Government worker (CLASSWLY); null if unknown or sector unstated",
+        description="Government worker; null if unknown or the sector is not stated",
     )
     educ_group: int | None = pt.Field(
         dtype=pl.Int8,
         ge=1,
-        description="Education group, codes of the crosswalk named in educ_scheme "
-        "(D-79); null if unknown",
+        description="Education group, codes of the classification named in educ_scheme; null if unknown",
     )
     educ_scheme: str = pt.Field(
-        dtype=pl.String,
-        description="Crosswalk that defines the educ_group codes (D-79)",
+        dtype=pl.String, description="Classification that defines the educ_group codes"
     )
     race3: int | None = pt.Field(
         dtype=pl.Int8,
         ge=1,
         le=3,
-        description="Race: 1 = white, 2 = black, 3 = other (RACE, D-51); null if unknown",
+        description="Race: 1 = white, 2 = black, 3 = other; null if unknown",
     )
     educ_years: float | None = pt.Field(
-        dtype=pl.Float64,
-        ge=0,
-        le=18,
-        description="Years of schooling (EDUC x sex x race3, D-51); null if unknown",
+        dtype=pl.Float64, ge=0, description="Years of schooling; null if unknown"
     )
     pexp: float | None = pt.Field(
         dtype=pl.Float64,
         ge=0,
-        description="Potential experience, max(min(age - educ_years - 7, age - 17), 0) "
-        "on topcoded survey age (D-51); null if educ_years is null",
+        description="Potential labour-market experience, years; null if unknown",
     )
     usual_hours: float | None = pt.Field(
         dtype=pl.Float64,
-        ge=1,
-        le=98,
-        description="Usual hours worked per week last year (UHRSWORKLY), "
-        "topcoded at 98; null if missing or out of bounds (D-48); "
-        "before 1976 imputed from 1976–78 donors (D-53, D-57)",
+        ge=0,
+        le=99,
+        description="Usual hours worked per week last year; null if unknown",
     )
     weeks_worked: float | None = pt.Field(
         dtype=pl.Float64,
         ge=0,
         le=52,
-        description="Weeks worked last year (WKSWORK1), 0 is a value; "
-        "null if missing or out of bounds (D-48); before 1976 the 1976–78 donor "
-        "cell mean (D-53)",
+        description="Weeks worked last year, 0 if none; null if unknown",
     )
     full_year: bool | None = pt.Field(
-        dtype=pl.Boolean,
-        description="Full year: WKSWORK2 in 4-6, i.e. 40+ weeks (D-49); null if unknown",
+        dtype=pl.Boolean, description="Full-year worker; null if unknown"
     )
     nilf: bool | None = pt.Field(
-        dtype=pl.Boolean,
-        description="Not in labour force (EMPSTAT 30-36, D-53); null if unknown "
-        "(EMPSTAT 0); dropping NILF rows is a gold decision",
+        dtype=pl.Boolean, description="Not in the labour force; null if unknown"
     )
     full_time: bool | None = pt.Field(
-        dtype=pl.Boolean,
-        description="Full time: usual_hours >= 35 (D-49); null if usual_hours is null"
-        "; null where hours are imputed before 1976 (D-53)",
+        dtype=pl.Boolean, description="Full-time by usual weekly hours; null if unknown"
     )
     full_time_self: bool | None = pt.Field(
         dtype=pl.Boolean,
-        description="Self-reported full time: FULLPART == 1 (D-49); "
-        "null if unknown or FULLPART is not extracted",
+        description="Full-time as reported by the respondent; null if unknown",
     )
     wgt_wks: float | None = pt.Field(
         dtype=pl.Float64,
         ge=0,
-        description="Weeks-weighted person weight, weight * weeks_worked (D-52); "
-        "null if weeks_worked is null",
+        description="Weeks-weighted person weight; null if unknown",
     )
     wgt_hrs: float | None = pt.Field(
         dtype=pl.Float64,
         ge=0,
-        description="Hours-weighted person weight, weight * weeks_worked * usual_hours "
-        "(D-52); null if either is null",
+        description="Hours-weighted person weight, annual hours; null if unknown",
     )
     wgt_hrs_ft: float | None = pt.Field(
         dtype=pl.Float64,
         ge=0,
-        description="Weight * usual_hours, no weeks term (D-52); null if usual_hours is null",
+        description="Person weight weighted by usual weekly hours; null if unknown",
     )
     cpi_deflator: float | None = pt.Field(
-        gt=0, description="CPI deflator, base year 2008; null after 2008"
+        gt=0, description="CPI price deflator; null if unknown"
     )
     gdp_pce_deflator: float | None = pt.Field(
-        gt=0, description="GDP PCE deflator, base year 2008; income years 1961-2024"
+        gt=0, description="GDP PCE price deflator; null if unknown"
     )
     wage_nom_wk: float | None = pt.Field(
         dtype=pl.Float64,
         gt=0,
-        description="Weekly wage, nominal USD = wage_annual_nom / weeks_worked; null if the wage or weeks_worked is not > 0",
+        description="Weekly wage, nominal USD; null if unknown or not positive",
     )
     wage_nom_hr: float | None = pt.Field(
         dtype=pl.Float64,
         gt=0,
-        description="Hourly wage, nominal USD = wage_nom_wk / usual_hours; null if wage_nom_wk or usual_hours is not > 0; capped at the annual topcode limit / 1400 (D-62)",
+        description="Hourly wage, nominal USD; null if unknown or not positive",
     )
     wage_real_wk: float | None = pt.Field(
         dtype=pl.Float64,
         gt=0,
-        description="Weekly wage, real USD (PCE deflator, base year 2008); null if the nominal wage or the deflator is null",
+        description="Weekly wage in dollars of the deflator's base year; null if unknown",
     )
     wage_real_hr: float | None = pt.Field(
         dtype=pl.Float64,
         gt=0,
-        description="Hourly wage, real USD (PCE deflator, base year 2008), from the capped wage_nom_hr (D-62); null if the nominal wage or the deflator is null",
+        description="Hourly wage in dollars of the deflator's base year; null if unknown",
     )
     wage_low_wk: bool | None = pt.Field(
         dtype=pl.Boolean,
-        description="Weekly wage below $40 in 1982 dollars (PCE deflator; D-62); null if wage_nom_wk or the deflator is null",
+        description="Weekly wage below the low-wage threshold; null if unknown",
     )
     wage_low_hr: bool | None = pt.Field(
         dtype=pl.Boolean,
-        description="Hourly wage (wage_nom_wk / usual_hours, uncapped) below $1 in 1982 dollars (PCE deflator; D-62); null if the rate or the deflator is null",
+        description="Hourly wage below the low-wage threshold; null if unknown",
     )
     wage_low_wk_km: bool | None = pt.Field(
         dtype=pl.Boolean,
-        description="Weekly wage below $67 in 1982 dollars, Katz-Murphy (PCE deflator; D-62); null if wage_nom_wk or the deflator is null",
+        description="Weekly wage below the Katz-Murphy low-wage threshold; null if unknown",
     )
     wage_low_hr_km: bool | None = pt.Field(
         dtype=pl.Boolean,
-        description="Hourly wage (wage_nom_wk / usual_hours, uncapped) below $1.675 in 1982 dollars, Katz-Murphy (PCE deflator; D-62); null if the rate or the deflator is null",
+        description="Hourly wage below the Katz-Murphy low-wage threshold; null if unknown",
     )
 
 
+REQUIRED_COLUMNS = ("survey_year", "SERIAL", "PERNUM", "weight")
+KEY_COLUMNS = ["survey_year", "SERIAL", "PERNUM"]
+
+
 def validate_cps_silver(df: pl.DataFrame) -> pl.DataFrame:
-    """Validate the CPS silver table; raises on failure."""
+    """Validate the CPS silver table of one file; raises on failure."""
     lowered = [c.lower() for c in df.columns]
     clashes = sorted({c for c in lowered if lowered.count(c) > 1})
     if clashes:
         raise ValueError(f"columns equal case-insensitively: {clashes}")
-    CpsSilverRow.validate(df, allow_superfluous_columns=True)
-    if df.filter(pl.col("income_year") != pl.col("survey_year") - 1).height:
-        raise ValueError("income_year must equal survey_year - 1")
+    missing = [c for c in REQUIRED_COLUMNS if c not in df.columns]
+    if missing:
+        raise ValueError(f"required columns missing: {missing}")
+    CpsSilverRow.validate(
+        df, allow_missing_columns=True, allow_superfluous_columns=True
+    )
+    if df.select(KEY_COLUMNS).is_duplicated().any():
+        raise ValueError(f"rows are not unique on {KEY_COLUMNS}")
+    if "income_year" in df.columns:
+        if df.filter(pl.col("income_year") != pl.col("survey_year") - 1).height:
+            raise ValueError("income_year must equal survey_year - 1")
     return df
 
 

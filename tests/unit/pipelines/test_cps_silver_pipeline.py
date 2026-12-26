@@ -23,6 +23,8 @@ def _bronze(year: int, ages: list[int], popstat: list[int]) -> pl.DataFrame:
     return pl.DataFrame(
         {
             "YEAR": [year] * n,
+            "SERIAL": list(range(1, n + 1)),
+            "PERNUM": [1] * n,
             "AGE": ages,
             "POPSTAT": popstat,
             "ASECWT": [100.0] * n,

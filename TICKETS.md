@@ -40,7 +40,7 @@ Decisions: D-92 (config per research), D-93 (general silver check), D-94 (descri
       Methodology: updated: config/cleaning/cps/pipeline.yaml (D-95), form only, same values.
       **Done (2026-12-26):** the column form is `ColumnFunctionStep`, a subclass, so table-form fingerprints keep their keys. Arguments are checked when the pipeline is built, a result that is not a `pl.Expr` when the step runs. Null `age` gives null `pexp`, as before; the two offsets have no defaults. A column function written in the table form fails at the run, not at the build. Hand mutations, each caught by a test: the null `educ_years` rule, the ban on giving both forms, the argument check, `inputs` in the hash, the second allowed package.
 
-- [ ] **88.2** *(M)* Reduce the silver check to what every research has.
+- [x] **88.2** *(M)* Reduce the silver check to what every research has.
       Files: src/schemas/silver/cps_silver.py, dbt/models/staging/_stg__models.yml, dbt/models/sources.yml
       Rules:
       - Required: `survey_year`, `SERIAL`, `PERNUM`, `weight`. The first three are non-null and unique together in a file. Any other schema column is checked only if present, and so is `income_year = survey_year - 1`. The case-insensitive name check stays (D-36).
@@ -49,6 +49,7 @@ Decisions: D-92 (config per research), D-93 (general silver check), D-94 (descri
       - KM limits stay on real data in sources.yml: `age` 17-90 (exists), `usual_hours` 1-98 (new).
       Tests: a missing required column, a null key and a duplicate key fail; a frame with only the four columns passes; a present optional column with a bad value fails; schema and staging texts are equal. New KM config test: it produces all 35 columns described today, caps age at 90 and hours at 98, and holds `split_sample_weight` (2014, 0.625, 0.375) and `wage_rate_topcode`. Bronze fixtures gain SERIAL and PERNUM.
       Methodology: updated: src/schemas/silver/cps_silver.py (D-93, D-94).
+      **Done (2026-12-26):** as in the rules. `educ_scheme` and `income_year` stay non-null when present. `SERIAL` and `PERNUM` are the only schema columns `_stg__models.yml` does not list yet (88.7). The `usual_hours` test in sources.yml has no `not_null`, hours are nullable. Removed tests: the base year in the deflator descriptions and the wage descriptions without a provisional mark; the cases for 91 years, 18.5 years of schooling, 99 and 0 hours became the general limits. Hand mutations, each caught by a test: the required columns, the duplicate key, hours up to 100, a D-n in a description, the hours ceiling of the KM config.
 
 - [ ] **88.3** *(M)* Describe the extraction request in YAML.
       Files: config/cleaning/cps/extract.yaml (new), src/extractors/ipums/ipums_request.py (new), src/jobs/extract_ipums.py (new), src/jobs/ipums_bronze.py, src/pipelines/ipums_extract_pipeline.py, src/config/sources.py

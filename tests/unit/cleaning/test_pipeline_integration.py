@@ -7,7 +7,7 @@ from src.cleaning.base import Pipeline
 from src.cleaning.context import CleaningContext, DonorFrame
 from src.cleaning.steps.deflator_merge import DeflatorMergeStep
 from src.cleaning.steps.registry import STEP_BUILDERS
-from src.schemas.silver.cps_silver import validate_cps_silver
+from src.schemas.silver.cps_silver import column_descriptions, validate_cps_silver
 
 FIXTURES = Path(__file__).parent / "fixtures" / "config"
 PRODUCTION = Path(__file__).parents[3] / "config" / "cleaning" / "cps"
@@ -484,6 +484,46 @@ def test_production_2014_halves_scale_the_labor_supply_weights() -> None:
     assert result["ASECWT"].to_list() == [800.0, 800.0]
 
 
+def test_katz_murphy_config_keeps_its_limits_and_steps() -> None:
+    # D-93, D-98: the general schema no longer proves these. 2014: 800 * 5/8 = 500
+    # (HFLAG 0), 800 * 3/8 = 300 (HFLAG 1).
+    pipeline = Pipeline.from_config(PRODUCTION / "pipeline.yaml", STEP_BUILDERS)
+    df = pl.DataFrame(
+        {
+            "AGE": [95] * 2,
+            "SEX": [1] * 2,
+            "CLASSWLY": [22] * 2,
+            "EDUC": [73] * 2,
+            "RACE": [100] * 2,
+            "UHRSWORKLY": [99] * 2,
+            "WKSWORK1": [52] * 2,
+            "WKSWORK2": [6] * 2,
+            "EMPSTAT": [10] * 2,
+            "AHRSWORKT": [40] * 2,
+            "FULLPART": [1] * 2,
+            "POPSTAT": [1] * 2,
+            "ASECWT": [800.0] * 2,
+            "HFLAG": [0, 1],
+            "SERIAL": [1] * 2,
+            "PERNUM": [1, 2],
+            "YEAR": [2014] * 2,
+            "INCWAGE": [1000.0] * 2,
+            "INCLONGJ": [1000.0] * 2,
+            "OINCWAGE": [0.0] * 2,
+            "SRCEARN": [1] * 2,
+        }
+    )
+
+    result, report = pipeline.apply(df, _donor_context())
+    validate_cps_silver(result)
+
+    assert set(column_descriptions()) <= set(result.columns)
+    assert result["age"].to_list() == [90, 90]
+    assert result["usual_hours"].to_list() == [98.0, 98.0]
+    assert result["weight"].to_list() == [500.0, 300.0]
+    assert "wage_rate_topcode" in [s.step_name for s in report.steps]
+
+
 # Placeholder expectation until the user's data arrive: rate topcode thresholds end at
 # survey year 2009. Set LAST_TOPCODE_SURVEY_YEAR to 2025 on delivery.
 LAST_TOPCODE_SURVEY_YEAR = 2009
@@ -511,6 +551,8 @@ def test_production_pipeline_full_window_passes_silver_schema() -> None:
             "FULLPART": [1] * n,
             "POPSTAT": [1] * n,
             "ASECWT": [1.0] * n,
+            "SERIAL": [1] * n,
+            "PERNUM": [1] * n,
             "YEAR": FULL_WINDOW,
             "INCWAGE": [30000.0] * n,  # differs from INCLONGJ + OINCWAGE
             "INCLONGJ": [15000.0] * n,
@@ -577,6 +619,8 @@ def test_longest_job_loss_passes_silver_and_enters_only_a_wage_code_wage() -> No
             "FULLPART": [1] * 2,
             "POPSTAT": [1] * 2,
             "ASECWT": [1.0] * 2,
+            "SERIAL": [1] * 2,
+            "PERNUM": [1, 2],
             "YEAR": [1998] * 2,
             "INCWAGE": [0.0, 10001.0],
             "INCLONGJ": [-5085.0, -9999.0],
