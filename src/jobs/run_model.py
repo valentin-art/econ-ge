@@ -25,6 +25,7 @@ def main(run_name: str, no_export: bool) -> None:
             silver_dir=settings.paths.silver,
             input_root=settings.paths.model_input,
             out_root=out_root,
+            dbt_root=settings.dbt_root,
             export=not no_export,
         )
     except UnknownRunError as exc:

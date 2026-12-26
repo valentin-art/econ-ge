@@ -53,11 +53,11 @@ Decisions: D-100 (tables in YAML), D-101 (silver marks, gold selects), D-102 (go
       Tests: the copy equals `cps_labor_supply` minus `ftfy_equivalent`, with a cell that has hours and no wage, one with a wage and no hours, and income year 1961 (D-73).
       Methodology: updated: config/gold/cps.yaml (D-100, D-102, D-104)
       STOP, user only: `dbt build` of both pairs, then a Katz-Murphy run on the copies. Its run YAML is an uncommitted copy of `katz_murphy_aa.yaml` with other `inputs`, and its name must not start with `katz_murphy_`, because the estimates view reads every such folder.
-      **Done (2026-12-26):** `mean`, `total` and `rows_from` added; `cps_labor_supply_yaml` declared with no formula and equal to the mart on synthetic rows; `cps_wage_cells_yaml.sql` unchanged. The real-data comparison and the Katz-Murphy run on the copies are still to be run by the user.
+      **Done (2026-12-26):** `mean`, `total` and `rows_from` added; `cps_labor_supply_yaml` declared with no formula and equal to the mart on synthetic rows; `cps_wage_cells_yaml.sql` unchanged. The user ran the `dbt build` of both pairs and a Katz-Murphy run on the copies and reported that everything matched (2026-12-26).
       Assumptions: `rows_from` is a condition on the cell (`having`), so the other blocks keep their rows outside that block; a column in both `mean` and `mean_log` gets one null condition.
       Mutations, each failed a test: `mean` without the weight; a null in a `mean` column kept; `total` ignored; `having` removed; an unknown `rows_from` block accepted; in the comparison test, tolerance 1e-2 (all seven sums and means), a null on one side ignored, counts ignored.
 
-- [ ] **89.3** *(M)* The manifest names only the silver its marts read (D-105).
+- [x] **89.3** *(M)* The manifest names only the silver its marts read (D-105).
       Files: src/pipelines/model_input_pipeline.py, src/pipelines/model_pipeline.py, src/jobs/run_model.py, orchestration/assets/models.py, tests/unit/pipelines/{test_model_input_pipeline,test_model_pipeline}.py, tests/unit/jobs/test_run_model.py
       Rules:
       - `ref()` is followed from each mart through `.sql` files under `dbt/models`; `views` holds only the staging and intermediate views reached.
@@ -65,6 +65,9 @@ Decisions: D-100 (tables in YAML), D-101 (silver marks, gold selects), D-102 (go
       - A mart or model without a `.sql` file raises `ValueError` with its name; the old snapshot stays. Manifest keys do not change (D-75).
       Tests: two researches and `bea`; mart -> intermediate -> staging; a missing file; the shipped CPS marts and both copies resolve to `stg_cps_asec`.
       Methodology: unchanged
+      **Done (2026-12-26):** `export_model_input` follows `ref()` from the marts and takes `dbt_root` as an argument; the job and the Dagster asset pass `Settings.dbt_root`. Not run on the real warehouse; the Dagster asset was not loaded.
+      Assumptions, beyond the rules: a reached model that is neither a view nor a mart in the warehouse raises `ValueError`, and a silver folder that a view names but the disk lacks raises `FileNotFoundError`. Not traced: a mart that reads silver through `source()` without a view (none does), and a table older than its `.sql` file (D-105). A commented-out `ref()` is followed too.
+      Mutations, each failed a test: views not limited to the reached ones; `ref()` not followed past the mart; the pattern without double quotes and spaces; folders taken from the whole of silver; a missing `.sql` skipped; the absent-view check removed; an absent silver folder accepted.
 
 - [ ] **89.4** *(M)* A new research gets its source and staging from the file.
       Files: src/gold/tables.py, src/pipelines/gold_tables_pipeline.py, tests/unit/gold/test_tables.py, tests/unit/pipelines/test_gold_tables_pipeline.py
