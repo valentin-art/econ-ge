@@ -49,6 +49,23 @@ Ideas outside phases. They become a phase or a ticket when they are needed.
 - **Check null hours inputs on real data.** Count pre-1976 rows not imputed for a null `full_time_self`/`nilf`/`AHRSWORKT` (branch `missing_input`, D-56).
 - **`impute_hours_cell_means` option.** Not built: equal to the regression without the NILF-men quirk except in empty cells (D-57).
 
+## Occupations
+
+Context and measurements: `plans/occupation-mapping.md`, section 8 (local, not in git).
+
+- **Correction of occupational mobility for coding errors.** Between two March surveys 35–47% of
+  workers change `occ1990dd`, also where the classification stays the same, against 6–11% within one
+  interview. A probability that a move is real, in a column of its own; the harmonized occupation
+  is not rewritten. Risk: a prior against mobility raises the moving costs of the model by
+  construction, so results are shown with and without it. When mobility is estimated.
+- **Industry as evidence of a real move.** Needs an extract with the current industry (`IND`); bronze
+  has only `INDLY`. The industry codes change over time too and need their own harmonization. With
+  the correction above.
+- **Calibration of the correction on PSID, NLSY79 and SIPP**, where a change of employer is seen. NLSY79
+  follows one generation, so its error rates may not hold for all workers. After PSID enters.
+- **Correction of the 1983 break** with the double-coded sample of Census Technical Paper 59 (D-113),
+  if the break disturbs calibration.
+
 ## Gold
 
 - **Interface for the CPS mart settings.** Today they are `vars` in `dbt/dbt_project.yml` (D-68), changed in the file or with `dbt build --vars`. Give the user a convenient way to choose them (a small settings file with allowed values, a CLI or a form) and keep the results of different settings apart: today a new run overwrites the same marts. After the first model runs.

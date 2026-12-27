@@ -273,14 +273,27 @@ Drafts, in the order agreed with the user on 2026-12-23; each is one PR under th
   table for `OCC` and another for `OCCLY`: the two lists differ.
 - **Scope, task measures** (D-114): routineness from DOT 1977 and distance from O*NET, each checked on
   the other source.
+- **Scope, ambiguous codes:** a flag for source codes that split between several `occ1990dd` codes, so
+  that an analysis can leave them out. The harmonized code itself is never changed by it.
+- **Scope, checks:** tests of the crosswalks (each code and year has exactly one target, the target
+  exists, no code of the data is left out silently); a report of occupational mobility at each
+  classification change, within an interview (`OCCLY` → `OCC`) and between two surveys (`CPSIDP`).
+- **Scope, notebook:** a new, small diagnostic notebook in `notebooks/` (local, not in git: D-15) that
+  reads silver and the side tables and holds no mapping logic: coverage by year and classification; shares of the five
+  categories with the classification changes marked; the largest jumps of single `occ1990dd` codes;
+  the share of ambiguous codes; mobility by both measures; routineness by category, DOT against
+  O*NET; the nearest and farthest pairs of well-known occupations.
 - **Out of scope:** detailed occupations before 1968; a correction of the 1983 break with Census
-  Technical Paper 59, unless calibration needs it.
+  Technical Paper 59, unless calibration needs it; a correction of mobility for coding errors
+  (`BACKLOG.md`, "Occupations").
 - **Decisions:** D-112 to D-114. Open: Q-19 (O*NET features), Q-20 (column names).
 - **Context:** `plans/occupation-mapping.md` (local, not in git): sources and links, measurements,
   risks, details to settle before slicing.
 - **Done when:** every worker of 1962–2025 (`OCC`) and 1963–2025 (`OCCLY`) has one of the five
   categories or a documented gap; from 1968 also `occ1990dd`; the shares at each classification
-  change are reported; every `occ1990dd` code has routineness and distances, or is listed as missing.
+  change and the mobility by both measures are reported; the crosswalk tests pass; ambiguous codes
+  carry the flag; every `occ1990dd` code has routineness and distances, or is listed as missing; the
+  diagnostic notebook runs from top to bottom.
 
 ## Phase EP-90. Topcodes and labour-supply methodology
 
