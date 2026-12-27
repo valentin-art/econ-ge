@@ -452,18 +452,23 @@ earnings and no weeks worked, so annual hours and earnings inequality stay with 
 - **Done when:** `org_nber` and `org_ipums` agree per year within a set tolerance, and their trends
   are compared with the March hourly wage.
 
-## Phase draft: Data methodology documentation
+## Phase EP-93. Data methodology documentation
 
 - **Layer:** documents only, bronze to marts.
-- **Goal:** one place that describes how the data are cleaned and processed, for a reader who does
-  not know the code. After the other data phases drafted above (the user's decision, 2026-12-25).
+- **Goal:** one place that describes how the data are cleaned and processed, for an economist who knows
+  the CPS and the Katz-Murphy method but not the code.
 - **Scope:** per source and stage: universe, weights (the 2014 split sample, D-71), education
-  (D-45, D-72), hours and weeks, wages, topcodes, allocation, deflators, samples and coverage gaps,
+  (D-45, D-79, D-86, D-89), hours and weeks, wages, topcodes, allocation, deflators, samples and coverage gaps,
   occupations in one place (crosswalks, D-112 to D-123; routineness, distances and entry, D-124 to D-128),
-  each with its reason, source and effect; departures from `aa_clean`. Built from `DECISIONS.md`,
-  `ARCHITECTURE.md`, the phase reports and `docs/*.md`, which it replaces where they overlap.
-- **Decisions:** the user's choice of format and audience at the start. Needs a trial model.
-- **Done when:** every cleaning and sample rule in the code is described there once, with its `D-n`.
+  each with its reason, source and effect; departures from `aa_clean`. Built from the code, the configs,
+  `DECISIONS.md`, `ARCHITECTURE.md`, the phase reports and `docs/*.md`.
+- **Scope, old documents:** what overlaps moves to `docs/methodology/`; a file moved whole is deleted
+  and its links are updated.
+- **Out of scope:** any change of a rule, a setting or application code; the sources of the drafts above
+  (`asec_census`, CPS ORG), whose phases add their own sections.
+- **Decisions:** D-129, D-130, D-131.
+- **Done when:** every cleaning and sample rule in the code is described in `docs/methodology/` once, with
+  its `D-n`, or its place in the code where it has none (D-131); no link points to a deleted file.
 
 ## Phase draft: GE model specification
 

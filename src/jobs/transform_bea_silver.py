@@ -2,8 +2,7 @@
 
 Pure bronze -> silver transform (no BEA API call, no network) — reads the
 FixedAssets/NIPA bronze parquet already produced by jobs/extract_bea.py +
-jobs/parse_bea_bronze.py (or the fused jobs/build_ces_capital_inputs.py) and
-writes:
+jobs/parse_bea_bronze.py and writes:
     data/silver/bea/bea_silver.parquet      -- one row per year, short column names
     data/silver/bea/bea_silver_columns.json -- {short_name: one-line description}
 

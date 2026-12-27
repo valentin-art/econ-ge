@@ -379,7 +379,7 @@ To keep v1 tractable, explicitly defer:
 - **CLI jobs** under `src/jobs/`: same pattern. Read settings, build context, run pipeline. Job is a thin click wrapper.
 - **patito Silver schema**: extend to include `_prov_` columns. Consider a helper that generates the provenance-column portion of the schema from the Pipeline's step list (each step declares produced_columns and their types) — but this is an optimization; hand-writing them in v1 is fine.
 - **MLflow / experiment tracking** (existing): log `context_hash`, `pipeline_hash` and key elements of `RunReport` (branches taken counts, drop reason counts) as run parameters/metrics. Code/config versioning (what `git_commit` would have covered, §4.3) is this integration's job, not `RunReport`'s.
-- **`docs/methodology/`**: every non-trivial step and every notable per-year table gets a short markdown note here explaining the methodological rationale. Not code documentation — methodology documentation. Written at the time of decision, not retroactively.
+- **`docs/methodology/`**: every rule of the cleaning is described here once, by topic, with its reason, source and effect, and has a row in `rule-index.md` (D-130). Not code documentation — methodology documentation. Written at the time of the decision.
 
 ---
 

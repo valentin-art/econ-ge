@@ -17,9 +17,8 @@
 #
 # The values below are taken from Acemoglu and Autor (2008) cleaning procedures.
 # D-59: INCWAGE only up to survey year 1987; later years are built from
-# INCLONGJ + OINCWAGE (wage_longest_job.yaml / wage_other.yaml). The 1.5 stays
-# on every band until the per-band multipliers are checked against the IPUMS
-# "Income Top Codes" table.
+# INCLONGJ + OINCWAGE (wage_longest_job.yaml / wage_other.yaml). The 1.5 on
+# every band is final: cps is a replication (D-107).
 multiplier: 1.5
 uncovered_years: warning
 # Exact-equality match against a year-banded threshold (applied

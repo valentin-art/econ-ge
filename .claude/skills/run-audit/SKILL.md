@@ -35,7 +35,8 @@ report **in English** for an audit; you then merge it into `docs/audit/<block>.m
   «пушь», «открывай PR»). Never push on your own inference.
 - A finding that needs a new methodological rule or an answer to `QUESTIONS.md` is a
   decision: ask with `AskUserQuestion`, recommended option first; the answer goes to
-  `DECISIONS.md`, the rule to `ARCHITECTURE.md`.
+  `DECISIONS.md`, a methodological rule to `docs/methodology/` and its `rule-index.md`, any other
+  rule to `ARCHITECTURE.md` (D-130).
 - Stop and report when the tree holds changes you cannot attribute, or a check fails in a way
   `developer` cannot fix.
 

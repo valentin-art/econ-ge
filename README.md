@@ -74,4 +74,4 @@ The commands are in `CLAUDE.md`; the reasons for this split are D-100 to D-105 i
 ## Documentation
  - `ARCHITECTURE.md` — how the system is built; `DECISIONS.md` — why
  - `implementation-plan.md`, `TICKETS.md` — the order of work; `QUESTIONS.md` — open questions
- - `docs/` — topic docs (extraction, parsing, BEA derivations, legacy `aa_clean/`)
+ - `docs/` — `methodology/`: how the data are cleaned; topic docs (extraction, parsing, legacy `aa_clean/`)

@@ -1,15 +1,11 @@
 """Pure bronze -> silver transform for BEA capital/output data.
 
-Alternative to `pipelines.bea_pipeline`: that module runs the *full* ETL
-(BEA API extract -> bronze parse -> Hall-Jorgenson silver panel used as CES
-model input). This module skips extraction entirely and is a pure function
-of already-bronzed parquet (`data/bronze/bea/{FixedAssets,NIPA}/*.parquet`)
-— no BEA API key, no network call. It reuses the same feature functions
-(`transforms.bea.*`) so the two pipelines never disagree on methodology.
+A pure function of already-bronzed parquet
+(`data/bronze/bea/{FixedAssets,NIPA}/*.parquet`) — no BEA API key, no network call.
 
 Produces one row per year with nominal/real levels *and* indices for the
 IT / non-IT capital buckets, rental prices, investment, the internal rate of
-return, and the output-value aggregate. See docs/bea_silver_derivations.md
+return, and the output-value aggregate. See docs/methodology/bea-capital.md
 for the derivation of every column, with formulas.
 """
 
@@ -90,9 +86,8 @@ def run_bea_silver_pipeline(bronze_dir: Path) -> pd.DataFrame:
     )
 
     # T11600 and FAAt201 are both UNIT_MULT=6 (millions USD) in all current BEA
-    # vintages (verified live via src.extractors.bea.bea_api.verify_unit_scale in
-    # pipelines.bea_pipeline). This pipeline is bronze-only / offline, so that
-    # network check is not repeated here — units are assumed aligned.
+    # vintages (src.extractors.bea.bea_api.verify_unit_scale checks it live). This
+    # pipeline is bronze-only / offline, so units are assumed aligned.
     nos_t = (
         df_nos[df_nos["LineNumber"] == sources.NOS_LINE_TOTAL]
         .set_index("Year")["DataValue"]
@@ -112,8 +107,7 @@ def run_bea_silver_pipeline(bronze_dir: Path) -> pd.DataFrame:
 
     # Real capital-services index: Tornqvist (superlative, rental-weighted) —
     # avoids the fixed-weight aggregation bias of simply summing heterogeneous
-    # assets. Same series bea_pipeline.run_capital_pipeline uses as the CES
-    # capital-services input (there named K_IT / K_non_IT).
+    # assets.
     Ks_IT = tornqvist_index(K_real.loc[idx_IT], omega_IT, sources.REF_YEAR)
     Ks_non_IT = tornqvist_index(K_real.loc[idx_non_IT], omega_non_IT, sources.REF_YEAR)
 

@@ -18,9 +18,9 @@ decision), confirmed/plausible, and the last `verdict:` line.
 
 # Read first
 
-- The rules in `CLAUDE.md`; the sections of `ARCHITECTURE.md` that apply and the
-  `DECISIONS.md` entries they cite; the ticket in `TICKETS.md` if one is named (Grep for
-  `**n.M**`, read that range; closed phases are in `docs/tickets/EP-n.md`). Violating them is
+- The rules in `CLAUDE.md`; the sections of `ARCHITECTURE.md` that apply, for a methodological rule
+  the section that `docs/methodology/rule-index.md` names, and the `DECISIONS.md` entries
+  they cite; the ticket in `TICKETS.md` if one is named (Grep for `**n.M**`, read that range; closed phases are in `docs/tickets/EP-n.md`). Violating them is
   a finding.
 - Open questions in `QUESTIONS.md`: code that silently answers one is a `decision` finding.
 - Use `codegraph_explore` for code outside the diff (call sites, helpers, neighbouring
@@ -52,7 +52,8 @@ Memory | API | Style | Docs | Testing | Types | Config | I/O | Data | TimeSeries
 
 Outcome says what happens next, severity how bad it is.
 
-- **must-fix:** every Blocker and Major; any violation of `CLAUDE.md` or `ARCHITECTURE.md`;
+- **must-fix:** every Blocker and Major; any violation of `CLAUDE.md`, `ARCHITECTURE.md` or
+  `docs/methodology/`, or a changed rule whose text there was not updated;
   a rule without a test; a test that pins the code's output instead of the rule; an
   acceptance point of the ticket that is not met.
 - **cheap-fix:** a Minor, Nit or simplification whose fix makes the code shorter or aligns

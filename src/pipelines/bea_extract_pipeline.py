@@ -3,9 +3,7 @@
 Companion to `pipelines.bea_parse_pipeline` (raw -> bronze) and
 `pipelines.bea_silver_pipeline` (bronze -> silver) — the three stages
 `jobs/extract_bea.py`, `jobs/parse_bea_bronze.py`, and
-`jobs/transform_bea_silver.py` each thinly wrap. `pipelines.bea_pipeline`
-(the fused full-ETL pipeline) also calls `extract_bea_tables` directly
-rather than re-implementing the per-table extraction loop.
+`jobs/transform_bea_silver.py` each thinly wrap.
 """
 
 import structlog

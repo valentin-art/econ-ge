@@ -46,24 +46,11 @@ Cite: David Autor and David Dorn (2013), "The Growth of Low Skill Service Jobs a
 of the U.S. Labor Market", American Economic Review 103(5), 1553-1597. Groups follow Acemoglu and
 Autor (2011).
 
-Rules:
-
-- Dorn's target 874 is read as 873 (D-122).
-- Codes of the data missing in 2003-10 and 2011-19 go through `OCC90LY` and the 1990 file
-  (`route` = `occ90ly_fill`, D-117).
-- 2020-25 codes go through `OCC10LY` and the 2011-19 rows, filled ones included (`route` =
-  `occ10ly`). Codes left without a row are logged by the job.
-- Known gaps: codes 659, 775 (1971-82) and 994 (1968-82), about 30 people in all, are in no table
-  and stay without an occupation.
-- `ambiguous_routes` is true if the `OCC90LY` route gives another `occ1990dd`. False means only "no
-  disagreement found", and its level is not comparable across classifications (D-118).
-- `ambiguous_census2018`, 2020-25 only: the 2010 origins of a 2018 code have different `occ1990dd`
-  in the 2011-19 rows. Origins without a target are ignored.
-- `tp59_other_share`, 1971-82 only: the share of a 1970 category (both sexes) whose 1980 code leads,
-  through the 1983-91 rows, to another `occ1990dd` or to none. `ambiguous_tp59` is true from
-  `tp59_min_share` (D-123); null for a category without a target or not extracted.
-- `ambiguous_any` is true if any flag is true and null if all are. `tp59` exists only for 1971-82
-  and `census2018` only for 2020-25, so `any` widens only there.
+The rules, the categories and the criteria of ambiguity are in
+[occupations.md](../../../docs/methodology/occupations.md#part-1-codes-and-categories). Values of `route`: `dorn`, `occ90ly_fill` (2003-10 and
+2011-19, through `OCC90LY`), `occ10ly` (2020-25). The job logs the codes left without a row.
+`tp59_other_share`, 1971-82 only, is the share that `tp59_min_share` is compared with; it is null for a
+category without a target or not extracted. `ambiguous_any` is null if all flags are.
 
 ## sha256 of the sources
 

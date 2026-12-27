@@ -1,13 +1,9 @@
 # Used by TopcodeAdjuster (step other_wage_topcode) on OINCWAGE, survey years 1988+.
-# D-59: aa_clean's MAXWG (clean7909km.do:549-570); gte match, 1.5 only where the
-# file holds the topcode itself. The 1996-2002 value of 25000 is as in aa_clean;
-# it was flagged as possibly mistyped (notebooks/research/ep42_ipums_basic_cleaning.ipynb).
+# D-59: aa_clean's MAXWG (clean7909km.do:549-570); gte match. The
+# 25000 of 1996-2002 is confirmed by the IPUMS "Income Top Codes" table (EP-90).
 #
-# TODO (user): survey years 2010-2025 have no thresholds yet (IPUMS values to be
-# supplied; uncovered_years: warning passes them through). From 2010 the
-# multiplier is 1.0 by rule (D-59): give each 2010+ entry `multiplier: 1.0`.
-# TODO (user): the 1.5 below on 1988-2009 awaits the check against the IPUMS
-# "Income Top Codes" table; set `multiplier` per year where the file is not topcoded.
+# The 1.5 in every year through 2009 is final: cps is a replication (D-107). There are no
+# thresholds from 2010 (D-132): uncovered_years: warning passes the values as delivered.
 multiplier: 1.5
 uncovered_years: warning
 per_year:

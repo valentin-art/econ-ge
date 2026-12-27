@@ -108,7 +108,7 @@ beside the estimate it is compared with (D-82, D-84, D-85). Adding a model and k
 
 Detail: extraction — `docs/ipums_cps_extraction.md`, `docs/ep67_extraction_refactoring_pr.md`;
 parsing — `docs/ipums_cps_parsing.md`, `docs/ipums_bronze_cli.md`; BEA silver —
-`docs/bea_silver_derivations.md`; storage choice — `docs/instructions/postgres_vs_duckdb.md`.
+`docs/methodology/bea-capital.md`; storage choice — `docs/instructions/postgres_vs_duckdb.md`.
 
 ## Repository layout
 
@@ -154,7 +154,10 @@ them to `CleaningContext.from_config(...)` (D-3).
 
 ## Cleaning layer (CPS)
 
-Full spec: `docs/instructions/cleaning_architecture.md`.
+Full spec: `docs/instructions/cleaning_architecture.md`. The method (who is kept, how each variable is
+defined, which years and thresholds) is in [docs/methodology/](docs/methodology/README.md), and
+[rule-index.md](docs/methodology/rule-index.md) leads from a step to its rule. Here is how the steps work
+(D-130).
 
 - **Hybrid design (D-5).** Each methodological decision is a `Step` class with `name`,
   `required_columns`, `produced_columns`, `is_idempotent` and
@@ -175,10 +178,8 @@ Full spec: `docs/instructions/cleaning_architecture.md`.
   `RangeCheck`, `BandFlag`, `FunctionStep`. A phase "without new steps"
   may add `custom_functions.py` functions and optional step parameters, not `Step`
   classes (D-31).
-- **CPS universe (D-30), Katz-Murphy config.** Silver drops only rows outside `POPSTAT` = 1, `AGE` ≥ 17 at the
-  survey and non-null `ASECWT` ≥ 0; class of worker and age caps are gold flags. `weight` is
-  `ASECWT`, scaled in survey year 2014 by 5/8 (`HFLAG` 0) and 3/8 (`HFLAG` 1), because each part
-  of the split sample sums to the whole population (D-71).
+- **CPS rows.** Silver drops only rows outside the universe
+  ([rules](docs/methodology/cps-sample-and-weights.md)); everything else is a flag for gold (D-20).
 - **CPS silver columns (D-32, D-33, D-35).** Core `survey_year`, `income_year`, `sex`
   (`Int8` 1/2, else null + flag), `age`, `weight`, `educ_group`, `educ_scheme`, `pexp`, `wage_real_wk`, `wage_real_hr`; derived columns lowercase; bronze
   UPPERCASE columns pass through unchanged, except those equal to a core name
@@ -193,25 +194,18 @@ Full spec: `docs/instructions/cleaning_architecture.md`.
   `cps_silver_columns.json`.
 - **2014 weights in another research.** `ASECWT` counts the 2014 population twice; a config that
   does not use `split_sample_weight` (D-71) gets doubled weights, and no check notices.
-- **CPS wage-sample flags (D-39..D-44).** `MembershipFlag` writes `wage_worker`,
-  `self_employed`, `government_worker` from `CLASSWLY` (99/null → null; 20 → null for
-  government; a code in no list is False with a warning, D-44); `AllocationFlag` writes `_prov_wage_allocation_allocated` from `QINCWAGE`
-  ({1,2,3} True, 0 False, all null when the column is absent), and from survey year 1988 from `QINCLONG`/`QOINCWAGE` where `SRCEARN` = 1 (D-66), with the code sets in
-  `config/cleaning/cps/allocation/*.yaml` (`CleaningContext.allocation`, keyed by file stem). No rows dropped; gold builds
-  the sample. `aa_clean/` is the only porting source (D-43).
-- **CPS wages (D-59..D-62).** From survey year 1988 `wage_annual_nom` = `INCLONGJ` (wage
-  earners) + `OINCWAGE`, each against aa_clean's MAXER/MAXWG; `INCWAGE` before. The 1.5
-  multiplier only where the file holds the topcode itself, none from 2010; missing codes →
-  null with `_prov_wage_topcode_missing`. Real wages use PCE, base 2008 = 1.0, one rebuilt
-  vintage for income years 1961–2024, and an uncovered year raises (D-65). A `gte` or `gt` hit becomes threshold × multiplier, or keeps its value where the multiplier is 1.0 (D-63, D-64). Rates for any row with wage and weeks > 0; rate flags and
-  the hourly cap on survey-year bands in every year with the topcode's own multiplier;
-  bottom-code flags null where the rate is null. aa_clean quirks are fixed, not replicated.
-- **Top values of `inequality` (D-107..D-110).** Topcoded wages: through survey year 1993 a draw from a
-  yearly Pareto tail, 1994–2010 the Census swap value (the Pareto tail if a row has none or one
-  below the threshold), from 2011 as delivered. `OINCWAGE` borrows the alpha of the wage earners'
-  longest job, also for its 30 Pareto rows of 1994–95. Official IPUMS thresholds, except
-  `INCWAGE` 1968–75 at 50,000; a hit is `>=`, but `>` in 1996–2010. The tail's value and percentile,
-  the hourly cap (off) and the low-wage limit are settings. `cps` keeps D-59 to D-64.
+- **CPS wage-sample flags.** `MembershipFlag` writes `wage_worker`, `self_employed` and
+  `government_worker`, with a warning for a code in no list; `AllocationFlag` writes
+  `_prov_wage_allocation_allocated`. The code sets are in `config/cleaning/cps/allocation/*.yaml`
+  (`CleaningContext.allocation`, keyed by file stem). `aa_clean/` is the only porting source (D-43).
+- **CPS wages.** `TopcodeAdjuster` adjusts each source variable by the tables in
+  `config/cleaning/<name>/topcode/`, `wage_annual_from_components` adds the components,
+  `DeflatorMergeStep` gives real values and raises for an uncovered year. Rules:
+  [cps-wages.md](docs/methodology/cps-wages.md),
+  [cps-top-values.md](docs/methodology/cps-top-values.md).
+- **Top values of `inequality`.** The steps mark a hit first and replace it later: `*_topcode_mark`, then
+  `census_swap` and `pareto_tail`. Rules:
+  [cps-top-values.md](docs/methodology/cps-top-values.md#inequality).
 - **Swap values and Pareto tails.** `uv run python -m src.jobs.parse_cps_swap` parses the Census
   swap archive, put by hand into `raw/cps/supplementals/`, into `bronze/cps/swap/{year}.parquet`
   (1994–2010). The `FunctionStep` `census_swap` (`functions/top_values.py`) joins them on `HSEQ` and
@@ -220,13 +214,10 @@ Full spec: `docs/instructions/cleaning_architecture.md`.
   is part of `context_hash`; a missing year raises. The step `pareto_tail` runs after it and fits
   the `tails` of `pipeline.yaml`: each has a `name` and, optionally, `srcearn` (`wage` or
   `not_wage` rows) and `alpha_from` (the tail whose alpha it takes).
-- **CPS education (D-45, D-46, D-79).** `CrosswalkMap` step `education_bridge` maps `EDUC` to
-  `educ_group` (`Int8`) through the crosswalk chosen by `crosswalk_key` in `pipeline.yaml`
-  (`cps_educ_educ5` by default, or `cps_educ_educ4`) and writes that key to `educ_scheme`; the CSV
-  defines the codes, the schema and dbt check only `>= 1`. Rows are ranged
-  by survey year (pre-1992 grade completed, 1992+ attainment); 1/999/null and unmapped codes
-  give null with `_prov_education_bridge_missing` (unmapped also warn). Only `EDUC` is read;
-  pre-1992 rows also list the group codes 10, 20, 30, 70 (D-47) and code 73, some college (D-89).
+- **CPS education.** `CrosswalkMap` step `education_bridge` maps `EDUC` to `educ_group` (`Int8`) through
+  the crosswalk chosen by `crosswalk_key` in `pipeline.yaml` and writes that key to `educ_scheme`; the
+  CSV defines the codes, the schema and dbt check only `>= 1`. Rules:
+  [cps-education-experience.md](docs/methodology/cps-education-experience.md).
 - **CPS occupation (D-112, D-113, D-116..D-119, D-121..D-123).** `src.jobs.build_occupation_crosswalk`
   writes `cps_occ1990dd.csv` (code by survey-year range to `occ1990dd`, with ambiguity flags) and
   `occ1990dd_group.csv` into `config/cleaning/crosswalks/` from `data/raw/occupations/`, CPS bronze
@@ -234,29 +225,23 @@ Full spec: `docs/instructions/cleaning_architecture.md`.
   run. `CrosswalkMap` steps write `occ1990dd`, `occ_group` (1962–67 from the committed coarse
   tables) and `occ_ambiguous`, each also as `_ly` from `OCCLY`; `functions/occupation.py` writes
   `occ_class`. `src.jobs.report_occupations` writes diagnostics of silver to
-  `outputs/occupations/<name>/`. Sources and known gaps: `config/cleaning/crosswalks/README.md`.
+  `outputs/occupations/<name>/`. Inputs: `config/cleaning/crosswalks/README.md`; rules:
+  [occupations.md](docs/methodology/occupations.md).
 - **Occupational tasks (D-114, D-124 to D-128).** `src.jobs.build_occupation_tasks` writes four side
   tables to `silver/occupations/`, keyed to `occ1990dd`: `occ1990dd_tasks`,
   `occ1990dd_task_distance`, `occ1990dd_entry` and `occ1990dd_knowledge_distance`; no silver
   research reads them. It reads the `cps` silver of 1968–2025, so it runs after it.
   `src.jobs.report_occupation_tasks` then writes their correlations with other sources to
   `outputs/occupations/tasks/correlations.csv`. Settings: `config/cleaning/occupations/tasks.yaml`;
-  inputs, columns and licences: the README beside it. RTI comes from DOT 1977, unstandardized, with
-  abstract and manual scores floored at the weighted 5th percentile of CPS 1980. The task distance
-  uses 93 features of the archived O*NET, linked by Dorn's table. Required education, Job Zone and
-  knowledge distance come from O*NET 31.1, where a code merged in 2018 takes its successor's scores
-  and a flag. DOT and the two O*NET versions are never spliced into one measure. Missing scores stay
-  null and are listed.
-- **CPS gold marts (D-67..D-69, D-73, D-83, D-88).** `int_cps_wage_sample` flags the weekly, hourly
-  and labour samples and assigns the `pexp` cells; `cps_wages_weekly`, `cps_wages_hourly` and
-  `cps_labor_supply` aggregate them; labour supply starts at income year 1963. `cps_wage_cells`
-  holds the regression cells. Single years of experience go to 48, the ten-year bins to 39, both
-  after rounding to the nearest year (D-88). The sample choices are `vars` in `dbt/dbt_project.yml`,
+  inputs, columns and licences: the README beside it. Rules:
+  [occupations.md](docs/methodology/occupations.md).
+- **CPS gold marts.** `int_cps_wage_sample` flags the weekly, hourly and labour samples and assigns the
+  `pexp` cells; `cps_wages_weekly`, `cps_wages_hourly` and `cps_labor_supply` aggregate them;
+  `cps_wage_cells` holds the regression cells. The sample choices are `vars` in `dbt/dbt_project.yml`,
   and an unknown value fails the build. `inequality` shares the sample through the macro
-  `cps_wage_sample`; its `inequality_low_wage` picks the low-wage limit, and its tables
-  `inequality_wage_cells` and `inequality_labor_supply` come from `config/gold/inequality.yaml`.
-  These models use only `config`, `ref`, `var` and project macros, because pytest runs their SQL in
-  in-memory DuckDB.
+  `cps_wage_sample`, and its tables come from `config/gold/inequality.yaml`. These models use only
+  `config`, `ref`, `var` and project macros, because pytest runs their SQL in in-memory DuckDB. Rules:
+  [cps-gold-tables.md](docs/methodology/cps-gold-tables.md).
 - **`inequality` is built by name.** A plain `dbt build` (`dbt/selectors.yml`) and Dagster
   (`dbt/dagster_defs.py`) leave out `stg_inequality` and everything after it;
   `dbt build --select +inequality_wage_cells +inequality_labor_supply` builds it.
@@ -266,19 +251,13 @@ Full spec: `docs/instructions/cleaning_architecture.md`.
   about the source, or from donors the pipeline passes into `CleaningContext.donors` (D-53),
   never from committed tables. A fitted method is a `FunctionStep` function, one per option,
   that fits and applies in one call; simple rules are generic steps.
-- **CPS labour supply (D-48..D-53).** `RangeCheck` writes `usual_hours`/`weeks_worked`
-  (bands in `pipeline.yaml`), hours topcoded 98; flags `full_year` (`WKSWORK2` 4–6),
-  `full_time` (`BandFlag`, hours ≥ 35), `full_time_self` (`FULLPART` 1); allocation flags for
-  weeks and hours; `race3`, `educ_years` (`EDUC` × `sex` × `race3`), `pexp`; weights from the
-  cleaned columns. No FTFY column: gold combines the flags. `nilf` (`MembershipFlag`, `EMPSTAT`
-  30–36, D-53) and `full_time_self` (`absent_column: error`, so a missing `FULLPART` raises,
-  D-58) are computed first because the hours bridge regresses on them. Before 1976 `weeks_worked`
-  and `usual_hours` are imputed from the 1976–78 donors by `bridge_weeks_aa_cell_means`
-  (cell means) and `impute_hours_aa_regression` (weighted OLS per `sex` × `race3`), both in
-  `src/cleaning/pre1976.py` and re-exported from `custom_functions.py`; they write
-  `_prov_weeks_bridge_imputed` / `_prov_hours_bridge_imputed`, and `full_time` is null where
-  hours are imputed (`BandFlag.null_where`). Imputed hours are clipped to [1, 98] with no
-  NILF-men double constant (D-56, D-57); NILF rows need no `AHRSWORKT` (D-58).
+- **CPS labour supply.** `RangeCheck` writes `usual_hours` and `weeks_worked` (bands in `pipeline.yaml`),
+  `BandFlag` and `MembershipFlag` the flags. `nilf` and `full_time_self` come first, because the hours
+  bridge regresses on them, and a missing `FULLPART` raises (`absent_column: error`). Before 1976
+  `bridge_weeks_aa_cell_means` and `impute_hours_aa_regression` (`src/cleaning/pre1976.py`, re-exported
+  from `custom_functions.py`) impute weeks and hours and write `_prov_weeks_bridge_imputed` and
+  `_prov_hours_bridge_imputed`; `full_time` is null where hours are imputed (`BandFlag.null_where`).
+  Rules: [cps-labour-supply.md](docs/methodology/cps-labour-supply.md).
 - **CPS pre-1976 donors (D-53, D-56).** The runner cleans years from 1976 first; each earlier
   year gets a `CleaningContext` with `donors={"cps_1976_78": DonorFrame}` (silver 1976–78
   reduced to the columns the bridges read, plus the files' sha256). It raises, with the
@@ -295,9 +274,8 @@ Full spec: `docs/instructions/cleaning_architecture.md`.
 - **Null `YEAR` (D-19)** is an input fault: `TopcodeAdjuster`, `DeflatorMergeStep`, `AllocationFlag`, `RangeCheck` and `CrosswalkMap` raise
   `ValueError` whatever `uncovered_years` says.
 - **Known gaps:** `QUESTIONS.md` (`RACE` 999 as missing or other, Q-9). The CPS silver run needs `INCLONGJ`, `OINCWAGE`,
-  `SRCEARN` in every bronze year, and that of `inequality` also `HSEQ`;
-  the wage topcode multipliers, thresholds after 2009 and CPI values after income year 2008
-  await the user's values (TODO in the yaml).
+  `SRCEARN` in every bronze year, and that of `inequality` also `HSEQ`. The CPI table lacks income year 1962 and the years after 2008;
+  no mart reads it (`BACKLOG.md`).
 
 ## Gold tables from YAML (D-100..D-104)
 
@@ -334,8 +312,8 @@ formulas:
 
 `src/transforms/bea/` builds the yearly BEA silver panel in pandas: asset dimension and wide
 matrices, investment deflators, real net stock, internal rate of return, rental prices,
-Tornqvist capital services, output value; `diagnostics.run_sanity_checks` logs consistency
-checks. Derivations: `docs/bea_silver_derivations.md`.
+Tornqvist capital services, output value. `diagnostics.run_sanity_checks` can log consistency checks, but nothing calls it.
+Method: [bea-capital.md](docs/methodology/bea-capital.md).
 
 **Exception to the layer rules (D-24).** The panel aggregates asset lines into IT and non-IT
 buckets (a change of grain), and the BEA bronze parser drops years outside

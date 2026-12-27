@@ -1,12 +1,8 @@
 # Used by TopcodeAdjuster (step longest_job_topcode) on INCLONGJ, survey years 1988+.
-# D-59: aa_clean's MAXER (clean7909km.do:526-547); gte match, 1.5 only where the
-# file holds the topcode itself.
+# D-59: aa_clean's MAXER (clean7909km.do:526-547); gte match.
 #
-# TODO (user): survey years 2010-2025 have no thresholds yet (IPUMS values to be
-# supplied; uncovered_years: warning passes them through). From 2010 the
-# multiplier is 1.0 by rule (D-59): give each 2010+ entry `multiplier: 1.0`.
-# TODO (user): the 1.5 below on 1988-2009 awaits the check against the IPUMS
-# "Income Top Codes" table; set `multiplier` per year where the file is not topcoded.
+# The 1.5 in every year through 2009 is final: cps is a replication (D-107). There are no
+# thresholds from 2010 (D-132): uncovered_years: warning passes the values as delivered.
 multiplier: 1.5
 uncovered_years: warning
 per_year:

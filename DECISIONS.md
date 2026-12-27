@@ -1,7 +1,8 @@
 # Decisions
 
 Why econ-ge is built the way `ARCHITECTURE.md` describes, and what was rejected. The user
-takes decisions; the rule lives in `ARCHITECTURE.md` or `CLAUDE.md`. Entries are only
+takes decisions; the rule lives in `ARCHITECTURE.md`, `CLAUDE.md` or,
+if it is methodological, `docs/methodology/` (D-130). Entries are only
 appended and numbers are never reused. A reversed decision gets a new entry that says
 "Supersedes D-k"; the old entry changes only its "Superseded by" line.
 
@@ -541,6 +542,8 @@ checked against the IPUMS "Income Top Codes" tables. Survey years 2010–2025: n
 rule. Missing codes 99999998/99999999 give null `wage_annual_nom`, no hit and
 `_prov_wage_topcode_missing` True (D-27; closes D-35's deferral). Rejected: `INCWAGE` in every
 year; 1.5 everywhere; off everywhere; a warning gap after 2009.
+Amended by D-107: `cps` keeps 1.5 in every year through 2009, with no check by year.
+Amended by D-132: `cps` has no thresholds from 2010.
 
 ## D-60. Real wages: PCE, base 2008, one rebuilt series
 
@@ -567,6 +570,7 @@ bands match on survey year everywhere (as `clean7909km.do:620-625`); the cap app
 year, 1962 and 1964–67 included; the 1962–64 rate-flag threshold is that years' topcode 90000.
 Rate-flag and cap thresholds use the same multiplier as the annual topcode in that year.
 Rejected: replicating each quirk; a fixed T×1.5.
+Amended by D-132: `cps` has no cap from 2010.
 
 ## D-63. A `gte` topcode hit takes the threshold times the multiplier; PCE is line 2
 
@@ -585,6 +589,7 @@ value × multiplier on `gte`; holding the merge for the backfill; optional compo
 whose file replaced topcoded values, D-59), a `gte` hit keeps the value as delivered; the hit
 flag is still True for a value ≥ the threshold. Only a multiplier other than 1.0 replaces the
 value with threshold × multiplier (amends D-63). Rejected: cutting the value to the threshold.
+Amended by D-132: `cps` has no thresholds from 2010, so its flags there are null.
 
 ## D-65. One PCE vintage from FRED, uncovered years raise
 
@@ -665,6 +670,7 @@ one year of college (IPUMS forum), which D-45 puts in high school, but the cross
 code: 3–4% of wage workers had no `educ4`. `cps_educ_educ4.csv` gives 2 and `cps_educ_years.csv` 12
 years, as for code 72; mean log weekly wages of the two codes differ by at most 0.021 in 1976, 1985
 and 1991. Rejected: some college; leaving it null.
+Superseded by D-89.
 
 ## D-73. The labour-supply mart starts at income year 1963
 
@@ -1245,3 +1251,40 @@ outside git, as D-121 requires, and dbt can read them like `silver/bea/`. Distan
 They are an exception to the layer rules: they combine DOT, O*NET and CPS employment, and are built from
 `silver/cps/`, while silver otherwise holds one source and reads only bronze. The user keeps them in silver as
 reference tables of occupations, not records of a survey.
+
+## D-129. The data methodology is a set of documents in `docs/methodology/`
+
+2026-12-27 (EP-93). The reader is an economist who knows the CPS and the Katz-Murphy method but not the
+code. The documents are in English, in Markdown, one per large block. What they cover in the old files of
+`docs/` moves there, and a file moved whole is deleted, so that a rule is described once.
+
+The phase starts before `asec_census` and the CPS ORG, not after them as decided on 2026-12-25: the documents
+describe what the code does now, and each of those phases adds its own section.
+
+## D-130. Methodological rules live in `docs/methodology/`, not in `ARCHITECTURE.md`
+
+2026-12-27 (EP-93). `ARCHITECTURE.md` restated most CPS rules and had drifted from the code (the 1.5 multiplier of
+`cps`). It keeps how the system works: steps, hashes, donors, run commands, the column contract. A new
+methodological rule goes to `docs/methodology/`, an engineering rule to `ARCHITECTURE.md`; both keep their
+`D-n` here. Rejected: both places, with only the errors corrected.
+
+## D-131. The BEA method is recorded as it stands
+
+2026-12-27 (EP-93). The BEA panel was built before this file and had no entry except D-24. This one covers the
+method as the code has it: the asset list with its depreciation rates (Fraumeni 1997) and IT bucket (computers,
+communication equipment and structures, software, R&D), nonresidential assets only, the window 1975–2024, the
+centred 3-year average of price changes with a floor of −40%, net operating surplus from NIPA T11600 and
+output from T10305/T10306. The formulas are in `docs/methodology/bea-capital.md`. Where no reason was recorded,
+that document says so; the user may add it. The model specification revisits the capital concepts (D-24).
+
+A small CPS or occupation rule without an entry is cited by its place in the code. Rejected: an entry for each
+rule; code references only.
+
+## D-132. `cps` has no topcode thresholds from survey year 2010
+
+2026-12-27 (EP-93). Wages from 2010 pass as delivered, with a warning. The flags for a hit and for weekly and
+hourly wages are null, which means not checked, and there is no cap on the hourly wage. This records what the
+code does since EP-83. Why: `cps` is a replication through 2009, and better top values belong to `inequality`
+(D-107). Amends D-59, which rejected a gap after 2009, and D-64, which expected thresholds with the multiplier
+1.0 there; the rule of D-64 for that multiplier stays. Amends D-62, whose cap ends in 2009. Rejected: thresholds with 1.0, which would leave the
+annual wage alone but switch on the hourly cap.

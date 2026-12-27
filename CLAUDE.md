@@ -162,7 +162,8 @@ Documents, each with one job:
 
 | File | Holds |
 |---|---|
-| `ARCHITECTURE.md` | how the system is built, and its rules |
+| `ARCHITECTURE.md` | how the system is built, and its engineering rules |
+| `docs/methodology/` | how the data are cleaned: every methodological rule, once, with an index (`rule-index.md`) (D-130) |
 | `DECISIONS.md` | why (`D-n`, append-only) |
 | `QUESTIONS.md` | open questions for the user (`Q-n`) |
 | `implementation-plan.md` | phases: goal, scope, "Done when" |
@@ -170,11 +171,12 @@ Documents, each with one job:
 | `BACKLOG.md` | ideas outside phases |
 | `audit-plan.md` | audit blocks; reports in `docs/audit/` |
 | `docs/reports/EP-n.md` | phase reports |
-| `docs/*.md` | topic docs (extraction, parsing, BEA derivations, `aa_clean/`, models), linked from `ARCHITECTURE.md` |
+| `docs/*.md` | topic docs (extraction, parsing, `aa_clean/`, models), linked from `ARCHITECTURE.md` |
 
 - **Decisions belong to the user.** Do not pick an option silently: ask, with a
-  recommendation. An answer becomes a `D-n` entry, its rule goes into `ARCHITECTURE.md`,
-  and the `Q-n` is removed.
+  recommendation. An answer becomes a `D-n` entry, its rule goes into `docs/methodology/`
+  with a row in `rule-index.md` if it is methodological, else into `ARCHITECTURE.md`, and the `Q-n`
+  is removed.
 - **A phase is one EP branch** (D-10): `## Phase EP-n` in `implementation-plan.md`, branch
   `EP-n-<slug>`, tickets `n.M`, one PR. The next EP number follows the highest `EP-` in
   `git log --all`.
@@ -185,7 +187,7 @@ Documents, each with one job:
   and the files to `git add`.
 - Review reports go to `reviews/` (gitignored), in Russian; they are not committed.
 
-Closed phases with this workflow: EP-68, EP-73, EP-74, EP-75, EP-76, EP-77, EP-78, EP-79, EP-80, EP-81, EP-82, EP-83, EP-84, EP-85, EP-86, EP-87, EP-88, EP-89, EP-90, EP-91, EP-92 (`docs/tickets/EP-n.md`).
+Closed phases with this workflow: EP-68, EP-73, EP-74, EP-75, EP-76, EP-77, EP-78, EP-79, EP-80, EP-81, EP-82, EP-83, EP-84, EP-85, EP-86, EP-87, EP-88, EP-89, EP-90, EP-91, EP-92, EP-93 (`docs/tickets/EP-n.md`).
 
 ## Autonomous mode
 
