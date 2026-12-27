@@ -1293,7 +1293,8 @@ annual wage alone but switch on the hourly cap.
 
 2026-12-27. The next data source is the PSID: demographics, labour supply, earnings and occupational mobility, in
 small phases, each one PR of a usual size that is easy to review (a guide of 400–500 lines of code). Top values and
-a lower wage limit are treated as for the CPS where the PSID data need it. The GE model specification follows them. The drafts
+a lower wage limit follow the principle of the CPS where the PSID data need it; their values and methods come from
+the PSID literature and conventions, not from the CPS. The GE model specification follows them. The drafts
 `asec_census` and CPS ORG move to the end of the plan: the user does not work on them for now and prepares other
 data for the model first. Amends D-91: the specification is no longer the last phase and does not wait for these
 two drafts; it still waits for every phase ahead of it. The details of each PSID phase are decided at its start.

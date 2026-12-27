@@ -450,13 +450,12 @@ analysis, the open questions and the tickets belong to the start of each phase.
 - **Scope:** labour earnings of the income year; the hourly wage as earnings over annual hours;
   self-employment income apart from wages where the wave allows it; deflators as for the CPS; imputed
   values flagged.
-- **Scope, top values:** as in `inequality` (D-107 to D-110), if the PSID needs it: first count the
-  topcoded rows per wave, then choose the correction. A hit flag and the threshold stay in silver in
-  any case.
-- **Scope, low values:** a flag for a wage below the minimum, on the CPS limits ($1.675 an hour in 1982
-  dollars), if the data need it. Silver flags the rows; gold drops them.
-- **To settle at the start:** whether the correction of top values and the lower limit are needed, on
-  the counts; how self-employment income is split between labour and capital.
+- **Scope, top and low values:** the principle of the CPS, not its values or methods: top-coded wages are
+  corrected and very low wages are limited, if the PSID needs it. Silver keeps the flags and the
+  thresholds; gold drops the rows below the limit.
+- **To settle at the start:** the PSID thresholds, the correction of top values and the lower limit, from
+  the PSID literature and conventions and the counts per wave; how self-employment income is split
+  between labour and capital.
 - **Done when:** topcoded and low-wage shares are reported per wave, each has a decision, and mean and
   median real wages are reported per wave.
 
