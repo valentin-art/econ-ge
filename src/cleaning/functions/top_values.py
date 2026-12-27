@@ -98,7 +98,7 @@ def swap_top_values(
             total[0] += hits
             total[1] += hits - swapped
     for year, (hits, unmatched) in sorted(totals.items()):
-        if hits and unmatched / hits > max_unmatched_share:
+        if unmatched / hits > max_unmatched_share:
             raise ValueError(
                 f"census_swap, survey year {year}: {unmatched} of {hits} hits have no "
                 f"swap value, above max_unmatched_share={max_unmatched_share}"
@@ -172,8 +172,8 @@ def pareto_top_values(
     Raises:
         ValueError: unknown `value` or `srcearn`; `quantile` outside (0, 1); a
             repeated `name`; `alpha_from` without a fitted tail for the year; a
-            hit with a null key, a null or negative value or no tail of its
-            group; lo >= T, alpha <= 1 or no weighted positive value to fit on.
+            hit in no tail's group; lo >= T, alpha <= 1 or no weighted positive
+            value to fit on.
     """
     if value not in _TAIL_VALUES:
         raise ValueError(f"pareto_tail: value={value!r} is not one of {_TAIL_VALUES}")
@@ -229,24 +229,11 @@ def _tail_hits(
     df: pl.DataFrame, tail: Mapping[str, Any], group: pl.Expr
 ) -> pl.DataFrame:
     """The delivered hits of one tail, with their row number in `_row`."""
-    year = pl.col("survey_year")
-    hits = df.with_row_index("_row").filter(
+    return df.with_row_index("_row").filter(
         (pl.col(f"_prov_{tail['topcode_step']}_method") == "delivered")
-        & (year.is_between(tail["start_year"], tail["end_year"]) | year.is_null())
+        & pl.col("survey_year").is_between(tail["start_year"], tail["end_year"])
         & group
     )
-    bad = hits.filter(
-        year.is_null()
-        | pl.col("SERIAL").is_null()
-        | pl.col("PERNUM").is_null()
-        | (pl.col(tail["column"]) >= 0).not_().fill_null(True)
-    ).height
-    if bad:
-        raise ValueError(
-            f"pareto_tail {tail['topcode_step']}: {bad} hit(s) with a null key or a "
-            "null or negative value"
-        )
-    return hits
 
 
 def _fit_tails(

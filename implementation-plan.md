@@ -312,8 +312,8 @@ Drafts, in the order agreed with the user on 2026-12-23; each is one PR under th
     without the lowest ones in most years, so a direct use biases the tail upwards. It checks the
     `HSEQ` join and is complete for `INCLONGJ` in 1988, 1996, 2004 and 2005;
   - `topcodes.txt` (IPUMS; same folder): cell means of Larrimore et al., 1976–2000, joined on year,
-    `SERIAL`, `PERNUM`; covers every topcoded wage row of these years; the fallback for a row without
-    a swap value, and a check of the Pareto tail. It has no `INCLONGJ` column.
+    `SERIAL`, `PERNUM`; covers every topcoded wage row of these years; a check of the
+    Pareto tail. It has no `INCLONGJ` column.
 - **Context:** `plans/topcodes-and-cps-sources.md` (local, not in git): measurements, thresholds,
   method details, open checks.
 - **Decisions:** D-59, D-62 to D-64, D-92, D-96, D-97, D-101, D-107 to D-110.

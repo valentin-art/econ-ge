@@ -1,5 +1,6 @@
 """Top values of `inequality`: thresholds, hit records, Pareto tail, cap (D-108..D-110)."""
 
+import functools
 import math
 from pathlib import Path
 from typing import Any
@@ -10,7 +11,7 @@ import pytest
 from src.cleaning.base import Pipeline, StepReport
 from src.cleaning.context import CleaningContext
 from src.cleaning.functions.top_values import hourly_wage_cap, pareto_top_values
-from src.cleaning.steps.function_step import FunctionResult
+from src.cleaning.steps.function_step import FunctionResult, FunctionStep
 from src.cleaning.steps.registry import STEP_BUILDERS
 from src.cleaning.wages import wage_rate_topcode
 
@@ -547,29 +548,6 @@ def test_a_tail_that_cannot_be_fitted_raises(rows: list[tuple], message: str) ->
 
 
 @pytest.mark.parametrize(
-    ("column", "bad"),
-    [
-        ("survey_year", None),
-        ("SERIAL", None),
-        ("PERNUM", None),
-        ("wage_annual_nom", None),
-        ("wage_annual_nom", -80.0),
-    ],
-)
-def test_a_hit_with_a_null_key_or_a_bad_value_raises(column: str, bad: object) -> None:
-    df = _wages(SMALL)
-    df = df.with_columns(
-        pl.when(pl.col("_prov_wage_topcode_hit"))
-        .then(pl.lit(bad, dtype=df.schema[column]))
-        .otherwise(pl.col(column))
-        .alias(column)
-    )
-
-    with pytest.raises(ValueError, match="1 hit"):
-        _tail(df)
-
-
-@pytest.mark.parametrize(
     ("params", "message"),
     [
         ({"value": "median"}, "'median'"),
@@ -580,6 +558,21 @@ def test_a_hit_with_a_null_key_or_a_bad_value_raises(column: str, bad: object) -
 def test_an_unknown_setting_raises(params: dict, message: str) -> None:
     with pytest.raises(ValueError, match=message):
         _tail(_wages(SMALL), **params)
+
+
+def test_the_configured_tails_cover_1962_to_2010_with_draws() -> None:
+    step = STEPS["pareto_tail"]
+    assert isinstance(step, FunctionStep)
+    assert isinstance(step.fn, functools.partial)
+    params = step.fn.keywords
+
+    assert (params["value"], params["quantile"]) == ("draw", 0.90)
+    assert {t["name"]: (t["start_year"], t["end_year"]) for t in params["tails"]} == {
+        "wage": (1962, 1987),
+        "longest_job_wage": (1988, 2010),
+        "longest_job_not_wage": (1988, 2010),
+        "other_wage": (1988, 2010),
+    }
 
 
 _TOPCODE_STEPS = [
@@ -625,7 +618,8 @@ def test_the_tail_precedes_the_annual_wage() -> None:
     assert names.index("pareto_tail") == names.index("wage_annual_from_components") - 1
 
 
-# Component tails of 1988-93, T = 80 and 200, quantile 0.7, lo = 40 in both groups.
+# Component tails for the tests, 1988-93; T = 80 and 200, quantile 0.7, lo = 40
+# in both groups.
 # Wage earners 10, 40, 40, hit: two exact at lo, one censored: alpha = 2 / ln2.
 # Others -500, 0, 10, 20, 40, hit: positives only, one exact at lo, one censored:
 # alpha = 1 / ln2.
@@ -768,7 +762,7 @@ def test_a_borrowed_alpha_needs_no_hit_of_the_donor() -> None:
     assert (borrower["name"], borrower["replaced"]) == ("other", 2)
 
 
-def test_the_components_of_1994_stay() -> None:
+def test_a_year_after_the_tails_stays() -> None:
     df = _components(1994)
 
     out = _component_tails(df)

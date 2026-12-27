@@ -147,9 +147,8 @@ D-92, D-96, D-97 (one config per research, shared bronze), D-100, D-105 (gold fr
       Methodology: updated: config/cleaning/inequality/pipeline.yaml (D-108)
       **Done (2026-12-27):** 202 src lines; the cps hashes are unchanged. Every delivered hit of the
       tail's years is replaced, also of people who are not wage workers; `fit_flag` only selects the
-      rows of the fit. A null weight leaves a row out of the fit; a hit with a null key or a null or
-      negative value raises. A run report record keeps `fits` from 1976, which changed one assertion
-      of test_pre1976_fits_go_to_their_own_file (its donor years 1976-78 now have them). Checked on
+      rows of the fit. A null weight leaves a row out of the fit. A run report record keeps
+      `fits` from 1976, which changed one assertion of test_pre1976_fits_go_to_their_own_file (its donor years 1976-78 now have them). Checked on
       real data, 1962-87, output outside `data/`: no hit to 1967; alpha 3.28-3.95; 1981 mean/T 1.36
       (Census 1.33); every draw above T; the row counts of cps. Mutations, each failing a test: the
       censored term dropped; lo without weights; PERNUM out of the key; the method not required;
@@ -303,3 +302,19 @@ D-92, D-96, D-97 (one config per research, shared bronze), D-100, D-105 (gold fr
       **Done (2026-12-27):** the local file and `.envrc` are unchanged. `main` still tracks the file,
       so a checkout and pull of `main` after the merge delete the local copy; restore it from a
       backup outside the repository.
+- [x] **90.R** *(S)* Review fixes of phase EP-90.
+      Files: src/cleaning/functions/top_values.py, tests/unit/cleaning/test_top_values.py,
+      .env.example, README.md, ARCHITECTURE.md, implementation-plan.md
+      Rules:
+      - A test pins the years of the four shipped tails, `value: draw` and the 90th percentile.
+      - The unreachable check of null keys and bad values in `_tail_hits`, its test and a redundant
+        condition in `swap_top_values` are gone.
+      - `.env.example` no longer sets an empty `DATA_ROOT`, which made the current folder the data
+        folder.
+      Tests: test_the_configured_tails_cover_1962_to_2010_with_draws (new);
+      test_a_year_after_the_tails_stays (renamed);
+      test_a_hit_with_a_null_key_or_a_bad_value_raises (removed).
+      Methodology: unchanged
+      **Done (2026-12-27):** a null SERIAL or PERNUM on a hit now stops a draw with a TypeError.
+      Survey years 1980-82, 1988-90 and 1994-96, rebuilt from real data, equal the earlier build.
+      Mutations in pipeline.yaml, each caught: `end_year: 1986`, `value: mean`, `start_year: 1989`.

@@ -66,7 +66,7 @@ The commands are in `CLAUDE.md`; the reasons for this split are D-100 to D-105 i
 - Reporting: LateX, Quardo.
 
 ## Project setup
- - Secrets: copy `.env.example` to `.env` and put in your own BEA and IPUMS keys (see `CLAUDE.md`, «Setup»)
+ - Secrets: copy `.env.example` to `.env` and put in your own BEA and IPUMS keys and `DATA_ROOT` (see `CLAUDE.md`, «Setup»)
  - No database server: dbt builds the marts in a DuckDB file; dbt and Dagster run from
    their own virtual environments (`dbt/`, `orchestration/`)
  - VS code preparation (useful plugins)
