@@ -12,11 +12,12 @@ from src.utils.logging import configure_logging
 
 @click.command()
 def main() -> None:
-    """Write the tables into config/cleaning/crosswalks/ from data/raw/occupations/."""
+    """Write the tables into config/cleaning/crosswalks/ (raw occupations and bronze)."""
     configure_logging()
     try:
         written = build_occupation_crosswalk(
             raw_dir=settings.paths.raw / "occupations",
+            bronze_dir=settings.paths.ipums_bronze_dir("cps"),
             out_dir=settings.cleaning_config_root / "crosswalks",
         )
     except (FileNotFoundError, ValueError) as exc:

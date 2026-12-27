@@ -14,6 +14,12 @@ DORN_YEARS = {
     2010: (2011, 2019),
 }
 NO_OCCUPATION_TARGETS = [905, 991, 999]
+# Ranges whose missing codes are filled through `OCC90LY` (D-117).
+FILLED_STARTS = (2003, 2011)
+# No Dorn file: 2018 codes go through `OCC10LY` (D-112).
+LINKED_YEARS = (2020, 2025)
+NIU_OCC90LY = [0, 999]
+NIU_OCC10LY = [0, 9999]
 GROUP_BY_RECODE = {11: 1, 12: 1, 13: 1, 21: 2, 22: 2, 23: 3}
 GROUP_BY_RECODE |= {31: 3, 32: 4, 33: 4, 34: 4, 40: 5}
 # Animal caretakers except on farms are a service (D-119).
@@ -47,12 +53,19 @@ def clean_dorn_table(raw: pl.DataFrame, valid_codes: Collection[int]) -> pl.Data
     return table
 
 
-def _codes_without_occupation(start_year: int) -> list[int]:
-    """NIU, and the military code from 1983 (D-116)."""
+def _niu_codes(start_year: int) -> list[int]:
+    """NIU of `OCC` and `OCCLY`: 999 through survey year 1975, 0 from 1976."""
     if start_year == 1968:
         return [999]
+    if start_year == 1971:
+        return [0, 999]
+    return [0]
+
+
+def _codes_without_occupation(start_year: int) -> list[int]:
+    """NIU, and the military code from 1983 (D-116)."""
     if start_year < 1983:
-        return [0]
+        return _niu_codes(start_year)
     if start_year < 2003:
         return [0, 905]
     return [0, 9840]
@@ -98,6 +111,117 @@ def build_code_table(
             )
         )
     return pl.concat(ranges)
+
+
+def _seen_with(
+    data: pl.DataFrame, start: int, end: int, column: str, niu: list[int]
+) -> dict[int, int]:
+    """The one `column` value of each `OCCLY` code of the survey years `start`-`end`.
+
+    Raises:
+        ValueError: a code has two values.
+    """
+    pairs = (
+        data.filter(
+            pl.col("YEAR").is_between(start, end),
+            ~pl.col("OCCLY").is_in(_niu_codes(start)),
+            pl.col(column).is_not_null(),
+            ~pl.col(column).is_in(niu),
+        )
+        .select("OCCLY", column)
+        .unique()
+    )
+    twice = pairs.filter(pl.col("OCCLY").is_duplicated()).sort("OCCLY", column)
+    if twice.height:
+        raise ValueError(f"{start}-{end}: codes with two {column}: {twice.rows()}")
+    return dict(pairs.iter_rows())
+
+
+def _observed(data: pl.DataFrame, start: int, end: int) -> set[int]:
+    part = data.filter(pl.col("YEAR").is_between(start, end))
+    return set(part["OCC"].drop_nulls()) | set(part["OCCLY"].drop_nulls())
+
+
+def extend_code_table(
+    codes: pl.DataFrame, occ1990: pl.DataFrame, data: pl.DataFrame
+) -> tuple[pl.DataFrame, dict[tuple[int, int], list[int]]]:
+    """Add the rows that rest on bronze pairs, and `ambiguous_routes` (D-117, D-118).
+
+    Args:
+        codes: the result of `build_code_table`.
+        occ1990: the cleaned Dorn table of 1990 codes, the `OCC90LY` route.
+        data: `YEAR`, `OCC`, `OCCLY`, `OCC90LY`, `OCC10LY` of the survey.
+
+    Returns:
+        The table, and the codes of the data left without a row, by year range.
+
+    Raises:
+        ValueError: a code has two `OCC90LY`, or a 2018 code two `OCC10LY`.
+    """
+    via_occ90ly = dict(occ1990.select("code", "occ1990dd").iter_rows())
+    ranges = {}  # (start, end) -> {code: (occ1990dd, route, rests on a filled row)}
+    left_out = {}
+    for start, end in DORN_YEARS.values():
+        part = codes.filter(pl.col("start_year") == start)
+        rows = {
+            code: (target, route, False)
+            for code, target, route in part.select(
+                "code", "occ1990dd", "route"
+            ).iter_rows()
+        }
+        missing = _observed(data, start, end) - rows.keys()
+        if start in FILLED_STARTS:
+            occ90ly = _seen_with(data, start, end, "OCC90LY", NIU_OCC90LY)
+            for code in missing:
+                target = via_occ90ly.get(occ90ly.get(code))
+                if target is not None:
+                    rows[code] = (target, "occ90ly_fill", True)
+        ranges[start, end] = rows
+        left_out[start, end] = sorted(missing - rows.keys())
+
+    start, end = LINKED_YEARS
+    base = ranges[DORN_YEARS[2010]]
+    occ10ly = _seen_with(data, start, end, "OCC10LY", NIU_OCC10LY)
+    rows = {code: (None, "occ10ly", False) for code in _codes_without_occupation(start)}
+    missing = _observed(data, start, end) - rows.keys()
+    for code in missing:
+        target, _, filled = base.get(occ10ly.get(code), (None, None, False))
+        if target is not None:
+            rows[code] = (target, "occ10ly", filled)
+    ranges[LINKED_YEARS] = rows
+    left_out[LINKED_YEARS] = sorted(missing - rows.keys())
+
+    records = []
+    for (start, end), rows in ranges.items():
+        occ90ly = _seen_with(data, start, end, "OCC90LY", NIU_OCC90LY)
+        for code, (target, route, filled) in sorted(rows.items()):
+            ambiguous = None
+            if target is not None and not filled and code in occ90ly:
+                other = via_occ90ly.get(occ90ly[code])
+                ambiguous = other is not None and other != target
+            records.append((start, end, code, target, route, ambiguous))
+    schema = codes.schema | {"ambiguous_routes": pl.Boolean}
+    return pl.DataFrame(records, schema=schema, orient="row"), left_out
+
+
+def weighted_coverage(
+    table: pl.DataFrame, data: pl.DataFrame
+) -> dict[tuple[int, int], float]:
+    """Share of `worker_weight` whose `OCCLY` has an `occ1990dd`, by year range."""
+    shares = {}
+    ranges = table.select("start_year", "end_year").unique(maintain_order=True)
+    for start, end in ranges.iter_rows():
+        mapped = table.filter(
+            pl.col("start_year") == start, pl.col("occ1990dd").is_not_null()
+        )["code"].to_list()
+        part = data.filter(pl.col("YEAR").is_between(start, end))
+        total = float(part["worker_weight"].sum())
+        if total:
+            covered = float(
+                part.filter(pl.col("OCCLY").is_in(mapped))["worker_weight"].sum()
+            )
+            shares[start, end] = covered / total
+    return shares
 
 
 def build_group_table(recode: pl.DataFrame) -> pl.DataFrame:

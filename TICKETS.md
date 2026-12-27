@@ -39,7 +39,7 @@ the real ones is skipped with a reason when they are absent.
       Methodology: unchanged
       **Done (2026-12-27):** As planned. On the real files: 2,715 rows, all 330 codes with a group. Assumptions: the valid targets are the `occ1990dd` column of the recode file, whose count is not checked; Stata value labels are not read; 905 is not added before 1983, but one in an earlier Dorn file becomes a null row. Hand mutations, each failing a test: 874 kept; × 10 removed; 905 not added; 472 → 5; the checks for a real target of a null code, an unknown target, a duplicate and an unknown Recode disabled; 905/991/999 kept; NIU 999 and NIU 0 not added (the last one needed a new test).
 
-- [ ] **91.2** *(M)* Add the bronze-based rows and the `routes` criterion.
+- [x] **91.2** *(M)* Add the bronze-based rows and the `routes` criterion.
       Depends on: 91.1.
       Files: the files of 91.1, config/cleaning/crosswalks/README.md
       Rules:
@@ -49,7 +49,7 @@ the real ones is skipped with a reason when they are absent.
       - The job writes `cps_occ1990dd.csv` and `occ1990dd_group.csv` and logs the filled rows, the codes left out and the weighted coverage by range.
       Tests: 1230 with `OCC90LY` 67 → 68, `occ90ly_fill`, flag null; a 2018 code with routes 387 and 159 → 387, true; equal routes → false; two `OCC10LY` → ValueError; a code only in `OCC` → no row, logged.
       Methodology: updated: config/cleaning/crosswalks/README.md (D-117, D-118, D-121)
-      After: the job is run; expected 34 + 44 filled rows and 30 differing codes of 2018.
+      **Done (2026-12-27):** As planned; the job was run: 3,321 rows, 34 + 44 filled codes, 30 differing codes of 2018, 99.4–100% of last year's workers covered. Corrected: NIU is 999 through 1975 and 0 from 1976, so 1971–82 has both null rows (91.1 gave it 0 only). Codes 659, 775 and 994, about 30 people, stay without a row. Assumptions: two `OCC90LY` for one code raise in every range; a code with a target whose `OCC90LY` route has none is false, not null; codes in the data without a row are logged in every range. Hand mutations, each failing a test: the fill disabled; its null flag dropped; both conflict errors disabled; left-out codes not reported; 2020–25 without the filled rows; the flag always false, or false instead of null; NIU kept in the pairs; 999 not added in 1971–82.
 
 - [ ] **91.3** *(M)* Add `occ1990dd`, the ambiguity flag and the classification to silver.
       Depends on: 91.2.
@@ -61,7 +61,7 @@ the real ones is skipped with a reason when they are absent.
       - `occ_class`: `FunctionStep` with bands in YAML: `cps_coarse` 1962–67, `census1960` 1968–70, `census1970` 1971–82, `census1980` 1983–91, `census1990` 1992–2002, `census2000` 2003–10, `census2010` 2011–19, `census2018` 2020–25; other years null.
       - The same steps go into both YAMLs; `OCC` and `OCCLY` join `known_input_columns`; no rows are dropped.
       - Without the built tables the pipeline stops with an error that names the job (D-121).
-      Tests: `OCC` 0 in 1969 → 23, flag false; 0 in 1975 → null, true, no warning; 999 in 1969 → null, true; 905 in 1985 → null, true; 1965 → output and flag null; unknown code → null, true, warning; each pair of years around a change switches `occ_class`; on the real table: one target per code and range, every target has a group; `test_inequality_config` still holds.
+      Tests: `OCC` 0 in 1969 → 23, flag false; 0 in 1977 and 999 in 1973 → null, true, no warning; 999 in 1969 → null, true; 905 in 1985 → null, true; 1965 → output and flag null; unknown code → null, true, warning; each pair of years around a change switches `occ_class`; on the real table: one target per code and range, every target has a group; `test_inequality_config` still holds.
       Methodology: updated: both pipeline.yaml, src/schemas/silver/cps_silver.py (D-112, D-116, D-118)
 
 - [ ] **91.4** *(S)* Add the five categories to silver.
