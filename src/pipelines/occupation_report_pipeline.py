@@ -5,6 +5,7 @@ from pathlib import Path
 import polars as pl
 import structlog
 
+from src.transforms.occupations import mobility
 from src.transforms.occupations.report import (
     SILVER_COLUMNS,
     ambiguity,
@@ -17,12 +18,32 @@ from src.transforms.occupations.report import (
 logger = structlog.get_logger(__name__)
 
 
-def _read_year(path: Path) -> pl.DataFrame:
+def _scan_year(path: Path) -> pl.LazyFrame:
     silver = pl.scan_parquet(path)
-    missing = sorted(set(SILVER_COLUMNS) - set(silver.collect_schema().names()))
+    required = set(SILVER_COLUMNS) | set(mobility.SILVER_COLUMNS)
+    missing = sorted(required - set(silver.collect_schema().names()))
     if missing:
         raise ValueError(f"{path} lacks {missing}: rebuild silver")
-    return occupation_cells(silver).collect()
+    return silver
+
+
+def _mobility(paths: list[Path]) -> pl.DataFrame:
+    """Holds two years at a time."""
+    rows, classes = [], []
+    earlier, earlier_year = None, None
+    for path in paths:
+        year = int(path.stem)
+        silver = _scan_year(path).select(mobility.SILVER_COLUMNS).collect()
+        rows.append(mobility.within_interview(silver, year))
+        if earlier is not None and earlier_year == year - 1:
+            rows.append(mobility.between_surveys(earlier, silver, year))
+        classes.append(
+            silver.select(
+                pl.lit(year).alias("year"), pl.col("occ_class").cast(pl.String)
+            ).unique()
+        )
+        earlier, earlier_year = silver, year
+    return mobility.mark_classification_changes(pl.concat(rows), pl.concat(classes))
 
 
 def build_occupation_report(
@@ -44,13 +65,14 @@ def build_occupation_report(
     if not paths:
         raise FileNotFoundError(f"no silver years in {silver_dir}")
     code_table = pl.read_csv(code_table_path, infer_schema_length=None)
-    cells = pl.concat(_read_year(path) for path in paths)
+    cells = pl.concat(occupation_cells(_scan_year(path)).collect() for path in paths)
 
     reports = {
         "coverage.csv": coverage(cells),
         "group_shares.csv": group_shares(cells),
         "code_jumps.csv": code_jumps(cells),
         "ambiguity.csv": ambiguity(cells, code_table),
+        "mobility.csv": _mobility(paths),
     }
     out_dir.mkdir(parents=True, exist_ok=True)
     written = []

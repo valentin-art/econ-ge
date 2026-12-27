@@ -112,7 +112,7 @@ the real ones is skipped with a reason when they are absent.
       Methodology: unchanged
       **Done (2026-12-27):** As planned. Both silvers were rebuilt first: all 64 years of each keep every old column unchanged. For `cps`, `occ1990dd` covers at least 99.99% of the employed (`OCC`) and 99.79% of last year's workers (`OCCLY`, the rest is mostly military) from 1968. The shares of the categories move by at most 2.6 points at a change of classification, against 0.3 on average in other years. Assumptions: a variable without groups in a year (`OCCLY` 1962) has no rows in `group_shares.csv` but shows coverage 0; 1968 has no code jumps, as there are no codes before it. Hand mutations, each failing a test: unweighted shares; the unemployed counted; the change not compared with the previous year; a null flag counted as false.
 
-- [ ] **91.8** *(M)* Report occupational mobility.
+- [x] **91.8** *(M)* Report occupational mobility.
       Depends on: 91.7.
       Files: src/transforms/occupations/mobility.py, the pipeline and job of 91.7, tests
       Rules (D-120):
@@ -122,6 +122,7 @@ the real ones is skipped with a reason when they are absent.
       - `mobility.csv` has a row for every year or pair, with n and a mark at classification changes; without data n = 0 and the share is null.
       Tests: one mover of four at equal weight → 0.25; age up by 3, other sex, `CPSIDP` 0 or repeated → no pair; another code in the same group → a move in codes only; 1970–71 without links → n = 0, null.
       Methodology: unchanged
+      **Done (2026-12-27):** As planned; the whole report takes 7 seconds. For `cps`, between two surveys 36.9–50.6% of the employed change `occ1990dd` and 16.1–22.9% the category; within an interview 7.2–12.6% and 2.5–7.2% from 1970. The pairs that cross 1983 and 2003 stand out by about 5–8 points in codes and 1.5–2.5 in categories. Within an interview 1968 and 1969 give 31.9% and 29.2%: the source codes themselves disagree (29% of full-year workers of 1968, 7% in 1970), with symmetric swaps, so it looks like separate coding of the two answers and not mobility; the categories of 1966–67 are high too. Assumptions: a pair is made only of two files of adjacent years; `age` is capped at the top, so a very old pair may be lost. Hand mutations, each failing a test: unweighted shares; the weight of the later survey; employment required in one survey only; sex not matched; age bounds −1, 1 and 3; `CPSIDP` 0, null or repeated kept; groups read from the codes; an empty pair dropped; null sides kept.
 
 - [ ] **91.9** *(S)* Diagnostic notebook.
       Depends on: 91.8.
