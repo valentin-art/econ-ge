@@ -239,7 +239,7 @@ D-92, D-96, D-97 (one config per research, shared bronze), D-100, D-105 (gold fr
       column check lists wage_low_wk_km and wage_low_hr_km; 90.9 adds the $40 columns for
       `inequality`. Hand mutations, each caught: the low-wage column, the relation or the silver
       folder fixed in a macro; race3 taken off the list.
-- [ ] **90.9** *(M)* Gold tables, Katz-Murphy runs and notebook of `inequality`.
+- [x] **90.9** *(M)* Gold tables, Katz-Murphy runs and notebook of `inequality`.
       Files: dbt/models/staging/stg_inequality.sql,
       dbt/models/intermediate/int_inequality_wage_sample.sql, dbt/models/sources.yml,
       dbt/models/{staging/_stg__models,intermediate/_int__models}.yml,
@@ -264,6 +264,17 @@ D-92, D-96, D-97 (one config per research, shared bronze), D-100, D-105 (gold fr
       a wrong one; the generated files are up to date; the manifest reaches only silver/inequality.
       Methodology: updated: config/gold/inequality.yaml, config/models/*_inequality.yaml
       (D-68, D-100, D-110)
+      **Done (2026-12-27):** two commits, 460 src lines in all. A plain `dbt build` leaves
+      `inequality` out, since its silver folder may be absent; build it with
+      `--select +inequality_wage_cells +inequality_labor_supply`. Dagster runs cps only
+      (dbt/dagster_defs.py, orchestration/assets/models.py, dbt/selectors.yml). Hand mutations, each
+      caught: usd_67 reading wage_low_wk; the enum cast of the setting removed; the $40 columns taken
+      off the column check; max_experience changed in a run; the sample model reading stg_cps_asec.
+      Checked on real data, in a copy outside data/: a plain build passes without
+      silver/inequality; both notebooks run to the end; the two samples have equal counts and hours;
+      cps_wage_cells and cps_labor_supply equal the saved ones, and the model results of cps differ
+      by at most 5e-15. The supply coefficients of `inequality` are 0.006-0.021 larger in absolute
+      value than those of cps.
 - [x] **90.10** *(S)* IPUMS quality flags requested once for the whole extract.
       Added on the user's request (2026-12-27): IPUMS refused an extract, because since 8c0f197 the
       flag is requested per variable, and HSEQ, LINENO, OCC90LY and OCC10LY have none.

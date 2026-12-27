@@ -177,6 +177,13 @@ sources:
               - not_null
               - dbt_utils.expression_is_true: {arguments: {expression: ">= 0"}}
 
+      - name: inequality_asec
+        meta:
+          external_location: "read_parquet('{{ env_var('DATA_ROOT') }}/silver/inequality/*.parquet', union_by_name=true)"
+        description: >
+          CPS ASEC person-level silver of the `inequality` research, one parquet
+          per survey year (config/cleaning/inequality/).
+
   - name: model_outputs
     description: "Results of the models in src/models/, written by the connector (D-77)."
     # Not `model_outputs`: Dagster also resolves deps by relation name, and would

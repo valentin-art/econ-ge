@@ -39,6 +39,7 @@ def test_defaults_are_d68():
         "cps_weights": "akk",
         "cps_labor_sample": "wage_and_self_employed",
         "cps_experience_rounding": "nearest",
+        "inequality_low_wage": "usd_67",
     }
 
 

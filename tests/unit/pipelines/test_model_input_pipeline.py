@@ -310,3 +310,29 @@ def test_shipped_cps_marts_reach_the_cps_staging(paths, mart):
     }
     assert [row["source"] for row in manifest["silver_hashes"]] == ["cps"]
     assert manifest["untraced_silver"] == []
+
+
+@pytest.mark.parametrize("mart", ["inequality_wage_cells", "inequality_labor_supply"])
+def test_shipped_inequality_marts_reach_only_the_inequality_silver(paths, mart):
+    with duckdb.connect(str(paths["duckdb_path"])) as connection:
+        connection.execute(f"create table marts.{mart} as select 1 as y")
+        for schema, view, folder in [
+            ("staging", "stg_inequality", "inequality"),
+            ("staging", "stg_cps_asec", "cps"),
+        ]:
+            connection.execute(
+                f"create view {schema}.{view} as select '/d/silver/{folder}/*' as a"
+            )
+        for view in ("int_inequality_wage_sample", "int_cps_wage_sample"):
+            connection.execute(f"create view intermediate.{view} as select 1 as a")
+    _report(paths["silver_dir"] / "inequality", y1975=("c", "p"))
+    _report(paths["silver_dir"] / "cps", y1975=("other", "p"))
+
+    manifest = export_model_input([mart], **paths | {"dbt_root": DBT_ROOT})
+
+    assert set(manifest["views"]) == {
+        "intermediate.int_inequality_wage_sample",
+        "staging.stg_inequality",
+    }
+    assert [row["source"] for row in manifest["silver_hashes"]] == ["inequality"]
+    assert manifest["untraced_silver"] == []
