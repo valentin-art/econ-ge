@@ -365,9 +365,199 @@ Drafts, in the order agreed with the user on 2026-12-23; each is one PR under th
 - **Done when:** `inequality` builds silver for every sample year with a hit flag and a threshold;
   the Katz-Murphy model runs on its tables beside `cps`; `cps` silver, marts and estimates are unchanged.
 
+## Phase EP-93. Data methodology documentation
+
+- **Layer:** documents only, bronze to marts.
+- **Goal:** one place that describes how the data are cleaned and processed, for an economist who knows
+  the CPS and the Katz-Murphy method but not the code.
+- **Scope:** per source and stage: universe, weights (the 2014 split sample, D-71), education
+  (D-45, D-79, D-86, D-89), hours and weeks, wages, topcodes, allocation, deflators, samples and coverage gaps,
+  occupations in one place (crosswalks, D-112 to D-123; routineness, distances and entry, D-124 to D-128),
+  each with its reason, source and effect; departures from `aa_clean`. Built from the code, the configs,
+  `DECISIONS.md`, `ARCHITECTURE.md`, the phase reports and `docs/*.md`.
+- **Scope, old documents:** what overlaps moves to `docs/methodology/`; a file moved whole is deleted
+  and its links are updated.
+- **Out of scope:** any change of a rule, a setting or application code; the sources of the drafts
+  `asec_census` and CPS ORG, whose phases add their own sections.
+- **Decisions:** D-129, D-130, D-131.
+- **Done when:** every cleaning and sample rule in the code is described in `docs/methodology/` once, with
+  its `D-n`, or its place in the code where it has none (D-131); no link points to a deleted file.
+
+## PSID phases (drafts)
+
+Eight small phases, in this order, before the GE model specification (D-133). They give the PSID
+counterpart of what the CPS has: demographics, labour supply, earnings and occupational mobility, by the
+practice recommended for the PSID, not by copying the CPS rules. These are outlines: the detailed
+analysis, the open questions and the tickets belong to the start of each phase.
+
+- **Size:** one PR of a usual size that is easy to review. The guide is 400–500 added lines in `src/` and
+  hand-written dbt SQL, and about 1,000–1,200 with tests. Documents, notebooks, YAML and CSV tables and
+  generated dbt files are not counted. A phase that its tickets show to be larger is split before it starts.
+- **Every phase** adds its section to `docs/methodology/` (D-130).
+- **Out of scope for all of them:** wealth, consumption.
+
+## Phase draft: PSID sources and bronze
+
+- **Layer:** raw, bronze.
+- **Goal:** the PSID files as typed Parquet, with the original variable names.
+- **Scope:** the family file of each wave from 1968 to 2023, the cross-year individual file and the
+  Retrospective Occupation–Industry files of 1968–1980. The user downloads the archives by hand to
+  `data/raw/psid/`; the code reads the column layout from the setup files in the archives, parses the
+  fixed-width text and keeps a YAML list of variables, with a manifest and a schema check.
+- **To settle at the start:** the first wave; whether bronze holds all variables or the listed ones.
+- **Done when:** each chosen wave is in `bronze/psid/`, row counts equal the codebooks, and a repeated
+  run changes nothing.
+
+## Phase draft: PSID panel
+
+- **Layer:** silver: `config/cleaning/psid/` and `silver/psid/` (D-92).
+- **Goal:** one row per person and wave, with a stable person key and weights.
+- **Scope, panel:** a YAML table of variable names by wave (D-21); the join of the individual and family
+  files; reference person, spouse or partner; the sample a person comes from; weights; `survey_year`
+  and `income_year`, annual waves to 1997 and one every two years after.
+- **Scope, framework:** only what a second source needs from the silver pipeline, which is written for
+  the CPS today; `cps` and `inequality` results stay unchanged.
+- **To settle at the start:** which samples enter (SRC, SEO, immigrant, Latino) and with which weights.
+- **Done when:** the person–wave key is unique, every wave passes the silver schema, and the persons and
+  their weights are reported per wave and sample.
+
+## Phase draft: PSID demographics
+
+- **Layer:** silver.
+- **Goal:** the demographics of each person and wave.
+- **Scope:** age, sex, race, education, marital status, children, under the names of the core contract
+  where they exist; missing codes become null plus a flag.
+- **To settle at the start:** the repair of age and education that contradict each other between waves;
+  the education groups that match those of the CPS.
+- **Done when:** the shares by sex, age and education are reported per wave.
+
+## Phase draft: PSID labour supply
+
+- **Layer:** silver.
+- **Goal:** annual hours, weeks and employment of reference persons and spouses.
+- **Scope:** annual hours, weeks worked, usual hours a week, employment status, self-employment,
+  full-time and full-year flags; missing and imputed values flagged; the income year of each measure.
+- **To settle at the start:** the measure of hours when the questionnaire changes; how to treat the
+  years between the waves after 1997; whether the CPS weeks bridge becomes general (`BACKLOG.md`,
+  "Labour supply").
+- **Done when:** each measure covers its waves or has a documented gap, and mean hours and employment by
+  sex are reported per wave.
+
+## Phase draft: PSID earnings and wages
+
+- **Layer:** silver.
+- **Goal:** annual labour earnings and the hourly wage of reference persons and spouses, nominal and real.
+- **Scope:** labour earnings of the income year; the hourly wage as earnings over annual hours;
+  self-employment income apart from wages where the wave allows it; deflators as for the CPS; imputed
+  values flagged.
+- **Scope, top values:** as in `inequality` (D-107 to D-110), if the PSID needs it: first count the
+  topcoded rows per wave, then choose the correction. A hit flag and the threshold stay in silver in
+  any case.
+- **Scope, low values:** a flag for a wage below the minimum, on the CPS limits ($1.675 an hour in 1982
+  dollars), if the data need it. Silver flags the rows; gold drops them.
+- **To settle at the start:** whether the correction of top values and the lower limit are needed, on
+  the counts; how self-employment income is split between labour and capital.
+- **Done when:** topcoded and low-wage shares are reported per wave, each has a decision, and mean and
+  median real wages are reported per wave.
+
+## Phase draft: PSID occupations
+
+- **Layer:** silver; reuses the tables in `config/cleaning/crosswalks/`.
+- **Goal:** the occupation of each worker in `occ1990dd` and the five task categories (D-112, D-113).
+- **Scope:** 1970 Census codes through 2001, those of 1968–1980 from the retrospective files; 2000 codes
+  from 2003; 2010 codes from 2017. Dorn's crosswalks for all three are already in the project. The link
+  to routineness and distances goes through `occ1990dd` (D-124, D-125).
+- **To check:** the coverage of the retrospective files, which hold selected heads and wives only; the
+  codes in the waves after 2017; the coverage of spouses in the early waves.
+- **Done when:** every employed person of the covered waves has a category or a documented gap, and the
+  category shares at each change of classification are reported.
+
+## Phase draft: PSID occupational mobility
+
+- **Layer:** silver and a report.
+- **Goal:** moves between occupations for the same person over time.
+- **Scope:** moves by `occ1990dd` and by category, over one year to 1997 and over two years in the whole
+  sample, so that the periods compare; transition tables of the five categories; mobility by age,
+  education and sex; moves into and out of employment.
+- **Scope, coding errors:** a flag for a probable false move, with the raw move kept beside it. The
+  retrospective files are the reference (Kambourov and Manovskii 2008), but they end in 1980, so a later
+  move needs other evidence, such as a change of employer.
+- **To settle at the start:** the rule for a real move. The correction for the CPS stays in
+  `BACKLOG.md` ("Occupations").
+- **Done when:** mobility per wave is reported raw and corrected, each change of classification is
+  marked, and the rates are set beside the published ones.
+
+## Phase draft: PSID gold tables and comparison with the CPS
+
+- **Layer:** gold: `config/gold/psid.yaml` (D-103), and SQL only for what the YAML cannot express.
+- **Goal:** the tables the GE model specification can choose from.
+- **Scope:** demographics, labour supply, wages and occupational transitions by cell, with weights and cell
+  sizes; a comparison with the CPS on the same definitions: population shares, hours, employment,
+  wages, category shares, mobility.
+- **To settle at the start:** the cells and the sample; the tolerance of the comparison.
+- **Done when:** the marts and their tests build, and each gap to the CPS above the tolerance has a
+  reason.
+
+## Phase draft: GE model specification
+
+**Do not start before every phase above is closed and the inputs below exist (D-91, D-133).** This is the
+general-equilibrium model of the project, not the Katz-Murphy model, which was EP-87.
+
+- **Layer:** model input: a frozen Parquet snapshot of gold marts with a manifest (D-22); revisits the BEA silver exception (D-24).
+- **Goal:** a written spec of the GE model from which the model-code phases are sliced.
+- **Needs first:** the PSID phases above (D-133), which also generalise the framework to a second source and
+  harmonise it with the CPS; any further data source the model uses, in a phase of its own, not
+  drafted yet. The `asec_census` and CPS ORG drafts come after this phase and are not inputs to it.
+- **Scope:** documents only: equations, parameters, calibration targets, and the marts the
+  model needs as input.
+- **Moved here from the EP-90 draft (2026-12-26), for the rebuild of the `inequality` research on the
+  new model.** Context, sources and measurements: `plans/topcodes-and-cps-sources.md`, sections 3, 4
+  and 7 (local, not in git).
+  - Four gold samples: (1) hours and occupational choice: all workers, self-employed, part-time and
+    allocated included, no wage filter, non-employment as an option; (2) prices by cell: mean log
+    wage of full-time wage workers without allocated earnings, reweighted for nonresponse;
+    (3) hourly wage inequality: P90/P50, P50/P10, variance of logs; (4) annual earnings inequality,
+    self-employed with their losses. No top-1% share as a target before 1994.
+  - Low values: $1.675 an hour in 1982 dollars, and at least 260 hours a year for dispersion measures.
+  - Robustness: half the current federal minimum wage; with and without allocated earnings; cell
+    means as delivered in 1996–2010.
+  - Open checks: why the allocated share of wage workers halves at survey year 1988 (17% to 9%),
+    where the flag changes source (D-66); why hours rise by 8.5% in income year 1965; the
+    labour-supply choices of D-69; a silver flag for unpaid family workers in place of the raw
+    `classwly` = 29 in `int_cps_wage_sample`.
+- **Moved here from EP-92 (the user's decision, 2026-12-27): distances between the five categories.** A 5×5
+  table of the task distance and of the knowledge distance, from the 330 × 330 pairs in
+  `silver/occupations/`. Beside it, the entry requirements (required education, Job Zone) of each
+  category: the distance is symmetric, so the direction of a move comes from them. To settle here:
+  - Method. Recommended: the mean over pairs of codes weighted by the product of their employment,
+    without a code with itself. Its diagonal is not zero and shows the spread inside a category. The
+    alternative is the distance between mean profiles, with a zero diagonal.
+  - Weights: which years of employment.
+  - Trial with the recommended method and CPS employment of 1968–2025 (`OCC`); other years change a
+    cell by at most 0.04. Categories: 1 non-routine cognitive, 2 routine cognitive, 3 routine manual,
+    4 non-routine manual, 5 agriculture.
+
+    | Task distance | 1 | 2 | 3 | 4 | 5 |
+    |---|---|---|---|---|---|
+    | 1 | 0.25 | 0.42 | 0.68 | 0.62 | 0.71 |
+    | 2 | 0.42 | 0.33 | 0.63 | 0.47 | 0.65 |
+    | 3 | 0.68 | 0.63 | 0.34 | 0.45 | 0.31 |
+    | 4 | 0.62 | 0.47 | 0.45 | 0.35 | 0.45 |
+    | 5 | 0.71 | 0.65 | 0.31 | 0.45 | 0.31 |
+
+    | Knowledge distance | 1 | 2 | 3 | 4 | 5 |
+    |---|---|---|---|---|---|
+    | 1 | 0.39 | 0.45 | 0.61 | 0.51 | 0.51 |
+    | 2 | 0.45 | 0.31 | 0.58 | 0.46 | 0.61 |
+    | 3 | 0.61 | 0.58 | 0.39 | 0.52 | 0.45 |
+    | 4 | 0.51 | 0.46 | 0.52 | 0.38 | 0.48 |
+    | 5 | 0.51 | 0.61 | 0.45 | 0.48 | 0.25 |
+- **Decisions:** the user's research choices, D-91.
+- **Done when:** the user approves the spec and the first model-code phase is drafted from it.
+
 ## Phase draft: March CPS from the Census files (`asec_census`)
 
-After the topcode phase above. An alternative series for when IPUMS is unavailable or unwanted;
+After the GE model specification (D-133). An alternative series for when IPUMS is unavailable or unwanted;
 IPUMS ASEC stays the main source (D-106).
 
 - **Layer:** raw, bronze, a config folder `config/cleaning/asec_census/`, silver, gold.
@@ -451,78 +641,3 @@ earnings and no weeks worked, so annual hours and earnings inequality stay with 
   the hour, asked at the start.
 - **Done when:** `org_nber` and `org_ipums` agree per year within a set tolerance, and their trends
   are compared with the March hourly wage.
-
-## Phase EP-93. Data methodology documentation
-
-- **Layer:** documents only, bronze to marts.
-- **Goal:** one place that describes how the data are cleaned and processed, for an economist who knows
-  the CPS and the Katz-Murphy method but not the code.
-- **Scope:** per source and stage: universe, weights (the 2014 split sample, D-71), education
-  (D-45, D-79, D-86, D-89), hours and weeks, wages, topcodes, allocation, deflators, samples and coverage gaps,
-  occupations in one place (crosswalks, D-112 to D-123; routineness, distances and entry, D-124 to D-128),
-  each with its reason, source and effect; departures from `aa_clean`. Built from the code, the configs,
-  `DECISIONS.md`, `ARCHITECTURE.md`, the phase reports and `docs/*.md`.
-- **Scope, old documents:** what overlaps moves to `docs/methodology/`; a file moved whole is deleted
-  and its links are updated.
-- **Out of scope:** any change of a rule, a setting or application code; the sources of the drafts above
-  (`asec_census`, CPS ORG), whose phases add their own sections.
-- **Decisions:** D-129, D-130, D-131.
-- **Done when:** every cleaning and sample rule in the code is described in `docs/methodology/` once, with
-  its `D-n`, or its place in the code where it has none (D-131); no link points to a deleted file.
-
-## Phase draft: GE model specification
-
-**Do not start before every phase above is closed and the inputs below exist (D-91).** This is the
-general-equilibrium model of the project, not the Katz-Murphy model, which was EP-87.
-
-- **Layer:** model input: a frozen Parquet snapshot of gold marts with a manifest (D-22); revisits the BEA silver exception (D-24).
-- **Goal:** a written spec of the GE model from which the model-code phases are sliced.
-- **Needs first:** the drafts above, occupations included; the further data sources the model
-  uses; the framework generalised to them; the data harmonised across sources. The sources,
-  the generalisation and the harmonisation get their own phases, not drafted yet.
-- **Scope:** documents only: equations, parameters, calibration targets, and the marts the
-  model needs as input.
-- **Moved here from the EP-90 draft (2026-12-26), for the rebuild of the `inequality` research on the
-  new model.** Context, sources and measurements: `plans/topcodes-and-cps-sources.md`, sections 3, 4
-  and 7 (local, not in git).
-  - Four gold samples: (1) hours and occupational choice: all workers, self-employed, part-time and
-    allocated included, no wage filter, non-employment as an option; (2) prices by cell: mean log
-    wage of full-time wage workers without allocated earnings, reweighted for nonresponse;
-    (3) hourly wage inequality: P90/P50, P50/P10, variance of logs; (4) annual earnings inequality,
-    self-employed with their losses. No top-1% share as a target before 1994.
-  - Low values: $1.675 an hour in 1982 dollars, and at least 260 hours a year for dispersion measures.
-  - Robustness: half the current federal minimum wage; with and without allocated earnings; cell
-    means as delivered in 1996–2010.
-  - Open checks: why the allocated share of wage workers halves at survey year 1988 (17% to 9%),
-    where the flag changes source (D-66); why hours rise by 8.5% in income year 1965; the
-    labour-supply choices of D-69; a silver flag for unpaid family workers in place of the raw
-    `classwly` = 29 in `int_cps_wage_sample`.
-- **Moved here from EP-92 (the user's decision, 2026-12-27): distances between the five categories.** A 5×5
-  table of the task distance and of the knowledge distance, from the 330 × 330 pairs in
-  `silver/occupations/`. Beside it, the entry requirements (required education, Job Zone) of each
-  category: the distance is symmetric, so the direction of a move comes from them. To settle here:
-  - Method. Recommended: the mean over pairs of codes weighted by the product of their employment,
-    without a code with itself. Its diagonal is not zero and shows the spread inside a category. The
-    alternative is the distance between mean profiles, with a zero diagonal.
-  - Weights: which years of employment.
-  - Trial with the recommended method and CPS employment of 1968–2025 (`OCC`); other years change a
-    cell by at most 0.04. Categories: 1 non-routine cognitive, 2 routine cognitive, 3 routine manual,
-    4 non-routine manual, 5 agriculture.
-
-    | Task distance | 1 | 2 | 3 | 4 | 5 |
-    |---|---|---|---|---|---|
-    | 1 | 0.25 | 0.42 | 0.68 | 0.62 | 0.71 |
-    | 2 | 0.42 | 0.33 | 0.63 | 0.47 | 0.65 |
-    | 3 | 0.68 | 0.63 | 0.34 | 0.45 | 0.31 |
-    | 4 | 0.62 | 0.47 | 0.45 | 0.35 | 0.45 |
-    | 5 | 0.71 | 0.65 | 0.31 | 0.45 | 0.31 |
-
-    | Knowledge distance | 1 | 2 | 3 | 4 | 5 |
-    |---|---|---|---|---|---|
-    | 1 | 0.39 | 0.45 | 0.61 | 0.51 | 0.51 |
-    | 2 | 0.45 | 0.31 | 0.58 | 0.46 | 0.61 |
-    | 3 | 0.61 | 0.58 | 0.39 | 0.52 | 0.45 |
-    | 4 | 0.51 | 0.46 | 0.52 | 0.38 | 0.48 |
-    | 5 | 0.51 | 0.61 | 0.45 | 0.48 | 0.25 |
-- **Decisions:** the user's research choices, D-91.
-- **Done when:** the user approves the spec and the first model-code phase is drafted from it.
