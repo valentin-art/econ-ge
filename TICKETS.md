@@ -218,3 +218,4 @@ their file hash is part of `pipeline_hash`.
       criteria of ambiguous codes; False values of the work flags; where an audit writes an engineering rule;
       the reference in architect.md. No code changed, so no tests and no mutations. The three wording fixes in
       .claude/ had no before/after run of their own.
+      Round 2 (grade A-): 1 must-fix, 1 cheap-fix. The college premium is given by survey year; D-62 names D-132.

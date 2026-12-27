@@ -46,8 +46,8 @@ the source variable stays unchanged beside the new one (D-33).
   moved by 0.02–0.03 and fitted the published one worse.
 - **From 2010 nothing is adjusted** (D-132): `cps` has no thresholds and no cap, and wages are as delivered. The flags of hits and
   of high weekly and hourly wages are null, which means not checked, not "not topcoded". Means may
-  jump between 2009 and 2010, most of all for college graduates; the college premium did not (0.678, 0.677 and 0.675 in 2008–2010,
-  EP-87).
+  jump between 2009 and 2010, most of all for college graduates; the college premium did not (0.678, 0.677 and 0.675 in survey
+  years 2009–2011, EP-87).
 - **1962–1964.** Only a wage of exactly 90,000 is a hit, so one of 99,900 would stay as it is.
 
 ### Weekly and hourly wages

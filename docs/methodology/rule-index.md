@@ -81,7 +81,7 @@ Step names are those of `config/cleaning/cps/pipeline.yaml` and `config/cleaning
 | Rule or step | Section | D-n | Code |
 |---|---|---|---|
 | Thresholds and factor in `wage_topcode`, `longest_job_topcode`, `other_wage_topcode` | [Annual wage](cps-top-values.md#annual-wage) | D-33, D-59, D-63, D-64, D-107, D-132 | `config/cleaning/cps/topcode/` |
-| `wage_rate_topcode` | [Weekly and hourly wages](cps-top-values.md#weekly-and-hourly-wages) | D-62 | `src/cleaning/wages.py` |
+| `wage_rate_topcode` | [Weekly and hourly wages](cps-top-values.md#weekly-and-hourly-wages) | D-62, D-132 | `src/cleaning/wages.py` |
 
 ### Top values of `inequality`
 

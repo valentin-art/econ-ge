@@ -570,6 +570,7 @@ bands match on survey year everywhere (as `clean7909km.do:620-625`); the cap app
 year, 1962 and 1964–67 included; the 1962–64 rate-flag threshold is that years' topcode 90000.
 Rate-flag and cap thresholds use the same multiplier as the annual topcode in that year.
 Rejected: replicating each quirk; a fixed T×1.5.
+Amended by D-132: `cps` has no cap from 2010.
 
 ## D-63. A `gte` topcode hit takes the threshold times the multiplier; PCE is line 2
 
@@ -1285,5 +1286,5 @@ rule; code references only.
 hourly wages are null, which means not checked, and there is no cap on the hourly wage. This records what the
 code does since EP-83. Why: `cps` is a replication through 2009, and better top values belong to `inequality`
 (D-107). Amends D-59, which rejected a gap after 2009, and D-64, which expected thresholds with the multiplier
-1.0 there; the rule of D-64 for that multiplier stays. Rejected: thresholds with 1.0, which would leave the
+1.0 there; the rule of D-64 for that multiplier stays. Amends D-62, whose cap ends in 2009. Rejected: thresholds with 1.0, which would leave the
 annual wage alone but switch on the hourly cap.
