@@ -4,3 +4,8 @@
 # CPS silver of floor_year are raised to it before the logarithm of RTI.
 floor_year: 1980
 floor_percentile: 0.05
+
+# D-124: features of the task distance, from the O*NET files of the Acemoglu-Autor archive;
+# IM is the importance scale.
+task_domains: [abilities, work_activities]
+onet_scale: IM

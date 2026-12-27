@@ -8,7 +8,9 @@ from structlog.testing import capture_logs
 
 from src.pipelines.occupation_tasks_pipeline import build_occupation_tasks
 
-SETTINGS = "floor_year: 1980\nfloor_percentile: 0.05\n"
+FLOOR = "floor_year: 1980\nfloor_percentile: 0.05\n"
+FEATURES = "task_domains: [abilities, work_activities]\nonet_scale: IM\n"
+SETTINGS = FLOOR + FEATURES
 
 
 def _inputs(root: Path, settings: str = SETTINGS) -> dict[str, Path]:
@@ -26,6 +28,7 @@ def _inputs(root: Path, settings: str = SETTINGS) -> dict[str, Path]:
         }
     ).to_stata(dorn / "occ1990dd_task_alm.dta", write_index=False)
     pl.DataFrame({"occ1990dd": [4, 7, 8]}).write_csv(recode / "occ1990dd-recode.csv")
+    _distance_inputs(raw)
     # Shares by code: 4 -> 0.02, 7 -> 0.08, 8 -> 0.90.
     pl.DataFrame(
         {
@@ -52,13 +55,59 @@ def _inputs(root: Path, settings: str = SETTINGS) -> dict[str, Path]:
     }
 
 
+def _onet_text(path: Path, element: str, values: dict[str, float]) -> None:
+    pl.DataFrame(
+        {
+            "O*NET-SOC Code": list(values),
+            "Element ID": [element] * len(values),
+            "Element Name": ['An "element"'] * len(values),
+            "Scale ID": ["IM"] * len(values),
+            "Data Value": list(values.values()),
+            "Recommend Suppress": ["Y"] * len(values),
+        }
+    ).write_csv(path, separator="\t", quote_style="never")
+
+
+def _distance_inputs(raw: Path) -> None:
+    archive = raw / "onet_acemoglu_autor"
+    dorn = raw / "dorn" / "occ2000_occ1990dd"
+    for folder in [archive, dorn]:
+        folder.mkdir(parents=True)
+    codes = ["11-1000.00", "12-1000.00", "13-1000.00"]
+    _onet_text(archive / "Abilities.txt", "1.A", dict(zip(codes, [2.0, 4.0, 3.0])))
+    _onet_text(
+        archive / "Work Activities.txt", "4.A", dict(zip(codes, [4.0, 2.0, 3.0]))
+    )
+    pd.DataFrame(
+        {
+            "soc2000": [111000, 121000, 131000, 131000],
+            "occ2000": [10, 20, 30, 40],
+            "socwt": [1.0, 1.0, 1.0, 1.0],
+        }
+    ).to_stata(archive / "soc-census-weights.dta", write_index=False)
+    # The archive's own target would send 10 to 8; 40 has no target in Dorn's table.
+    pd.DataFrame(
+        {
+            "occ2000": [10, 20, 30, 40],
+            "occ1990dd": [8.0, 7.0, 4.0, 4.0],
+            "lswt": [1.0, 1.0, 1.0, 1.0],
+        }
+    ).to_stata(archive / "census-2000-1990dd-weights.dta", write_index=False)
+    pd.DataFrame({"occ": [10, 20, 30, 40], "occ1990dd": [4, 7, 7, 999]}).to_stata(
+        dorn / "occ2000_occ1990dd.dta", write_index=False
+    )
+
+
 def test_builds_the_task_table(tmp_path):
     paths = _inputs(tmp_path)
 
     with capture_logs() as logs:
         written = build_occupation_tasks(**paths)
 
-    assert written == [paths["out_dir"] / "occ1990dd_tasks.parquet"]
+    assert written == [
+        paths["out_dir"] / "occ1990dd_tasks.parquet",
+        paths["out_dir"] / "occ1990dd_task_distance.parquet",
+    ]
     tasks = pl.read_parquet(written[0])
     assert tasks.schema == pl.Schema(
         {
@@ -90,21 +139,60 @@ def test_builds_the_task_table(tmp_path):
     assert floors == [("abstract", 1.0, 0), ("manual", 0.5, 1)]
 
 
+def test_builds_the_distance_table(tmp_path):
+    paths = _inputs(tmp_path)
+
+    with capture_logs() as logs:
+        written = build_occupation_tasks(**paths)
+
+    distance = pl.read_parquet(written[1])
+    assert distance.schema == pl.Schema(
+        {
+            "occ1990dd_from": pl.Int16,
+            "occ1990dd_to": pl.Int16,
+            "task_distance": pl.Float64,
+        }
+    )
+    # 4 takes 10 (2, 4); 7 the mean of 20 (4, 2) and 30 (3, 3), so (3.5, 2.5); 8 has
+    # no occupation. Two codes standardize to opposite vectors.
+    assert distance.rows() == [
+        (4, 4, 0.0),
+        (4, 7, pytest.approx(1.0)),
+        (4, 8, None),
+        (7, 4, pytest.approx(1.0)),
+        (7, 7, 0.0),
+        (7, 8, None),
+        (8, 4, None),
+        (8, 7, None),
+        (8, 8, None),
+    ]
+    warnings = {log["event"]: log for log in logs if log["log_level"] == "warning"}
+    assert warnings["occupation_occ2000_dropped"]["codes"] == [40]
+    missing = warnings["occupation_onet_missing"]
+    assert (missing["table"], missing["codes"]) == (
+        "occ1990dd_task_distance.parquet",
+        [8],
+    )
+
+
 def test_a_missing_silver_year_names_the_job(tmp_path):
-    paths = _inputs(tmp_path, "floor_year: 1981\nfloor_percentile: 0.05\n")
+    paths = _inputs(tmp_path, "floor_year: 1981\nfloor_percentile: 0.05\n" + FEATURES)
 
     with pytest.raises(FileNotFoundError, match="src.jobs.clean_cps_silver"):
         build_occupation_tasks(**paths)
 
 
 @pytest.mark.parametrize(
-    "settings",
+    ("settings", "key"),
     [
-        SETTINGS + "floor_index: manual\n",
-        "floor_year: 1980\nfloor_percentile: 0\n",
-        "floor_year: 1980\nfloor_percentile: 1\n",
+        (SETTINGS + "floor_index: manual\n", "floor_index"),
+        ("floor_year: 1980\nfloor_percentile: 0\n" + FEATURES, "floor_percentile"),
+        ("floor_year: 1980\nfloor_percentile: 1\n" + FEATURES, "floor_percentile"),
+        (FLOOR + "task_domains: [skills]\nonet_scale: IM\n", "task_domains"),
+        (FLOOR + "task_domains: []\nonet_scale: IM\n", "task_domains"),
+        (FLOOR + "task_domains: [abilities]\nonet_scale: im\n", "onet_scale"),
     ],
 )
-def test_invalid_settings_are_refused(tmp_path, settings):
-    with pytest.raises(ValueError, match="floor_"):
+def test_invalid_settings_are_refused(tmp_path, settings, key):
+    with pytest.raises(ValueError, match=key):
         build_occupation_tasks(**_inputs(tmp_path, settings))

@@ -50,7 +50,7 @@ In `silver/occupations/`, built by `src.jobs.build_occupation_tasks`:
       Methodology: updated: config/cleaning/occupations/tasks.yaml (new: `floor_year: 1980`, `floor_percentile: 0.05`; D-125), config/cleaning/occupations/README.md (new: sources, citation, command, sha256; D-121, D-128)
       **Done (2026-12-27):** as specified. On real data: floors 0.592 for abstract (23 codes) and 0.015 for manual (26 codes), 330 rows without nulls; RTI runs from −2.4 (farmers) to 6.4 (proofreaders), and most of the highest values are floored codes. Assumptions: the 5% share is compared without a float tolerance; a silver year without the needed columns fails with Polars' own error. Hand mutations that made tests fail: `>` for `>=` at the percentile, an unweighted floor, the manual score not raised in `rti`, the guard `<= 0` weakened to `< 0`, the check for missing codes dropped.
 
-- [ ] **92.2** *(M)* Task distance from the O*NET archive.
+- [x] **92.2** *(M)* Task distance from the O*NET archive.
       Depends on: 92.1.
       Files: src/transforms/occupations/distance.py, src/transforms/occupations/onet.py, src/pipelines/occupation_tasks_pipeline.py, src/jobs/build_occupation_tasks.py, config/cleaning/occupations/tasks.yaml, config/cleaning/occupations/README.md, tests/unit/transforms/occupations/test_occupation_distance.py, tests/unit/transforms/occupations/test_onet.py, tests/unit/pipelines/test_occupation_tasks_pipeline.py
       Rules:
@@ -60,6 +60,7 @@ In `silver/occupations/`, built by `src.jobs.build_occupation_tasks`:
       - All ordered pairs of the 330 codes, null (diagonal included) if either code is incomplete. Log warning `occupation_onet_missing` gives the table and the codes.
       Tests: both weighted means by hand with one unit missing; LV rows ignored; `.01` codes averaged into the SOC; Dorn's target wins over the archive's column; identical vectors 0, opposite 1; symmetry; rescaling a feature changes nothing; an incomplete code is null and outside the mean and sd; row count; each ValueError.
       Methodology: updated: config/cleaning/occupations/tasks.yaml (`task_domains: [abilities, work_activities]`, `onet_scale: IM`; D-124), config/cleaning/occupations/README.md
+      **Done (2026-12-27):** as specified; the job file needed no change. On real data: 108,900 pairs, symmetric, zero diagonal, at most 0.93, null only for 349 and 415. Nearest to physicians are physicians' assistants (0.06), to truck drivers excavating machine operators (0.06) and bus drivers (0.07). Assumptions: a unit of zero weight does not count; a code at the mean of every feature would have no cosine and come out null, not guarded. Hand mutations that made tests fail: no scale filter, a plain mean for the weighted one, no division by the standard deviation, 0 for null in incomplete pairs, the constant-feature check off, the archive's mapping instead of Dorn's.
 
 - [ ] **92.3** *(M)* Required education and Job Zone from O*NET 31.1, codes with scores of their own.
       Depends on: 92.2.
