@@ -39,7 +39,7 @@ In `silver/occupations/`, built by `src.jobs.build_occupation_tasks`:
 
 - [x] **92.0** *(S)* Decisions, phase text and tickets.
 
-- [ ] **92.1** *(M)* Routineness (RTI) from DOT 1977.
+- [x] **92.1** *(M)* Routineness (RTI) from DOT 1977.
       Files: src/transforms/occupations/tasks.py, src/pipelines/occupation_tasks_pipeline.py, src/jobs/build_occupation_tasks.py, config/cleaning/occupations/tasks.yaml, config/cleaning/occupations/README.md, tests/unit/transforms/occupations/test_occupation_tasks.py, tests/unit/pipelines/test_occupation_tasks_pipeline.py
       Rules:
       - Input `dorn/occ1990dd_task_alm/occ1990dd_task_alm.dta`, read with `convert_categoricals=False`. The valid codes are those of `acemoglu_autor_table5/occ1990dd-recode.csv`. A missing, extra or repeated code, or a null score, raises ValueError.
@@ -48,6 +48,7 @@ In `silver/occupations/`, built by `src.jobs.build_occupation_tasks`:
       - Settings are a frozen pydantic model `OccupationTaskSettings` (`extra="forbid"`) in the pipeline; `floor_percentile` in (0, 1). Log event `occupation_task_floor` gives index, value and number of codes. A missing silver year raises FileNotFoundError naming `src.jobs.clean_cps_silver`.
       Tests: weighted percentile by hand, including a share of exactly 5%; a zero is floored; routine untouched; a code without employment is floored; RTI by hand; each ValueError; unknown YAML key; pipeline on synthetic files with the exact schema.
       Methodology: updated: config/cleaning/occupations/tasks.yaml (new: `floor_year: 1980`, `floor_percentile: 0.05`; D-125), config/cleaning/occupations/README.md (new: sources, citation, command, sha256; D-121, D-128)
+      **Done (2026-12-27):** as specified. On real data: floors 0.592 for abstract (23 codes) and 0.015 for manual (26 codes), 330 rows without nulls; RTI runs from −2.4 (farmers) to 6.4 (proofreaders), and most of the highest values are floored codes. Assumptions: the 5% share is compared without a float tolerance; a silver year without the needed columns fails with Polars' own error. Hand mutations that made tests fail: `>` for `>=` at the percentile, an unweighted floor, the manual score not raised in `rti`, the guard `<= 0` weakened to `< 0`, the check for missing codes dropped.
 
 - [ ] **92.2** *(M)* Task distance from the O*NET archive.
       Depends on: 92.1.

@@ -1,0 +1,6 @@
+# Settings of src.jobs.build_occupation_tasks; not a research folder.
+
+# D-125: task_abstract and task_manual below the score of this employment percentile in
+# CPS silver of floor_year are raised to it before the logarithm of RTI.
+floor_year: 1980
+floor_percentile: 0.05
