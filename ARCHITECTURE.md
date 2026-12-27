@@ -108,7 +108,7 @@ beside the estimate it is compared with (D-82, D-84, D-85). Adding a model and k
 
 Detail: extraction — `docs/ipums_cps_extraction.md`, `docs/ep67_extraction_refactoring_pr.md`;
 parsing — `docs/ipums_cps_parsing.md`, `docs/ipums_bronze_cli.md`; BEA silver —
-`docs/bea_silver_derivations.md`; storage choice — `docs/instructions/postgres_vs_duckdb.md`.
+`docs/methodology/bea-capital.md`; storage choice — `docs/instructions/postgres_vs_duckdb.md`.
 
 ## Repository layout
 
@@ -335,7 +335,7 @@ formulas:
 `src/transforms/bea/` builds the yearly BEA silver panel in pandas: asset dimension and wide
 matrices, investment deflators, real net stock, internal rate of return, rental prices,
 Tornqvist capital services, output value; `diagnostics.run_sanity_checks` logs consistency
-checks. Derivations: `docs/bea_silver_derivations.md`.
+checks. Derivations: `docs/methodology/bea-capital.md`.
 
 **Exception to the layer rules (D-24).** The panel aggregates asset lines into IT and non-IT
 buckets (a change of grain), and the BEA bronze parser drops years outside

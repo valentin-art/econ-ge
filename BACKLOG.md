@@ -28,6 +28,7 @@ Ideas outside phases. They become a phase or a ticket when they are needed.
 ## Code
 
 - **BEA silver revisit (D-24).** At the model specification, decide whether the BEA panel's grain change and bronze trim move to gold, ending the BEA exception.
+- **Base year of `y_real`.** The schema of the BEA panel says "ref-year prices", but `y_real` is the published chained-dollar series; `capital_deepening` divides 1990 dollars by it. Correct the description, or rescale `y_real`.
 - **NBER CPS validation (D-25, D-106).** Use the NBER CPS bronze only to cross-check the IPUMS CPS silver (counts, weighted means per year); the order of checks is decided later.
 - **Notebook → `src/` extraction** for logic that still lives only in `notebooks/`.
 - **Module-level `assert`s** in `src/harmonization/cps_tables.py` vanish under `python -O`;

@@ -4,9 +4,7 @@ Companion to `pipelines.bea_extract_pipeline` (BEA API -> raw) and
 `pipelines.bea_silver_pipeline` (bronze -> silver) — the three stages
 `jobs/extract_bea.py`, `jobs/parse_bea_bronze.py`, and
 `jobs/transform_bea_silver.py` each thinly wrap. Pure function of
-already-downloaded raw JSON — no network. `pipelines.bea_pipeline` (the
-fused full-ETL pipeline) also calls `parse_bea_tables` directly rather than
-re-implementing the per-table parsing loop.
+already-downloaded raw JSON — no network.
 """
 
 from pathlib import Path

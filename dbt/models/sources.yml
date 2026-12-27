@@ -18,7 +18,7 @@ sources:
           Annual BEA-derived capital-services panel (IT / non-IT capital
           buckets, Hall-Jorgenson framework), one row per year. Built by
           src/pipelines/bea_silver_pipeline.py from BEA Fixed Assets and NIPA
-          bronze tables; see docs/bea_silver_derivations.md for the full
+          bronze tables; see docs/methodology/bea-capital.md for the full
           derivation. Read directly from data/silver/bea/bea_silver.parquet —
           the full panel is regenerated on every run, no incremental load, no
           unique key beyond `year`.
@@ -116,8 +116,7 @@ sources:
               Internal rate of return, solved from the capital-income
               exhaustion identity. Unconstrained: can occasionally go
               negative alongside a negative net-cost rate for
-              fast-depreciating IT assets (see
-              diagnostics.net_cost_rate_negative in the Python pipeline).
+              fast-depreciating IT assets.
             tests: [not_null]
 
           - name: y_nom

@@ -32,7 +32,7 @@ only against `DECISIONS.md`. Each ticket adds its rows to `rule-index.md`. Do no
 `src/cleaning/{custom_functions,wages,pre1976}.py` or `src/cleaning/functions/*.py`, even a comment:
 their file hash is part of `pipeline_hash`.
 
-- [ ] **93.1** *(M)* Start `docs/methodology/` with the README and the BEA document.
+- [x] **93.1** *(M)* Start `docs/methodology/` with the README and the BEA document.
       Files: docs/methodology/{README,rule-index,bea-capital}.md; delete
       docs/bea_silver_derivations.md; ARCHITECTURE.md (lines 111, 338), audit-plan.md (165),
       dbt/models/sources.yml (21, 120), dbt/models/marts/economy/bea_capital_services.sql (7, 13),
@@ -53,6 +53,10 @@ their file hash is part of `pipeline_hash`.
       Tests: none new; gate.sh (dbt parse); each formula compared with its function; grep of the four
       dead names and of the deleted file
       Methodology: unchanged; src/schemas/silver/bea_silver.py: docstring path only
+      **Done (2026-12-27):** the README, the index and the BEA document; the old file is deleted and its links
+      are updated. Added beyond the ticket, from reading the code: total rental income matches NOS plus depreciation
+      only approximately, `capital_deepening` mixes base years, and the source of the R&D rates is not recorded.
+      The asset table was generated from `ASSET_DIM_RAW`. No new rule in code, so no mutations.
 
 - [ ] **93.2** *(M)* Describe the CPS sample, weights, education and experience.
       Files: docs/methodology/{cps-sample-and-weights,cps-education-experience,rule-index}.md;

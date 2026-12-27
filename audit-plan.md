@@ -162,7 +162,7 @@ layer (Q-4).
 - **A4.1 BEA features:** `src/transforms/bea/`, `src/schemas/silver/` (≈0.8k).
 
 Special attention: chain indices and reference year, Tornqvist weights, depreciation and
-rental price formulas against `docs/bea_silver_derivations.md`, edge years of the window.
+rental price formulas against `docs/methodology/bea-capital.md`, edge years of the window.
 
 ## Phase A5. IO, pipelines, jobs
 
