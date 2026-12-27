@@ -67,6 +67,19 @@ def successor_links(
     )
 
 
+def fill_vectors(own: pl.DataFrame, borrowed: pl.DataFrame, size: int) -> pl.DataFrame:
+    """`fill_missing` by whole vector: only codes with all `size` features are kept."""
+    complete = pl.len().over("code") == size
+    own = own.filter(complete)
+    added = borrowed.filter(complete).join(own, on="code", how="anti")
+    return pl.concat(
+        [
+            own.with_columns(filled=pl.lit(False)),
+            added.with_columns(filled=pl.lit(True)),
+        ]
+    )
+
+
 def fill_missing(own: pl.DataFrame, borrowed: pl.DataFrame) -> pl.DataFrame:
     """`own` plus the `borrowed` values of each (`code`, `element`) that it lacks.
 

@@ -20,6 +20,16 @@ JOB_ZONES = """O*NET-SOC Code,Title,Job Zone,Date
 11-1021.00,B,3,08/2025
 11-1031.00,C,2,08/2025
 """
+# Features 2.C.1 and 2.C.2 on IM. 11-1031 (code 30) lacks 2.C.2; LV is not read.
+KNOWLEDGE = """O*NET-SOC Code,Element ID,Scale ID,Data Value,N
+11-1011.00,2.C.1,IM,5,
+11-1011.00,2.C.2,IM,1,n/a
+11-1011.00,2.C.1,LV,1,
+11-1021.00,2.C.1,IM,1,
+11-1021.00,2.C.2,IM,5,
+11-1021.00,2.C.2,LV,7,
+11-1031.00,2.C.1,IM,3,
+"""
 SETTINGS = """floor_year: 1980
 floor_percentile: 0.05
 task_domains: [abilities]
@@ -59,6 +69,7 @@ def _inputs(root: Path) -> dict[str, Path]:
     with zipfile.ZipFile(raw / "db_31_1_csv.zip", "w") as archive:
         archive.writestr("db_31_1_csv/education.csv", EDUCATION)
         archive.writestr("db_31_1_csv/job_zones.csv", JOB_ZONES)
+        archive.writestr("db_31_1_csv/knowledge.csv", KNOWLEDGE)
     pl.DataFrame({"occ1990dd": [7, 4, 5, 6, 8]}).write_csv(
         recode / "occ1990dd-recode.csv"
     )
@@ -118,7 +129,10 @@ def test_entry_table(tmp_path):
     with capture_logs() as logs:
         written = build_occupation_entry(**inputs)
 
-    assert written == [inputs["out_dir"] / "occ1990dd_entry.parquet"]
+    assert written == [
+        inputs["out_dir"] / "occ1990dd_entry.parquet",
+        inputs["out_dir"] / "occ1990dd_knowledge_distance.parquet",
+    ]
     table = pl.read_parquet(written[0])
     assert table.schema == pl.Schema(
         {
@@ -144,7 +158,12 @@ def test_entry_table(tmp_path):
         # 200 and 300 hold 3 of 8 each.
         (8, None, None, False, False),
     ]
-    missing = [log for log in logs if log["event"] == "occupation_onet_missing"]
+    missing = [
+        log
+        for log in logs
+        if log["event"] == "occupation_onet_missing"
+        and log["table"] == "occ1990dd_entry.parquet"
+    ]
     assert [(log["measure"], log["codes"]) for log in missing] == [
         ("required_education", [6, 8]),
         ("job_zone", [6, 8]),
@@ -152,7 +171,7 @@ def test_entry_table(tmp_path):
     assert [
         (log["measure"], log["code"], log["successor"], log["share"], log["filled"])
         for log in logs
-        if log["event"] == "occupation_successors"
+        if log["event"] == "occupation_successors" and log["measure"] != "knowledge"
     ] == [
         ("required_education", 5, 200, 1.0, True),
         ("required_education", 6, 300, 1.0, False),
@@ -162,6 +181,82 @@ def test_entry_table(tmp_path):
         ("job_zone", 7, 100, 1.0, True),
         ("job_zone", 8, 200, 0.375, False),
     ]
+
+
+def test_knowledge_distance_table(tmp_path):
+    inputs = _inputs(tmp_path)
+
+    with capture_logs() as logs:
+        written = build_occupation_entry(**inputs)
+
+    table = pl.read_parquet(written[1])
+    assert table.schema == pl.Schema(
+        {
+            "occ1990dd_from": pl.Int16,
+            "occ1990dd_to": pl.Int16,
+            "knowledge_distance": pl.Float64,
+            "filled": pl.Boolean,
+        }
+    )
+    assert table.height == 25
+    pairs = {(a, b): (d, f) for a, b, d, f in table.rows()}
+    # Code 4 has weights 6 and 3 on codes 10 and 20: (11/3, 7/3). Code 5 has only
+    # half a vector (code 30) and takes that of code 20: (1, 5). Code 7 takes
+    # codes 10 and 20, the vector of code 4. 6 and 8 stay null. Over 4, 5, 7 both
+    # features have 4 and 7 on one side of the mean and 5 on the other.
+    assert pairs[4, 7] == (pytest.approx(0.0), True)
+    assert pairs[7, 4] == (pytest.approx(0.0), True)
+    assert pairs[4, 5] == (pytest.approx(1.0), True)
+    assert pairs[5, 4] == (pytest.approx(1.0), True)
+    assert pairs[4, 4] == (0.0, False)
+    assert pairs[7, 7] == (0.0, True)
+    assert pairs[4, 6] == (None, False)
+    assert pairs[6, 6] == (None, False)
+    assert pairs[5, 8] == (None, True)
+    assert pairs[8, 5] == (None, True)
+    assert [
+        (log["table"], log["codes"])
+        for log in logs
+        if log["event"] == "occupation_onet_missing" and "measure" not in log
+    ] == [("occ1990dd_knowledge_distance.parquet", [6, 8])]
+    assert [
+        (log["code"], log["successor"], log["filled"])
+        for log in logs
+        if log["event"] == "occupation_successors" and log["measure"] == "knowledge"
+    ] == [(5, 200, True), (6, 300, False), (7, 100, True), (8, 200, False)]
+
+
+def test_filled_codes_enter_the_standardization(tmp_path):
+    inputs = _inputs(tmp_path)
+    # Code 40 (11-1051) goes to occ1990dd 6 with a third vector, (5, 5).
+    knowledge = KNOWLEDGE + "11-1051.00,2.C.1,IM,5,\n11-1051.00,2.C.2,IM,5,\n"
+    with zipfile.ZipFile(inputs["raw_dir"] / "db_31_1_csv.zip", "w") as archive:
+        archive.writestr("db_31_1_csv/education.csv", EDUCATION)
+        archive.writestr("db_31_1_csv/job_zones.csv", JOB_ZONES)
+        archive.writestr("db_31_1_csv/knowledge.csv", knowledge)
+    census = inputs["reference_dir"] / "occ2018_soc2018.csv"
+    census.write_text(census.read_text() + "40,11-1051\n")
+    crosswalk = inputs["crosswalk_path"]
+    crosswalk.write_text(crosswalk.read_text() + "2020,2025,40,6,dorn\n")
+    silver = inputs["silver_dir"] / "2025.parquet"
+    year = pl.read_parquet(silver)
+    pl.concat(
+        [
+            year,
+            year.head(1).with_columns(
+                OCC=pl.lit(40, pl.Int64), OCCLY=pl.lit(40, pl.Int64)
+            ),
+        ]
+    ).write_parquet(silver)
+
+    table = pl.read_parquet(build_occupation_entry(**inputs)[1])
+
+    # Codes 4, 5, 6, 7 are (11/3, 7/3), (1, 5), (5, 5), (11/3, 7/3). With the
+    # filled 5 and 7 the means are (10/3, 11/3) and sd^2 is (19/9, 16/9), so
+    # z4 = (1 / sqrt(19), -1) and z5 = (-7 / sqrt(19), 1).
+    cosine = (-7 / 19 - 1) / ((1 / 19 + 1) * (49 / 19 + 1)) ** 0.5
+    distance = table.filter(occ1990dd_from=4, occ1990dd_to=5)["knowledge_distance"]
+    assert distance.item() == pytest.approx((1 - cosine) / 2)
 
 
 @pytest.mark.parametrize("year", [1968, 2019, 2020, 2025])

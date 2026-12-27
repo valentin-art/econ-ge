@@ -5,6 +5,7 @@ import pytest
 
 from src.transforms.occupations.successors import (
     fill_missing,
+    fill_vectors,
     successor_cells,
     successor_links,
     successors,
@@ -100,4 +101,21 @@ def test_only_the_missing_elements_are_borrowed():
         (8, "a", 2.0, False),
         (8, "b", 3.0, False),
         (9, "a", 5.0, True),
+    ]
+
+
+def test_a_partly_scored_code_takes_the_whole_vector():
+    own = _features((1, "a", 1.0), (1, "b", 2.0), (2, "a", 3.0))
+    borrowed = _features(
+        (1, "a", 9.0), (1, "b", 9.0), (2, "a", 4.0), (2, "b", 5.0), (3, "a", 6.0)
+    )
+
+    filled = fill_vectors(own, borrowed, 2)
+
+    # Code 1 keeps its own, code 3 has half a successor vector and stays out.
+    assert sorted(filled.rows()) == [
+        (1, "a", 1.0, False),
+        (1, "b", 2.0, False),
+        (2, "a", 4.0, True),
+        (2, "b", 5.0, True),
     ]

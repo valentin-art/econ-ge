@@ -6,6 +6,7 @@ from src.transforms.occupations.onet31 import (
     education_scores,
     employment_links,
     job_zone_scores,
+    knowledge_scores,
     soc_links,
 )
 
@@ -156,3 +157,21 @@ def test_occ1990dd_takes_the_mean_weighted_by_2018_code_employment():
 
     # (8 * 3 + 4 * 1) / 4; 30 has no employment, 40 no target, last year's job no part.
     assert means.to_dicts() == [{"code": 4, "element": "x", "value": 7.0}]
+
+
+def test_knowledge_is_one_scale_averaged_over_the_detailed_codes():
+    raw = pl.DataFrame(
+        [
+            ("11-1011.00", "2.C.1", "IM", 2.0),
+            ("11-1011.03", "2.C.1", "IM", 4.0),
+            ("11-1011.00", "2.C.1", "LV", 7.0),
+            ("11-1011.00", "2.C.2", "IM", 1.0),
+        ],
+        schema=["O*NET-SOC Code", "Element ID", "Scale ID", "Data Value"],
+        orient="row",
+    )
+
+    assert sorted(knowledge_scores(raw, "IM").rows()) == [
+        ("11-1011", "2.C.1", 3.0),
+        ("11-1011", "2.C.2", 1.0),
+    ]

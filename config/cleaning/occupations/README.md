@@ -15,7 +15,8 @@ the source files state no licence (D-121).
 It needs `silver/cps/<floor_year>.parquet` (`uv run python -m src.jobs.clean_cps_silver`) and the
 files below in `data/raw/occupations/`. The task scores are for the routineness table, the codes of
 `occ1990dd-recode.csv` for every table, the other files for the task distance. The entry
-requirements have inputs of their own, listed with `occ1990dd_entry.parquet` below.
+requirements and the knowledge distance have inputs of their own, listed with
+`occ1990dd_entry.parquet` below.
 
 | Source | Role | sha256 |
 |---|---|---|
@@ -101,21 +102,18 @@ How hard it is to enter an occupation (D-126). One row per `occ1990dd` code, lev
 | `occ1990dd` | Int16 | occupation code |
 | `required_education` | Float64 | mean of the 12 O*NET categories of required education, weighted by their frequency; 1 = less than a high school diploma, 12 = post-doctoral training |
 | `job_zone` | Float64 | O*NET Job Zone, the preparation needed (education, experience and training on the job), averaged over occupations |
+| `required_education_filled`, `job_zone_filled` | Boolean | the value is taken from the successor (D-127), not measured for the code |
 
 The education categories and the zones are ordinal, so their means are an approximation: equal steps
 between neighbouring levels are assumed. Job Zone runs from 1 to 5, but 31.1 merges 1 and 2, so it
 has four levels, 2 to 5.
-
-| Column | Type | Meaning |
-|---|---|---|
-| `required_education_filled`, `job_zone_filled` | Boolean | the value is taken from the successor (D-127), not measured for the code |
 
 It needs `silver/cps/<year>.parquet` for every year 1968-2025,
 `config/cleaning/crosswalks/cps_occ1990dd.csv`, `tasks.yaml`, and:
 
 | Source | Role | sha256 |
 |---|---|---|
-| `data/raw/occupations/db_31_1_csv.zip` | O*NET 31.1: `education.csv`, `job_zones.csv` in the folder `db_31_1_csv/` | `34cc83255d3b112094f404470b2b122dee955261c56fed4a5fc7271ec3edb9cf` |
+| `data/raw/occupations/db_31_1_csv.zip` | O*NET 31.1: `education.csv`, `job_zones.csv`, `knowledge.csv` in the folder `db_31_1_csv/` | `34cc83255d3b112094f404470b2b122dee955261c56fed4a5fc7271ec3edb9cf` |
 | `data/reference/occupations/occ2018_soc2018.csv` | 2018 SOC codes of each 2018 Census code: `occ2018,soc2018` | `c8d414272948b2e6d9e2d05905be5e474639281dea167b10ed3c8e246855cce1` |
 
 It also needs `data/reference/occupations/occ2010_occ2018.csv`, the 2010 -> 2018 Census code pairs
@@ -164,3 +162,26 @@ This is imputation: in these measures a filled occupation cannot be told from it
 event `occupation_successors` gives, for each measure and each code without its own score, the
 successor, its share and whether the value was filled. A code still without a score is null, with the
 flag false; the log event `occupation_onet_missing` lists such codes.
+
+### `occ1990dd_knowledge_distance.parquet`
+
+How far apart the knowledge of two occupations is (D-126). All ordered pairs of the `occ1990dd`
+codes. The same command builds it, from the inputs of `occ1990dd_entry.parquet`.
+
+| Column | Type | Meaning |
+|---|---|---|
+| `occ1990dd_from`, `occ1990dd_to` | Int16 | occupation codes |
+| `knowledge_distance` | Float64 | (1 - cosine) / 2 of the two knowledge vectors, in [0, 1], 0 for a code with itself; null if either code has no vector |
+| `filled` | Boolean | the vector of either code is taken from its successor (D-127) |
+
+**Features.** The vector of an occupation is the scores on the scale `onet_scale` (`IM`,
+importance) of `knowledge.csv`, one feature per `Element ID` (33 in 31.1). They are mapped to
+`occ1990dd` as the entry requirements are (steps 1-3 of **Mapping (D-126)**).
+
+**Merged codes (D-127).** The successor is chosen as above, but the vector is filled whole: a code
+keeps its own scores only if it has every feature, otherwise all of them come from the successor. If
+the successor lacks a feature too, the code is null. The log event `occupation_successors` has the
+measure `knowledge` here, and `occupation_onet_missing` lists the null codes.
+
+**Formula (D-114, D-126).** As for `task_distance`. Filled codes enter the mean and sd of the
+standardization, so their successors count twice.

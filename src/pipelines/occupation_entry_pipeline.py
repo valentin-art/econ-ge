@@ -1,7 +1,11 @@
-"""O*NET 31.1 and CPS silver -> entry requirements in silver/occupations/ (D-126, D-127)."""
+"""O*NET 31.1 and CPS silver -> entry and knowledge tables in silver/occupations/.
+
+D-126, D-127.
+"""
 
 import io
 import zipfile
+from collections.abc import Iterable
 from pathlib import Path
 
 import polars as pl
@@ -9,13 +13,14 @@ import structlog
 
 from src.pipelines.occupation_tasks_pipeline import load_task_settings
 from src.transforms.occupations.crosswalk import LINKED_YEARS
-from src.transforms.occupations.distance import wide_features
+from src.transforms.occupations.distance import feature_distance, wide_features
 from src.transforms.occupations.onet import weighted_feature_mean
 from src.transforms.occupations.onet31 import (
     education_scores,
     employment_by_occ2018,
     employment_links,
     job_zone_scores,
+    knowledge_scores,
     soc_links,
 )
 from src.transforms.occupations.report import SILVER_COLUMNS, occupation_cells
@@ -25,6 +30,7 @@ from src.transforms.occupations.successors import (
 from src.transforms.occupations.successors import (
     SUCCESSOR_YEARS,
     fill_missing,
+    fill_vectors,
     successor_cells,
     successor_links,
     successors,
@@ -33,6 +39,7 @@ from src.transforms.occupations.successors import (
 logger = structlog.get_logger(__name__)
 
 ENTRY_TABLE = "occ1990dd_entry.parquet"
+KNOWLEDGE_TABLE = "occ1990dd_knowledge_distance.parquet"
 ONET_ZIP = "db_31_1_csv.zip"
 ONET_FOLDER = "db_31_1_csv"
 CENSUS_SOC = "occ2018_soc2018.csv"
@@ -57,12 +64,12 @@ def _silver_years(silver_dir: Path, years: tuple[int, int]) -> list[pl.LazyFrame
     return [pl.scan_parquet(path) for path in paths]
 
 
-def _log_successors(entry: pl.DataFrame, measure: str, chosen: pl.DataFrame) -> None:
+def _log_successors(
+    measure: str, lacking: Iterable[tuple[int, bool]], chosen: pl.DataFrame
+) -> None:
     # The codes without a score of their own: filled, or still null.
-    flag = f"{measure}_filled"
-    lacking = entry.filter(pl.col(flag) | pl.col(measure).is_null())
     found = {row["code"]: row for row in chosen.to_dicts()}
-    for code, filled in lacking.select("occ1990dd", flag).iter_rows():
+    for code, filled in lacking:
         row = found.get(code, {})
         logger.info(
             "occupation_successors",
@@ -74,6 +81,103 @@ def _log_successors(entry: pl.DataFrame, measure: str, chosen: pl.DataFrame) -> 
         )
 
 
+def _entry_scores(archive: Path) -> pl.DataFrame:
+    education = _read_onet(
+        archive,
+        "education.csv",
+        {
+            "O*NET-SOC Code": pl.String,
+            "Element ID": pl.String,
+            "Scale ID": pl.String,
+            "Category": pl.Int64,
+            "Data Value": pl.Float64,
+        },
+    )
+    zones = _read_onet(
+        archive,
+        "job_zones.csv",
+        {"O*NET-SOC Code": pl.String, "Job Zone": pl.Int64},
+    )
+    return pl.concat([education_scores(education), job_zone_scores(zones)])
+
+
+def _knowledge_scores(archive: Path, scale: str) -> pl.DataFrame:
+    knowledge = _read_onet(
+        archive,
+        "knowledge.csv",
+        {
+            "O*NET-SOC Code": pl.String,
+            "Element ID": pl.String,
+            "Scale ID": pl.String,
+            "Data Value": pl.Float64,
+        },
+    )
+    return knowledge_scores(knowledge, scale)
+
+
+def _own_and_borrowed(
+    scores: pl.DataFrame,
+    census_links: pl.DataFrame,
+    own_links: pl.DataFrame,
+    borrowed_links: pl.DataFrame,
+) -> tuple[pl.DataFrame, pl.DataFrame]:
+    by_occ2018 = weighted_feature_mean(scores, census_links)
+    return (
+        weighted_feature_mean(by_occ2018, own_links),
+        weighted_feature_mean(by_occ2018, borrowed_links),
+    )
+
+
+def _entry_table(
+    own: pl.DataFrame,
+    borrowed: pl.DataFrame,
+    codes: set[int],
+    chosen: pl.DataFrame,
+) -> pl.DataFrame:
+    by_code = fill_missing(own, borrowed)
+    entry = wide_features(by_code.drop("filled"), codes).select("occ1990dd", *MEASURES)
+    for measure in MEASURES:
+        filled = by_code.filter((pl.col("element") == measure) & pl.col("filled"))
+        flag = f"{measure}_filled"
+        entry = entry.with_columns(
+            pl.col("occ1990dd").is_in(filled["code"].to_list()).alias(flag)
+        )
+        lacking = entry.filter(pl.col(flag) | pl.col(measure).is_null())
+        _log_successors(measure, lacking.select("occ1990dd", flag).iter_rows(), chosen)
+        missing = entry.filter(pl.col(measure).is_null())["occ1990dd"].to_list()
+        if missing:
+            logger.warning(
+                "occupation_onet_missing",
+                table=ENTRY_TABLE,
+                measure=measure,
+                codes=missing,
+            )
+    return entry
+
+
+def _knowledge_table(
+    own: pl.DataFrame,
+    borrowed: pl.DataFrame,
+    size: int,
+    codes: set[int],
+    chosen: pl.DataFrame,
+) -> pl.DataFrame:
+    by_code = fill_vectors(own, borrowed, size)
+    filled = set(by_code.filter(pl.col("filled"))["code"]) & codes
+    missing = sorted(codes - set(by_code["code"]))
+    lacking = [(code, code in filled) for code in sorted(filled | set(missing))]
+    _log_successors("knowledge", lacking, chosen)
+    if missing:
+        logger.warning("occupation_onet_missing", table=KNOWLEDGE_TABLE, codes=missing)
+    distance = feature_distance(
+        wide_features(by_code.drop("filled"), codes), "knowledge_distance"
+    )
+    return distance.with_columns(
+        filled=pl.col("occ1990dd_from").is_in(list(filled))
+        | pl.col("occ1990dd_to").is_in(list(filled))
+    )
+
+
 def build_occupation_entry(
     raw_dir: Path,
     silver_dir: Path,
@@ -82,7 +186,7 @@ def build_occupation_entry(
     config_path: Path,
     out_dir: Path,
 ) -> list[Path]:
-    """Build the entry requirement table.
+    """Build the entry requirement and knowledge distance tables.
 
     Args:
         raw_dir: data/raw/occupations.
@@ -94,7 +198,8 @@ def build_occupation_entry(
 
     Raises:
         FileNotFoundError: an input is missing.
-        ValueError: the settings, the scores or the SOC codes are invalid.
+        ValueError: the settings, the scores or the SOC codes are invalid, or a
+            knowledge feature is constant.
     """
     settings = load_task_settings(config_path)
     census_path = reference_dir / CENSUS_SOC
@@ -120,59 +225,36 @@ def build_occupation_entry(
         for silver in _silver_years(silver_dir, SUCCESSOR_YEARS)
     ).collect()
     archive = raw_dir / ONET_ZIP
-    education = _read_onet(
-        archive,
-        "education.csv",
-        {
-            "O*NET-SOC Code": pl.String,
-            "Element ID": pl.String,
-            "Scale ID": pl.String,
-            "Category": pl.Int64,
-            "Data Value": pl.Float64,
-        },
-    )
-    zones = _read_onet(
-        archive,
-        "job_zones.csv",
-        {"O*NET-SOC Code": pl.String, "Job Zone": pl.Int64},
-    )
-    scores = pl.concat([education_scores(education), job_zone_scores(zones)])
+    entry_scores = _entry_scores(archive)
+    knowledge = _knowledge_scores(archive, settings.onet_scale)
     crosswalk = pl.read_csv(
         crosswalk_path,
         columns=["start_year", "code", "occ1990dd"],
         schema_overrides={"code": pl.Int64, "occ1990dd": pl.Int64},
     )
     recode = pl.read_csv(raw_dir / "acemoglu_autor_table5" / "occ1990dd-recode.csv")
+    codes = set(recode["occ1990dd"])
 
-    by_occ2018 = weighted_feature_mean(scores, soc_links(scores["code"], census))
-    own = weighted_feature_mean(by_occ2018, employment_links(crosswalk, cells))
+    census_links = soc_links([*entry_scores["code"], *knowledge["code"]], census)
+    own_links = employment_links(crosswalk, cells)
     chosen = successors(workers)
-    links = successor_links(
+    borrowed_links = successor_links(
         chosen, pairs, employment_by_occ2018(cells), settings.successor_min_share
     )
-    by_code = fill_missing(own, weighted_feature_mean(by_occ2018, links))
-    entry = wide_features(by_code.drop("filled"), set(recode["occ1990dd"])).select(
-        "occ1990dd", *MEASURES
+    links = (census_links, own_links, borrowed_links)
+    entry = _entry_table(*_own_and_borrowed(entry_scores, *links), codes, chosen)
+    distance = _knowledge_table(
+        *_own_and_borrowed(knowledge, *links),
+        knowledge["element"].n_unique(),
+        codes,
+        chosen,
     )
-    for measure in MEASURES:
-        filled = by_code.filter((pl.col("element") == measure) & pl.col("filled"))
-        entry = entry.with_columns(
-            pl.col("occ1990dd")
-            .is_in(filled["code"].to_list())
-            .alias(f"{measure}_filled")
-        )
-        _log_successors(entry, measure, chosen)
-        missing = entry.filter(pl.col(measure).is_null())["occ1990dd"].to_list()
-        if missing:
-            logger.warning(
-                "occupation_onet_missing",
-                table=ENTRY_TABLE,
-                measure=measure,
-                codes=missing,
-            )
 
     out_dir.mkdir(parents=True, exist_ok=True)
-    path = out_dir / ENTRY_TABLE
-    entry.write_parquet(path)
-    logger.info("occupation_table_written", path=str(path), rows=entry.height)
-    return [path]
+    written = []
+    for table, name in [(entry, ENTRY_TABLE), (distance, KNOWLEDGE_TABLE)]:
+        path = out_dir / name
+        table.write_parquet(path)
+        logger.info("occupation_table_written", path=str(path), rows=table.height)
+        written.append(path)
+    return written

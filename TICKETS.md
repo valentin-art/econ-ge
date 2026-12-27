@@ -89,7 +89,7 @@ In `silver/occupations/`, built by `src.jobs.build_occupation_tasks`:
       Hand mutations, each caught by a test: `>` for `>=` at the threshold; tie to the larger code; NIU kept; no worker filter; split parts weighted equally; own scores overwritten; flag true for an unfilled null.
       Real build: `job_zone` filled for 24 of 25 codes (349 stays null), `required_education` for 23 of 26 (349, 473 and 475 stay null: 31.1 has no education data for farmers, SOC 11-9013).
 
-- [ ] **92.5** *(S)* Knowledge distance from O*NET 31.1.
+- [x] **92.5** *(S)* Knowledge distance from O*NET 31.1.
       Depends on: 92.4.
       Files: src/transforms/occupations/onet31.py, src/pipelines/occupation_entry_pipeline.py, config/cleaning/occupations/README.md, tests/unit/transforms/occupations/test_onet31.py, tests/unit/pipelines/test_occupation_entry_pipeline.py
       Rules:
@@ -98,6 +98,9 @@ In `silver/occupations/`, built by `src.jobs.build_occupation_tasks`:
       - `filled` is true if either code of the pair was filled.
       Tests: a filled code is at distance 0 from a successor with the same scores; a partly scored code takes the whole vector; `filled` in both directions; null pairs; exact schema and row count.
       Methodology: updated: config/cleaning/occupations/README.md (D-126)
+      **Done (2026-12-27):** as above; `successors.py` got `fill_vectors`, with a test in `test_successors.py`. Assumptions: a complete vector has every `Element ID` that `knowledge.csv` holds on the scale; `occupation_successors` has the measure `knowledge`; an SOC tie found only in `knowledge.csv` stops the entry table too.
+      Hand mutations, each caught by a test: scale filter removed; filling per feature; filled codes left out of the standardization; `filled` ignoring either side of the pair.
+      Real build: 108,900 pairs, symmetric, zero diagonal, max 0.923, 24 codes filled, null only for 349. Physicians-nurses 0.02, physicians-programmers 0.67. A separate pandas calculation on the 305 unfilled codes agrees (correlation 0.997; the rest is the filled codes in the mean and sd).
 
 - [ ] **92.6** *(M)* Report: each measure on the other source.
       Depends on: 92.5.

@@ -63,6 +63,18 @@ def job_zone_scores(raw: pl.DataFrame) -> pl.DataFrame:
     return _by_soc(raw.rename({"Job Zone": "value"}), "job_zone")
 
 
+def knowledge_scores(raw: pl.DataFrame, scale: str) -> pl.DataFrame:
+    """One scale of the Knowledge scores by SOC, detailed codes weighted equally."""
+    return (
+        raw.filter(pl.col("Scale ID") == scale)
+        .group_by(
+            pl.col("O*NET-SOC Code").str.slice(0, 7).alias("code"),
+            pl.col("Element ID").alias("element"),
+        )
+        .agg(pl.col("Data Value").mean().alias("value"))
+    )
+
+
 def soc_links(socs: Collection[str], census: pl.DataFrame) -> pl.DataFrame:
     """SOC -> 2018 Census code by the longest SOC prefix of `census`, weights equal.
 
