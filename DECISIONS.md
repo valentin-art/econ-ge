@@ -1129,3 +1129,19 @@ between two surveys share `CPSIDP` and sex, with age up by 0–2 years, and take
 survey. `CPSIDP` links adjacent March surveys only from 1978–79, and not 1985–86 or 1995–96, so the
 changes of 1968 and 1971 are seen only within an interview. Rejected: ages 25–64, the sample of the
 first measurements, whose levels are therefore not comparable with the report.
+
+## D-121. Occupation tables built from published files stay out of git
+
+2026-12-27 (EP-91). The repository is public, and the files of Dorn and of Acemoglu and Autor state no
+licence. `cps_occ1990dd.csv` and `occ1990dd_group.csv` are therefore built by a job from
+`data/raw/occupations/` into `config/cleaning/crosswalks/`, where git ignores them; the README there
+names the sources, their sha256 and the command. The extracted table of Technical Paper 59 and its
+corrections stay local too, in `data/reference/occupations/`. The coarse tables of D-119 are ours and
+are committed. The content still enters `context_hash`. Cost: a fresh clone cannot build silver before
+the files are downloaded and the job is run, and tests on the real tables are skipped there.
+
+## D-122. Dorn's target 874 is read as 873
+
+2026-12-27 (EP-91). `occ1990_occ1990dd` sends 873 to 874, which is not an `occ1990dd` code, and 874 to
+873, "Production helpers". The 1980 file sends both to 873, so 874 is taken for a slip and becomes
+873. Rejected: null, which would lose the occupation in 1992–2002.

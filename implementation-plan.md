@@ -284,7 +284,7 @@ Drafts, in the order agreed with the user on 2026-12-23; each is one PR under th
 - **Out of scope:** routineness and distance (D-115, the draft below); detailed occupations before
   1968; a correction of the 1983 break with Census Technical Paper 59, unless calibration needs it; a
   correction of mobility for coding errors (`BACKLOG.md`, "Occupations").
-- **Decisions:** D-112, D-113, D-115 to D-120.
+- **Decisions:** D-112, D-113, D-115 to D-122.
 - **Context:** `plans/occupation-mapping.md` (local, not in git): sources and links, measurements,
   risks. Raw files: `data/raw/occupations/`.
 - **Done when:** every worker of 1962–2025 (`OCC`) and 1963–2025 (`OCCLY`) has one of the five
@@ -302,7 +302,7 @@ Drafts, in the order agreed with the user on 2026-12-23; each is one PR under th
   and farthest pairs of well-known occupations).
 - **Decisions:** D-114. Open: Q-19, Q-21, Q-22.
 - **Context:** `plans/occupation-mapping.md`, sections 4 and 5. Raw files are in `data/raw/occupations/`,
-  except O*NET 31.1: https://www.onetcenter.org/dl_files/database/db_31_1_excel.zip (also `_csv`).
+  O*NET 31.1 included (`db_31_1_csv.zip`, https://www.onetcenter.org/dl_files/database/db_31_1_csv.zip).
 - **Done when:** every `occ1990dd` code has routineness and distances, or is listed as missing.
 
 ## Phase EP-90. Topcodes and labour-supply methodology
