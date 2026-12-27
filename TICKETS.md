@@ -28,7 +28,7 @@ the real ones is skipped with a reason when they are absent.
 
 - [x] **91.0** *(S)* Plan, decisions and tickets of the phase.
 
-- [ ] **91.1** *(M)* Build the code table for 1968–2019 and the group table from the published files.
+- [x] **91.1** *(M)* Build the code table for 1968–2019 and the group table from the published files.
       Files: src/transforms/occupations/{__init__,crosswalk}.py, src/pipelines/occupation_crosswalk_pipeline.py, src/jobs/build_occupation_crosswalk.py, tests/unit/transforms/occupations/, tests/unit/pipelines/test_occupation_crosswalk_pipeline.py
       Rules:
       - Rows `start_year,end_year,code,occ1990dd,route`; `route` = `dorn`. Files by range: 1960 → 1968–70, 1970 → 1971–82, 1980 → 1983–91, 1990 → 1992–2002, 2000 → 2003–10, 2010 → 2011–19 (D-112, D-117). Codes are integers as delivered: 2003–10 = Dorn's code × 10; the string codes of 2010 are cast.
@@ -37,6 +37,7 @@ the real ones is skipped with a reason when they are absent.
       - Group table `start_year,end_year,occ1990dd,occ_group`, 1968–2025: Recode 11, 12, 13 → 1; 21, 22 → 2; 23, 31 → 3; 32, 33, 34 → 4; 40 → 5; exception 472 → 4 (D-119). An unknown Recode raises.
       Tests: 1960 code 0 → 23; 1970 code 0 → null; '0010' → 10; 2000 code 23 → 230; target 991 → null; 874 → 873; 877 → ValueError; duplicate → ValueError; 472 → 4, 473 → 5; Recode 50 → ValueError.
       Methodology: unchanged
+      **Done (2026-12-27):** As planned. On the real files: 2,715 rows, all 330 codes with a group. Assumptions: the valid targets are the `occ1990dd` column of the recode file, whose count is not checked; Stata value labels are not read; 905 is not added before 1983, but one in an earlier Dorn file becomes a null row. Hand mutations, each failing a test: 874 kept; × 10 removed; 905 not added; 472 → 5; the checks for a real target of a null code, an unknown target, a duplicate and an unknown Recode disabled; 905/991/999 kept; NIU 999 and NIU 0 not added (the last one needed a new test).
 
 - [ ] **91.2** *(M)* Add the bronze-based rows and the `routes` criterion.
       Depends on: 91.1.
