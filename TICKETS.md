@@ -239,23 +239,30 @@ D-92, D-96, D-97 (one config per research, shared bronze), D-100, D-105 (gold fr
       column check lists wage_low_wk_km and wage_low_hr_km; 90.9 adds the $40 columns for
       `inequality`. Hand mutations, each caught: the low-wage column, the relation or the silver
       folder fixed in a macro; race3 taken off the list.
-- [ ] **90.9** *(M)* Gold tables and the Katz-Murphy run of `inequality`.
+- [ ] **90.9** *(M)* Gold tables, Katz-Murphy runs and notebook of `inequality`.
       Files: dbt/models/staging/stg_inequality.sql,
       dbt/models/intermediate/int_inequality_wage_sample.sql, dbt/models/sources.yml,
       dbt/models/{staging/_stg__models,intermediate/_int__models}.yml,
       dbt/tests/singular/inequality_{silver_columns_every_year,tables_cover_silver_years}.sql,
-      config/gold/inequality.yaml, dbt/models/generated/*, config/models/katz_murphy_inequality.yaml,
-      tests; dbt/dbt_project.yml (protected: the orchestrator adds the variable before the start)
+      config/gold/inequality.yaml, dbt/models/generated/*,
+      config/models/{katz_murphy_aa,katz_murphy_akk,college_gap}_inequality.yaml,
+      notebooks/katz_murphy_inequality.ipynb (gitignored), tests; dbt/dbt_project.yml (protected: the orchestrator adds the variable before the start)
       Rules:
       - int_inequality_wage_sample is the macro over stg_inequality; the cps_* settings apply to it.
       - `inequality_low_wage`: usd_67 (default; wage_low_wk_km, wage_low_hr_km) | usd_40
         (wage_low_wk, wage_low_hr); another value fails the build (D-68).
       - inequality_wage_cells and inequality_labor_supply have the cells and blocks of
         cps_wage_cells_yaml and cps_labor_supply_yaml.
-      - katz_murphy_inequality equals katz_murphy_akk except for `inputs`.
+      - Three runs instead of one (the user, 2026-12-27): katz_murphy_aa_inequality,
+        katz_murphy_akk_inequality and college_gap_inequality equal the runs of cps except for
+        `inputs`.
+      - The notebook (the user, 2026-12-27) copies katz_murphy_model.ipynb for these runs and adds a
+        section with the coefficients, sigma and the college gap of both researches side by side; it
+        only reads the outputs of cps.
+      - The column check of `inequality` also covers wage_low_wk and wage_low_hr.
       Tests: on the same rows both sample models give the same flags; both values of the setting and
       a wrong one; the generated files are up to date; the manifest reaches only silver/inequality.
-      Methodology: updated: config/gold/inequality.yaml, config/models/katz_murphy_inequality.yaml
+      Methodology: updated: config/gold/inequality.yaml, config/models/*_inequality.yaml
       (D-68, D-100, D-110)
 - [x] **90.10** *(S)* IPUMS quality flags requested once for the whole extract.
       Added on the user's request (2026-12-27): IPUMS refused an extract, because since 8c0f197 the
