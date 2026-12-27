@@ -127,4 +127,5 @@ In `silver/occupations/`, built by `src.jobs.build_occupation_tasks`:
 - [x] **92.R** *(S)* Review fixes of phase EP-92.
       **Done (2026-12-27):** round 1 (grade A-, 2 must-fix, 8 cheap-fix). New tests: `test_soc_scores_reach_the_census_code_by_socwt`, `test_an_soc_without_a_census_code_is_logged` (`test_occupation_tasks_pipeline.py`) and `test_rounding_does_not_leave_the_unit_interval` (`test_occupation_distance.py`). `knowledge_scores` is now `element_scores`; comments of `tasks.yaml` and the README corrected, no value changed.
       Hand mutations, each caught by a test: `socwt` replaced by 1; no clip to [0, 1]; no log of dropped SOC codes.
-      Real build: tables unchanged within 1e-9. The archive SOCs 113040 and 191020 have no 2000 Census code; they are group codes whose detailed codes are mapped, so no occupation loses its scores.
+      Real build: tables unchanged within 1e-9. The archive SOCs 113040 and 191020 have no 2000 Census code; their own scores are not used, but their detailed codes are mapped, and only 349 and 415 end without a vector.
+      Round 2 (the fixes only, grade A): no must-fix; 3 cheap-fix on wording, import order and line width.

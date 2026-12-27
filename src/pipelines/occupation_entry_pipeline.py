@@ -18,10 +18,10 @@ from src.transforms.occupations.distance import feature_distance, wide_features
 from src.transforms.occupations.onet import weighted_feature_mean
 from src.transforms.occupations.onet31 import (
     education_scores,
+    element_scores,
     employment_by_occ2018,
     employment_links,
     job_zone_scores,
-    element_scores,
     soc_links,
 )
 from src.transforms.occupations.report import SILVER_COLUMNS, occupation_cells

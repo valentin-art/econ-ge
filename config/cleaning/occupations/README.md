@@ -70,8 +70,8 @@ importance) of the files named by `task_domains`, one feature per `Element ID`: 
    D-122), weighted by `lswt`. Codes without a target are dropped and logged.
 
 A SOC absent from `soc-census-weights.dta` is dropped at step 2 and logged (`occupation_soc_dropped`):
-on the files above these are the group codes 113040 and 191020, whose detailed codes are in the
-table, so no occupation loses its scores.
+on the files above these are the group codes 113040 and 191020. Their own scores are not used;
+their detailed codes are in the table, and only 349 and 415 end without a vector.
 
 The archive's own `occ1990dd` column is not read: Dorn's table replaces its mapping, which differs
 in 7 of 471 codes (2.4% of the weight) and sends, among others, air traffic controllers (227) and
@@ -155,9 +155,10 @@ without the two codes whose SOC is "none" (9830, 9920). It has 568 rows, one per
 classification merged away, takes the score of its successor, each measure separately; a code's own
 score is never replaced.
 
-1. The successor is the `OCC10LY` with the largest weight (silver `weight`: `ASECWT`, adjusted in 2014, D-71) among the workers of last year
-   (`WKSWORK2` 1-6) of CPS 1968-2019 with that `occ1990dd_ly`. NIU (0, 9999) and missing `OCC10LY`
-   do not count; a tie goes to the smaller code.
+1. The successor is the `OCC10LY` with the largest weight (silver `weight`: `ASECWT`, adjusted in
+   2014, D-71) among the workers of last year (`WKSWORK2` 1-6) of CPS 1968-2019 with that
+   `occ1990dd_ly`. NIU (0, 9999) and missing `OCC10LY` do not count; a tie goes to the smaller
+   code.
 2. It is used only if it holds at least `successor_min_share` (`tasks.yaml`) of those workers.
 3. The value is the mean over the 2018 codes of that 2010 code (`occ2010_occ2018.csv`) that have the
    score, weighted by their employment in 2020-25 as in step 3 above.

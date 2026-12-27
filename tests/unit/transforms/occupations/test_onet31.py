@@ -4,9 +4,9 @@ import pytest
 from src.transforms.occupations.onet import weighted_feature_mean
 from src.transforms.occupations.onet31 import (
     education_scores,
+    element_scores,
     employment_links,
     job_zone_scores,
-    element_scores,
     soc_links,
 )
 
