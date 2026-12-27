@@ -117,7 +117,7 @@ their file hash is part of `pipeline_hash`.
       TODOs are closed by the codebook check recorded in the EP-90 phase text; that text confirms the missing code
       99999999 only, so the comment names only it. No new rule in code, so no mutations.
 
-- [ ] **93.5** *(M)* Describe the CPS gold samples and tables.
+- [x] **93.5** *(M)* Describe the CPS gold samples and tables.
       Files: docs/methodology/{cps-gold-tables,rule-index}.md
       Rules:
       - The weekly, hourly and labour samples condition by condition, with null handling (D-67 to
@@ -129,6 +129,8 @@ their file hash is part of `pipeline_hash`.
       reports EP-84, EP-87, EP-89
       Tests: none; all 11 vars present
       Methodology: unchanged
+      **Done (2026-12-27):** the document, with every one of the 11 settings. The count of thin cells is quoted from
+      the EP-84 report, before experience was extended to 48 years. No new rule in code, so no mutations.
 
 - [ ] **93.6** *(L)* Describe occupations in one document.
       Files: docs/methodology/{occupations,rule-index}.md; config/cleaning/crosswalks/README.md,

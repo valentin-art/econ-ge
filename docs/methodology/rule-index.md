@@ -91,3 +91,17 @@ Step names are those of `config/cleaning/cps/pipeline.yaml` and `config/cleaning
 | `pareto_tail` | [Pareto tail](cps-top-values.md#pareto-tail) | D-108 | `src/cleaning/functions/top_values.py` |
 | `census_swap` | [Census swap values](cps-top-values.md#census-swap-values) | D-107; — for `PERNUM` + 40 and 3% | `src/cleaning/functions/top_values.py` |
 | `hourly_cap` | [Hourly cap](cps-top-values.md#hourly-cap) | D-110 | `src/cleaning/functions/top_values.py` |
+
+### Samples and final tables
+
+| Rule or step | Section | D-n | Code |
+|---|---|---|---|
+| `cps_experience_rounding`; single years to 48, ten-year groups to 39 | [Experience in cells](cps-gold-tables.md#experience-in-cells) | D-67, D-83, D-88 | `dbt/macros/cps_wage_sample.sql` |
+| `int_cps_wage_sample`, `int_inequality_wage_sample`: weekly and hourly samples | [Wage samples](cps-gold-tables.md#wage-samples) | D-67, D-68, D-101 | `dbt/macros/cps_wage_sample.sql` |
+| The same: hours sample | [Hours sample](cps-gold-tables.md#hours-sample) | D-69, D-73 | `dbt/macros/cps_wage_sample.sql` |
+| `cps_weekly_sample`, `cps_hourly_sample`, `cps_full_time_flag`, `cps_worker_class`, `cps_age_min`, `cps_age_max`, `cps_allocated`, `cps_weights`, `cps_labor_sample` | [Settings](cps-gold-tables.md#settings) | D-68 | `dbt/dbt_project.yml` |
+| `inequality_low_wage` | [Settings](cps-gold-tables.md#settings) | D-110 | `dbt/dbt_project.yml` |
+| `cps_wages_weekly`, `cps_wages_hourly` | [Tables](cps-gold-tables.md#tables) | D-67 | `dbt/models/marts/labor/` |
+| `cps_wage_cells` | [Tables](cps-gold-tables.md#tables) | D-83 | `dbt/models/marts/labor/cps_wage_cells.sql` |
+| `cps_labor_supply` | [Tables](cps-gold-tables.md#tables) | D-49, D-69, D-83 | `dbt/models/marts/labor/cps_labor_supply.sql` |
+| `inequality_wage_cells`, `inequality_labor_supply`, `cps_wage_cells_yaml`, `cps_labor_supply_yaml` | [Tables declared in a file](cps-gold-tables.md#tables-declared-in-a-file) | D-100, D-101, D-102, D-104 | `config/gold/` |
