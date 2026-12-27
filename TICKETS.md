@@ -116,9 +116,10 @@ In `silver/occupations/`, built by `src.jobs.build_occupation_tasks`:
       Hand mutations, each caught by a test: a sign in `rti_onet`; `occ2000` codes without features kept; 874 not read as 873; the diagonal included; `n` over all rows.
       Real run: `rti` 0.48; `task_routine` 0.26 (`r_cog`) and 0.40 (`r_man`); `task_abstract` 0.70 and 0.55; `task_manual` 0.51; `task_distance` 0.48 with DOT and 0.86 with O*NET 31.1. The silver tables equal those of the code before this ticket within 1e-9; they are not byte-identical between runs.
 
-- [ ] **92.7** *(S)* Task panels of the diagnostic notebook. Written and run by the orchestrator, as 91.9 was.
+- [x] **92.7** *(S)* Task panels of the diagnostic notebook. Written and run by the orchestrator, as 91.9 was.
       Depends on: 92.6.
       Files: notebooks/occupation_mapping.ipynb (local, not in git: D-15)
       Rules: reads the four tables, `correlations.csv` and `occ1990dd_group.csv` through `Settings`; no formulas of the measures. Panels: RTI by category with floored codes marked; DOT against O*NET; nearest and farthest occupations for 84, 178, 313, 337, 453, 804; required education and Job Zone by category; filled codes listed.
       Tests: none; it runs from top to bottom.
       Methodology: unchanged
+      **Done (2026-12-27):** sections 7-11 of the notebook; it runs from top to bottom. 48 codes have a floored score. Median RTI over codes: 3.06 routine cognitive, 1.01 routine manual, 0.36 non-routine manual, 0.23 non-routine cognitive, -0.03 agriculture.
