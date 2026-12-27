@@ -234,6 +234,12 @@ Full spec: `docs/instructions/cleaning_architecture.md`.
   tables) and `occ_ambiguous`, each also as `_ly` from `OCCLY`; `functions/occupation.py` writes
   `occ_class`. `src.jobs.report_occupations` writes diagnostics of silver to
   `outputs/occupations/<name>/`. Sources and known gaps: `config/cleaning/crosswalks/README.md`.
+- **Occupational tasks (D-114, D-124 to D-128).** Side tables in `silver/occupations/`, keyed to
+  `occ1990dd`; no silver research reads them. RTI comes from DOT 1977, unstandardized, with abstract and
+  manual scores floored at the weighted 5th percentile of CPS 1980. The task distance uses 93 features of
+  the archived O*NET, linked by Dorn's table. Required education, Job Zone and knowledge distance come from
+  O*NET 31.1, where a code merged in 2018 takes its successor's scores and a flag. DOT and the two O*NET
+  versions are never spliced into one measure. Missing scores stay null and are listed.
 - **CPS gold marts (D-67..D-69, D-73, D-83, D-88).** `int_cps_wage_sample` flags the weekly, hourly
   and labour samples and assigns the `pexp` cells; `cps_wages_weekly`, `cps_wages_hourly` and
   `cps_labor_supply` aggregate them; labour supply starts at income year 1963. `cps_wage_cells`

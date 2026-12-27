@@ -293,17 +293,27 @@ Drafts, in the order agreed with the user on 2026-12-23; each is one PR under th
   gaps; the crosswalk tests pass; ambiguous codes carry the flag; the diagnostic notebook runs from
   top to bottom.
 
-## Phase draft: Occupational tasks
+## Phase EP-92. Occupational tasks
 
-- **Layer:** side tables keyed to `occ1990dd`, after EP-91.
-- **Goal:** routineness of occupations and distance between them (D-114, D-115).
-- **Scope:** routineness from DOT 1977 and distance from O*NET, each checked on the other source; the
-  task panels of the diagnostic notebook (routineness by category, DOT against O*NET, the nearest
-  and farthest pairs of well-known occupations).
-- **Decisions:** D-114. Open: Q-19, Q-21, Q-22.
-- **Context:** `plans/occupation-mapping.md`, sections 4 and 5. Raw files are in `data/raw/occupations/`,
-  O*NET 31.1 included (`db_31_1_csv.zip`, https://www.onetcenter.org/dl_files/database/db_31_1_csv.zip).
-- **Done when:** every `occ1990dd` code has routineness and distances, or is listed as missing.
+- **Layer:** silver; side tables keyed to `occ1990dd`, in `silver/occupations/` (D-128).
+- **Goal:** routineness of occupations, the distance between them, and the requirements to enter them.
+- **Scope, routineness:** RTI from DOT 1977 with the floor of CPS 1980 (D-125).
+- **Scope, distance:** task distance from the O*NET scores of the Acemoglu–Autor archive (D-124).
+- **Scope, entry:** required education, Job Zone and knowledge distance from O*NET 31.1, with merged
+  occupations filled from their successor and flagged (D-126, D-127).
+- **Scope, checks:** RTI on O*NET, distance on the five DOT indices and on O*NET 31.1, as a report.
+- **Scope, notebook:** task panels of the local diagnostic notebook (D-15): routineness by category, DOT
+  against O*NET, the nearest and farthest pairs of well-known occupations, entry requirements.
+- **Out of scope:** a 5×5 matrix of the categories; a directed cost of moving; observed flows; the 1980
+  Census (`BACKLOG.md`).
+- **Decisions:** D-114, D-115, D-124 to D-128.
+- **Context:** `plans/occupation-mapping.md`, sections 4 and 5 (local, not in git). Raw files are in
+  `data/raw/occupations/`, O*NET 31.1 included (`db_31_1_csv.zip`,
+  https://www.onetcenter.org/dl_files/database/db_31_1_csv.zip).
+- **Done when:** all 330 codes have RTI; each distance table has all 330 × 330 pairs, is symmetric, lies in
+  [0, 1] and has a zero diagonal; nulls occur only for the documented codes (349 and 415 in the task
+  distance, 349 in the O*NET 31.1 measures); filled codes carry the flag; the checks are reported; the
+  notebook runs from top to bottom.
 
 ## Phase EP-90. Topcodes and labour-supply methodology
 
@@ -449,6 +459,7 @@ earnings and no weeks worked, so annual hours and earnings inequality stay with 
   not know the code. After the other data phases drafted above (the user's decision, 2026-12-25).
 - **Scope:** per source and stage: universe, weights (the 2014 split sample, D-71), education
   (D-45, D-72), hours and weeks, wages, topcodes, allocation, deflators, samples and coverage gaps,
+  occupations in one place (crosswalks, D-112 to D-123; routineness, distances and entry, D-124 to D-128),
   each with its reason, source and effect; departures from `aa_clean`. Built from `DECISIONS.md`,
   `ARCHITECTURE.md`, the phase reports and `docs/*.md`, which it replaces where they overlap.
 - **Decisions:** the user's choice of format and audience at the start. Needs a trial model.
