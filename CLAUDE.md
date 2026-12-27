@@ -10,7 +10,8 @@ CPI). Data flows one direction: raw -> bronze (parsed, schema-validated) -> silv
 (cleaned/harmonized) -> gold (DuckDB, dbt reads silver Parquet in place; staging -> intermediate -> marts) ->
 model input (`data/model_input/`), with model outputs stored back for analysis. `src/` subpackages map onto those stages.
 Each research has its own folder `config/cleaning/<name>/` and builds `silver/<name>/` (D-92); `cps` is Katz-Murphy,
-`inequality` is `cps` with other top values (D-107).
+`inequality` is `cps` with other top values (D-107). `crosswalks/` (shared tables) and `occupations/`
+(settings of the code-table job) there are not researches.
 
 ## Setup
 
@@ -77,7 +78,11 @@ uv run pre-commit run ruff --all-files      # a single hook
 uv run python -m src.jobs.extract_ipums --config <name>   # what is missing; --submit downloads (spends IPUMS quota)
 uv run python -m src.jobs.ipums_bronze parse              # raw -> bronze
 uv run python -m src.jobs.parse_cps_swap                 # Census swap zip -> bronze; `inequality` needs it
+# Occupation tables: gitignored, silver of `cps` and `inequality` needs them; config/cleaning/crosswalks/README.md
+uv run python -m src.jobs.extract_tp59                  # needs the `pdftotext -bbox` output of tp59.pdf
+uv run python -m src.jobs.build_occupation_crosswalk
 uv run python -m src.jobs.clean_cps_silver --config <name>   # silver/<name>/; default cps
+uv run python -m src.jobs.report_occupations --config <name>  # after silver; default cps
 
 # Gold tables: config/gold/<name>.yaml -> committed dbt models and tests in generated/ (D-103)
 uv run python -m src.jobs.build_gold_models

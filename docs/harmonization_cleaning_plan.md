@@ -141,7 +141,7 @@ Tests: `tests/unit/cleaning/`.
 | `document_weight_controls` (`ASECWT`/`ASECWTH`, `weight_controls_revised=True`) | not built | passthrough; "document, don't fix" |
 | `carry_quality_indicators` (`QEDUC`, `QOCC`, `QOCCLY`) | not built | keep as indicator columns; list them in `known_input_columns` |
 | `sensitivity_drop(df, flag_col)` | not built | include-vs-exclude comparison |
-| OCC to task quadrant | deferred | sources chosen (D-112 to D-114); phase draft "Occupation mapping" |
+| OCC to task quadrant | done in EP-91 | `occ1990dd` and five categories (D-112 to D-123) |
 
 The shared weeks bridge for PSID (gap #4) stays source-agnostic: a pure
 function of `WKSWORK1`/`WKSWORK2`.

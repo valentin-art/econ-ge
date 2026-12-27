@@ -92,7 +92,8 @@ config/cleaning/
         source_profile.yaml
     # psid/ added later
     crosswalks/
-        occ_to_quadrant.csv       # or .parquet
+        cps_occ1990dd.csv         # built locally, not in git (D-121)
+        occ1990dd_group.csv       # the same
         education_bridge.csv
         # further crosswalks as needed
 
@@ -179,13 +180,12 @@ Minimum sub-contexts to define in v1 (empty/skeleton is fine for those without s
 - **`AllocationConfig`** — `not_allocated_codes`, survey-year `bands` of `allocated_codes`, `uncovered_years` (`config/cleaning/<source>/allocation/*.yaml`). No skip/filter strategy: `AllocationFlag` writes a flag, null when the flag column is absent (D-41, D-42).
 - **`WeeksBridgeConfig`** — kept as a field-less skeleton, deliberately: the pre-1976 `WKSWORK1`/`WKSWORK2` bridge turned out not to need a config sub-context at all. It's a `FunctionStep` (`bridge_weeks_aa_cell_means` in `src/cleaning/pre1976.py`, §4.1/§6.4) that fits its sex/race/bracket cell means at runtime from the 1976-78 donors in `CleaningContext.donors` (D-53) — see principle 4's exception in §1. Not every step needs a sub-context; add fields here only if a future step actually needs a config-driven (not data-driven) bridging rule.
 - **Education bridge** — no sub-context: `CrosswalkMap` reads the crosswalk named by `crosswalk_key`, rows ranged by survey year (D-45, D-46, D-79).
-- **`OccMappingConfig`** — path key to the occ→quadrant crosswalk (loaded as Polars DataFrame at context construction), border-of-quadrant thresholds.
+- **Occupation mapping** — no sub-context: `CrosswalkMap` steps read the tables named by `crosswalk_key`, rows ranged by survey year (EP-91).
 - **`SourceProfile`** — `kind: Literal["ipums_cps_asec", "nber_mw", "raw_asec_march", "psid"]`, `available_flags: frozenset[str]`, `default_topcode_branch`, `notes: str`.
 - **`RunMetadata`** — `run_id: str`, `config_version: str`, `random_seed: int | None`.
 
 Additional fields to hold loaded crosswalks:
-- `occ_to_quadrant: pl.DataFrame` — loaded from CSV/Parquet at construction, immutable by convention.
-- Other crosswalks similarly.
+- `crosswalks` — the tables by name, loaded at construction, immutable by convention.
 
 Factory:
 
@@ -351,7 +351,7 @@ Now implement steps where switchable behavior matters most: `TopcodeAdjuster`, `
 Weeks-worked bridging (combines `WKSWORK1`/`WKSWORK2`; done - see §1 principle 4 exception, §4.1, §4.5 - as `bridge_weeks_aa_cell_means`, a `FunctionStep` in `pre1976.py` (EP-82), not a dedicated `Step` subclass), `FTFYNormalizer` (produces `_prov_ftfy_years`). These are Polars-heavy; they exercise whether the internal-atoms-as-Polars-expressions decision holds up. If a step becomes >200 lines, reconsider whether it's actually two steps - or, per the weeks-bridge case, whether it can be a plain `FunctionStep` instead of a class at all.
 
 ### Stage F: occupation mapping
-`OccToQuadrantMapper`. This joins the crosswalk from context. Ensures the crosswalk-in-context pattern works cleanly. This is also the step that will be shared (with adaptation) for PSID.
+`CrosswalkMap` steps over the tables built by `src.jobs.build_occupation_crosswalk` (D-121), and the `occupation_classification` `FunctionStep`; there is no separate step class. The mapping will be shared (with adaptation) for PSID.
 
 ### Later, when PSID enters
 Add `SourceProfile.kind = "psid"`, PSID-specific steps under `steps/` (naming: `psid_*` if PSID-only, unprefixed if shared and source-aware). Do not preemptively refactor CPS steps for PSID until PSID actually requires it — apply the rule of two: generalize on the second real case, not the imagined one.
