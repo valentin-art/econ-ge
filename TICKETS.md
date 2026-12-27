@@ -100,7 +100,7 @@ the real ones is skipped with a reason when they are absent.
       After: the Census sheet is exported to CSV beforehand; the job is run, both silvers are rebuilt (only new columns may differ), then `dbt build` and the `inequality` selection.
       **Done (2026-12-27):** As planned. On the real files 81 codes of 1971–82 are true by `tp59` and 31 codes of 2020–25 by `census2018`; the first six columns did not change. The Census pairs (632) come from the sheet "Occ Code Changes" and the unchanged codes: the crosswalk sheet lists new codes away from their origin, so its row order gives false pairs. Assumptions: a 1980 code without an `occ1990dd` counts as another target; 1970 categories outside the code table (513) are ignored; two 2018 codes, 8000 and 9240, have origins that agree with each other but not with our target, and `census2018` leaves them false. Hand mutations, each failing a test: `census2018` true for one target, or in another year range; origins without a target counted; a 1980 code without a target not counted; the printed totals kept in the sums; the threshold exclusive; `any` with nulls not handled; the checks of the threshold and of the input files removed.
 
-- [ ] **91.7** *(M)* Report coverage, category shares and ambiguity.
+- [x] **91.7** *(M)* Report coverage, category shares and ambiguity.
       Depends on: 91.4, 91.6.
       Files: src/transforms/occupations/report.py, src/pipelines/occupation_report_pipeline.py, src/jobs/report_occupations.py, tests
       Rules:
@@ -110,6 +110,7 @@ the real ones is skipped with a reason when they are absent.
       - `ambiguity.csv`: weighted share true, false and null for each criterion, by year, joined from the code table.
       Tests: weights 1 and 3, only the second mapped → 0.75; `EMPSTAT` 21 excluded; group shares sum to 1; a mark at 1983, not 1984; a null flag is counted as null, not false.
       Methodology: unchanged
+      **Done (2026-12-27):** As planned. Both silvers were rebuilt first: all 64 years of each keep every old column unchanged. For `cps`, `occ1990dd` covers at least 99.99% of the employed (`OCC`) and 99.79% of last year's workers (`OCCLY`, the rest is mostly military) from 1968. The shares of the categories move by at most 2.6 points at a change of classification, against 0.3 on average in other years. Assumptions: a variable without groups in a year (`OCCLY` 1962) has no rows in `group_shares.csv` but shows coverage 0; 1968 has no code jumps, as there are no codes before it. Hand mutations, each failing a test: unweighted shares; the unemployed counted; the change not compared with the previous year; a null flag counted as false.
 
 - [ ] **91.8** *(M)* Report occupational mobility.
       Depends on: 91.7.
