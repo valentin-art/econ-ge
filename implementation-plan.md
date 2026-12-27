@@ -284,7 +284,7 @@ Drafts, in the order agreed with the user on 2026-12-23; each is one PR under th
 - **Out of scope:** routineness and distance (D-115, the draft below); detailed occupations before
   1968; a correction of the 1983 break with Census Technical Paper 59, unless calibration needs it; a
   correction of mobility for coding errors (`BACKLOG.md`, "Occupations").
-- **Decisions:** D-112, D-113, D-115 to D-122.
+- **Decisions:** D-112, D-113, D-115 to D-123.
 - **Context:** `plans/occupation-mapping.md` (local, not in git): sources and links, measurements,
   risks. Raw files: `data/raw/occupations/`.
 - **Done when:** every worker of 1962–2025 (`OCC`) and 1963–2025 (`OCCLY`) has one of the five

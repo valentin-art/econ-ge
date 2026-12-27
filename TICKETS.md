@@ -21,7 +21,7 @@ After the work: **Done (YYYY-MM-DD):** what was done, assumptions, the hand muta
 
 ## Phase EP-91 — Occupation mapping
 
-Commit prefix: `EP-91`. Decisions: D-112, D-113, D-115 to D-122. Tests are written by agents
+Commit prefix: `EP-91`. Decisions: D-112, D-113, D-115 to D-123. Tests are written by agents
 (`TESTS=agent`). The orchestrator runs the jobs, on the user's word; silver is rebuilt once, after
 91.6. The built tables are not committed (D-121): tests use small tables of their own, and a test on
 the real ones is skipped with a reason when they are absent.
@@ -85,12 +85,12 @@ the real ones is skipped with a reason when they are absent.
       Tests: a clean category; one across a page break; a noisy digit that fails the sum and is listed; a correction that fixes it; a correction with a wrong sum still fails.
       Methodology: unchanged
       After: the job is run and failed categories are corrected from the page images (the user is asked first if there are many). The user sets the threshold on the distribution of `tp59_other_share`.
-      **Done (2026-12-27):** As planned, 520 source lines (limit 400): one parser, not worth splitting. On the real file 379 of 423 categories pass every check and 44 wait for corrections. Percents are normalized (`100:00`, `.OC`); one that stays unreadable is null and skips only the percent sum, while counts get no such tolerance. Assumptions: the output also holds the printed totals, as rows with an empty `occ1980`, so that corrections pass the same checks; an unparsed line with a code or a percent fails the open category; a code within 20 points of the leftmost code of the page is a category. Hand mutations, each failing a test: the tilt fixed at 0; categories told by percent, not by indentation; the footnote mark kept; the count, percent and men + women checks off; corrections not applied, or not checked; unparsed lines not reported, or not failing a category; a repeat after a page break or a wrapped row not joined; percents not normalized; the count check skipped with an unreadable percent; split codes and stray marks not handled.
+      **Done (2026-12-27):** As planned, 520 source lines (limit 400): one parser, not worth splitting. On the real file 379 of 423 categories passed every check; 44 were corrected from the page images, and all corrections passed the sums. Three category codes were misread by the scan (354 for 364, 754 for 764, 513 for 613); the last one passed its sums and was found by the order of the codes. The output keeps the false 513, which is not a CPS code. Percents are normalized (`100:00`, `.OC`); one that stays unreadable is null and skips only the percent sum, while counts get no such tolerance. Assumptions: the output also holds the printed totals, as rows with an empty `occ1980`, so that corrections pass the same checks; an unparsed line with a code or a percent fails the open category; a code within 20 points of the leftmost code of the page is a category. Hand mutations, each failing a test: the tilt fixed at 0; categories told by percent, not by indentation; the footnote mark kept; the count, percent and men + women checks off; corrections not applied, or not checked; unparsed lines not reported, or not failing a category; a repeat after a page break or a wrapped row not joined; percents not normalized; the count check skipped with an unreadable percent; split codes and stray marks not handled.
 
 - [ ] **91.6** *(M)* Add the criteria `census2018`, `tp59` and `any`.
       Depends on: 91.2, 91.5 and the threshold.
       Files: src/transforms/occupations/crosswalk.py, the pipeline and job of 91.1, config/cleaning/occupations/crosswalk.yaml, tests
-      Rules (D-118):
+      Rules (D-118, D-123):
       - `ambiguous_census2018`, 2020–25 only: true if the 2010 origins of a 2018 code have more than one `occ1990dd` in the 2011–19 table; origins without a target are ignored; no valid origin → null. Input `occ2010,occ2018`, one row per pair.
       - `tp59_other_share`, 1971–82 only: the share of the 1970 category (both sexes) whose 1980 code leads, through `occ1980_occ1990dd`, to another `occ1990dd` than the main route. It stays in the table. `ambiguous_tp59` = share ≥ `tp59_min_share` from crosswalk.yaml; a category not extracted → null.
       - `ambiguous_any`: true if any criterion is true; null if all are null; else false.

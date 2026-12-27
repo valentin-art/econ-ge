@@ -1145,3 +1145,13 @@ the files are downloaded and the job is run, and tests on the real tables are sk
 2026-12-27 (EP-91). `occ1990_occ1990dd` sends 873 to 874, which is not an `occ1990dd` code, and 874 to
 873, "Production helpers". The 1980 file sends both to 873, so 874 is taken for a slip and becomes
 873. Rejected: null, which would lose the occupation in 1992–2002.
+
+## D-123. A 1970 code is split from a share of 20%
+
+2026-12-27 (EP-91; completes D-118). By `tp59` a 1970 code is ambiguous if at least 20% of its workers
+in Technical Paper 59 would get another `occ1990dd` through their 1980 code than through our table:
+81 of 424 codes, 22% of employment in 1971–82. The threshold is a judgement, not a standard of the
+literature; it is a setting in YAML, and the share itself stays in the table. On average 14.2% of
+workers move to another `occ1990dd` and 3.9% to another of the five categories, much of the latter from
+managers not elsewhere classified. Rejected: 50% (7% of employment), which misses those managers with
+their 45%; 10% (34%), which flags codes that hardly split.
