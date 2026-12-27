@@ -58,7 +58,7 @@ their file hash is part of `pipeline_hash`.
       only approximately, `capital_deepening` mixes base years, and the source of the R&D rates is not recorded.
       The asset table was generated from `ASSET_DIM_RAW`. No new rule in code, so no mutations.
 
-- [ ] **93.2** *(M)* Describe the CPS sample, weights, education and experience.
+- [x] **93.2** *(M)* Describe the CPS sample, weights, education and experience.
       Files: docs/methodology/{cps-sample-and-weights,cps-education-experience,rule-index}.md;
       delete docs/aa_clean_ipums_variables.md
       Rules:
@@ -73,6 +73,9 @@ their file hash is part of `pipeline_hash`.
       reports EP-80, EP-81, EP-84, EP-87
       Tests: none; code tables compared with the CSVs
       Methodology: unchanged
+      **Done (2026-12-27):** both documents; the variable list is deleted and its corrected mapping moved. The code
+      tables are generated from the crosswalk CSVs. The mapping covers only fields that a rule reads. No new rule in
+      code, so no mutations.
 
 - [ ] **93.3** *(M)* Describe CPS weeks, hours and the pre-1976 bridges.
       Files: docs/methodology/{cps-labour-supply,rule-index}.md

@@ -61,3 +61,4 @@ effect come from the phase reports in [docs/reports/](../reports/) and are not r
 | Removed file | Now in |
 |---|---|
 | `docs/bea_silver_derivations.md` | [bea-capital.md](bea-capital.md) |
+| `docs/aa_clean_ipums_variables.md` | [cps-sample-and-weights.md](cps-sample-and-weights.md#variables), corrected |
