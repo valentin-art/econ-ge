@@ -9,7 +9,8 @@ progress, calibrated from microdata (CPS ASEC, IPUMS, US Census) and macro serie
 CPI). Data flows one direction: raw -> bronze (parsed, schema-validated) -> silver
 (cleaned/harmonized) -> gold (DuckDB, dbt reads silver Parquet in place; staging -> intermediate -> marts) ->
 model input (`data/model_input/`), with model outputs stored back for analysis. `src/` subpackages map onto those stages.
-Each research has its own folder `config/cleaning/<name>/` and builds `silver/<name>/` (D-92); `cps` is Katz-Murphy.
+Each research has its own folder `config/cleaning/<name>/` and builds `silver/<name>/` (D-92); `cps` is Katz-Murphy,
+`inequality` is `cps` with other top values (D-107).
 
 ## Setup
 
@@ -75,6 +76,7 @@ uv run pre-commit run ruff --all-files      # a single hook
 # CPS for one research: config/cleaning/<name>/
 uv run python -m src.jobs.extract_ipums --config <name>   # what is missing; --submit downloads (spends IPUMS quota)
 uv run python -m src.jobs.ipums_bronze parse              # raw -> bronze
+uv run python -m src.jobs.parse_cps_swap                 # Census swap zip -> bronze; `inequality` needs it
 uv run python -m src.jobs.clean_cps_silver --config <name>   # silver/<name>/; default cps
 
 # Gold tables: config/gold/<name>.yaml -> committed dbt models and tests in generated/ (D-103)
@@ -84,7 +86,8 @@ uv run python -m src.jobs.build_gold_models
 uv run python -m src.jobs.run_model <run>   # --no-export reuses the snapshot
 
 # dbt / Dagster (their own venvs)
-cd dbt && .venv/bin/dbt build               # run + tests; leaves the model output views out
+cd dbt && .venv/bin/dbt build               # run + tests; leaves out the model output views and `inequality`
+cd dbt && .venv/bin/dbt build --select +inequality_wage_cells +inequality_labor_supply
 cd dbt && .venv/bin/dbt build --select tag:model_outputs   # those views, after a model run
 # from the repo root: workspace.yaml joins the orchestration/ and dbt/ code locations
 DAGSTER_HOME="$PWD/.dagster_home" orchestration/.venv/bin/dagster dev
