@@ -83,6 +83,33 @@ def test_missing_input_is_named(tmp_path, name, made_by):
         _build(tmp_path)
 
 
+def test_tp59_codes_absent_from_the_code_table_are_logged(tmp_path):
+    _write_inputs(tmp_path)
+    _write_raw(tmp_path / "raw")
+    # 1980 code 20 is in the 1980 codes only.
+    pd.DataFrame({"occ": [10.0, 20.0], "occ1990dd": [472, 472]}).to_stata(
+        tmp_path / "raw" / "dorn" / "occ1980_occ1990dd" / "occ1980_occ1990dd.dta",
+        write_index=False,
+    )
+    (tmp_path / "reference" / "tp59_table1.csv").write_text(
+        "occ1970,occ1980,sex,count,pct,pdf_page\n"
+        "10,,total,4,100.0,15\n"
+        "10,20,total,3,75.0,15\n"
+        "10,999,total,1,25.0,15\n"
+        "11,,total,1,100.0,15\n"
+    )
+    _write_bronze(tmp_path / "bronze", 2003, [(100, 100, 10, None, 6, 3.0)])
+
+    with capture_logs() as logs:
+        _build(tmp_path)
+
+    unknown = [e for e in logs if e["event"] == "tp59_codes_unknown"]
+    assert [(e["column"], e["codes"]) for e in unknown] == [
+        ("occ1970", [11]),
+        ("occ1980", [999]),
+    ]
+
+
 def test_writes_both_tables(tmp_path):
     _write_inputs(tmp_path)
     _write_raw(tmp_path / "raw")

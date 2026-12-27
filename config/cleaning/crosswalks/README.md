@@ -28,10 +28,16 @@ in `data/reference/occupations/`. The threshold of `tp59` is in
 
 | File in `data/reference/occupations/` | Role |
 |---|---|
-| `tp59_table1.csv` | 1970 categories by 1980 code, for `tp59`; made by `uv run python -m src.jobs.extract_tp59` from `census/tp59.pdf` |
+| `tp59_table1.csv` | 1970 categories by 1980 code, for `tp59`; made by `uv run python -m src.jobs.extract_tp59` from the words of `census/tp59.pdf` |
+| `tp59_corrections.csv` | 47 categories that the scan spoils, typed from the page images; `extract_tp59` reads it, and without it these are missing from `tp59_table1.csv` |
 | `occ2010_occ2018.csv` | `occ2010,occ2018`, one row per pair, for `census2018`; exported by hand |
 
-The pairs come from `census/2018-occupation-code-list-and-crosswalk.xlsx`: the unchanged codes of
+The words come from `pdftotext -bbox -f 15 -l 45 tp59.pdf tp59_table1.bbox.html`, run in
+`data/raw/occupations/census/`. Most corrections carry counts without percents, so only their count
+sums are checked. The label 513 is a misread 613 that passes the sums; no CPS row has it, and the
+right category comes from the corrections.
+
+The pairs of `occ2010_occ2018.csv` come from `census/2018-occupation-code-list-and-crosswalk.xlsx`: the unchanged codes of
 the sheet "2010 to 2018 Crosswalk" plus the sheet "Occ Code Changes", where a blank old code
 continues a split and a blank new code continues a merge. Not from the row order of the crosswalk
 sheet, which lists new codes away from their origin.
@@ -72,5 +78,12 @@ Paths under `data/raw/occupations/`.
 | `dorn/occ2000_occ1990dd/occ2000_occ1990dd.dta` | `eda5fc8b99bf0b6cb8e3096cfe225c6daf45f7ed28da86fb239bdb23f2e855ff` |
 | `dorn/occ2010_occ1990dd/occ2010_occ1990dd.dta` | `7d6069da24344a294702650ddb8039bb8a845dbbeeb488a1f8b309d840d12a76` |
 | `acemoglu_autor_table5/occ1990dd-recode.csv` | `1351c7bae9dc12808542c509dcafecfcfdc3a1974fd020d50a0329a12d7d6589` |
-| `census/2018-occupation-code-list-and-crosswalk.xlsx` | fca2818d691c32777a4cd733a9ab77c8c5bd47adcacd7ac3aa149bebd45b5f7f |
-| `census/tp59.pdf` | 2160d33834d50eeb1fc802840acc1273d30fce4da912bed196158ce170a970fb |
+| `census/2018-occupation-code-list-and-crosswalk.xlsx` | `fca2818d691c32777a4cd733a9ab77c8c5bd47adcacd7ac3aa149bebd45b5f7f` |
+| `census/tp59.pdf` | `2160d33834d50eeb1fc802840acc1273d30fce4da912bed196158ce170a970fb` |
+
+Made by hand, in `data/reference/occupations/`:
+
+| File | sha256 |
+|---|---|
+| `tp59_corrections.csv` | `0c3d4942a940c1e2b744e279f86fbf2fab62178522ec6f338e8cdadf05682473` |
+| `occ2010_occ2018.csv` | `f1b5dcf4c4d648f7418dedfaf6b3a9221a4d814ee7d3dc3a4f1f7531e26006a1` |

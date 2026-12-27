@@ -113,6 +113,11 @@ def build_occupation_crosswalk(
         clean_dorn_table(dorn[1990], valid_codes),
         data,
     )
+    for column, census_year in [("occ1970", 1970), ("occ1980", 1980)]:
+        known = codes.filter(pl.col("start_year") == DORN_YEARS[census_year][0])
+        unknown = set(tp59[column].drop_nulls()) - set(known["code"])
+        if unknown:
+            logger.warning("tp59_codes_unknown", column=column, codes=sorted(unknown))
     codes = add_ambiguity_criteria(codes, pairs, tp59, min_share)
 
     filled = codes.filter(pl.col("route") == "occ90ly_fill")

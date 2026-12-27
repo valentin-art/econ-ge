@@ -159,13 +159,13 @@ def test_wrapped_description(repeated):
 
 
 def test_period_inside_a_count_is_dropped():
-    printed = cells(("50 930", "100.00"), ("50 930", "100.00"), ("0", ".00"))
-    noisy = cells(("50 9.30", "100.00"), ("50 930", "100.00"), ("0", ".00"))
+    printed = cells(("12 340", "100.00"), ("12 340", "100.00"), ("0", ".00"))
+    noisy = cells(("12 3.40", "100.00"), ("12 340", "100.00"), ("0", ".00"))
     page = [category("001", printed), component("002", noisy)]
     table, failed, _ = run(document(page))
 
     assert failed == []
-    assert table["count"].to_list()[:2] == [50930, 50930]
+    assert table["count"].to_list()[:2] == [12340, 12340]
 
 
 def _two_categories(first, second):
@@ -214,6 +214,22 @@ def test_difference_of_one_per_component_passes():
     _, failed, _ = run(_two_categories(first, second))
 
     assert failed == []
+
+
+@pytest.mark.parametrize(
+    "total, pct, reason",
+    [
+        ("20 001", "66.67", None),  # men + women differ by one
+        ("20 000", "66.77", None),  # 100.10 = 100 + 0.05 * 2
+        ("20 000", "66.78", "total percents sum to 100.11"),
+        ("20 003", "66.67", "total counts sum to 30003, printed total 30000"),
+    ],
+)
+def test_tolerances_of_the_sums(total, pct, reason):
+    first = cells((total, pct), ("15 000", "75.00"), ("5 000", "50.00"))
+    _, failed, _ = run(_two_categories(first, SECOND))
+
+    assert failed == ([(26, 15, reason)] if reason else [])
 
 
 def _correction(first_total):

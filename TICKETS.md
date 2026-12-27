@@ -131,3 +131,6 @@ the real ones is skipped with a reason when they are absent.
       Tests: none; the orchestrator runs it from top to bottom.
       Methodology: unchanged
       **Done (2026-12-27):** As planned; written by the orchestrator and run from top to bottom on `cps` without errors. Jupyter is not in the root environment: `uv run --with nbconvert --with ipykernel jupyter nbconvert --execute` adds it for one run.
+- [x] **91.R** *(S)* Review fixes of phase EP-91.
+      Files: src/pipelines/occupation_crosswalk_pipeline.py, tests/unit/pipelines/test_occupation_crosswalk_pipeline.py, tests/unit/transforms/occupations/test_tp59.py, config/cleaning/crosswalks/README.md
+      **Done (2026-12-27), round 1:** Tests pin the limits of the TP 59 sums (`test_tolerances_of_the_sums`); a real count in a fixture is replaced by an invented one; a TP 59 code that the code table lacks is logged (`test_tp59_codes_absent_from_the_code_table_are_logged`), on the real table only the known misread 513; the README names the hand-made corrections, the `pdftotext` command and the sha256 of the hand-made files. The built code tables are unchanged. Hand mutations, each failing a test: percent tolerance 0.5 and 0; the count tolerance doubled; men + women required to match exactly; the 1980 codes compared with those of 1971.
