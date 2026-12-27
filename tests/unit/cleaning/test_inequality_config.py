@@ -14,6 +14,7 @@ ALLOWED_DIFFERENCES: frozenset[str] = frozenset(
         "step/wage_topcode_mark",
         "step/longest_job_topcode_mark",
         "step/other_wage_topcode_mark",
+        "step/census_swap",
         "step/pareto_tail",
         "step/wage_rate_topcode",
         "step/hourly_cap",

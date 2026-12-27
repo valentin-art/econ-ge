@@ -25,6 +25,7 @@ from src.cleaning.steps.registry import STEP_BUILDERS
 from src.extractors.ipums.ipums_coverage import parse_sample_year
 from src.extractors.ipums.ipums_request import load_extract_request
 from src.input_output.parquet import write_polars_parquet
+from src.pipelines.cps_swap_pipeline import SWAP_YEARS
 from src.pipelines.silver_changes import changes_from_previous, warn_changes
 from src.schemas.silver.cps_silver import column_descriptions, validate_cps_silver
 
@@ -112,6 +113,32 @@ def _donor_frame(out_dir: Path, columns: list[str]) -> DonorFrame:
         frame=pl.concat(frames),
         sha256={y: _sha256(p) for y, p in zip(DONOR_YEARS, paths, strict=True)},
     )
+
+
+def _swap_donors(pipeline: Pipeline, swap_dir: Path | None) -> dict[str, DonorFrame]:
+    """The swap bronze, all its years, under each `swap_key`; empty without one (D-107).
+
+    Raises:
+        FileNotFoundError: A step has a `swap_key` and a swap year is missing.
+    """
+    keys = {
+        step.swap_key
+        for step in pipeline.steps
+        if isinstance(step, FunctionStep) and step.swap_key
+    }
+    if not keys:
+        return {}
+    paths = {y: swap_dir / f"{y}.parquet" for y in SWAP_YEARS} if swap_dir else {}
+    if not paths or not all(path.exists() for path in paths.values()):
+        raise FileNotFoundError(
+            f"swap bronze of {SWAP_YEARS[0]}-{SWAP_YEARS[-1]} is missing in "
+            f"{swap_dir}; run: uv run python -m src.jobs.parse_cps_swap"
+        )
+    donor = DonorFrame(
+        frame=pl.concat([pl.read_parquet(path) for path in paths.values()]),
+        sha256={year: _sha256(path) for year, path in paths.items()},
+    )
+    return dict.fromkeys(keys, donor)
 
 
 def _copy_config(
@@ -206,6 +233,7 @@ def run_cps_silver_pipeline(
     crosswalks_dir: Path,
     years: Sequence[int] | None = None,
     with_donors: bool = False,
+    swap_dir: Path | None = None,
 ) -> CpsSilverResult:
     """Clean `years` into `out_dir`; without them, the bronze years of the
     config's extract.yaml, or every bronze year if it has none (D-96).
@@ -213,12 +241,15 @@ def run_cps_silver_pipeline(
     Years from 1976 go first. If a step has a `donor_key`, earlier years follow
     with the 1976-78 silver files as donors (D-53), and `with_donors` adds
     1976-78 to the requested years. The name of `config_dir` is the research name.
+    If a step has a `swap_key`, the swap bronze in `swap_dir` joins the context of
+    every year (D-107).
 
     Raises:
         ValueError: The pipeline is inconsistent with itself or the context, a
             bronze file's YEAR values differ from its file name, or a pre-1976
             year has missing or stale donors, or extract.yaml is not for `cps`.
-        FileNotFoundError: A year in `years` has no bronze file.
+        FileNotFoundError: A year in `years` has no bronze file, or a swap year
+            a step needs has none.
     """
     pipeline = Pipeline.from_config(config_dir / "pipeline.yaml", STEP_BUILDERS)
     crosswalk_names = {
@@ -229,6 +260,7 @@ def run_cps_silver_pipeline(
         source="ipums_cps_asec",
         crosswalks_dir=crosswalks_dir,
         crosswalk_names=crosswalk_names,
+        donors=_swap_donors(pipeline, swap_dir),
     )
     issues = pipeline.validate_compatibility() + pipeline.validate_against_context(
         context
@@ -266,7 +298,7 @@ def run_cps_silver_pipeline(
     fits_years: dict[str, dict] = (
         json.loads(fits_path.read_text()).get("years", {}) if fits_path.exists() else {}
     )
-    # Donor-free context hash: one run has one copy for all its years.
+    # Context hash without 1976-78 donors: one run has one copy for all its years.
     config_copy = _copy_config(config_dir, out_dir, pipeline_hash, context_hash)
 
     written: list[int] = []
@@ -287,7 +319,7 @@ def run_cps_silver_pipeline(
                 # Not re-read from disk: the folder may be edited during a long run.
                 # model_copy takes the field name, not the `donors` alias.
                 pre1976_context = context.model_copy(
-                    update={"donors_": {DONOR_KEY: donors}}
+                    update={"donors_": {**context.donors, DONOR_KEY: donors}}
                 )
                 pre1976_context_hash = pre1976_context.compute_hash()
             year_context = context

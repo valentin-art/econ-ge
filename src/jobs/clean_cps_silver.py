@@ -43,6 +43,7 @@ def main(name: str, years: tuple[int, ...], with_donors: bool) -> None:
         out_dir=out_dir,
         years=list(years) or None,
         with_donors=with_donors,
+        swap_dir=settings.paths.cps_bronze_dir("swap"),
     )
     click.echo(f"Wrote {len(result.paths)} silver years to {out_dir}")
 

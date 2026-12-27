@@ -1,6 +1,6 @@
 name: inequality
 known_input_columns:
-  [SERIAL, PERNUM, AGE, POPSTAT, ASECWT, YEAR, INCWAGE, INCLONGJ, OINCWAGE, SRCEARN, SEX, CLASSWLY, EDUC, RACE, UHRSWORKLY, WKSWORK1, WKSWORK2, FULLPART, EMPSTAT, AHRSWORKT]
+  [SERIAL, PERNUM, HSEQ, AGE, POPSTAT, ASECWT, YEAR, INCWAGE, INCLONGJ, OINCWAGE, SRCEARN, SEX, CLASSWLY, EDUC, RACE, UHRSWORKLY, WKSWORK1, WKSWORK2, FULLPART, EMPSTAT, AHRSWORKT]
 validate_between_steps: true
 
 # Run-level strictness (separate from  `uncovered_years` methodology policy).
@@ -179,6 +179,35 @@ steps:
     produced_columns: [_prov_other_wage_topcode_threshold, _prov_other_wage_topcode_method]
     params: {topcode_key: wage_other, topcode_step: other_wage_topcode}
 
+  # D-107: 1994-2010 a topcode hit takes the person's Census swap value (HSEQ = h_seq,
+  # PERNUM + 40 = pppos); a hit without one, or with one below T, stays for the tail below.
+  - name: census_swap
+    type: FunctionStep
+    function: src.cleaning.functions.top_values.swap_top_values
+    required_columns:
+      - survey_year
+      - HSEQ
+      - PERNUM
+      - earn_longest_job_nom
+      - wage_other_nom
+      - _prov_longest_job_topcode_threshold
+      - _prov_longest_job_topcode_method
+      - _prov_other_wage_topcode_threshold
+      - _prov_other_wage_topcode_method
+    produced_columns:
+      - earn_longest_job_nom
+      - wage_other_nom
+      - _prov_longest_job_topcode_method
+      - _prov_other_wage_topcode_method
+    params:
+      swap_key: census_swap
+      start_year: 1994
+      end_year: 2010
+      max_unmatched_share: 0.03
+      values:
+        - {source: ern_val, topcode_step: longest_job_topcode, column: earn_longest_job_nom}
+        - {source: ws_val, topcode_step: other_wage_topcode, column: wage_other_nom}
+
   # D-108: delivered hits of a tail take `value` (draw, mean or mean_log) of the Pareto
   # tail fitted each survey year from the `quantile` of the fit population's positive values.
   # From 1988 the components have their own tails, self-employed apart; OINCWAGE borrows the
@@ -219,9 +248,9 @@ steps:
       wage_srcearn_codes: [1]
       tails:
         - {name: wage, topcode_step: wage_topcode, column: wage_annual_nom, fit_flag: wage_worker, start_year: 1962, end_year: 1987}
-        - {name: longest_job_wage, topcode_step: longest_job_topcode, column: earn_longest_job_nom, srcearn: wage, fit_flag: wage_worker, start_year: 1988, end_year: 1993}
-        - {name: longest_job_not_wage, topcode_step: longest_job_topcode, column: earn_longest_job_nom, srcearn: not_wage, start_year: 1988, end_year: 1993}
-        - {name: other_wage, topcode_step: other_wage_topcode, column: wage_other_nom, alpha_from: longest_job_wage, start_year: 1988, end_year: 1993}
+        - {name: longest_job_wage, topcode_step: longest_job_topcode, column: earn_longest_job_nom, srcearn: wage, fit_flag: wage_worker, start_year: 1988, end_year: 2010}
+        - {name: longest_job_not_wage, topcode_step: longest_job_topcode, column: earn_longest_job_nom, srcearn: not_wage, start_year: 1988, end_year: 2010}
+        - {name: other_wage, topcode_step: other_wage_topcode, column: wage_other_nom, alpha_from: longest_job_wage, start_year: 1988, end_year: 2010}
 
   - name: wage_annual_from_components
     type: FunctionStep

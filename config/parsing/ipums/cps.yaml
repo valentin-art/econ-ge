@@ -16,6 +16,7 @@
 # Includes the columns IPUMS attaches on its own: the Q* data-quality flags,
 # the T* topcode flags, and technical/weight columns (CPSID, MONTH, ASECWT)
 # that are delivered without being requested.
+# TOINCWAGE is left out: the 1989 file lacks it.
 collection: cps
 expected_columns:
   - ACTNLFLY
@@ -33,16 +34,20 @@ expected_columns:
   - FULLPART
   - HFLAG
   - HISPAN
+  - HSEQ
   - INCBUS
   - INCFARM
   - INCLONGJ
   - INCWAGE
   - INDLY
   - LABFORCE
+  - LINENO
   - MARST
   - MISH
   - MONTH
   - OCC
+  - OCC10LY
+  - OCC90LY
   - OCCLY
   - OINCWAGE
   - PERNUM

@@ -1,4 +1,4 @@
-"""Top values: hit records (D-109), the Pareto tail (D-108), the hourly cap (D-110)."""
+"""Top values: hits (D-109), swap (D-107), Pareto tail (D-108), hourly cap (D-110)."""
 
 import hashlib
 import math
@@ -42,6 +42,109 @@ def mark_topcode(
         .alias(f"_prov_{topcode_step}_threshold"),
         pl.when(hit).then(pl.lit("delivered")).alias(f"_prov_{topcode_step}_method"),
     )
+
+
+def swap_top_values(
+    df: pl.DataFrame,
+    context: CleaningContext,
+    *,
+    swap_key: str,
+    values: Sequence[Mapping[str, str]],
+    start_year: int,
+    end_year: int,
+    max_unmatched_share: float,
+) -> FunctionResult:
+    """Delivered topcode hits replaced by the person's Census swap value (D-107).
+
+    A variable of `values` has the swap `source`, `topcode_step` and the value
+    `column`. In survey years `start_year`..`end_year` a hit takes the value of
+    `context.donors[swap_key]` at HSEQ = h_seq and PERNUM + 40 = pppos if it is at
+    or above T, and `_prov_{topcode_step}_method` becomes 'swap'. Other hits stay
+    'delivered'. `branches` count per source hits, swapped, equal_t, below_t and
+    unmatched (no value, or one below T).
+
+    Raises:
+        ValueError: a repeated (survey_year, h_seq, pppos, source) in the swap
+            values or (survey_year, HSEQ, PERNUM) among hits; unmatched hits of a
+            year above `max_unmatched_share` of its hits, all variables together.
+    """
+    swap = context.donors[swap_key].frame
+    if swap.select("survey_year", "h_seq", "pppos", "source").is_duplicated().any():
+        raise ValueError("census_swap: (h_seq, pppos, source) repeats in a swap year")
+    years = pl.col("survey_year").is_between(start_year, end_year)
+    delivered = [
+        pl.col(f"_prov_{v['topcode_step']}_method") == "delivered" for v in values
+    ]
+    hit_rows = df.filter(years & pl.any_horizontal(delivered))
+    if hit_rows.select("survey_year", "HSEQ", "PERNUM").is_duplicated().any():
+        raise ValueError("census_swap: (HSEQ, PERNUM) repeats among the hits of a year")
+
+    branches: dict[str, int] = {}
+    totals: dict[int, list[int]] = {}  # survey year: [hits, unmatched]
+    for variable in values:
+        df, counts = _swap_variable(df, swap, variable, years)
+        for year, hits, swapped, equal, below in counts.iter_rows():
+            found = {
+                "hits": hits,
+                "swapped": swapped,
+                "equal_t": equal,
+                "below_t": below,
+                "unmatched": hits - swapped,
+            }
+            for name, n in found.items():
+                key = f"{variable['source']}_{name}"
+                branches[key] = branches.get(key, 0) + n
+            total = totals.setdefault(year, [0, 0])
+            total[0] += hits
+            total[1] += hits - swapped
+    for year, (hits, unmatched) in sorted(totals.items()):
+        if hits and unmatched / hits > max_unmatched_share:
+            raise ValueError(
+                f"census_swap, survey year {year}: {unmatched} of {hits} hits have no "
+                f"swap value, above max_unmatched_share={max_unmatched_share}"
+            )
+    return FunctionResult(df, branches=branches)
+
+
+def _swap_variable(
+    df: pl.DataFrame,
+    swap: pl.DataFrame,
+    variable: Mapping[str, str],
+    years: pl.Expr,
+) -> tuple[pl.DataFrame, pl.DataFrame]:
+    """One variable of `swap_top_values`: the new frame and its counts by year."""
+    step, column = variable["topcode_step"], variable["column"]
+    method = f"_prov_{step}_method"
+    keys = ["_year", "_hseq", "_pppos"]
+    found = swap.filter(pl.col("source") == variable["source"]).select(
+        pl.col("survey_year").cast(pl.Int64).alias("_year"),
+        pl.col("h_seq").cast(pl.Int64).alias("_hseq"),
+        pl.col("pppos").cast(pl.Int64).alias("_pppos"),
+        pl.col("value").cast(pl.Float64).alias("_swap"),
+    )
+    joined = df.with_columns(
+        pl.col("survey_year").cast(pl.Int64).alias("_year"),
+        pl.col("HSEQ").cast(pl.Int64).alias("_hseq"),
+        (pl.col("PERNUM").cast(pl.Int64) + 40).alias("_pppos"),
+    ).join(found, on=keys, how="left", maintain_order="left")
+    threshold = pl.col(f"_prov_{step}_threshold")
+    hit = (years & (pl.col(method) == "delivered")).fill_null(False)
+    used = hit & (pl.col("_swap") >= threshold).fill_null(False)
+    counts = (
+        joined.filter(hit)
+        .group_by("survey_year")
+        .agg(
+            hits=pl.len(),
+            swapped=used.sum(),
+            equal=(used & (pl.col("_swap") == threshold)).sum(),
+            below=(pl.col("_swap") < threshold).sum(),
+        )
+    )
+    replaced = joined.with_columns(
+        pl.when(used).then(pl.col("_swap")).otherwise(pl.col(column)).alias(column),
+        pl.when(used).then(pl.lit("swap")).otherwise(pl.col(method)).alias(method),
+    )
+    return replaced.drop(*keys, "_swap"), counts
 
 
 def pareto_top_values(

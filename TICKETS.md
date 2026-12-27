@@ -177,7 +177,7 @@ D-92, D-96, D-97 (one config per research, shared bronze), D-100, D-105 (gold fr
       The files of 1962-1987 equal those of 90.5, and 1994 keeps its delivered values. Hand
       mutations, each caught: a null SRCEARN dropped; `alpha_from` ignored; fit_flag not applied; the
       year range not applied; the check for left-over hits removed.
-- [ ] **90.7** *(M)* Census swap values for 1994-2010, with Pareto for the rows without one.
+- [x] **90.7** *(M)* Census swap values for 1994-2010, with Pareto for the rows without one.
       Checked on the download of 2026-12-27 (cps_00039): (HSEQ, PERNUM) is unique in 1994-2010 and
       HSEQ = h_seq with PERNUM + 40 = pppos puts every `ern_val` and `ws_val` row on a person;
       LINENO + 40 does not. Every hit of 1996-2010, 2001 included, gets a value at or above T.
@@ -203,11 +203,23 @@ D-92, D-96, D-97 (one config per research, shared bronze), D-100, D-105 (gold fr
       - hits, swapped, equal to T, below T and unmatched go to `branches_taken`, per variable.
         ValueError if the year's unmatched share, both variables together, exceeds
         `max_unmatched_share`, which has no default in the code.
-      - HSEQ, LINENO, OCC90LY, OCC10LY and TOINCWAGE join the bronze column contract.
+      - HSEQ, LINENO, OCC90LY and OCC10LY join the bronze column contract. TOINCWAGE, planned too,
+        stays out: the 1989 file lacks it, so `ipums_bronze check` and the notebook would fail.
       Tests: 1993, 1994, 2010, 2011; unmatched, equal to T, below T; the limit; the context hash
       changes with a swap file; cps loads none; a pre-1976 context holds both inputs.
       Methodology: updated: config/cleaning/inequality/pipeline.yaml, config/parsing/ipums/cps.yaml
       (D-107)
+      **Done (2026-12-27):** the swap bronze of 1994-2010 is loaded for every year of the research, so
+      the 1976-78 donors do not look stale. The counts are per source (`ern_val_*`, `ws_val_*`);
+      `unmatched` includes the values below T and a null HSEQ. A repeated swap key, or a repeated
+      (HSEQ, PERNUM) among the hits of a year, raises. The Dagster asset is unchanged, since it runs
+      cps only. Open: the bronze contract is shared, so a new download of `cps` alone lacks the four
+      columns and `ipums_bronze check` reports it. On the data of 1993-2011 every hit of 1996-2010
+      takes a swap value at or above T (longest job: mean/T 2.0-2.2); 19 hits of 1994 and 27 of 1995
+      take the Pareto tail; 2011 stays delivered; row counts equal cps. Hand mutations, each caught:
+      >= T made > T; the share limit doubled; the tails ended at 1993; the donors replaced instead of
+      merged; a non-delivered row taken as a hit; the year range ignored; either duplicate check
+      removed; a swapped hit fitted at its swap value; missing swap bronze ignored.
 - [ ] **90.8** *(M)* The wage sample as a macro; `cps` unchanged.
       Files: dbt/macros/cps_wage_sample.sql, dbt/macros/silver_columns_every_year.sql,
       dbt/models/intermediate/int_cps_wage_sample.sql,
