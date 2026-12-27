@@ -1207,7 +1207,8 @@ destination (read in the abstract). Three measures come from O*NET 31.1, because
 - Job Zone, preparation including experience and training on the job. It has four levels, and
   physicians and chief executives are both 5, so it is not enough alone;
 - the distance between vectors of the 33 Knowledge features, by the formula of D-114: physician–nurse 0.08,
-  physician–programmer 0.64. Codes filled by D-127 enter the mean and the spread of the
+  physician–programmer 0.64 (measured on single SOC codes, as the education figures above; on `occ1990dd`,
+  where 84 is all physicians: education 11.3, distances 0.02 and 0.67). Codes filled by D-127 enter the mean and the spread of the
   standardization, so that all distances follow one rule; successors then count twice.
 
 They are kept as separate columns and tables, not mixed into one number. Only levels are stored; the
