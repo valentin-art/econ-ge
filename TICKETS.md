@@ -154,7 +154,7 @@ D-92, D-96, D-97 (one config per research, shared bronze), D-100, D-105 (gold fr
       (Census 1.33); every draw above T; the row counts of cps. Mutations, each failing a test: the
       censored term dropped; lo without weights; PERNUM out of the key; the method not required;
       `fits` not kept from 1976.
-- [ ] **90.6** *(S)* Pareto tails of the 1988-93 components, self-employed on their own.
+- [x] **90.6** *(S)* Pareto tails of the 1988-93 components, self-employed on their own.
       Files: src/cleaning/functions/top_values.py, config/cleaning/inequality/pipeline.yaml, tests
       Rules:
       - Two tails of longest_job_topcode, column earn_longest_job_nom, 1988-1993, split by
@@ -169,6 +169,14 @@ D-92, D-96, D-97 (one config per research, shared bronze), D-100, D-105 (gold fr
       Tests: two groups with different alphas; negative earnings; a year with a hit only in
       OINCWAGE; 1988, 1993 and 1994; an `alpha_from` that names no tail.
       Methodology: updated: config/cleaning/inequality/pipeline.yaml (D-108)
+      **Done (2026-12-27):** each tail has a unique `name`, which its `fits` record carries; a borrowed
+      alpha has null `lo` and `n`. All tails are fitted before any value is replaced. Beyond the
+      rules, a delivered hit in a tail's years that no tail of its step took raises, so a split with
+      one group missing fails. On the data of 1988-1993 the wage earners' alpha is 3.02-3.42 (mean/T
+      1.41-1.50; Census 1.48-1.51) and the others' 1.97-2.21; OINCWAGE has 2, 0, 5, 0, 4 and 2 hits.
+      The files of 1962-1987 equal those of 90.5, and 1994 keeps its delivered values. Hand
+      mutations, each caught: a null SRCEARN dropped; `alpha_from` ignored; fit_flag not applied; the
+      year range not applied; the check for left-over hits removed.
 - [ ] **90.7** *(M)* Census swap values for 1994-2010, with Pareto for the rows without one.
       Checked on the download of 2026-12-27 (cps_00039): (HSEQ, PERNUM) is unique in 1994-2010 and
       HSEQ = h_seq with PERNUM + 40 = pppos puts every `ern_val` and `ws_val` row on a person;

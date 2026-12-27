@@ -359,6 +359,7 @@ def _wages(
 def _tail(df: pl.DataFrame, **changed: Any) -> FunctionResult:
     params: dict[str, Any] = {"value": "draw", "quantile": 0.7, "seed": 1, **changed}
     tail = {
+        "name": "wage_topcode",
         "topcode_step": "wage_topcode",
         "column": "wage_annual_nom",
         "fit_flag": "wage_worker",
@@ -388,6 +389,7 @@ def test_the_tail_mean_and_mean_log(value: str, expected: float) -> None:
     fit = _fits(out)[0]
     assert fit["alpha"] == pytest.approx(ALPHA)
     assert {k: v for k, v in fit.items() if k != "alpha"} == {
+        "name": "wage_topcode",
         "topcode_step": "wage_topcode",
         "year": 1980,
         "lo": 20.0,
@@ -580,6 +582,13 @@ def test_an_unknown_setting_raises(params: dict, message: str) -> None:
         _tail(_wages(SMALL), **params)
 
 
+_TOPCODE_STEPS = [
+    f"{step}{suffix}"
+    for step in ("wage_topcode", "longest_job_topcode", "other_wage_topcode")
+    for suffix in ("", "_mark")
+]
+
+
 def test_the_configured_tail_replaces_an_adjusted_hit() -> None:
     df = pl.DataFrame(
         {
@@ -590,9 +599,14 @@ def test_the_configured_tail_replaces_an_adjusted_hit() -> None:
             "weight": [1.0] * 20,
             "wage_worker": [True] * 20,
             "INCWAGE": [*range(1000, 20000, 1000), 50000],
-        }
+            # The component columns are in every year's frame, empty before 1988.
+            "SRCEARN": [None] * 20,
+            "INCLONGJ": [None] * 20,
+            "OINCWAGE": [None] * 20,
+        },
+        schema_overrides={c: pl.Int64 for c in ("SRCEARN", "INCLONGJ", "OINCWAGE")},
     )
-    for name in ("wage_topcode", "wage_topcode_mark"):
+    for name in _TOPCODE_STEPS:
         df, _ = STEPS[name].apply(df, CONTEXT)
 
     out, report = STEPS["pareto_tail"].apply(df, CONTEXT)
@@ -609,3 +623,232 @@ def test_the_tail_precedes_the_annual_wage() -> None:
     names = [s.name for s in PIPELINE.steps]
 
     assert names.index("pareto_tail") == names.index("wage_annual_from_components") - 1
+
+
+# Component tails of 1988-93, T = 80 and 200, quantile 0.7, lo = 40 in both groups.
+# Wage earners 10, 40, 40, hit: two exact at lo, one censored: alpha = 2 / ln2.
+# Others -500, 0, 10, 20, 40, hit: positives only, one exact at lo, one censored:
+# alpha = 1 / ln2.
+WAGE_ALPHA = 2 / math.log(2)
+SELF_ALPHA = 1 / math.log(2)
+JOB = "longest_job_topcode"
+OTHER = "other_wage_topcode"
+COMPONENT_TAILS = [
+    {
+        "name": "job_wage",
+        "topcode_step": JOB,
+        "column": "earn_longest_job_nom",
+        "srcearn": "wage",
+        "fit_flag": "wage_worker",
+        "start_year": 1988,
+        "end_year": 1993,
+    },
+    {
+        "name": "job_not_wage",
+        "topcode_step": JOB,
+        "column": "earn_longest_job_nom",
+        "srcearn": "not_wage",
+        "start_year": 1988,
+        "end_year": 1993,
+    },
+    {
+        "name": "other",
+        "topcode_step": OTHER,
+        "column": "wage_other_nom",
+        "alpha_from": "job_wage",
+        "start_year": 1988,
+        "end_year": 1993,
+    },
+]
+
+
+def _components(year: int, *, job_hits: bool = True) -> pl.DataFrame:
+    """Rows of (SRCEARN, wage_worker, longest job, other wage), thresholds 80, 200."""
+    top = 90.0 if job_hits else 40.0
+    rows = [
+        (1, True, 10.0, 0.0),
+        (1, True, 40.0, 0.0),
+        (1, True, 40.0, 0.0),
+        (1, True, top, 250.0),
+        # Outside the wage fit: a wage code without the flag.
+        (1, False, 70.0, 0.0),
+        (2, False, -500.0, 0.0),
+        (2, False, 0.0, 0.0),
+        (3, False, 10.0, 0.0),
+        (None, None, 20.0, 0.0),
+        (4, False, 40.0, 0.0),
+        (None, False, top, 300.0),
+    ]
+    codes, workers, job, other = zip(*rows, strict=True)
+    n = len(rows)
+    df = pl.DataFrame(
+        {
+            "survey_year": [year] * n,
+            "SERIAL": list(range(n)),
+            "PERNUM": [1] * n,
+            "weight": [1.0] * n,
+            "SRCEARN": codes,
+            "wage_worker": workers,
+            "earn_longest_job_nom": job,
+            "wage_other_nom": other,
+        },
+        schema_overrides={"survey_year": pl.Int16, "SRCEARN": pl.Int64},
+    )
+    for step, column, threshold in (
+        (JOB, "earn_longest_job_nom", 80.0),
+        (OTHER, "wage_other_nom", 200.0),
+    ):
+        hit = pl.col(column) >= threshold
+        df = df.with_columns(
+            hit.alias(f"_prov_{step}_hit"),
+            pl.lit(threshold).alias(f"_prov_{step}_threshold"),
+            pl.when(hit).then(pl.lit("delivered")).alias(f"_prov_{step}_method"),
+        )
+    return df
+
+
+def _component_tails(
+    df: pl.DataFrame, tails: list[dict] = COMPONENT_TAILS
+) -> FunctionResult:
+    return pareto_top_values(
+        df,
+        CONTEXT,
+        tails=tails,
+        seed=1,
+        value="mean_log",
+        quantile=0.7,
+        wage_srcearn_codes=[1],
+    )
+
+
+@pytest.mark.parametrize("year", [1988, 1993])
+def test_each_component_group_takes_its_tail(year: int) -> None:
+    out = _component_tails(_components(year))
+
+    # mean_log is T e^(1/alpha): 80 sqrt2, 80 x 2, and 200 sqrt2 from the wage alpha.
+    job = out.df["earn_longest_job_nom"].to_list()
+    assert job == pytest.approx(
+        [10, 40, 40, 80 * math.sqrt(2), 70, -500, 0, 10, 20, 40, 160]
+    )
+    assert out.df["wage_other_nom"].to_list() == pytest.approx(
+        [0, 0, 0, 200 * math.sqrt(2), 0, 0, 0, 0, 0, 0, 200 * math.sqrt(2)]
+    )
+    assert out.df[f"_prov_{JOB}_method"].drop_nulls().to_list() == ["pareto"] * 2
+    assert out.df[f"_prov_{OTHER}_method"].drop_nulls().to_list() == ["pareto"] * 2
+    fits = _fits(out)
+    assert [(f["name"], f["year"], f["replaced"]) for f in fits] == [
+        ("job_wage", year, 1),
+        ("job_not_wage", year, 1),
+        ("other", year, 2),
+    ]
+    assert [f["alpha"] for f in fits] == pytest.approx(
+        [WAGE_ALPHA, SELF_ALPHA, WAGE_ALPHA]
+    )
+    assert [(f["lo"], f["T"], f["n"]) for f in fits] == [
+        (40.0, 80.0, 3),
+        (40.0, 80.0, 2),
+        (None, 200.0, None),
+    ]
+
+
+def test_a_borrowed_alpha_needs_no_hit_of_the_donor() -> None:
+    # No longest-job hit: wage earners 10, 40, 40, 40 have nothing above lo, so add
+    # 50: from lo = 40 up 40, 40, 40, 50, alpha = 4 / ln1.25.
+    df = _components(1990, job_hits=False)
+    extra = df.head(1).with_columns(
+        pl.lit(100, dtype=pl.Int64).alias("SERIAL"),
+        pl.lit(50.0).alias("earn_longest_job_nom"),
+    )
+
+    out = _component_tails(pl.concat([df, extra]))
+
+    assert out.df["wage_other_nom"][3] == pytest.approx(200 * 1.25**0.25)
+    donor, borrower = _fits(out)
+    assert (donor["name"], donor["T"], donor["replaced"]) == ("job_wage", 80.0, 0)
+    assert (borrower["name"], borrower["replaced"]) == ("other", 2)
+
+
+def test_the_components_of_1994_stay() -> None:
+    df = _components(1994)
+
+    out = _component_tails(df)
+
+    assert out.df.equals(df)
+    assert out.fits == {}
+
+
+@pytest.mark.parametrize(
+    ("donor", "message"),
+    [
+        ("nobody", "alpha_from='nobody' names no fitted tail"),
+        ("other", "alpha_from='other' names no fitted tail"),
+    ],
+)
+def test_an_alpha_from_without_a_fitted_tail_raises(donor: str, message: str) -> None:
+    tails = [*COMPONENT_TAILS[:2], {**COMPONENT_TAILS[2], "alpha_from": donor}]
+
+    with pytest.raises(ValueError, match=message):
+        _component_tails(_components(1994), tails)
+
+
+def test_a_donor_that_does_not_cover_the_year_raises() -> None:
+    tails = [{**COMPONENT_TAILS[0], "end_year": 1989}, *COMPONENT_TAILS[1:]]
+    df = _components(1990, job_hits=False)
+
+    with pytest.raises(ValueError, match="does not cover 1990"):
+        _component_tails(df, tails)
+
+
+@pytest.mark.parametrize(
+    ("tails", "message"),
+    [
+        (COMPONENT_TAILS[:1], "job_wage: 1 hit.*no tail's group"),
+        (
+            [{**COMPONENT_TAILS[0], "srcearn": "salary"}],
+            "srcearn='salary'",
+        ),
+        ([COMPONENT_TAILS[0]] * 2, "same name"),
+    ],
+)
+def test_a_misconfigured_split_raises(tails: list[dict], message: str) -> None:
+    with pytest.raises(ValueError, match=message):
+        _component_tails(_components(1990), tails)
+
+
+def test_a_srcearn_tail_without_codes_raises() -> None:
+    with pytest.raises(ValueError, match="with wage_srcearn_codes"):
+        pareto_top_values(_components(1990), CONTEXT, tails=COMPONENT_TAILS, seed=1)
+
+
+def test_the_configured_component_tails_replace_adjusted_hits() -> None:
+    # Survey year 1990, T = 99999 for both components; wage earners and others.
+    low = [*range(1000, 20000, 1000)]
+    n = 40
+    df = pl.DataFrame(
+        {
+            "YEAR": [1990] * n,
+            "survey_year": [1990] * n,
+            "SERIAL": list(range(n)),
+            "PERNUM": [1] * n,
+            "weight": [1.0] * n,
+            "wage_worker": [True] * 20 + [False] * 20,
+            "SRCEARN": [1] * 20 + [2] * 20,
+            "INCWAGE": [0] * n,
+            "INCLONGJ": [*low, 99999, *low, 99999],
+            "OINCWAGE": [99999] + [0] * (n - 1),
+        }
+    )
+    for name in _TOPCODE_STEPS:
+        df, _ = STEPS[name].apply(df, CONTEXT)
+
+    out, report = STEPS["pareto_tail"].apply(df, CONTEXT)
+
+    fits = _fits(report)
+    assert [(f["name"], f["replaced"]) for f in fits] == [
+        ("longest_job_wage", 1),
+        ("longest_job_not_wage", 1),
+        ("other_wage", 1),
+    ]
+    assert out["earn_longest_job_nom"][19] > 99999
+    assert out["earn_longest_job_nom"][39] > 99999
+    assert out["wage_other_nom"][0] > 99999

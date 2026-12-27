@@ -3,7 +3,7 @@
 import hashlib
 import math
 from collections.abc import Mapping, Sequence
-from typing import Any
+from typing import Any, cast
 
 import polars as pl
 
@@ -52,94 +52,180 @@ def pareto_top_values(
     seed: int,
     value: str = "draw",
     quantile: float = 0.90,
+    wage_srcearn_codes: Sequence[int] = (),
 ) -> FunctionResult:
     """Delivered topcode hits replaced by values of a yearly Pareto tail (D-108).
 
-    A tail names `topcode_step`, the value `column`, the Boolean `fit_flag` of
-    the fit population and the survey years `start_year`..`end_year`. A hit with
-    method 'delivered' gets, by `value`, a `draw`, the tail `mean` or
-    `mean_log`, and `_prov_{topcode_step}_method` becomes 'pareto'. `fits` holds
-    per tail and year alpha, lo, T, n (rows from lo up) and the number replaced.
+    A tail has a unique `name`, `topcode_step`, the value `column` and the survey
+    years `start_year`..`end_year`. It is fitted on the rows of its `fit_flag`
+    (all rows without one) or takes the alpha of the tail `alpha_from` in the
+    same year. `srcearn` ('wage' or 'not_wage') keeps fit and hits to the rows
+    with or without a SRCEARN in `wage_srcearn_codes`. A hit with method
+    'delivered' gets, by `value`, a `draw`, the tail `mean` or `mean_log`, and
+    `_prov_{topcode_step}_method` becomes 'pareto'. `fits` holds per tail and
+    year alpha, lo, T, n (rows from lo up; lo and n are null for a borrowed
+    alpha) and the number replaced.
 
     Raises:
-        ValueError: unknown `value`; `quantile` outside (0, 1); a hit with a
-            null key or a null or negative value; lo >= T, alpha <= 1 or no
-            weighted positive value to fit on.
+        ValueError: unknown `value` or `srcearn`; `quantile` outside (0, 1); a
+            repeated `name`; `alpha_from` without a fitted tail for the year; a
+            hit with a null key, a null or negative value or no tail of its
+            group; lo >= T, alpha <= 1 or no weighted positive value to fit on.
     """
     if value not in _TAIL_VALUES:
         raise ValueError(f"pareto_tail: value={value!r} is not one of {_TAIL_VALUES}")
     if not 0 < quantile < 1:
         raise ValueError(f"pareto_tail: quantile={quantile} is not in (0, 1)")
+    named = _named_tails(tails)
+    groups = {n: _srcearn_group(t, wage_srcearn_codes) for n, t in named.items()}
+    hits = {n: _tail_hits(df, t, groups[n]) for n, t in named.items()}
+    # All fits come before any replacement; a lender is fitted without own hits.
+    fitted = _fit_tails(df, named, groups, hits, quantile)
     records: list[dict] = []
-    for tail in tails:
-        df, found = _replace_tail(df, value=value, quantile=quantile, seed=seed, **tail)
+    for name, tail in named.items():
+        df, found = _replace_tail(df, tail, hits[name], fitted, value=value, seed=seed)
         records += found
+    for name, tail in named.items():
+        left = df.filter(
+            (pl.col(f"_prov_{tail['topcode_step']}_method") == "delivered")
+            & pl.col("survey_year").is_between(tail["start_year"], tail["end_year"])
+        ).height
+        if left:
+            raise ValueError(f"pareto_tail {name}: {left} hit(s) in no tail's group")
     return FunctionResult(df, fits={"tails": records} if records else {})
 
 
-def _replace_tail(
-    df: pl.DataFrame,
-    *,
-    topcode_step: str,
-    column: str,
-    fit_flag: str,
-    start_year: int,
-    end_year: int,
-    value: str,
-    quantile: float,
-    seed: int,
-) -> tuple[pl.DataFrame, list[dict]]:
-    """One tail of `pareto_top_values`: the new frame and its `fits` records."""
-    method = f"_prov_{topcode_step}_method"
+def _named_tails(tails: Sequence[Mapping[str, Any]]) -> dict[str, Mapping[str, Any]]:
+    named = {tail["name"]: tail for tail in tails}
+    if len(named) != len(tails):
+        raise ValueError("pareto_tail: two tails have the same name")
+    for name, tail in named.items():
+        donor = tail.get("alpha_from")
+        if donor is not None and (donor not in named or "alpha_from" in named[donor]):
+            raise ValueError(
+                f"pareto_tail {name}: alpha_from={donor!r} names no fitted tail"
+            )
+    return named
+
+
+def _srcearn_group(tail: Mapping[str, Any], codes: Sequence[int]) -> pl.Expr:
+    """The rows of the tail; a null SRCEARN is not a wage code, as in the annual wage."""
+    group = tail.get("srcearn")
+    if group is None:
+        return pl.lit(True)
+    if group not in ("wage", "not_wage") or not codes:
+        raise ValueError(
+            f"pareto_tail {tail['name']}: srcearn={group!r} must be 'wage' or "
+            "'not_wage', with wage_srcearn_codes"
+        )
+    is_wage = pl.col("SRCEARN").is_in(list(codes)).fill_null(False)
+    return is_wage if group == "wage" else ~is_wage
+
+
+def _tail_hits(
+    df: pl.DataFrame, tail: Mapping[str, Any], group: pl.Expr
+) -> pl.DataFrame:
+    """The delivered hits of one tail, with their row number in `_row`."""
     year = pl.col("survey_year")
     hits = df.with_row_index("_row").filter(
-        (pl.col(method) == "delivered")
-        & (year.is_between(start_year, end_year) | year.is_null())
+        (pl.col(f"_prov_{tail['topcode_step']}_method") == "delivered")
+        & (year.is_between(tail["start_year"], tail["end_year"]) | year.is_null())
+        & group
     )
     bad = hits.filter(
         year.is_null()
         | pl.col("SERIAL").is_null()
         | pl.col("PERNUM").is_null()
-        | (pl.col(column) >= 0).not_().fill_null(True)
+        | (pl.col(tail["column"]) >= 0).not_().fill_null(True)
     ).height
     if bad:
         raise ValueError(
-            f"pareto_tail {topcode_step}: {bad} hit(s) with a null key or a null "
-            "or negative value"
+            f"pareto_tail {tail['topcode_step']}: {bad} hit(s) with a null key or a "
+            "null or negative value"
         )
+    return hits
 
+
+def _fit_tails(
+    df: pl.DataFrame,
+    named: Mapping[str, Mapping[str, Any]],
+    groups: Mapping[str, pl.Expr],
+    hits: Mapping[str, pl.DataFrame],
+    quantile: float,
+) -> dict[tuple[str, int], dict]:
+    """alpha, lo, T and n by (fitted tail, year), for the years some hit needs."""
+    fitted: dict[tuple[str, int], dict] = {}
+    for name, tail in named.items():
+        source = tail.get("alpha_from", name)
+        donor = named[source]
+        for year in hits[name]["survey_year"].unique().sort().to_list():
+            if not donor["start_year"] <= year <= donor["end_year"]:
+                raise ValueError(
+                    f"pareto_tail {name}: alpha_from={source!r} does not cover {year}"
+                )
+            if (source, year) in fitted:
+                continue
+            rows = df.filter((pl.col("survey_year") == year) & groups[source])
+            if "fit_flag" in donor:
+                rows = rows.filter(pl.col(donor["fit_flag"]))
+            # Any row with a known hit flag carries the year's threshold.
+            column = f"_prov_{donor['topcode_step']}_threshold"
+            threshold = cast("float", rows[column].drop_nulls().first())
+            alpha, lo, n = _fit_alpha(
+                rows,
+                name=source,
+                topcode_step=donor["topcode_step"],
+                column=donor["column"],
+                year=year,
+                threshold=threshold,
+                quantile=quantile,
+            )
+            fitted[source, year] = {"alpha": alpha, "lo": lo, "T": threshold, "n": n}
+    return fitted
+
+
+def _replace_tail(
+    df: pl.DataFrame,
+    tail: Mapping[str, Any],
+    hits: pl.DataFrame,
+    fitted: Mapping[tuple[str, int], dict],
+    *,
+    value: str,
+    seed: int,
+) -> tuple[pl.DataFrame, list[dict]]:
+    """One tail of `pareto_top_values`: the new frame and its `fits` records."""
+    name, step, column = tail["name"], tail["topcode_step"], tail["column"]
+    source = tail.get("alpha_from", name)
     new: list[float | None] = [None] * df.height
     records = []
-    for (survey_year,), rows in hits.group_by("survey_year", maintain_order=True):
-        threshold = rows[f"_prov_{topcode_step}_threshold"][0]
-        alpha, lo, n = _fit_alpha(
-            df.filter((year == survey_year) & pl.col(fit_flag)),
-            topcode_step=topcode_step,
-            column=column,
-            year=survey_year,
-            threshold=threshold,
-            quantile=quantile,
-        )
+    years = set(hits["survey_year"].to_list())
+    years |= {year for fit_name, year in fitted if fit_name == name}
+    for survey_year in sorted(years):
+        rows = hits.filter(pl.col("survey_year") == survey_year)
+        fit = fitted[source, survey_year]
+        if source != name:
+            threshold = rows[f"_prov_{step}_threshold"][0]
+            fit = {"alpha": fit["alpha"], "lo": None, "T": threshold, "n": None}
+        alpha, threshold = fit["alpha"], fit["T"]
         for row, serial, pernum in rows.select("_row", "SERIAL", "PERNUM").iter_rows():
             if value == "mean":
                 new[row] = threshold * alpha / (alpha - 1)
             elif value == "mean_log":
                 new[row] = threshold * math.exp(1 / alpha)
             else:
-                u = _uniform(seed, survey_year, serial, pernum, topcode_step)
+                u = _uniform(seed, survey_year, serial, pernum, step)
                 new[row] = threshold * u ** (-1 / alpha)
         records.append(
             {
-                "topcode_step": topcode_step,
+                "name": name,
+                "topcode_step": step,
                 "year": survey_year,
-                "alpha": alpha,
-                "lo": lo,
-                "T": threshold,
-                "n": n,
+                **fit,
                 "replaced": rows.height,
             }
         )
 
+    method = f"_prov_{step}_method"
     replaced = pl.lit(pl.Series(new, dtype=pl.Float64))
     return (
         df.with_columns(
@@ -156,6 +242,7 @@ def _replace_tail(
 def _fit_alpha(
     population: pl.DataFrame,
     *,
+    name: str,
     topcode_step: str,
     column: str,
     year: int,
@@ -170,7 +257,7 @@ def _fit_alpha(
         pl.col("weight").alias("w"),
         hit.alias("censored"),
     ).filter((pl.col("x") > 0) & pl.col("w").is_not_null())
-    where = f"pareto_tail {topcode_step}, survey year {year}"
+    where = f"pareto_tail {name}, survey year {year}"
     if not positive["w"].sum() > 0:
         raise ValueError(f"{where}: no weighted positive value to fit on")
     lo = positive.sort("x").filter(

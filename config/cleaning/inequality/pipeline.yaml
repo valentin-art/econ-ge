@@ -181,18 +181,47 @@ steps:
 
   # D-108: delivered hits of a tail take `value` (draw, mean or mean_log) of the Pareto
   # tail fitted each survey year from the `quantile` of the fit population's positive values.
+  # From 1988 the components have their own tails, self-employed apart; OINCWAGE borrows the
+  # alpha of wage earners' longest job.
   - name: pareto_tail
     type: FunctionStep
     function: src.cleaning.functions.top_values.pareto_top_values
     required_columns:
-      [survey_year, SERIAL, PERNUM, weight, wage_worker, wage_annual_nom, _prov_wage_topcode_hit, _prov_wage_topcode_threshold, _prov_wage_topcode_method]
-    produced_columns: [wage_annual_nom, _prov_wage_topcode_method]
+      - survey_year
+      - SERIAL
+      - PERNUM
+      - weight
+      - wage_worker
+      - SRCEARN
+      - wage_annual_nom
+      - earn_longest_job_nom
+      - wage_other_nom
+      - _prov_wage_topcode_hit
+      - _prov_wage_topcode_threshold
+      - _prov_wage_topcode_method
+      - _prov_longest_job_topcode_hit
+      - _prov_longest_job_topcode_threshold
+      - _prov_longest_job_topcode_method
+      - _prov_other_wage_topcode_hit
+      - _prov_other_wage_topcode_threshold
+      - _prov_other_wage_topcode_method
+    produced_columns:
+      - wage_annual_nom
+      - earn_longest_job_nom
+      - wage_other_nom
+      - _prov_wage_topcode_method
+      - _prov_longest_job_topcode_method
+      - _prov_other_wage_topcode_method
     params:
       value: draw
       quantile: 0.90
       seed: 20261227
+      wage_srcearn_codes: [1]
       tails:
-        - {topcode_step: wage_topcode, column: wage_annual_nom, fit_flag: wage_worker, start_year: 1962, end_year: 1987}
+        - {name: wage, topcode_step: wage_topcode, column: wage_annual_nom, fit_flag: wage_worker, start_year: 1962, end_year: 1987}
+        - {name: longest_job_wage, topcode_step: longest_job_topcode, column: earn_longest_job_nom, srcearn: wage, fit_flag: wage_worker, start_year: 1988, end_year: 1993}
+        - {name: longest_job_not_wage, topcode_step: longest_job_topcode, column: earn_longest_job_nom, srcearn: not_wage, start_year: 1988, end_year: 1993}
+        - {name: other_wage, topcode_step: other_wage_topcode, column: wage_other_nom, alpha_from: longest_job_wage, start_year: 1988, end_year: 1993}
 
   - name: wage_annual_from_components
     type: FunctionStep
