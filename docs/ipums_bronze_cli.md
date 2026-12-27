@@ -8,7 +8,7 @@ only; `check` and `repair` stay separate commands, and the modes below are not b
 `src/pipelines/ipums_parse_pipeline.py` exposes three entry points —
 `parse_ipums_extracts` (the ordinary raw → bronze parse),
 `check_bronze_columns`, and `repair_bronze_years`. Only the last two have a CLI:
-[src/jobs/ipums_bronze.py](src/jobs/ipums_bronze.py) offers `check` and `repair`.
+[src/jobs/ipums_bronze.py](../src/jobs/ipums_bronze.py) offers `check` and `repair`.
 The ordinary parse is reachable only from a notebook
 (`notebooks/core/core_ipums_data_parse.ipynb`) or a Python REPL, which is backwards —
 repair is the rare, corrective path; plain parsing is the routine one.
@@ -90,7 +90,7 @@ get to reshape a year.
 
 Document the parameter in the docstring alongside `replace`, naming the cost it bypasses
 (the coverage skip is what keeps a run from re-streaming every extract — `cps_00030`
-alone is 238MB / 64 years, per [docs/ipums_cps_parsing.md](docs/ipums_cps_parsing.md)).
+alone is 238MB / 64 years, per [docs/ipums_cps_parsing.md](ipums_cps_parsing.md)).
 
 ### 2. `src/jobs/ipums_bronze.py` — the `parse` command
 
@@ -111,7 +111,7 @@ Reuses what is already in the file: `_columns_line`, `describe_columns`,
 
 ### 3. Docs and notebooks
 
-- [docs/ipums_cps_parsing.md](docs/ipums_cps_parsing.md) "Usage example" currently shows
+- [docs/ipums_cps_parsing.md](ipums_cps_parsing.md) "Usage example" currently shows
   only the Python entry point; add the CLI spelling and the mode table next to it.
   Per the standing preference, this doc edit ships **separately from the code PR**.
 - Notebooks keep calling `parse_ipums_extracts` directly — unchanged, and the pipeline

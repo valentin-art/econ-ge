@@ -22,7 +22,7 @@ method of Katz and Murphy (1992); knowledge of the code is not needed. How the s
 
 ## Two CPS researches
 
-The CPS is cleaned twice, under two names. `cps` replicates Katz and Murphy with the cleaning of Acemoglu and
+The CPS is cleaned twice, under two names, each with its own settings and its own output (D-92). `cps` replicates Katz and Murphy with the cleaning of Acemoglu and
 Autor. `inequality` differs only in the treatment of high and low wages. Every rule holds for both unless the text
 names one of them.
 
@@ -43,12 +43,13 @@ Details: [cps-top-values.md](cps-top-values.md), [cps-wages.md](cps-wages.md),
   year $t-1$. A *survey year* is the year of the interview, an *income year* the one before. Each rule says which
   one its years are.
 - **Stages.** *Bronze* is the source as delivered; *silver* is the cleaned data, one row per person; *gold* holds
-  the samples and the aggregated tables.
+  the samples and the aggregated tables. Real wages and experience are built in silver, beside the nominal values (D-26).
 - **Rows are flagged, not dropped.** Silver drops only persons outside the universe. Every other restriction is a
-  flag, applied in gold.
+  flag, applied in gold (D-20).
 - **Missing values** are null, never a code. A flag that begins with `_prov_` records what a rule did to the row.
 - **Names.** Variables in capitals (`INCWAGE`) are the source's own; those in lower case (`wage_annual_nom`) are built
-  here.
+  here. The source's `AGE` and `SEX` are kept as `AGE_SRC` and `SEX_SRC`, because the database does not tell `AGE` from
+  `age` (D-36).
 - **`aa_clean`** is the Stata code of Acemoglu and Autor for the March CPS, the main source of the CPS rules.
 - **`D-n`** is an entry of [DECISIONS.md](../../DECISIONS.md), with the reason and the rejected options. A rule
   without an entry has its place in the code in [rule-index.md](rule-index.md) (D-131).
@@ -62,3 +63,5 @@ effect come from the phase reports in [docs/reports/](../reports/) and are not r
 |---|---|
 | `docs/bea_silver_derivations.md` | [bea-capital.md](bea-capital.md) |
 | `docs/aa_clean_ipums_variables.md` | [cps-sample-and-weights.md](cps-sample-and-weights.md#variables), corrected |
+| `docs/harmonization_cleaning_plan.md` | the CPS documents above; it was a plan, now carried out |
+| `docs/cleaning_known_issues.md` | [departures-from-aa-clean.md](departures-from-aa-clean.md); open items are in [BACKLOG.md](../../BACKLOG.md) and [QUESTIONS.md](../../QUESTIONS.md) |

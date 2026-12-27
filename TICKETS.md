@@ -150,7 +150,7 @@ their file hash is part of `pipeline_hash`.
       **Done (2026-12-27):** the document; both READMEs keep what is needed to run the jobs and link to it. The correlation
       of the task distance with DOT is given as 0.48, the final report of EP-92. No new rule in code, so no mutations.
 
-- [ ] **93.7** *(M)* List the departures from `aa_clean`, delete the old plans, check coverage.
+- [x] **93.7** *(M)* List the departures from `aa_clean`, delete the old plans, check coverage.
       Files: docs/methodology/{departures-from-aa-clean,README,rule-index}.md; delete
       docs/harmonization_cleaning_plan.md, docs/cleaning_known_issues.md; QUESTIONS.md (9-10),
       BACKLOG.md, README.md
@@ -173,6 +173,15 @@ their file hash is part of `pipeline_hash`.
            described once.
       Tests: the coverage check
       Methodology: unchanged
+      **Done (2026-12-27):** the document of departures; both plans deleted, with their rows in the README table.
+      First coverage check: every step of both `pipeline.yaml` has a row in rule-index.md. `core_demographics` has one
+      per column, and the three topcode steps one per research; `cps_universe_and_topcode` is the name of the
+      pipeline, and `wage`, `longest_job_wage`, `longest_job_not_wage`, `other_wage` are tails inside a step. All 11
+      dbt vars, the marts and the keys of the occupation settings are there. Constants without a row are not rules of
+      the data: unused (`NOS_LINE_CORP`, `NOS_LINE`, `VA_TABLE_PRICE`), lists of tables, and parsing or extraction
+      ranges. D-103 and D-121 are not cited, because they concern the build and the repository, not the method. Three
+      links in docs/ipums_bronze_cli.md, broken before the phase, are fixed. Point 5 is done by the review of the
+      whole phase, with 93.8.
 
 - [ ] **93.8** *(M)* Replace the method text of `ARCHITECTURE.md` with links (D-130).
       Files: ARCHITECTURE.md, CLAUDE.md, DECISIONS.md and QUESTIONS.md (header lines 3-4 only),

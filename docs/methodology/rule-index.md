@@ -35,6 +35,7 @@ Step names are those of `config/cleaning/cps/pipeline.yaml` and `config/cleaning
 | Years, variables, one source per research | [Source and years](cps-sample-and-weights.md#source-and-years) | D-25, D-96, D-106 | `config/cleaning/<name>/extract.yaml` |
 | `age_band_filter`, `civilian_filter`, `valid_weight_filter` | [Universe](cps-sample-and-weights.md#universe) | D-30 | pipeline.yaml |
 | `survey_income_year` | [Conventions](README.md#conventions) | D-27, D-31 | `src/cleaning/custom_functions.py` |
+| `source_code_suffix`: the source columns `AGE` and `SEX` are kept as `AGE_SRC` and `SEX_SRC` | [Conventions](README.md#conventions) | D-36 | `src/cleaning/custom_functions.py` |
 | `core_demographics`: `sex` | [Sex, age and race](cps-sample-and-weights.md#sex-age-and-race) | D-32 | `src/cleaning/custom_functions.py` |
 | `core_demographics`: `weight`; 1966 not halved | [Weights](cps-sample-and-weights.md#weights) | D-27; — for 1966 | `src/cleaning/custom_functions.py` |
 | `split_sample_weight` | [Weights](cps-sample-and-weights.md#weights) | D-71 | `src/cleaning/custom_functions.py` |
@@ -69,7 +70,7 @@ Step names are those of `config/cleaning/cps/pipeline.yaml` and `config/cleaning
 
 | Rule or step | Section | D-n | Code |
 |---|---|---|---|
-| `wage_topcode` (`INCWAGE` to 1987), `wage_annual_from_components` | [Annual wage](cps-wages.md#annual-wage) | D-59, D-70; — for a missing `SRCEARN` | `src/cleaning/wages.py` |
+| `wage_annual_from_components`; `INCWAGE` to 1987 | [Annual wage](cps-wages.md#annual-wage) | D-59, D-70; — for a missing `SRCEARN` | `src/cleaning/wages.py` |
 | `wage_allocation`, `longest_job_allocation`, `other_wage_allocation`, `wage_allocation_from_components` | [Allocated earnings](cps-wages.md#allocated-earnings) | D-41, D-42, D-66 | `src/cleaning/wages.py`, `config/cleaning/cps/allocation/` |
 | `deflator_merge` | [Real wages](cps-wages.md#real-wages) | D-60, D-63, D-65 | `config/cleaning/cps/deflators/` |
 | `wage_rates` | [Weekly and hourly wages](cps-wages.md#weekly-and-hourly-wages) | D-61 | `src/cleaning/wages.py` |

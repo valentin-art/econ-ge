@@ -37,6 +37,10 @@ Ideas outside phases. They become a phase or a ticket when they are needed.
   submits nothing, as it should, but reports it as "already covered"; the wording misleads.
 - **Silver years removed from `extract.yaml`.** A removed year stays in `silver/<name>/`, and in the KM marts for `cps`, with no warning (EP-88). Remove or report such years, so that no unneeded data is kept.
 - **2014 ASEC weights in a new research.** `ASECWT` counts the 2014 population twice, and a config without `split_sample_weight` (D-71) gets doubled weights unnoticed (EP-88). Decide: add the step automatically, or warn or fail when 2014 is requested without it.
+- **Comments on the scope of the BEA series.** `src/config/sources.py:87-88` and
+  `src/transforms/bea/output_value.py:3-5` say that output, capital income and the stock cover the same
+  sector, and `src/parsers/bea/asset_dim.py:18` leaves communication structures out of the IT group. The code
+  does otherwise; `docs/methodology/bea-capital.md` describes it (EP-93).
 
 ## Education
 
@@ -49,6 +53,13 @@ Ideas outside phases. They become a phase or a ticket when they are needed.
 - **Check the `AHRSWORKT` coding on real data.** Count `AHRSWORKT` by year; a spike of 99 and few 999 in 1964–67 would argue for aa_clean's 99 → 0 there (D-56).
 - **Check null hours inputs on real data.** Count pre-1976 rows not imputed for a null `full_time_self`/`nilf`/`AHRSWORKT` (branch `missing_input`, D-56).
 - **`impute_hours_cell_means` option.** Not built: equal to the regression without the NILF-men quirk except in empty cells (D-57).
+- **Weeks bridge shared with PSID.** The imputation of weeks from brackets reads CPS columns. Decide whether to
+  make it general when PSID enters (EP-93).
+
+## Wages
+
+- **`INCWAGE` of 99,900 in 1962–64.** The `cps` threshold is 90,000 and only an equal value is a hit, so 99,900
+  would stay as it is. Count such values in the data (EP-93).
 
 ## Occupations
 
@@ -68,6 +79,8 @@ Context and measurements: `plans/occupation-mapping.md`, section 8 (local, not i
   if the break disturbs calibration.
 - **Floor of RTI from the 1980 Census**, as in Autor and Dorn (2013), instead of CPS 1980 (D-125). When
   the Census enters the project.
+- **Allocated occupations.** `QOCC` and `QOCCLY` mark occupations filled in by the Census Bureau; the
+  extract does not request them (EP-93).
 
 ## Gold
 

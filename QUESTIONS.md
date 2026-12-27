@@ -6,9 +6,7 @@ is removed from here. Numbers are never reused.
 
 ## Unassigned
 
-Seeded on 2026-12-23 from `docs/cleaning_known_issues.md` and
-`docs/harmonization_cleaning_plan.md`. A phase that touches one of these moves it under
-its own heading.
+Seeded on 2026-12-23. A phase that touches one of these moves it under its own heading.
 
 ### Q-9. Should `RACE` 999 ("Blank") be missing or "other"?
 
