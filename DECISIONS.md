@@ -1225,6 +1225,8 @@ its workers went to: its most frequent `OCC10LY` in 1968–2019, if that holds a
 then the 2010 → 2018 table of EP-91. If the 2010 code was split, it takes the mean of the parts, weighted by
 employment in 2020–25. A flag marks every filled code. This fills 24 of 25; 349 stays null, because its
 successor has no scores either.
+Required education is also missing for farmers (473) and farm managers (475): 31.1 has no education data for
+their SOC 11-9013, so 23 of 26 codes are filled in that measure.
 
 This is imputation: a filled occupation is indistinguishable from its successor in these measures.
 It is a fair approximation: in the archive, where both have scores of their own, the median task distance
