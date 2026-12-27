@@ -64,3 +64,30 @@ Step names are those of `config/cleaning/cps/pipeline.yaml` and `config/cleaning
 | `hours_bridge` | [Hours](cps-labour-supply.md#hours) | D-53, D-56, D-57, D-58 | `src/cleaning/pre1976.py` |
 | `weeks_allocation`, `hours_allocation` | [Allocated weeks and hours](cps-labour-supply.md#allocated-weeks-and-hours) | D-42, D-50 | `config/cleaning/cps/allocation/weeks.yaml`, `hours.yaml` |
 | `labor_supply_weights` | [Labour-supply weights](cps-labour-supply.md#labour-supply-weights) | D-52 | `src/cleaning/steps/derived_weights.py` |
+
+### Wages
+
+| Rule or step | Section | D-n | Code |
+|---|---|---|---|
+| `wage_topcode` (`INCWAGE` to 1987), `wage_annual_from_components` | [Annual wage](cps-wages.md#annual-wage) | D-59, D-70; — for a missing `SRCEARN` | `src/cleaning/wages.py` |
+| `wage_allocation`, `longest_job_allocation`, `other_wage_allocation`, `wage_allocation_from_components` | [Allocated earnings](cps-wages.md#allocated-earnings) | D-41, D-42, D-66 | `src/cleaning/wages.py`, `config/cleaning/cps/allocation/` |
+| `deflator_merge` | [Real wages](cps-wages.md#real-wages) | D-60, D-63, D-65 | `config/cleaning/cps/deflators/` |
+| `wage_rates` | [Weekly and hourly wages](cps-wages.md#weekly-and-hourly-wages) | D-61 | `src/cleaning/wages.py` |
+| `wage_low`, `wage_low_km` | [Low wages](cps-wages.md#low-wages) | D-61, D-62, D-110 | `src/cleaning/wages.py` |
+
+### Top values of `cps`
+
+| Rule or step | Section | D-n | Code |
+|---|---|---|---|
+| Thresholds and factor in `wage_topcode`, `longest_job_topcode`, `other_wage_topcode` | [Annual wage](cps-top-values.md#annual-wage) | D-33, D-59, D-63, D-64, D-107 | `config/cleaning/cps/topcode/` |
+| `wage_rate_topcode` | [Weekly and hourly wages](cps-top-values.md#weekly-and-hourly-wages) | D-62 | `src/cleaning/wages.py` |
+
+### Top values of `inequality`
+
+| Rule or step | Section | D-n | Code |
+|---|---|---|---|
+| Thresholds in `wage_topcode`, `longest_job_topcode`, `other_wage_topcode` | [Thresholds](cps-top-values.md#thresholds) | D-64, D-109 | `config/cleaning/inequality/topcode/` |
+| `wage_topcode_mark`, `longest_job_topcode_mark`, `other_wage_topcode_mark` | [`inequality`](cps-top-values.md#inequality) | D-107, D-109 | `src/cleaning/functions/top_values.py` |
+| `pareto_tail` | [Pareto tail](cps-top-values.md#pareto-tail) | D-108 | `src/cleaning/functions/top_values.py` |
+| `census_swap` | [Census swap values](cps-top-values.md#census-swap-values) | D-107; — for `PERNUM` + 40 and 3% | `src/cleaning/functions/top_values.py` |
+| `hourly_cap` | [Hourly cap](cps-top-values.md#hourly-cap) | D-110 | `src/cleaning/functions/top_values.py` |

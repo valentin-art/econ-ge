@@ -139,8 +139,7 @@ steps:
 
   # D-59: from survey year 1988 the annual wage is INCLONGJ (wage earners only, by
   # SRCEARN) + OINCWAGE, each against its own topcode (aa_clean/clean7909km.do:526-588).
-  # TODO (user): missing codes and SRCEARN wage codes (1) are the IPUMS conventions,
-  # not yet checked against the codebook.
+  # Missing code 99999999 and SRCEARN 1 = "Wage and salary" are checked (EP-90).
   - name: longest_job_topcode
     type: TopcodeAdjuster
     column: INCLONGJ

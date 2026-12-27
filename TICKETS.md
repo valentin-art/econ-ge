@@ -92,7 +92,7 @@ their file hash is part of `pipeline_hash`.
       **Done (2026-12-27):** the document. The EP-82 report calls the cell means of weeks weighted; the document
       follows the code, and the report stays as history. No new rule in code, so no mutations.
 
-- [ ] **93.4** *(L)* Describe CPS wages, deflators and top values.
+- [x] **93.4** *(L)* Describe CPS wages, deflators and top values.
       Files: docs/methodology/{cps-wages,cps-top-values,rule-index}.md;
       docs/aa_clean_cleaning_procedures.md (lines 1116-1117 and 1140 only);
       config/cleaning/cps/topcode/{wage,wage_longest_job,wage_other}.yaml and
@@ -112,6 +112,10 @@ their file hash is part of `pipeline_hash`.
       Tests: none new; threshold tables compared with the YAML; `git diff` of the five YAML files shows
       comment lines only; uv run pytest tests/unit/cleaning -q
       Methodology: unchanged; the five YAML files above, comments only (D-107)
+      **Done (2026-12-27):** both documents; five YAML files changed in comments only (the parsed content of
+      all cleaning YAML has the same hash before and after). The factor 1.5 is described as final. The two pipeline.yaml
+      TODOs are closed by the codebook check recorded in the EP-90 phase text; that text confirms the missing code
+      99999999 only, so the comment names only it. No new rule in code, so no mutations.
 
 - [ ] **93.5** *(M)* Describe the CPS gold samples and tables.
       Files: docs/methodology/{cps-gold-tables,rule-index}.md
