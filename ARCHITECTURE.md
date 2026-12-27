@@ -8,7 +8,8 @@ hold the long-form detail and are linked from each section.
 
 1. **One-directional data flow.** raw → bronze → silver → gold → model input; model outputs
    come back for analysis. A layer reads only the layer before it; `reference/` and `config/`
-   are side inputs to steps, not layers (D-23).
+   are side inputs to steps, not layers (D-23). Exception: the occupation tables in
+   `silver/occupations/` combine sources and read `silver/cps/` (D-128).
 2. **Business logic is infrastructure-agnostic.** `src/cleaning/` and `src/harmonization/`
    take DataFrames and configuration objects. They know nothing about paths, the
    warehouse, Dagster or `Settings`, so the same code runs in notebooks, tests, CLI jobs

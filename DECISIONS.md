@@ -1241,3 +1241,7 @@ these occupations directly.
 their own job. Cleaning does not read them, so `config/cleaning/crosswalks/` is the wrong place; `data/` is
 outside git, as D-121 requires, and dbt can read them like `silver/bea/`. Distances hold all ordered pairs,
 330 × 330, with nulls: a join needs no rule for the order of the codes and loses none silently.
+
+They are an exception to the layer rules: they combine DOT, O*NET and CPS employment, and are built from
+`silver/cps/`, while silver otherwise holds one source and reads only bronze. The user keeps them in silver as
+reference tables of occupations, not records of a survey.
