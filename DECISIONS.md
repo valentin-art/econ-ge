@@ -543,6 +543,7 @@ rule. Missing codes 99999998/99999999 give null `wage_annual_nom`, no hit and
 `_prov_wage_topcode_missing` True (D-27; closes D-35's deferral). Rejected: `INCWAGE` in every
 year; 1.5 everywhere; off everywhere; a warning gap after 2009.
 Amended by D-107: `cps` keeps 1.5 in every year through 2009, with no check by year.
+Amended by D-132: `cps` has no thresholds from 2010.
 
 ## D-60. Real wages: PCE, base 2008, one rebuilt series
 
@@ -587,6 +588,7 @@ value × multiplier on `gte`; holding the merge for the backfill; optional compo
 whose file replaced topcoded values, D-59), a `gte` hit keeps the value as delivered; the hit
 flag is still True for a value ≥ the threshold. Only a multiplier other than 1.0 replaces the
 value with threshold × multiplier (amends D-63). Rejected: cutting the value to the threshold.
+Amended by D-132: `cps` has no thresholds from 2010, so its flags there are null.
 
 ## D-65. One PCE vintage from FRED, uncovered years raise
 
@@ -1276,3 +1278,12 @@ that document says so; the user may add it. The model specification revisits the
 
 A small CPS or occupation rule without an entry is cited by its place in the code. Rejected: an entry for each
 rule; code references only.
+
+## D-132. `cps` has no topcode thresholds from survey year 2010
+
+2026-12-27 (EP-93). Wages from 2010 pass as delivered, with a warning. The flags for a hit and for weekly and
+hourly wages are null, which means not checked, and there is no cap on the hourly wage. This records what the
+code does since EP-83. Why: `cps` is a replication through 2009, and better top values belong to `inequality`
+(D-107). Amends D-59, which rejected a gap after 2009, and D-64, which expected thresholds with the multiplier
+1.0 there; the rule of D-64 for that multiplier stays. Rejected: thresholds with 1.0, which would leave the
+annual wage alone but switch on the hourly cap.

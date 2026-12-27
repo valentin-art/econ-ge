@@ -44,7 +44,8 @@ the source variable stays unchanged beside the new one (D-33).
   and the factor discards it. D-59 first planned to switch it off in such years. D-107 keeps it, because `cps` is a
   replication and better top values are the purpose of `inequality`. With 1.0 or 2.0 instead of 1.5 the coefficient on relative supply
   moved by 0.02–0.03 and fitted the published one worse.
-- **From 2010 nothing is adjusted:** `cps` has no thresholds, no hit flags and no cap, and wages are as delivered. Means may
+- **From 2010 nothing is adjusted** (D-132): `cps` has no thresholds and no cap, and wages are as delivered. The flags of hits and
+  of high weekly and hourly wages are null, which means not checked, not "not topcoded". Means may
   jump between 2009 and 2010, most of all for college graduates.
 - **1962–1964.** Only a wage of exactly 90,000 is a hit, so one of 99,900 would stay as it is.
 

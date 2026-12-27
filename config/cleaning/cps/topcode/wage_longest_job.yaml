@@ -2,7 +2,7 @@
 # D-59: aa_clean's MAXER (clean7909km.do:526-547); gte match.
 #
 # The 1.5 in every year through 2009 is final: cps is a replication (D-107). There are no
-# thresholds from 2010 by choice: uncovered_years: warning passes the values as delivered.
+# thresholds from 2010 (D-132): uncovered_years: warning passes the values as delivered.
 multiplier: 1.5
 uncovered_years: warning
 per_year:

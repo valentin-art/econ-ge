@@ -3,7 +3,7 @@
 # 25000 of 1996-2002 is confirmed by the IPUMS "Income Top Codes" table (EP-90).
 #
 # The 1.5 in every year through 2009 is final: cps is a replication (D-107). There are no
-# thresholds from 2010 by choice: uncovered_years: warning passes the values as delivered.
+# thresholds from 2010 (D-132): uncovered_years: warning passes the values as delivered.
 multiplier: 1.5
 uncovered_years: warning
 per_year:
