@@ -312,7 +312,7 @@ Drafts, in the order agreed with the user on 2026-12-23; each is one PR under th
   https://www.onetcenter.org/dl_files/database/db_31_1_csv.zip).
 - **Done when:** all 330 codes have RTI; each distance table has all 330 × 330 pairs, is symmetric, lies in
   [0, 1] and has a zero diagonal; nulls occur only for the documented codes (349 and 415 in the task
-  distance, 349 in the O*NET 31.1 measures); filled codes carry the flag; the checks are reported; the
+  distance, 349 in the O*NET 31.1 measures, also 473 and 475 in required education, D-127); filled codes carry the flag; the checks are reported; the
   notebook runs from top to bottom.
 
 ## Phase EP-90. Topcodes and labour-supply methodology
