@@ -394,6 +394,46 @@ steps:
     output_column: occ_ambiguous_ly
     year_range: {start_year: 1968, end_year: 2025}
 
+  # D-113, D-116, D-119: occ_group 1 non-routine cognitive, 2 routine cognitive,
+  # 3 routine manual, 4 non-routine manual, 5 agriculture. 1962-67 from the source
+  # codes (99 is a null-target row), from 1968 from occ1990dd.
+  - name: occ_group_coarse
+    type: CrosswalkMap
+    crosswalk_key: cps_occ_coarse_group
+    code_column: OCC
+    table_code_column: code
+    output_column: occ_group
+    output_dtype: Int8
+    year_range: {start_year: 1962, end_year: 1967}
+
+  - name: occ_group_ly_coarse
+    type: CrosswalkMap
+    crosswalk_key: cps_occly_coarse_group
+    code_column: OCCLY
+    table_code_column: code
+    table_value_column: occ_group
+    output_column: occ_group_ly
+    output_dtype: Int8
+    year_range: {start_year: 1962, end_year: 1967}
+
+  - name: occ_group
+    type: CrosswalkMap
+    crosswalk_key: occ1990dd_group
+    code_column: occ1990dd
+    output_column: occ_group
+    output_dtype: Int8
+    year_range: {start_year: 1968, end_year: 2025}
+
+  - name: occ_group_ly
+    type: CrosswalkMap
+    crosswalk_key: occ1990dd_group
+    code_column: occ1990dd_ly
+    table_code_column: occ1990dd
+    table_value_column: occ_group
+    output_column: occ_group_ly
+    output_dtype: Int8
+    year_range: {start_year: 1968, end_year: 2025}
+
   # D-116: the source classification, shared by OCC and OCCLY within an interview.
   - name: occ_class
     type: FunctionStep

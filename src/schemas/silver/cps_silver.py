@@ -164,6 +164,18 @@ class CpsSilverRow(pt.Model):
         ge=0,
         description="Last year's occupation, occ1990dd code; null if unknown or not harmonized",
     )
+    occ_group: int | None = pt.Field(
+        dtype=pl.Int8,
+        ge=1,
+        le=5,
+        description="Occupation group: 1 = non-routine cognitive, 2 = routine cognitive, 3 = routine manual, 4 = non-routine manual, 5 = agriculture; null if unknown",
+    )
+    occ_group_ly: int | None = pt.Field(
+        dtype=pl.Int8,
+        ge=1,
+        le=5,
+        description="Last year's occupation group, codes of occ_group; null if unknown",
+    )
     occ_ambiguous: bool | None = pt.Field(
         dtype=pl.Boolean,
         description="The occupation code may map to another occ1990dd; null if not assessed",

@@ -193,6 +193,9 @@ def test_sidecar_counts_drops_and_hashes(bronze_dir: Path, tmp_path: Path) -> No
             "cps_educ_educ5",
             "cps_educ_years",
             "cps_occ1990dd",
+            "cps_occ_coarse_group",
+            "cps_occly_coarse_group",
+            "occ1990dd_group",
             "cps_race_race3",
         ],
     )
@@ -1190,12 +1193,13 @@ def test_a_pre1976_context_holds_swap_and_donors(
     )
 
 
-def test_without_the_built_table_the_error_names_the_job(
-    bronze_dir: Path, tmp_path: Path
+@pytest.mark.parametrize("table", ["cps_occ1990dd", "occ1990dd_group"])
+def test_without_a_built_table_the_error_names_the_job(
+    bronze_dir: Path, tmp_path: Path, table: str
 ) -> None:
     crosswalks = tmp_path / "crosswalks"
     shutil.copytree(CROSSWALKS, crosswalks)
-    (crosswalks / "cps_occ1990dd.csv").unlink()
+    (crosswalks / f"{table}.csv").unlink()
 
     with pytest.raises(ValueError, match="build_occupation_crosswalk"):
         run_cps_silver_pipeline(

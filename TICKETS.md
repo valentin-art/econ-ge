@@ -65,7 +65,7 @@ the real ones is skipped with a reason when they are absent.
       Methodology: updated: both pipeline.yaml, src/schemas/silver/cps_silver.py (D-112, D-116, D-118)
       **Done (2026-12-27):** As planned, in 19 files (limit 15), mostly tests. Also changed: `context.py` reads every row before it sets a column's type, so a Boolean column that starts empty stays Boolean; `cps_silver_pipeline.py` stops with the name of the job when the built table is absent. Tests of the real YAML use a stub table (`tests/occupation_stub.py`), so they run in a fresh clone; only the test on the real table is skipped there. Assumptions: a null flag in the table is a null target, so its missing flag is true; outside `year_range` the scheme column behaves like the output. The config hash of the existing crosswalk steps changes, so the donor years 1976–78 are rebuilt first. Hand mutations, each failing a test: `year_range` ignored; a null target not flagged; the band of 1971–82 ending in 1983; type inference from the first rows; the check for the built table removed.
 
-- [ ] **91.4** *(S)* Add the five categories to silver.
+- [x] **91.4** *(S)* Add the five categories to silver.
       Depends on: 91.3.
       Files: config/cleaning/crosswalks/{cps_occ_coarse_group,cps_occly_coarse_group}.csv, both pipeline.yaml, src/schemas/silver/cps_silver.py, dbt/models/staging/_stg__models.yml, tests
       Rules:
@@ -73,6 +73,7 @@ the real ones is skipped with a reason when they are absent.
       - Steps `occ_group_coarse`, `occ_group_ly_coarse` (1962–67), then `occ_group`, `occ_group_ly` (from `occ1990dd`, `occ1990dd_ly`, 1968–2025). Outputs `occ_group`, `occ_group_ly`, Int8, 1–5; dbt accepted values 1–5.
       Tests: in 1965 `OCC` 21 → 3, `OCCLY` 21 → 4, `OCCLY` 25 → 3, `OCC` 7 → 5, 99 → null, true; the 1965 group survives the later step; `OCCLY` null in 1962 → null, true; `occ1990dd` 387 → 2, 472 → 4, null → null, true.
       Methodology: updated: the two CSVs, both pipeline.yaml, src/schemas/silver/cps_silver.py (D-113, D-116, D-119)
+      **Done (2026-12-27):** As planned; the check for built tables covers `occ1990dd_group.csv` too. Assumptions: a null `occ1990dd` (military, NIU) gives a null group with the flag true and no warning; a code absent from a coarse table would be flagged and warned. The order of the steps does not matter, since their year ranges do not overlap. Hand mutations, each failing a test: `OCC` 21 → 4; `OCCLY` 25 → 5; 99 given a group; `year_range` removed from the detailed step; the group table dropped from the check.
 
 - [ ] **91.5** *(M)* Extract Table 1 of Technical Paper 59.
       Files: src/transforms/occupations/tp59.py, src/pipelines/tp59_pipeline.py, src/jobs/extract_tp59.py, tests (a fixture with invented numbers in the same layout, D-121)

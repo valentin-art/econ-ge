@@ -226,13 +226,13 @@ def _check_donors(
 
 
 def _check_built_tables(names: set[str], crosswalks_dir: Path) -> None:
-    """Git ignores the built table, so a fresh clone has to build it (D-121)."""
-    built = "cps_occ1990dd"
-    if built in names and not (crosswalks_dir / f"{built}.csv").exists():
-        raise ValueError(
-            f"{built}.csv is not in {crosswalks_dir}; run: "
-            "uv run python -m src.jobs.build_occupation_crosswalk"
-        )
+    """Git ignores the built tables, so a fresh clone has to build them (D-121)."""
+    for built in ("cps_occ1990dd", "occ1990dd_group"):
+        if built in names and not (crosswalks_dir / f"{built}.csv").exists():
+            raise ValueError(
+                f"{built}.csv is not in {crosswalks_dir}; run: "
+                "uv run python -m src.jobs.build_occupation_crosswalk"
+            )
 
 
 def run_cps_silver_pipeline(

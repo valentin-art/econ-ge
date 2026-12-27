@@ -1,5 +1,9 @@
 # Crosswalk tables
 
+The committed tables are ours, by the decision each step in `pipeline.yaml` names;
+`cps_occ_coarse_group.csv` and `cps_occly_coarse_group.csv` give the groups of the coarse occupation
+codes of 1962-67 (D-119).
+
 ## Built occupation tables
 
 Git ignores both: their sources state no licence (D-121).
