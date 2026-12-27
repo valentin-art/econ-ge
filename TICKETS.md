@@ -77,7 +77,7 @@ their file hash is part of `pipeline_hash`.
       tables are generated from the crosswalk CSVs. The mapping covers only fields that a rule reads. No new rule in
       code, so no mutations.
 
-- [ ] **93.3** *(M)* Describe CPS weeks, hours and the pre-1976 bridges.
+- [x] **93.3** *(M)* Describe CPS weeks, hours and the pre-1976 bridges.
       Files: docs/methodology/{cps-labour-supply,rule-index}.md
       Rules:
       - Ranges, missing codes, hours cap 98 (D-48); full-year, 35 hours, `FULLPART` (D-49, D-58).
@@ -89,6 +89,8 @@ their file hash is part of `pipeline_hash`.
       membership_flag.py, derived_weights.py, allocation/{weeks,hours}.yaml, reports EP-81, EP-82
       Tests: none; regressors and brackets compared with pre1976.py
       Methodology: unchanged
+      **Done (2026-12-27):** the document. The EP-82 report calls the cell means of weeks weighted; the document
+      follows the code, and the report stays as history. No new rule in code, so no mutations.
 
 - [ ] **93.4** *(L)* Describe CPS wages, deflators and top values.
       Files: docs/methodology/{cps-wages,cps-top-values,rule-index}.md;

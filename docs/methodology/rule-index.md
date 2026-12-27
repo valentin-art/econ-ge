@@ -50,3 +50,17 @@ Step names are those of `config/cleaning/cps/pipeline.yaml` and `config/cleaning
 | `education_bridge` | [Education groups](cps-education-experience.md#education-groups) | D-45, D-46, D-47, D-79, D-86, D-89 | `config/cleaning/crosswalks/cps_educ_educ5.csv`, `cps_educ_educ4.csv` |
 | `schooling_years` | [Years of schooling](cps-education-experience.md#years-of-schooling) | D-51 | `config/cleaning/crosswalks/cps_educ_years.csv` |
 | `potential_experience` | [Potential experience](cps-education-experience.md#potential-experience) | D-51 | `src/cleaning/custom_functions.py` |
+
+### Weeks, hours and labour supply
+
+| Rule or step | Section | D-n | Code |
+|---|---|---|---|
+| `weeks_worked`, `usual_hours` | [Weeks and hours from 1976](cps-labour-supply.md#weeks-and-hours-from-1976) | D-48 | pipeline.yaml |
+| `hours_topcode` | [Weeks and hours from 1976](cps-labour-supply.md#weeks-and-hours-from-1976) | D-48 | pipeline.yaml |
+| `full_year`, `full_time_self` | [Full-year and full-time work](cps-labour-supply.md#full-year-and-full-time-work) | D-49, D-58 | pipeline.yaml |
+| `full_time` | [Full-year and full-time work](cps-labour-supply.md#full-year-and-full-time-work) | D-49, D-53 | pipeline.yaml |
+| `nilf` | [Not in the labour force](cps-labour-supply.md#not-in-the-labour-force) | D-53, D-56 | pipeline.yaml |
+| `weeks_bridge` | [Weeks](cps-labour-supply.md#weeks) | D-53, D-56 | `src/cleaning/pre1976.py` |
+| `hours_bridge` | [Hours](cps-labour-supply.md#hours) | D-53, D-56, D-57, D-58 | `src/cleaning/pre1976.py` |
+| `weeks_allocation`, `hours_allocation` | [Allocated weeks and hours](cps-labour-supply.md#allocated-weeks-and-hours) | D-42, D-50 | `config/cleaning/cps/allocation/weeks.yaml`, `hours.yaml` |
+| `labor_supply_weights` | [Labour-supply weights](cps-labour-supply.md#labour-supply-weights) | D-52 | `src/cleaning/steps/derived_weights.py` |
