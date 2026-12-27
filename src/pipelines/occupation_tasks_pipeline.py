@@ -42,6 +42,13 @@ class OccupationTaskSettings(BaseModel):
     floor_percentile: float = Field(gt=0, lt=1)
     task_domains: list[Literal["abilities", "work_activities"]] = Field(min_length=1)
     onet_scale: Literal["IM", "LV"]
+    successor_min_share: float = Field(gt=0, le=1)
+
+
+def load_task_settings(config_path: Path) -> OccupationTaskSettings:
+    return OccupationTaskSettings.model_validate(
+        yaml.safe_load(config_path.read_text(encoding="utf-8"))
+    )
 
 
 def _read_stata(path: Path, columns: list[str] | None = None) -> pl.DataFrame:
@@ -116,9 +123,7 @@ def build_occupation_tasks(
         FileNotFoundError: an input is missing.
         ValueError: the settings or the scores are invalid.
     """
-    settings = OccupationTaskSettings.model_validate(
-        yaml.safe_load(config_path.read_text(encoding="utf-8"))
-    )
+    settings = load_task_settings(config_path)
     silver_path = silver_dir / f"{settings.floor_year}.parquet"
     if not silver_path.exists():
         raise FileNotFoundError(

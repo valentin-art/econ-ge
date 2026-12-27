@@ -10,7 +10,8 @@ from src.pipelines.occupation_tasks_pipeline import build_occupation_tasks
 
 FLOOR = "floor_year: 1980\nfloor_percentile: 0.05\n"
 FEATURES = "task_domains: [abilities, work_activities]\nonet_scale: IM\n"
-SETTINGS = FLOOR + FEATURES
+SHARE = "successor_min_share: 0.5\n"
+SETTINGS = FLOOR + FEATURES + SHARE
 
 
 def _inputs(root: Path, settings: str = SETTINGS) -> dict[str, Path]:
@@ -176,7 +177,9 @@ def test_builds_the_distance_table(tmp_path):
 
 
 def test_a_missing_silver_year_names_the_job(tmp_path):
-    paths = _inputs(tmp_path, "floor_year: 1981\nfloor_percentile: 0.05\n" + FEATURES)
+    paths = _inputs(
+        tmp_path, "floor_year: 1981\nfloor_percentile: 0.05\n" + FEATURES + SHARE
+    )
 
     with pytest.raises(FileNotFoundError, match="src.jobs.clean_cps_silver"):
         build_occupation_tasks(**paths)
@@ -186,11 +189,19 @@ def test_a_missing_silver_year_names_the_job(tmp_path):
     ("settings", "key"),
     [
         (SETTINGS + "floor_index: manual\n", "floor_index"),
-        ("floor_year: 1980\nfloor_percentile: 0\n" + FEATURES, "floor_percentile"),
-        ("floor_year: 1980\nfloor_percentile: 1\n" + FEATURES, "floor_percentile"),
-        (FLOOR + "task_domains: [skills]\nonet_scale: IM\n", "task_domains"),
-        (FLOOR + "task_domains: []\nonet_scale: IM\n", "task_domains"),
-        (FLOOR + "task_domains: [abilities]\nonet_scale: im\n", "onet_scale"),
+        (
+            "floor_year: 1980\nfloor_percentile: 0\n" + FEATURES + SHARE,
+            "floor_percentile",
+        ),
+        (
+            "floor_year: 1980\nfloor_percentile: 1\n" + FEATURES + SHARE,
+            "floor_percentile",
+        ),
+        (FLOOR + "task_domains: [skills]\nonet_scale: IM\n" + SHARE, "task_domains"),
+        (FLOOR + "task_domains: []\nonet_scale: IM\n" + SHARE, "task_domains"),
+        (FLOOR + "task_domains: [abilities]\nonet_scale: im\n" + SHARE, "onet_scale"),
+        (FLOOR + FEATURES + "successor_min_share: 0\n", "successor_min_share"),
+        (FLOOR + FEATURES + "successor_min_share: 1.5\n", "successor_min_share"),
     ],
 )
 def test_invalid_settings_are_refused(tmp_path, settings, key):

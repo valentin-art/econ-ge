@@ -9,3 +9,7 @@ floor_percentile: 0.05
 # IM is the importance scale.
 task_domains: [abilities, work_activities]
 onet_scale: IM
+
+# D-127: a code without an entry requirement takes that of its most frequent OCC10LY of
+# 1968-2019 if it holds at least this share of its workers.
+successor_min_share: 0.5

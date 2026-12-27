@@ -89,6 +89,15 @@ def soc_links(socs: Collection[str], census: pl.DataFrame) -> pl.DataFrame:
     return links.select("code", "target", pl.lit(1.0).alias("weight"))
 
 
+def employment_by_occ2018(cells: pl.DataFrame) -> pl.DataFrame:
+    """Weighted employed by 2018 Census code, from `occupation_cells` of its years."""
+    return (
+        cells.filter(pl.col("variable") == "OCC")
+        .group_by("code")
+        .agg(pl.col("weight").sum())
+    )
+
+
 def employment_links(crosswalk: pl.DataFrame, cells: pl.DataFrame) -> pl.DataFrame:
     """2018 Census code -> `occ1990dd`, weighted by employment by source code.
 
@@ -96,14 +105,9 @@ def employment_links(crosswalk: pl.DataFrame, cells: pl.DataFrame) -> pl.DataFra
         crosswalk: cps_occ1990dd.csv.
         cells: `occupation_cells` of the 2018-code years.
     """
-    employment = (
-        cells.filter(pl.col("variable") == "OCC")
-        .group_by("code")
-        .agg(pl.col("weight").sum())
-    )
     return (
         crosswalk.filter(pl.col("start_year") == 2020)
-        .join(employment, on="code")
+        .join(employment_by_occ2018(cells), on="code")
         .select("code", pl.col("occ1990dd").alias("target"), "weight")
         .drop_nulls("target")
     )

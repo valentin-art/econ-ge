@@ -75,7 +75,7 @@ In `silver/occupations/`, built by `src.jobs.build_occupation_tasks`:
       Hand mutations, each caught by a test: unweighted education mean; no longest-prefix filter; equal weights instead of employment; the both-scales check off; 2025 left out of the survey years.
       Real build: 330 rows, 26 null `required_education` and 25 null `job_zone`. The extra one is 473: its SOC 11-9013 has a Job Zone but no education data in 31.1. Physicians (84) 11.28, the mean of 11 physician SOCs and one surgeon SOC; family physicians alone have 10.87.
 
-- [ ] **92.4** *(M)* Merged occupations take the scores of their successor.
+- [x] **92.4** *(M)* Merged occupations take the scores of their successor.
       Depends on: 92.3.
       Files: src/transforms/occupations/successors.py, src/transforms/occupations/onet31.py, src/pipelines/occupation_entry_pipeline.py, config/cleaning/occupations/tasks.yaml, config/cleaning/occupations/README.md, tests/unit/transforms/occupations/test_successors.py, tests/unit/pipelines/test_occupation_entry_pipeline.py
       Rules:
@@ -85,6 +85,9 @@ In `silver/occupations/`, built by `src.jobs.build_occupation_tasks`:
       - `<measure>_filled` is true only where a value was filled, false otherwise (null codes included). Log event `occupation_successors` gives code, successor, share and filled or not.
       Tests: a code with its own score is never changed; share of exactly 50% fills, below does not; NIU excluded; tie; a split 2010 code gives the weighted mean; a part without a score is skipped; a successor without scores stays null with flag false; one measure filled while the other is direct.
       Methodology: updated: config/cleaning/occupations/tasks.yaml (`successor_min_share: 0.5`; D-127), config/cleaning/occupations/README.md
+      **Done (2026-12-27):** as above; `occupation_tasks_pipeline.py`, its test and the job changed too (shared settings, config path). Assumptions: the weight is silver's `weight` (`ASECWT` with the 2014 split-sample adjustment, D-71); `occupation_successors` is logged once per measure and code without its own score.
+      Hand mutations, each caught by a test: `>` for `>=` at the threshold; tie to the larger code; NIU kept; no worker filter; split parts weighted equally; own scores overwritten; flag true for an unfilled null.
+      Real build: `job_zone` filled for 24 of 25 codes (349 stays null), `required_education` for 23 of 26 (349, 473 and 475 stay null: 31.1 has no education data for farmers, SOC 11-9013).
 
 - [ ] **92.5** *(S)* Knowledge distance from O*NET 31.1.
       Depends on: 92.4.

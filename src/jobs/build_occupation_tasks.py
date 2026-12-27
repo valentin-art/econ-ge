@@ -15,11 +15,12 @@ from src.utils.logging import configure_logging
 def main() -> None:
     """Write the tables into silver/occupations/ from raw files and silver/cps/."""
     configure_logging()
+    config_path = settings.cleaning_config_root / "occupations" / "tasks.yaml"
     try:
         written = build_occupation_tasks(
             raw_dir=settings.paths.raw / "occupations",
             silver_dir=settings.paths.silver / "cps",
-            config_path=settings.cleaning_config_root / "occupations" / "tasks.yaml",
+            config_path=config_path,
             out_dir=settings.paths.silver / "occupations",
         )
         written += build_occupation_entry(
@@ -29,6 +30,7 @@ def main() -> None:
             crosswalk_path=settings.cleaning_config_root
             / "crosswalks"
             / "cps_occ1990dd.csv",
+            config_path=config_path,
             out_dir=settings.paths.silver / "occupations",
         )
     except (FileNotFoundError, ValueError) as exc:

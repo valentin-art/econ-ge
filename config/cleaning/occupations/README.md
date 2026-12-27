@@ -106,13 +106,20 @@ The education categories and the zones are ordinal, so their means are an approx
 between neighbouring levels are assumed. Job Zone runs from 1 to 5, but 31.1 merges 1 and 2, so it
 has four levels, 2 to 5.
 
-It needs `silver/cps/<year>.parquet` for every year 2020-25,
-`config/cleaning/crosswalks/cps_occ1990dd.csv`, and:
+| Column | Type | Meaning |
+|---|---|---|
+| `required_education_filled`, `job_zone_filled` | Boolean | the value is taken from the successor (D-127), not measured for the code |
+
+It needs `silver/cps/<year>.parquet` for every year 1968-2025,
+`config/cleaning/crosswalks/cps_occ1990dd.csv`, `tasks.yaml`, and:
 
 | Source | Role | sha256 |
 |---|---|---|
 | `data/raw/occupations/db_31_1_csv.zip` | O*NET 31.1: `education.csv`, `job_zones.csv` in the folder `db_31_1_csv/` | `34cc83255d3b112094f404470b2b122dee955261c56fed4a5fc7271ec3edb9cf` |
 | `data/reference/occupations/occ2018_soc2018.csv` | 2018 SOC codes of each 2018 Census code: `occ2018,soc2018` | `c8d414272948b2e6d9e2d05905be5e474639281dea167b10ed3c8e246855cce1` |
+
+It also needs `data/reference/occupations/occ2010_occ2018.csv`, the 2010 -> 2018 Census code pairs
+of the code tables (`config/cleaning/crosswalks/README.md`).
 
 The zip is from https://www.onetcenter.org/dl_files/database/db_31_1_csv.zip. O*NET is licensed CC
 BY 4.0 and asks for this attribution:
@@ -142,5 +149,18 @@ without the two codes whose SOC is "none" (9830, 9920). It has 568 rows, one per
    weighted by the weighted employed of CPS 2020-25 in each 2018 code (`OCC`, `ASECWT`). A code
    without a score or without employment does not count.
 
-An `occ1990dd` code left without a score is null; the log event `occupation_onet_missing` lists
-such codes. Most are codes that the 2018 classification merged away (D-127).
+**Merged codes (D-127).** A code without a score after step 3, mostly one that the 2018
+classification merged away, takes the score of its successor, each measure separately; a code's own
+score is never replaced.
+
+1. The successor is the `OCC10LY` with the largest weight (`ASECWT`) among the workers of last year
+   (`WKSWORK2` 1-6) of CPS 1968-2019 with that `occ1990dd_ly`. NIU (0, 9999) and missing `OCC10LY`
+   do not count; a tie goes to the smaller code.
+2. It is used only if it holds at least `successor_min_share` (`tasks.yaml`) of those workers.
+3. The value is the mean over the 2018 codes of that 2010 code (`occ2010_occ2018.csv`) that have the
+   score, weighted by their employment in 2020-25 as in step 3 above.
+
+This is imputation: in these measures a filled occupation cannot be told from its successor. The log
+event `occupation_successors` gives, for each measure and each code without its own score, the
+successor, its share and whether the value was filled. A code still without a score is null, with the
+flag false; the log event `occupation_onet_missing` lists such codes.
