@@ -11,7 +11,7 @@ CPI). Data flows one direction: raw -> bronze (parsed, schema-validated) -> silv
 model input (`data/model_input/`), with model outputs stored back for analysis. `src/` subpackages map onto those stages.
 Each research has its own folder `config/cleaning/<name>/` and builds `silver/<name>/` (D-92); `cps` is Katz-Murphy,
 `inequality` is `cps` with other top values (D-107). `crosswalks/` (shared tables) and `occupations/`
-(settings of the code-table job) there are not researches.
+(settings of the code-table and task-table jobs) there are not researches.
 
 ## Setup
 
@@ -83,6 +83,9 @@ uv run python -m src.jobs.extract_tp59                  # needs the `pdftotext -
 uv run python -m src.jobs.build_occupation_crosswalk
 uv run python -m src.jobs.clean_cps_silver --config <name>   # silver/<name>/; default cps
 uv run python -m src.jobs.report_occupations --config <name>  # after silver; default cps
+# Occupation task tables -> silver/occupations/; inputs: config/cleaning/occupations/README.md
+uv run python -m src.jobs.build_occupation_tasks           # after the silver of `cps`, 1968-2025
+uv run python -m src.jobs.report_occupation_tasks          # after it; outputs/occupations/tasks/
 
 # Gold tables: config/gold/<name>.yaml -> committed dbt models and tests in generated/ (D-103)
 uv run python -m src.jobs.build_gold_models
@@ -182,7 +185,7 @@ Documents, each with one job:
   and the files to `git add`.
 - Review reports go to `reviews/` (gitignored), in Russian; they are not committed.
 
-Closed phases with this workflow: EP-68, EP-73, EP-74, EP-75, EP-76, EP-77, EP-78, EP-79, EP-80, EP-81, EP-82, EP-83, EP-84, EP-85, EP-86, EP-87, EP-88, EP-89, EP-90, EP-91 (`docs/tickets/EP-n.md`).
+Closed phases with this workflow: EP-68, EP-73, EP-74, EP-75, EP-76, EP-77, EP-78, EP-79, EP-80, EP-81, EP-82, EP-83, EP-84, EP-85, EP-86, EP-87, EP-88, EP-89, EP-90, EP-91, EP-92 (`docs/tickets/EP-n.md`).
 
 ## Autonomous mode
 

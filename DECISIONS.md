@@ -1155,3 +1155,93 @@ literature; it is a setting in YAML, and the share itself stays in the table. On
 workers move to another `occ1990dd` and 3.9% to another of the five categories, much of the latter from
 managers not elsewhere classified. Rejected: 50% (7% of employment), which misses those managers with
 their 45%; 10% (34%), which flags codes that hardly split.
+
+## D-124. The task distance uses the O*NET scores of the Acemoglu–Autor archive
+
+2026-12-27 (EP-92; answers Q-19, Q-21 and Q-22 for the distance; adds to D-114). The vector of an
+occupation is the importance (IM) of 93 O*NET features, 52 Abilities and 41 Work Activities, in the
+version of the Acemoglu–Autor archive. Its scores are mostly from 2003–09, the start of the period D-114
+interprets, and it covers the occupations that later classifications merged. O*NET 31.1 is the check:
+over the same features the distances of the two versions correlate at 0.86, the two editions of DOT at
+0.93, but O*NET and DOT only at 0.47–0.49. So the source matters far more than the version.
+
+SOC goes to 2000 Census codes with the archive's weights, and from there to `occ1990dd` with Dorn's
+`occ2000_occ1990dd`, not the archive's own mapping; its employment weights are kept. The two differ in 7 of 471 codes (2.4% of the weight):
+the archive sends air traffic controllers (227), three groups of supervisors (303, 503, 803) and three
+more to 22, "managers n.e.c.". With Dorn's table 328 of 330 codes have all features. 349 (other telecom
+operators) and 415 (supervisors of guards) stay null: their only SOC is a residual one that O*NET does
+not score. They hold under 0.1% of employment. Rejected: filling them from similar occupations, since the
+neighbours would have to be chosen without task data and the distance to them would be near zero by
+construction.
+
+Features are standardized without weights over the codes with complete vectors, so no base year is
+chosen; the cost is that finely split groups of occupations count more. A 5×5 matrix of the categories
+is left out until the model asks: its employment weights depend on the model.
+
+## D-125. The floor of RTI comes from CPS 1980
+
+2026-12-27 (EP-92; answers Q-21 for RTI; adds to D-114). Dorn's manual score is zero for 19 codes and the
+abstract one for one code, and RTI takes logarithms. Autor and Dorn (2013, footnote 27) give the 5% of
+workers with the lowest manual score the score of the 5th percentile, and the same for abstract; they do
+not mention routine, which has no zeros. We apply this rule to the employed of CPS 1980 (`OCC`, `ASECWT`),
+since we do not have their 1980 Census: the floors are about 0.592 for abstract and 0.015 for manual. The
+percentile must be weighted: over codes it is zero for manual. Known weakness: ln 0.015 = −4.2, so the
+floored codes get a very high RTI from the manual term alone, and a flag marks them. The floor moves to
+the Census when it enters the project (`BACKLOG.md`). RTI is stored unstandardized; its user standardizes
+it on their own sample.
+
+RTI is checked on O*NET with z(routine) − z(non-routine cognitive) − z(non-routine manual physical) from the
+composites of Acemoglu and Autor, which are z-scores and take no logarithm, and index by index. The
+check is a report without a threshold.
+
+## D-126. Entry requirements and knowledge distance, beside the task distance
+
+2026-12-27 (EP-92; widens D-114). How hard it is to enter an occupation is measured separately from the task
+distance, because the latter is symmetric and entry is not: a physician can become a manager or a
+programmer, the reverse is unlikely. Cortes and Gallipoli (2018) attribute at most 15% of the cost of
+moving to task distance for most pairs of occupations, and the rest mainly to entry costs of the
+destination (read in the abstract). Three measures come from O*NET 31.1, because the archive has none of them:
+
+- required education, the mean of the O*NET categories 1–12 weighted by their frequency: the main measure
+  of entry. It separates physicians (10.9), chief executives (7.2) and programmers (5.9);
+- Job Zone, preparation including experience and training on the job. It has four levels, and
+  physicians and chief executives are both 5, so it is not enough alone;
+- the distance between vectors of the 33 Knowledge features, by the formula of D-114: physician–nurse 0.08,
+  physician–programmer 0.64 (measured on single SOC codes, as the education figures above; on `occ1990dd`,
+  where 84 is all physicians: education 11.3, distances 0.02 and 0.67). Codes filled by D-127 enter the mean and the spread of the
+  standardization, so that all distances follow one rule; successors then count twice.
+
+They are kept as separate columns and tables, not mixed into one number. Only levels are stored; the
+directed cost, for example only moves upwards, is defined by the model, where they will serve the effect
+of technological progress on mobility given the conditions of entry. The O*NET categories are ordinal,
+so their mean is an approximation. Rejected: O*NET Related Occupations (20 ranks per occupation, partly
+chosen by experts); observed flows, which belong to the mobility work because of coding errors in CPS.
+
+## D-127. Occupations merged in 2018 take the scores of their successor
+
+2026-12-27 (EP-92; for the O*NET 31.1 measures of D-126 and the check of D-124 only). 31.1 reaches `occ1990dd`
+through the 2018 Census codes, where 24 of the 330 codes no longer exist and one more (336) has no scores.
+They hold 1.9% of employment in 1968–82 and 0.07% in 2020–25. Such a code takes the scores of the 2018 occupation
+its workers went to: its most frequent `OCC10LY` in 1968–2019, if that holds at least 50% of its workers,
+then the 2010 → 2018 table of EP-91. If the 2010 code was split, it takes the mean of the parts, weighted by
+employment in 2020–25. A flag marks every filled code. This fills 24 of 25; 349 stays null, because its
+successor has no scores either.
+Required education is also missing for farmers (473) and farm managers (475): 31.1 has no education data for
+their SOC 11-9013, so 23 of 26 codes are filled in that measure.
+
+This is imputation: a filled occupation is indistinguishable from its successor in these measures.
+It is a fair approximation: in the archive, where both have scores of their own, the median task distance
+between a merged code and the `occ1990dd` code that absorbed it is 0.18, against 0.51 for a random pair
+(measured on 18 codes, with a slightly different rule). The 50% threshold is a judgement. The archive needs no such rule, since it scores
+these occupations directly.
+
+## D-128. Task tables live in `silver/occupations/`
+
+2026-12-27 (EP-92). The measures are Parquet tables keyed to `occ1990dd` in `data/silver/occupations/`, built by
+their own job. Cleaning does not read them, so `config/cleaning/crosswalks/` is the wrong place; `data/` is
+outside git, as D-121 requires, and dbt can read them like `silver/bea/`. Distances hold all ordered pairs,
+330 × 330, with nulls: a join needs no rule for the order of the codes and loses none silently.
+
+They are an exception to the layer rules: they combine DOT, O*NET and CPS employment, and are built from
+`silver/cps/`, while silver otherwise holds one source and reads only bronze. The user keeps them in silver as
+reference tables of occupations, not records of a survey.

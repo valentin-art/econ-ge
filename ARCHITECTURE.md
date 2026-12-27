@@ -8,7 +8,8 @@ hold the long-form detail and are linked from each section.
 
 1. **One-directional data flow.** raw → bronze → silver → gold → model input; model outputs
    come back for analysis. A layer reads only the layer before it; `reference/` and `config/`
-   are side inputs to steps, not layers (D-23).
+   are side inputs to steps, not layers (D-23). Exception: the occupation tables in
+   `silver/occupations/` combine sources and read `silver/cps/` (D-128).
 2. **Business logic is infrastructure-agnostic.** `src/cleaning/` and `src/harmonization/`
    take DataFrames and configuration objects. They know nothing about paths, the
    warehouse, Dagster or `Settings`, so the same code runs in notebooks, tests, CLI jobs
@@ -65,7 +66,7 @@ yet. The NBER bronze loaded now only validates IPUMS CPS (D-25, D-106).
 **One config per research (D-92, D-96, D-97).** `config/cleaning/<name>/` holds the extraction
 request (`extract.yaml`), the steps (`pipeline.yaml`), `source_profile.yaml` and the tables the
 steps need, and builds `silver/<name>/`; `crosswalks/` (shared) and `occupations/` (settings of
-the code-table job) are not researches. `cps` is the Katz-Murphy research; `inequality` has
+the code-table and task-table jobs) are not researches. `cps` is the Katz-Murphy research; `inequality` has
 other top values (D-107). Bronze is shared, one
 sample per year. A run cleans the years its request names and loads only the donors and crosswalks
 its steps name.
@@ -120,13 +121,13 @@ parsing — `docs/ipums_cps_parsing.md`, `docs/ipums_bronze_cli.md`; BEA silver 
 | `src/cleaning/` | CPS cleaning layer: `base.py` (`Step`, `Pipeline`, reports), `context.py` (`CleaningContext`), `steps/`, `custom_functions.py`, `functions/` (a research's own functions, D-95), `pre1976.py` (donor-based bridges), `wages.py` (annual wage from components, wage rates, rate topcode and bottom-code flags) |
 | `src/harmonization/` | `cps_tables.py` only: transcribed constants, the transcription source for `config/cleaning/cps/*.yaml` (not `deflators/gdp_pce.yaml`, D-65); no cleaning logic (D-17) |
 | `src/transforms/bea/` | BEA capital services, rental prices, deflators, diagnostics |
-| `src/transforms/occupations/` | occupation code tables, Technical Paper 59 extraction, silver diagnostics |
+| `src/transforms/occupations/` | occupation code tables, Technical Paper 59 extraction, silver diagnostics, task, entry-requirement and distance measures with their checks |
 | `src/input_output/` | the IO boundary: csv, parquet |
-| `src/pipelines/` | stage orchestration in plain Python (`cps_swap_pipeline.py`, `cps_silver_pipeline.py`, `model_input_pipeline.py`, `model_pipeline.py`, `gold_tables_pipeline.py`, `tp59_pipeline.py`, `occupation_crosswalk_pipeline.py`, `occupation_report_pipeline.py`) |
+| `src/pipelines/` | stage orchestration in plain Python (`cps_swap_pipeline.py`, `cps_silver_pipeline.py`, `model_input_pipeline.py`, `model_pipeline.py`, `gold_tables_pipeline.py`, `tp59_pipeline.py`, `occupation_crosswalk_pipeline.py`, `occupation_report_pipeline.py`, `occupation_tasks_pipeline.py`, `occupation_entry_pipeline.py`, `occupation_task_report_pipeline.py`) |
 | `src/gold/` | tables of `config/gold/`: YAML content in, a plain SELECT out; knows nothing of dbt (D-103) |
 | `src/models/` | models as pure functions (D-74) |
 | `src/jobs/` | thin `click` CLIs over pipelines (`uv run python -m src.jobs.<name>`) |
-| `config/cleaning/<name>/` | one research (D-92): `extract.yaml`, `pipeline.yaml`, `source_profile.yaml` and, if its steps need them, `topcode/`, `deflators/`, `allocation/`; `crosswalks/` is shared; `occupations/` holds the settings of the code-table job, not a research |
+| `config/cleaning/<name>/` | one research (D-92): `extract.yaml`, `pipeline.yaml`, `source_profile.yaml` and, if its steps need them, `topcode/`, `deflators/`, `allocation/`; `crosswalks/` is shared; `occupations/` holds the settings of the code-table and task-table jobs, not a research |
 | `config/parsing/<source>/` | the bronze column contract |
 | `config/gold/` | one YAML per research: its gold tables (D-100) |
 | `config/models/` | one YAML per model run: function, input marts, parameters |
@@ -234,6 +235,18 @@ Full spec: `docs/instructions/cleaning_architecture.md`.
   tables) and `occ_ambiguous`, each also as `_ly` from `OCCLY`; `functions/occupation.py` writes
   `occ_class`. `src.jobs.report_occupations` writes diagnostics of silver to
   `outputs/occupations/<name>/`. Sources and known gaps: `config/cleaning/crosswalks/README.md`.
+- **Occupational tasks (D-114, D-124 to D-128).** `src.jobs.build_occupation_tasks` writes four side
+  tables to `silver/occupations/`, keyed to `occ1990dd`: `occ1990dd_tasks`,
+  `occ1990dd_task_distance`, `occ1990dd_entry` and `occ1990dd_knowledge_distance`; no silver
+  research reads them. It reads the `cps` silver of 1968–2025, so it runs after it.
+  `src.jobs.report_occupation_tasks` then writes their correlations with other sources to
+  `outputs/occupations/tasks/correlations.csv`. Settings: `config/cleaning/occupations/tasks.yaml`;
+  inputs, columns and licences: the README beside it. RTI comes from DOT 1977, unstandardized, with
+  abstract and manual scores floored at the weighted 5th percentile of CPS 1980. The task distance
+  uses 93 features of the archived O*NET, linked by Dorn's table. Required education, Job Zone and
+  knowledge distance come from O*NET 31.1, where a code merged in 2018 takes its successor's scores
+  and a flag. DOT and the two O*NET versions are never spliced into one measure. Missing scores stay
+  null and are listed.
 - **CPS gold marts (D-67..D-69, D-73, D-83, D-88).** `int_cps_wage_sample` flags the weekly, hourly
   and labour samples and assigns the `pexp` cells; `cps_wages_weekly`, `cps_wages_hourly` and
   `cps_labor_supply` aggregate them; labour supply starts at income year 1963. `cps_wage_cells`

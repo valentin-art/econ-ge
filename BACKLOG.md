@@ -65,6 +65,8 @@ Context and measurements: `plans/occupation-mapping.md`, section 8 (local, not i
   follows one generation, so its error rates may not hold for all workers. After PSID enters.
 - **Correction of the 1983 break** with the double-coded sample of Census Technical Paper 59 (D-113),
   if the break disturbs calibration.
+- **Floor of RTI from the 1980 Census**, as in Autor and Dorn (2013), instead of CPS 1980 (D-125). When
+  the Census enters the project.
 
 ## Gold
 
