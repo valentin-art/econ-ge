@@ -124,9 +124,10 @@ the real ones is skipped with a reason when they are absent.
       Methodology: unchanged
       **Done (2026-12-27):** As planned; the whole report takes 7 seconds. For `cps`, between two surveys 36.9–50.6% of the employed change `occ1990dd` and 16.1–22.9% the category; within an interview 7.2–12.6% and 2.5–7.2% from 1970. The pairs that cross 1983 and 2003 stand out by about 5–8 points in codes and 1.5–2.5 in categories. Within an interview 1968 and 1969 give 31.9% and 29.2%: the source codes themselves disagree (29% of full-year workers of 1968, 7% in 1970), with symmetric swaps, so it looks like separate coding of the two answers and not mobility; the categories of 1966–67 are high too. Assumptions: a pair is made only of two files of adjacent years; `age` is capped at the top, so a very old pair may be lost. Hand mutations, each failing a test: unweighted shares; the weight of the later survey; employment required in one survey only; sex not matched; age bounds −1, 1 and 3; `CPSIDP` 0, null or repeated kept; groups read from the codes; an empty pair dropped; null sides kept.
 
-- [ ] **91.9** *(S)* Diagnostic notebook.
+- [x] **91.9** *(S)* Diagnostic notebook.
       Depends on: 91.8.
       Files: notebooks/occupation_mapping.ipynb (local, not in git: D-15)
       Rules: reads silver, the code tables and the report CSVs through `Settings.paths`; no mapping logic. Panels: coverage by year and classification; the five shares with changes marked; the largest code jumps; ambiguity by criterion; mobility by both measures with the gaps shown.
       Tests: none; the orchestrator runs it from top to bottom.
       Methodology: unchanged
+      **Done (2026-12-27):** As planned; written by the orchestrator and run from top to bottom on `cps` without errors. Jupyter is not in the root environment: `uv run --with nbconvert --with ipykernel jupyter nbconvert --execute` adds it for one run.
