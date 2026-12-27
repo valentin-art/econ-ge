@@ -220,7 +220,7 @@ D-92, D-96, D-97 (one config per research, shared bronze), D-100, D-105 (gold fr
       >= T made > T; the share limit doubled; the tails ended at 1993; the donors replaced instead of
       merged; a non-delivered row taken as a hit; the year range ignored; either duplicate check
       removed; a swapped hit fitted at its swap value; missing swap bronze ignored.
-- [ ] **90.8** *(M)* The wage sample as a macro; `cps` unchanged.
+- [x] **90.8** *(M)* The wage sample as a macro; `cps` unchanged.
       Files: dbt/macros/cps_wage_sample.sql, dbt/macros/silver_columns_every_year.sql,
       dbt/models/intermediate/int_cps_wage_sample.sql,
       dbt/tests/singular/cps_silver_columns_every_year.sql, dbt/.sqlfluff,
@@ -233,6 +233,12 @@ D-92, D-96, D-97 (one config per research, shared bronze), D-100, D-105 (gold fr
       - render_model expands these two macros without a new dependency.
       Tests: the existing dbt tests pass with unchanged expectations.
       Methodology: unchanged
+      **Done (2026-12-27):** two commits, because moved SQL counts twice against the size limit. All
+      169 files that `dbt compile` writes equal those from before the ticket, comments and whitespace
+      aside. sqlfluff no longer lints the moved SQL, since its hook covers dbt/models/ only. The
+      column check lists wage_low_wk_km and wage_low_hr_km; 90.9 adds the $40 columns for
+      `inequality`. Hand mutations, each caught: the low-wage column, the relation or the silver
+      folder fixed in a macro; race3 taken off the list.
 - [ ] **90.9** *(M)* Gold tables and the Katz-Murphy run of `inequality`.
       Files: dbt/models/staging/stg_inequality.sql,
       dbt/models/intermediate/int_inequality_wage_sample.sql, dbt/models/sources.yml,

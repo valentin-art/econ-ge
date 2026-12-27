@@ -5,7 +5,14 @@ import re
 import duckdb
 import pytest
 import yaml
-from conftest import BASE_ROW, DBT_DIR, STG_COLUMNS, render_model
+from conftest import (
+    BASE_ROW,
+    DBT_DIR,
+    STG_COLUMNS,
+    expand_macros,
+    render_model,
+    render_sql,
+)
 
 from src.cleaning.base import Pipeline
 from src.cleaning.steps.registry import STEP_BUILDERS
@@ -99,17 +106,29 @@ def test_fixture_columns_come_from_the_km_config():
     assert set(STG_COLUMNS) - produced - inputs == set()
 
 
-def missing_columns(tmp_path, *year_columns: list[str]) -> list[tuple[str, str]]:
-    """Run the hand-written check over one silver file per list of columns."""
-    silver_dir = tmp_path / "silver" / "cps"
+def columns_test_file() -> str:
+    return (DBT_DIR / "tests" / "singular" / f"{COLUMNS_TEST}.sql").read_text()
+
+
+def write_silver(tmp_path, folder: str, *year_columns: list[str]) -> None:
+    """One silver file of `folder` per list of columns."""
+    silver_dir = tmp_path / "silver" / folder
     silver_dir.mkdir(parents=True)
     for year, names in enumerate(year_columns):
         columns = ", ".join(f"null::integer as {name}" for name in names)
         duckdb.execute(f"copy (select {columns}) to '{silver_dir}/{year}.parquet'")
-    sql = (DBT_DIR / "tests" / "singular" / f"{COLUMNS_TEST}.sql").read_text()
-    sql = sql.replace("{{ config(severity='error') }}", "")
+
+
+def run_columns_check(tmp_path, sql: str) -> list[tuple[str, str]]:
+    sql = expand_macros(sql).replace("{{ config(severity='error') }}", "")
     sql = sql.replace("{{ env_var('DATA_ROOT') }}", str(tmp_path))
     return duckdb.execute(sql).fetchall()
+
+
+def missing_columns(tmp_path, *year_columns: list[str]) -> list[tuple[str, str]]:
+    """Run the hand-written check over one silver file per list of columns."""
+    write_silver(tmp_path, "cps", *year_columns)
+    return run_columns_check(tmp_path, columns_test_file())
 
 
 COLUMNS_TEST = "cps_silver_columns_every_year"
@@ -146,7 +165,7 @@ SAMPLE_COLUMNS = {
 def test_columns_check_covers_the_gold_tables_of_cps():
     path = DBT_DIR.parent / "config" / "gold" / "cps.yaml"
     gold = parse_gold_file(yaml.safe_load(path.read_text()), "config/gold/cps.yaml")
-    sql = (DBT_DIR / "tests" / "singular" / f"{COLUMNS_TEST}.sql").read_text()
+    sql = expand_macros(columns_test_file())
     listed = set(re.findall(r"(?m)^ +\('(\w+)'\),?$", sql))
 
     used = {c.lower() for t in gold.tables.values() for c in t.used_columns()}
@@ -155,10 +174,42 @@ def test_columns_check_covers_the_gold_tables_of_cps():
 
 
 def test_columns_check_lists_the_fixture_columns():
-    sql = (DBT_DIR / "tests" / "singular" / f"{COLUMNS_TEST}.sql").read_text()
+    sql = columns_test_file()
 
     # no gold model reads nilf, so a year without it loses nothing (D-99)
     listed = [name for name in STG_COLUMNS if name != "nilf"]
-    assert re.findall(r"(?m)^ +\('(\w+)'\),?$", sql) == listed
+    assert re.findall(r"(?m)^ +\('(\w+)'\),?$", expand_macros(sql)) == listed
     assert "-- depends_on: {{ ref('stg_cps_asec') }}" in sql
     assert "{{ config(severity='error') }}" in sql
+
+
+def test_columns_check_reads_the_folder_it_is_given(tmp_path):
+    full = list(SILVER_NAMES.values())
+    write_silver(tmp_path, "inequality", [n for n in full if n != "race3"])
+    sql = "{{ silver_columns_every_year('inequality') }}"
+
+    found = run_columns_check(tmp_path, sql)
+
+    path = tmp_path / "silver" / "inequality" / "0.parquet"
+    assert found == [(str(path), "race3")]
+
+
+def test_sample_macro_reads_the_relation_and_the_low_wage_columns_given():
+    con = duckdb.connect()
+    columns = STG_COLUMNS | {"wage_low_wk": "boolean", "wage_low_hr": "boolean"}
+    ddl = ", ".join(f"{name} {dtype}" for name, dtype in columns.items())
+    con.execute(f"create table other ({ddl})")
+    # low only by the weekly column of the call; low only by the `_km` columns
+    for low_wk, km in [(True, False), (False, True)]:
+        row = BASE_ROW | {"wage_low_wk_km": km, "wage_low_hr_km": km}
+        row |= {"wage_low_wk": low_wk, "wage_low_hr": False}
+        marks = ", ".join("?" * len(columns))
+        con.execute(f"insert into other values ({marks})", [row[n] for n in columns])
+
+    call = "{{ cps_wage_sample(ref('other'), 'wage_low_wk', 'wage_low_hr') }}"
+    query = f"""
+        select wage_low_wk, in_weekly_sample, in_hourly_sample
+        from ({render_sql(call)}) order by wage_low_wk
+    """
+
+    assert con.execute(query).fetchall() == [(False, True, True), (True, False, True)]
