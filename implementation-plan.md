@@ -304,7 +304,7 @@ Drafts, in the order agreed with the user on 2026-12-23; each is one PR under th
 - **Scope, checks:** RTI on O*NET, distance on the five DOT indices and on O*NET 31.1, as a report.
 - **Scope, notebook:** task panels of the local diagnostic notebook (D-15): routineness by category, DOT
   against O*NET, the nearest and farthest pairs of well-known occupations, entry requirements.
-- **Out of scope:** a 5×5 matrix of the categories; a directed cost of moving; observed flows; the 1980
+- **Out of scope:** a 5×5 matrix of the categories (moved to the GE model draft); a directed cost of moving; observed flows; the 1980
   Census (`BACKLOG.md`).
 - **Decisions:** D-114, D-115, D-124 to D-128.
 - **Context:** `plans/occupation-mapping.md`, sections 4 and 5 (local, not in git). Raw files are in
@@ -312,8 +312,8 @@ Drafts, in the order agreed with the user on 2026-12-23; each is one PR under th
   https://www.onetcenter.org/dl_files/database/db_31_1_csv.zip).
 - **Done when:** all 330 codes have RTI; each distance table has all 330 × 330 pairs, is symmetric, lies in
   [0, 1] and has a zero diagonal; nulls occur only for the documented codes (349 and 415 in the task
-  distance, 349 in the O*NET 31.1 measures, also 473 and 475 in required education, D-127); filled codes carry the flag; the checks are reported; the
-  notebook runs from top to bottom.
+  distance, 349 in the O*NET 31.1 measures, also 473 and 475 in required education, D-127); filled codes
+  carry the flag; the checks are reported; the notebook runs from top to bottom.
 
 ## Phase EP-90. Topcodes and labour-supply methodology
 
@@ -492,5 +492,32 @@ general-equilibrium model of the project, not the Katz-Murphy model, which was E
     where the flag changes source (D-66); why hours rise by 8.5% in income year 1965; the
     labour-supply choices of D-69; a silver flag for unpaid family workers in place of the raw
     `classwly` = 29 in `int_cps_wage_sample`.
+- **Moved here from EP-92 (the user's decision, 2026-12-27): distances between the five categories.** A 5×5
+  table of the task distance and of the knowledge distance, from the 330 × 330 pairs in
+  `silver/occupations/`. Beside it, the entry requirements (required education, Job Zone) of each
+  category: the distance is symmetric, so the direction of a move comes from them. To settle here:
+  - Method. Recommended: the mean over pairs of codes weighted by the product of their employment,
+    without a code with itself. Its diagonal is not zero and shows the spread inside a category. The
+    alternative is the distance between mean profiles, with a zero diagonal.
+  - Weights: which years of employment.
+  - Trial with the recommended method and CPS employment of 1968–2025 (`OCC`); other years change a
+    cell by at most 0.04. Categories: 1 non-routine cognitive, 2 routine cognitive, 3 routine manual,
+    4 non-routine manual, 5 agriculture.
+
+    | Task distance | 1 | 2 | 3 | 4 | 5 |
+    |---|---|---|---|---|---|
+    | 1 | 0.25 | 0.42 | 0.68 | 0.62 | 0.71 |
+    | 2 | 0.42 | 0.33 | 0.63 | 0.47 | 0.65 |
+    | 3 | 0.68 | 0.63 | 0.34 | 0.45 | 0.31 |
+    | 4 | 0.62 | 0.47 | 0.45 | 0.35 | 0.45 |
+    | 5 | 0.71 | 0.65 | 0.31 | 0.45 | 0.31 |
+
+    | Knowledge distance | 1 | 2 | 3 | 4 | 5 |
+    |---|---|---|---|---|---|
+    | 1 | 0.39 | 0.45 | 0.61 | 0.51 | 0.51 |
+    | 2 | 0.45 | 0.31 | 0.58 | 0.46 | 0.61 |
+    | 3 | 0.61 | 0.58 | 0.39 | 0.52 | 0.45 |
+    | 4 | 0.51 | 0.46 | 0.52 | 0.38 | 0.48 |
+    | 5 | 0.51 | 0.61 | 0.45 | 0.48 | 0.25 |
 - **Decisions:** the user's research choices, D-91.
 - **Done when:** the user approves the spec and the first model-code phase is drafted from it.
