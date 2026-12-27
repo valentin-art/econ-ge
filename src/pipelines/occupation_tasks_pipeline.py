@@ -88,9 +88,11 @@ def occ2000_features(
         valid_codes,
     )
 
-    by_occ2000 = weighted_feature_mean(
-        archive_scores(raw, settings.onet_scale), soc_links
-    )
+    scores = archive_scores(raw, settings.onet_scale)
+    dropped = sorted(set(scores["code"]) - set(soc_links["code"]))
+    if dropped:
+        logger.warning("occupation_soc_dropped", codes=dropped)
+    by_occ2000 = weighted_feature_mean(scores, soc_links)
     return by_occ2000, occ2000_links(weights, dorn)
 
 
@@ -102,9 +104,7 @@ def _task_distance(
     if dropped:
         logger.warning("occupation_occ2000_dropped", codes=dropped)
 
-    features = wide_features(
-        weighted_feature_mean(by_occ2000, links), sorted(valid_codes)
-    )
+    features = wide_features(weighted_feature_mean(by_occ2000, links), valid_codes)
     incomplete = features.filter(pl.any_horizontal(pl.exclude("occ1990dd").is_null()))[
         "occ1990dd"
     ].to_list()

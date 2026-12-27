@@ -123,3 +123,8 @@ In `silver/occupations/`, built by `src.jobs.build_occupation_tasks`:
       Tests: none; it runs from top to bottom.
       Methodology: unchanged
       **Done (2026-12-27):** sections 7-11 of the notebook; it runs from top to bottom. 48 codes have a floored score. Median RTI over codes: 3.06 routine cognitive, 1.01 routine manual, 0.36 non-routine manual, 0.23 non-routine cognitive, -0.03 agriculture.
+
+- [x] **92.R** *(S)* Review fixes of phase EP-92.
+      **Done (2026-12-27):** round 1 (grade A-, 2 must-fix, 8 cheap-fix). New tests: `test_soc_scores_reach_the_census_code_by_socwt`, `test_an_soc_without_a_census_code_is_logged` (`test_occupation_tasks_pipeline.py`) and `test_rounding_does_not_leave_the_unit_interval` (`test_occupation_distance.py`). `knowledge_scores` is now `element_scores`; comments of `tasks.yaml` and the README corrected, no value changed.
+      Hand mutations, each caught by a test: `socwt` replaced by 1; no clip to [0, 1]; no log of dropped SOC codes.
+      Real build: tables unchanged within 1e-9. The archive SOCs 113040 and 191020 have no 2000 Census code; they are group codes whose detailed codes are mapped, so no occupation loses its scores.

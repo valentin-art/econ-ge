@@ -6,7 +6,11 @@ import polars as pl
 import pytest
 from structlog.testing import capture_logs
 
-from src.pipelines.occupation_tasks_pipeline import build_occupation_tasks
+from src.pipelines.occupation_tasks_pipeline import (
+    build_occupation_tasks,
+    load_task_settings,
+    occ2000_features,
+)
 
 FLOOR = "floor_year: 1980\nfloor_percentile: 0.05\n"
 FEATURES = "task_domains: [abilities, work_activities]\nonet_scale: IM\n"
@@ -174,6 +178,43 @@ def test_builds_the_distance_table(tmp_path):
         "occ1990dd_task_distance.parquet",
         [8],
     )
+
+
+def _soc_weights(
+    raw: Path, soc: list[int], occ2000: list[int], socwt: list[float]
+) -> None:
+    pd.DataFrame({"soc2000": soc, "occ2000": occ2000, "socwt": socwt}).to_stata(
+        raw / "onet_acemoglu_autor" / "soc-census-weights.dta", write_index=False
+    )
+
+
+def test_soc_scores_reach_the_census_code_by_socwt(tmp_path):
+    paths = _inputs(tmp_path)
+    _soc_weights(
+        paths["raw_dir"], [111000, 121000, 131000], [10, 20, 20], [1.0, 1.0, 3.0]
+    )
+    settings = load_task_settings(paths["config_path"])
+
+    features, _ = occ2000_features(paths["raw_dir"], settings, {4, 7, 8})
+
+    # 1.A: (4 * 1 + 3 * 3) / 4; 4.A: (2 * 1 + 3 * 3) / 4.
+    assert sorted(features.filter(code=20).select("element", "value").rows()) == [
+        ("1.A", 3.25),
+        ("4.A", 2.75),
+    ]
+
+
+def test_an_soc_without_a_census_code_is_logged(tmp_path):
+    paths = _inputs(tmp_path)
+    _soc_weights(paths["raw_dir"], [111000, 121000], [10, 20], [1.0, 1.0])
+    settings = load_task_settings(paths["config_path"])
+
+    with capture_logs() as logs:
+        occ2000_features(paths["raw_dir"], settings, {4, 7, 8})
+
+    assert [(log["event"], log["log_level"], log["codes"]) for log in logs] == [
+        ("occupation_soc_dropped", "warning", [131000])
+    ]
 
 
 def test_a_missing_silver_year_names_the_job(tmp_path):

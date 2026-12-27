@@ -63,8 +63,8 @@ def job_zone_scores(raw: pl.DataFrame) -> pl.DataFrame:
     return _by_soc(raw.rename({"Job Zone": "value"}), "job_zone")
 
 
-def knowledge_scores(raw: pl.DataFrame, scale: str) -> pl.DataFrame:
-    """One scale of the Knowledge scores by SOC, detailed codes weighted equally."""
+def element_scores(raw: pl.DataFrame, scale: str) -> pl.DataFrame:
+    """One scale of an element file by SOC, detailed codes weighted equally."""
     return (
         raw.filter(pl.col("Scale ID") == scale)
         .group_by(

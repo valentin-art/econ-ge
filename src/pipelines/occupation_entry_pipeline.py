@@ -21,7 +21,7 @@ from src.transforms.occupations.onet31 import (
     employment_by_occ2018,
     employment_links,
     job_zone_scores,
-    knowledge_scores,
+    element_scores,
     soc_links,
 )
 from src.transforms.occupations.report import SILVER_COLUMNS, occupation_cells
@@ -48,7 +48,9 @@ CENSUS_PAIRS = "occ2010_occ2018.csv"
 MEASURES = ["required_education", "job_zone"]
 
 
-def _read_onet(path: Path, name: str, schema: dict[str, type[pl.DataType]]):
+def _read_onet(
+    path: Path, name: str, schema: dict[str, type[pl.DataType]]
+) -> pl.DataFrame:
     # Only the columns of `schema`: others hold blanks among numbers.
     with zipfile.ZipFile(path) as archive:
         data = archive.read(f"{ONET_FOLDER}/{name}")
@@ -114,7 +116,7 @@ def read_element_scores(archive: Path, name: str, scale: str) -> pl.DataFrame:
             "Data Value": pl.Float64,
         },
     )
-    return knowledge_scores(scores, scale)
+    return element_scores(scores, scale)
 
 
 class OccupationLinks(NamedTuple):
@@ -215,7 +217,7 @@ def _knowledge_table(
     chosen: pl.DataFrame,
 ) -> pl.DataFrame:
     by_code = fill_vectors(own, borrowed, size)
-    filled = set(by_code.filter(pl.col("filled"))["code"]) & codes
+    filled = set(by_code.filter(pl.col("filled"))["code"])
     missing = sorted(codes - set(by_code["code"]))
     lacking = [(code, code in filled) for code in sorted(filled | set(missing))]
     _log_successors("knowledge", lacking, chosen)

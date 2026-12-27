@@ -6,7 +6,7 @@ from src.transforms.occupations.onet31 import (
     education_scores,
     employment_links,
     job_zone_scores,
-    knowledge_scores,
+    element_scores,
     soc_links,
 )
 
@@ -171,7 +171,7 @@ def test_knowledge_is_one_scale_averaged_over_the_detailed_codes():
         orient="row",
     )
 
-    assert sorted(knowledge_scores(raw, "IM").rows()) == [
+    assert sorted(element_scores(raw, "IM").rows()) == [
         ("11-1011", "2.C.1", 3.0),
         ("11-1011", "2.C.2", 1.0),
     ]

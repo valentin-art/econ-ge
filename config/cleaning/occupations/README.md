@@ -69,6 +69,10 @@ importance) of the files named by `task_domains`, one feature per `Element ID`: 
 3. 2000 Census code to `occ1990dd`: Dorn's `occ2000_occ1990dd` (cleaned as for the code tables,
    D-122), weighted by `lswt`. Codes without a target are dropped and logged.
 
+A SOC absent from `soc-census-weights.dta` is dropped at step 2 and logged (`occupation_soc_dropped`):
+on the files above these are the group codes 113040 and 191020, whose detailed codes are in the
+table, so no occupation loses its scores.
+
 The archive's own `occ1990dd` column is not read: Dorn's table replaces its mapping, which differs
 in 7 of 471 codes (2.4% of the weight) and sends, among others, air traffic controllers (227) and
 three groups of supervisors (303, 503, 803) to 22, "managers n.e.c.". The employment weights are
@@ -151,7 +155,7 @@ without the two codes whose SOC is "none" (9830, 9920). It has 568 rows, one per
 classification merged away, takes the score of its successor, each measure separately; a code's own
 score is never replaced.
 
-1. The successor is the `OCC10LY` with the largest weight (`ASECWT`) among the workers of last year
+1. The successor is the `OCC10LY` with the largest weight (silver `weight`: `ASECWT`, adjusted in 2014, D-71) among the workers of last year
    (`WKSWORK2` 1-6) of CPS 1968-2019 with that `occ1990dd_ly`. NIU (0, 9999) and missing `OCC10LY`
    do not count; a tie goes to the smaller code.
 2. It is used only if it holds at least `successor_min_share` (`tasks.yaml`) of those workers.
@@ -161,7 +165,8 @@ score is never replaced.
 This is imputation: in these measures a filled occupation cannot be told from its successor. The log
 event `occupation_successors` gives, for each measure and each code without its own score, the
 successor, its share and whether the value was filled. A code still without a score is null, with the
-flag false; the log event `occupation_onet_missing` lists such codes.
+flag false; the log event `occupation_onet_missing` lists such codes. On 31.1 these are 349 in every
+measure, and 473 and 475 in `required_education` (31.1 has no education data for their SOC 11-9013).
 
 ### `occ1990dd_knowledge_distance.parquet`
 
@@ -172,7 +177,7 @@ codes. The same command builds it, from the inputs of `occ1990dd_entry.parquet`.
 |---|---|---|
 | `occ1990dd_from`, `occ1990dd_to` | Int16 | occupation codes |
 | `knowledge_distance` | Float64 | (1 - cosine) / 2 of the two knowledge vectors, in [0, 1], 0 for a code with itself; null if either code has no vector |
-| `filled` | Boolean | the vector of either code is taken from its successor (D-127) |
+| `filled` | Boolean | the vector of either code is taken from its successor (D-127); can be true where the distance is null |
 
 **Features.** The vector of an occupation is the scores on the scale `onet_scale` (`IM`,
 importance) of `knowledge.csv`, one feature per `Element ID` (33 in 31.1). They are mapped to

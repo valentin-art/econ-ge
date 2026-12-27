@@ -1,3 +1,4 @@
+import numpy as np
 import polars as pl
 import pytest
 
@@ -37,6 +38,16 @@ def test_distance_of_all_ordered_pairs():
     assert [pairs[code, code] for code in range(1, 7)] == [0.0] * 6
     assert all(pairs[a, b] == pytest.approx(pairs[b, a]) for a, b in pairs)
     assert all(value is not None and 0 <= value <= 1 for value in pairs.values())
+
+
+def test_rounding_does_not_leave_the_unit_interval():
+    # Every vector occurs twice: many cosines are 1 up to rounding.
+    scores = np.tile(np.random.default_rng(0).normal(size=(50, 7)), (2, 1))
+    features = pl.DataFrame(scores, orient="row").with_columns(
+        occ1990dd=pl.int_range(100, dtype=pl.Int16)
+    )
+
+    assert feature_distance(features, "d")["d"].is_between(0, 1).all()
 
 
 def test_features_are_standardized_without_weights():

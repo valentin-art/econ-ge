@@ -5,11 +5,11 @@
 floor_year: 1980
 floor_percentile: 0.05
 
-# D-124: features of the task distance, from the O*NET files of the Acemoglu-Autor archive;
-# IM is the importance scale.
+# D-124: features of the task distance, from the O*NET files of the Acemoglu-Autor archive.
+# onet_scale (IM is importance) also applies to the knowledge distance and the 31.1 check.
 task_domains: [abilities, work_activities]
 onet_scale: IM
 
-# D-127: a code without an entry requirement takes that of its most frequent OCC10LY of
+# D-127: a code without O*NET 31.1 scores takes those of its most frequent OCC10LY of
 # 1968-2019 if it holds at least this share of its workers.
 successor_min_share: 0.5
