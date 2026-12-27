@@ -102,7 +102,7 @@ In `silver/occupations/`, built by `src.jobs.build_occupation_tasks`:
       Hand mutations, each caught by a test: scale filter removed; filling per feature; filled codes left out of the standardization; `filled` ignoring either side of the pair.
       Real build: 108,900 pairs, symmetric, zero diagonal, max 0.923, 24 codes filled, null only for 349. Physicians-nurses 0.02, physicians-programmers 0.67. A separate pandas calculation on the 305 unfilled codes agrees (correlation 0.997; the rest is the filled codes in the mean and sd).
 
-- [ ] **92.6** *(M)* Report: each measure on the other source.
+- [x] **92.6** *(M)* Report: each measure on the other source.
       Depends on: 92.5.
       Files: src/transforms/occupations/task_checks.py, src/pipelines/occupation_task_report_pipeline.py, src/jobs/report_occupation_tasks.py, src/pipelines/occupation_tasks_pipeline.py, src/pipelines/occupation_entry_pipeline.py, config/cleaning/occupations/README.md, tests/unit/transforms/occupations/test_task_checks.py, tests/unit/pipelines/test_occupation_task_report_pipeline.py
       Rules:
@@ -112,6 +112,9 @@ In `silver/occupations/`, built by `src.jobs.build_occupation_tasks`:
       - `correlations.csv`: `measure`, `left`, `right` (String), `n` (Int64), `correlation` (Float64, Pearson, unweighted). Rows: `rti` with `rti_onet`; `task_routine` with `r_cog`, `r_man`; `task_abstract` with `nr_cog_anal`, `nr_cog_pers`; `task_manual` with `nr_man_phys`; `task_distance` with `dot_distance` and with `onet31_distance`, each pair once (from < to). No threshold; the check distances are not written to silver. A missing silver table raises FileNotFoundError naming `src.jobs.build_occupation_tasks`.
       Tests: `rti_onet` by hand; an `occ2000` with composites but no features is excluded; 1990 codes averaged and 874 read as 873; pairs counted once, diagonal excluded; `n` with gaps; all rows present.
       Methodology: updated: config/cleaning/occupations/README.md (sources of the checks)
+      **Done (2026-12-27):** as above; helpers of the two build pipelines became public so that the report reuses them. Assumptions: z uses the population sd; `measure` equals `left` in every row; 1990 codes without an `occ1990dd` are dropped and logged (633 and 863).
+      Hand mutations, each caught by a test: a sign in `rti_onet`; `occ2000` codes without features kept; 874 not read as 873; the diagonal included; `n` over all rows.
+      Real run: `rti` 0.48; `task_routine` 0.26 (`r_cog`) and 0.40 (`r_man`); `task_abstract` 0.70 and 0.55; `task_manual` 0.51; `task_distance` 0.48 with DOT and 0.86 with O*NET 31.1. The silver tables equal those of the code before this ticket within 1e-9; they are not byte-identical between runs.
 
 - [ ] **92.7** *(S)* Task panels of the diagnostic notebook. Written and run by the orchestrator, as 91.9 was.
       Depends on: 92.6.

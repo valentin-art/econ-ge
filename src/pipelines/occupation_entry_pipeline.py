@@ -7,6 +7,7 @@ import io
 import zipfile
 from collections.abc import Iterable
 from pathlib import Path
+from typing import NamedTuple
 
 import polars as pl
 import structlog
@@ -101,10 +102,11 @@ def _entry_scores(archive: Path) -> pl.DataFrame:
     return pl.concat([education_scores(education), job_zone_scores(zones)])
 
 
-def _knowledge_scores(archive: Path, scale: str) -> pl.DataFrame:
-    knowledge = _read_onet(
+def read_element_scores(archive: Path, name: str, scale: str) -> pl.DataFrame:
+    """One scale of an element file of O*NET 31.1 (`knowledge.csv` and its like) by SOC."""
+    scores = _read_onet(
         archive,
-        "knowledge.csv",
+        name,
         {
             "O*NET-SOC Code": pl.String,
             "Element ID": pl.String,
@@ -112,15 +114,65 @@ def _knowledge_scores(archive: Path, scale: str) -> pl.DataFrame:
             "Data Value": pl.Float64,
         },
     )
-    return knowledge_scores(knowledge, scale)
+    return knowledge_scores(scores, scale)
 
 
-def _own_and_borrowed(
+class OccupationLinks(NamedTuple):
+    """What carries O*NET 31.1 scores to `occ1990dd`, directly or by a successor."""
+
+    census: pl.DataFrame
+    own: pl.DataFrame
+    borrowed: pl.DataFrame
+    chosen: pl.DataFrame
+
+
+def load_occupation_links(
+    silver_dir: Path, reference_dir: Path, crosswalk_path: Path, min_share: float
+) -> OccupationLinks:
+    """The Census reference files, and the links from the CPS silver (D-126, D-127).
+
+    Raises:
+        FileNotFoundError: a reference file or a silver year is missing.
+    """
+    census_path = reference_dir / CENSUS_SOC
+    if not census_path.exists():
+        raise FileNotFoundError(
+            f"{census_path} is missing: see config/cleaning/occupations/README.md"
+        )
+    census = pl.read_csv(
+        census_path, schema={"occ2018": pl.Int64, "soc2018": pl.String}
+    )
+    pairs_path = reference_dir / CENSUS_PAIRS
+    if not pairs_path.exists():
+        raise FileNotFoundError(
+            f"{pairs_path} is missing: see config/cleaning/crosswalks/README.md"
+        )
+    pairs = pl.read_csv(pairs_path, schema={"occ2010": pl.Int64, "occ2018": pl.Int64})
+    cells = pl.concat(
+        occupation_cells(silver.select(SILVER_COLUMNS))
+        for silver in _silver_years(silver_dir, LINKED_YEARS)
+    ).collect()
+    workers = pl.concat(
+        successor_cells(silver.select(SUCCESSOR_COLUMNS))
+        for silver in _silver_years(silver_dir, SUCCESSOR_YEARS)
+    ).collect()
+    crosswalk = pl.read_csv(
+        crosswalk_path,
+        columns=["start_year", "code", "occ1990dd"],
+        schema_overrides={"code": pl.Int64, "occ1990dd": pl.Int64},
+    )
+    chosen = successors(workers)
+    borrowed = successor_links(chosen, pairs, employment_by_occ2018(cells), min_share)
+    return OccupationLinks(census, employment_links(crosswalk, cells), borrowed, chosen)
+
+
+def own_and_borrowed(
     scores: pl.DataFrame,
     census_links: pl.DataFrame,
     own_links: pl.DataFrame,
     borrowed_links: pl.DataFrame,
 ) -> tuple[pl.DataFrame, pl.DataFrame]:
+    """SOC scores by `occ1990dd`: the code's own, and its successor's."""
     by_occ2018 = weighted_feature_mean(scores, census_links)
     return (
         weighted_feature_mean(by_occ2018, own_links),
@@ -202,52 +254,23 @@ def build_occupation_entry(
             knowledge feature is constant.
     """
     settings = load_task_settings(config_path)
-    census_path = reference_dir / CENSUS_SOC
-    if not census_path.exists():
-        raise FileNotFoundError(
-            f"{census_path} is missing: see config/cleaning/occupations/README.md"
-        )
-    census = pl.read_csv(
-        census_path, schema={"occ2018": pl.Int64, "soc2018": pl.String}
+    links = load_occupation_links(
+        silver_dir, reference_dir, crosswalk_path, settings.successor_min_share
     )
-    pairs_path = reference_dir / CENSUS_PAIRS
-    if not pairs_path.exists():
-        raise FileNotFoundError(
-            f"{pairs_path} is missing: see config/cleaning/crosswalks/README.md"
-        )
-    pairs = pl.read_csv(pairs_path, schema={"occ2010": pl.Int64, "occ2018": pl.Int64})
-    cells = pl.concat(
-        occupation_cells(silver.select(SILVER_COLUMNS))
-        for silver in _silver_years(silver_dir, LINKED_YEARS)
-    ).collect()
-    workers = pl.concat(
-        successor_cells(silver.select(SUCCESSOR_COLUMNS))
-        for silver in _silver_years(silver_dir, SUCCESSOR_YEARS)
-    ).collect()
     archive = raw_dir / ONET_ZIP
     entry_scores = _entry_scores(archive)
-    knowledge = _knowledge_scores(archive, settings.onet_scale)
-    crosswalk = pl.read_csv(
-        crosswalk_path,
-        columns=["start_year", "code", "occ1990dd"],
-        schema_overrides={"code": pl.Int64, "occ1990dd": pl.Int64},
-    )
+    knowledge = read_element_scores(archive, "knowledge.csv", settings.onet_scale)
     recode = pl.read_csv(raw_dir / "acemoglu_autor_table5" / "occ1990dd-recode.csv")
     codes = set(recode["occ1990dd"])
 
-    census_links = soc_links([*entry_scores["code"], *knowledge["code"]], census)
-    own_links = employment_links(crosswalk, cells)
-    chosen = successors(workers)
-    borrowed_links = successor_links(
-        chosen, pairs, employment_by_occ2018(cells), settings.successor_min_share
-    )
-    links = (census_links, own_links, borrowed_links)
-    entry = _entry_table(*_own_and_borrowed(entry_scores, *links), codes, chosen)
+    census_links = soc_links([*entry_scores["code"], *knowledge["code"]], links.census)
+    carried = (census_links, links.own, links.borrowed)
+    entry = _entry_table(*own_and_borrowed(entry_scores, *carried), codes, links.chosen)
     distance = _knowledge_table(
-        *_own_and_borrowed(knowledge, *links),
+        *own_and_borrowed(knowledge, *carried),
         knowledge["element"].n_unique(),
         codes,
-        chosen,
+        links.chosen,
     )
 
     out_dir.mkdir(parents=True, exist_ok=True)

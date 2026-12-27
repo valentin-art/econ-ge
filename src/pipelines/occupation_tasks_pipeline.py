@@ -51,16 +51,17 @@ def load_task_settings(config_path: Path) -> OccupationTaskSettings:
     )
 
 
-def _read_stata(path: Path, columns: list[str] | None = None) -> pl.DataFrame:
+def read_stata(path: Path, columns: list[str] | None = None) -> pl.DataFrame:
     # `pd.read_stata` is typed as possibly returning a reader.
     with StataReader(path) as reader:
         data = reader.read(convert_categoricals=False, columns=columns)
     return pl.from_pandas(data, nan_to_null=True)
 
 
-def _task_distance(
+def occ2000_features(
     raw_dir: Path, settings: OccupationTaskSettings, valid_codes: set[int]
-) -> pl.DataFrame:
+) -> tuple[pl.DataFrame, pl.DataFrame]:
+    """The archive's features by 2000 Census code, and the links to `occ1990dd`."""
     archive = raw_dir / "onet_acemoglu_autor"
     raw = pl.concat(
         pl.read_csv(
@@ -72,25 +73,31 @@ def _task_distance(
         )
         for domain in settings.task_domains
     )
-    soc_links = _read_stata(
+    soc_links = read_stata(
         archive / "soc-census-weights.dta", ["soc2000", "occ2000", "socwt"]
     ).select(
         pl.col("soc2000").cast(pl.Int64).alias("code"),
         pl.col("occ2000").cast(pl.Int64).alias("target"),
         pl.col("socwt").cast(pl.Float64).alias("weight"),
     )
-    weights = _read_stata(
+    weights = read_stata(
         archive / "census-2000-1990dd-weights.dta", ["occ2000", "lswt"]
     ).select(pl.col("occ2000").cast(pl.Int64), pl.col("lswt").cast(pl.Float64))
     dorn = clean_dorn_table(
-        _read_stata(raw_dir / "dorn" / "occ2000_occ1990dd" / "occ2000_occ1990dd.dta"),
+        read_stata(raw_dir / "dorn" / "occ2000_occ1990dd" / "occ2000_occ1990dd.dta"),
         valid_codes,
     )
 
     by_occ2000 = weighted_feature_mean(
         archive_scores(raw, settings.onet_scale), soc_links
     )
-    links = occ2000_links(weights, dorn)
+    return by_occ2000, occ2000_links(weights, dorn)
+
+
+def _task_distance(
+    raw_dir: Path, settings: OccupationTaskSettings, valid_codes: set[int]
+) -> pl.DataFrame:
+    by_occ2000, links = occ2000_features(raw_dir, settings, valid_codes)
     dropped = sorted(set(by_occ2000["code"]) - set(links["code"]))
     if dropped:
         logger.warning("occupation_occ2000_dropped", codes=dropped)
@@ -132,7 +139,7 @@ def build_occupation_tasks(
     recode = pl.read_csv(raw_dir / "acemoglu_autor_table5" / "occ1990dd-recode.csv")
     valid_codes = set(recode["occ1990dd"])
     scores = check_scores(
-        _read_stata(raw_dir / "dorn" / "occ1990dd_task_alm" / "occ1990dd_task_alm.dta"),
+        read_stata(raw_dir / "dorn" / "occ1990dd_task_alm" / "occ1990dd_task_alm.dta"),
         valid_codes,
     )
 

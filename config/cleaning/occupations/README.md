@@ -113,7 +113,7 @@ It needs `silver/cps/<year>.parquet` for every year 1968-2025,
 
 | Source | Role | sha256 |
 |---|---|---|
-| `data/raw/occupations/db_31_1_csv.zip` | O*NET 31.1: `education.csv`, `job_zones.csv`, `knowledge.csv` in the folder `db_31_1_csv/` | `34cc83255d3b112094f404470b2b122dee955261c56fed4a5fc7271ec3edb9cf` |
+| `data/raw/occupations/db_31_1_csv.zip` | O*NET 31.1: `education.csv`, `job_zones.csv`, `knowledge.csv`, `abilities.csv`, `work_activities.csv` in the folder `db_31_1_csv/` | `34cc83255d3b112094f404470b2b122dee955261c56fed4a5fc7271ec3edb9cf` |
 | `data/reference/occupations/occ2018_soc2018.csv` | 2018 SOC codes of each 2018 Census code: `occ2018,soc2018` | `c8d414272948b2e6d9e2d05905be5e474639281dea167b10ed3c8e246855cce1` |
 
 It also needs `data/reference/occupations/occ2010_occ2018.csv`, the 2010 -> 2018 Census code pairs
@@ -185,3 +185,55 @@ measure `knowledge` here, and `occupation_onet_missing` lists the null codes.
 
 **Formula (D-114, D-126).** As for `task_distance`. Filled codes enter the mean and sd of the
 standardization, so their successors count twice.
+
+## Report: each measure on the other source
+
+```bash
+uv run python -m src.jobs.report_occupation_tasks
+```
+
+It compares the task measures with the same measures from other sources, writes
+`data/outputs/occupations/tasks/correlations.csv` and prints it. It needs the two tables of
+`src.jobs.build_occupation_tasks`, the inputs of the task distance and of
+`occ1990dd_entry.parquet` (O*NET 31.1 adds `abilities.csv` and `work_activities.csv` of
+`db_31_1_csv.zip`), and:
+
+| Source in `data/raw/occupations/` | Role | sha256 |
+|---|---|---|
+| `dot_alm/dot77-8090.dta` | DOT 1977 variables of Autor, Levy and Murnane (2003) by 1990 Census code (`occ8090`) | `65561fbf5bd32ca145e40a5befc84c754fc489f73623f92f9c594c38089e1536` |
+| `onet_acemoglu_autor/onet-task-occ2000.dta` | composites of Acemoglu and Autor (2011) by 2000 Census code | `ced3c6d8e8cf912bc39792c4d1d371f56d00999d9e18e9bdf226c21459688e1e` |
+| `dorn/occ1990_occ1990dd/occ1990_occ1990dd.dta` | 1990 Census code -> `occ1990dd` | in `config/cleaning/crosswalks/README.md` |
+
+**Output.** One row per check.
+
+| Column | Type | Meaning |
+|---|---|---|
+| `measure` | String | the measure that is checked |
+| `left` | String | its column in silver |
+| `right` | String | the check |
+| `n` | Int64 | codes, or unordered pairs of different codes, with both values |
+| `correlation` | Float64 | Pearson, unweighted |
+
+| `left` | `right` |
+|---|---|
+| `rti` | `rti_onet` |
+| `task_routine` | `r_cog`, `r_man` |
+| `task_abstract` | `nr_cog_anal`, `nr_cog_pers` |
+| `task_manual` | `nr_man_phys` |
+| `task_distance` | `dot_distance`, `onet31_distance` |
+
+No threshold is applied. The check columns and distances are not stored in silver.
+
+**Composites and `rti_onet` (D-125).** The composites of the 2000 Census codes that have all features
+of the task distance are averaged to `occ1990dd` as those features are (step 3 of
+**Mapping (D-124)**; the file's own `occ1990dd` is not read). Then `rti_onet` =
+z(`r_cog` + `r_man`) - z(`nr_cog_anal` + `nr_cog_pers`) - z(`nr_man_phys`), z without weights over
+the `occ1990dd` codes. `offshor` and `nr_man_pers` are not used.
+
+**`dot_distance`.** The formula of `task_distance` over `math`, `dcp`, `sts`, `finger` and `ehf`,
+averaged to `occ1990dd` with equal weights by Dorn's 1990 table, cleaned as for the code tables
+(D-122). Codes without an `occ1990dd` there are dropped, and the log event
+`occupation_occ1990_dropped` names them (633 and 863 on the files above).
+
+**`onet31_distance`.** The formula of `task_distance` over the features of `task_domains` from
+O*NET 31.1, mapped and filled by whole vector as the knowledge vectors (D-124, D-127).
