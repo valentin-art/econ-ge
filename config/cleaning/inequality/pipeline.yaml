@@ -1,6 +1,6 @@
 name: inequality
 known_input_columns:
-  [SERIAL, PERNUM, HSEQ, AGE, POPSTAT, ASECWT, YEAR, INCWAGE, INCLONGJ, OINCWAGE, SRCEARN, SEX, CLASSWLY, EDUC, RACE, UHRSWORKLY, WKSWORK1, WKSWORK2, FULLPART, EMPSTAT, AHRSWORKT]
+  [SERIAL, PERNUM, HSEQ, AGE, POPSTAT, ASECWT, YEAR, INCWAGE, INCLONGJ, OINCWAGE, SRCEARN, SEX, CLASSWLY, EDUC, RACE, UHRSWORKLY, WKSWORK1, WKSWORK2, FULLPART, EMPSTAT, AHRSWORKT, OCC, OCCLY]
 validate_between_steps: true
 
 # Run-level strictness (separate from  `uncovered_years` methodology policy).
@@ -448,6 +448,65 @@ steps:
     required_columns: [wage_nom_wk, usual_hours, gdp_pce_deflator]
     produced_columns: [wage_low_wk_km, wage_low_hr_km]
     params: {deflator_key: gdp_pce, deflator_column: gdp_pce_deflator, dollar_year: 1982, weekly: 67, hourly: 1.675, suffix: _km}
+
+  # D-112, D-116: OCC and OCCLY to occ1990dd through the built table (D-121). NIU and
+  # other codes without an occupation are null-target rows, so no missing_values: 0 is a
+  # real code in 1968-70.
+  - name: occ1990dd
+    type: CrosswalkMap
+    crosswalk_key: cps_occ1990dd
+    code_column: OCC
+    table_code_column: code
+    output_column: occ1990dd
+    output_dtype: Int16
+    year_range: {start_year: 1968, end_year: 2025}
+
+  - name: occ1990dd_ly
+    type: CrosswalkMap
+    crosswalk_key: cps_occ1990dd
+    code_column: OCCLY
+    table_code_column: code
+    table_value_column: occ1990dd
+    output_column: occ1990dd_ly
+    output_dtype: Int16
+    year_range: {start_year: 1968, end_year: 2025}
+
+  # D-118: table_value_column picks the criterion: ambiguous_routes (default),
+  # ambiguous_census2018, ambiguous_tp59 or ambiguous_any.
+  - name: occ_ambiguous
+    type: CrosswalkMap
+    crosswalk_key: cps_occ1990dd
+    code_column: OCC
+    table_code_column: code
+    table_value_column: ambiguous_routes
+    output_column: occ_ambiguous
+    year_range: {start_year: 1968, end_year: 2025}
+
+  - name: occ_ambiguous_ly
+    type: CrosswalkMap
+    crosswalk_key: cps_occ1990dd
+    code_column: OCCLY
+    table_code_column: code
+    table_value_column: ambiguous_routes
+    output_column: occ_ambiguous_ly
+    year_range: {start_year: 1968, end_year: 2025}
+
+  # D-116: the source classification, shared by OCC and OCCLY within an interview.
+  - name: occ_class
+    type: FunctionStep
+    function: src.cleaning.functions.occupation.occupation_classification
+    required_columns: [YEAR]
+    produced_columns: [occ_class]
+    params:
+      bands:
+        - {classification: cps_coarse, start_year: 1962, end_year: 1967}
+        - {classification: census1960, start_year: 1968, end_year: 1970}
+        - {classification: census1970, start_year: 1971, end_year: 1982}
+        - {classification: census1980, start_year: 1983, end_year: 1991}
+        - {classification: census1990, start_year: 1992, end_year: 2002}
+        - {classification: census2000, start_year: 2003, end_year: 2010}
+        - {classification: census2010, start_year: 2011, end_year: 2019}
+        - {classification: census2018, start_year: 2020, end_year: 2025}
 
   # D-36: last, so earlier steps still read AGE/SEX.
   - name: source_code_suffix

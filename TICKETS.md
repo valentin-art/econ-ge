@@ -51,7 +51,7 @@ the real ones is skipped with a reason when they are absent.
       Methodology: updated: config/cleaning/crosswalks/README.md (D-117, D-118, D-121)
       **Done (2026-12-27):** As planned; the job was run: 3,321 rows, 34 + 44 filled codes, 30 differing codes of 2018, 99.4–100% of last year's workers covered. Corrected: NIU is 999 through 1975 and 0 from 1976, so 1971–82 has both null rows (91.1 gave it 0 only). Codes 659, 775 and 994, about 30 people, stay without a row. Assumptions: two `OCC90LY` for one code raise in every range; a code with a target whose `OCC90LY` route has none is false, not null; codes in the data without a row are logged in every range. Hand mutations, each failing a test: the fill disabled; its null flag dropped; both conflict errors disabled; left-out codes not reported; 2020–25 without the filled rows; the flag always false, or false instead of null; NIU kept in the pairs; 999 not added in 1971–82.
 
-- [ ] **91.3** *(M)* Add `occ1990dd`, the ambiguity flag and the classification to silver.
+- [x] **91.3** *(M)* Add `occ1990dd`, the ambiguity flag and the classification to silver.
       Depends on: 91.2.
       Files: src/cleaning/steps/crosswalk_map.py, src/cleaning/functions/occupation.py, config/cleaning/{cps,inequality}/pipeline.yaml, src/schemas/silver/cps_silver.py, dbt/models/staging/_stg__models.yml, tests
       Rules:
@@ -63,6 +63,7 @@ the real ones is skipped with a reason when they are absent.
       - Without the built tables the pipeline stops with an error that names the job (D-121).
       Tests: `OCC` 0 in 1969 → 23, flag false; 0 in 1977 and 999 in 1973 → null, true, no warning; 999 in 1969 → null, true; 905 in 1985 → null, true; 1965 → output and flag null; unknown code → null, true, warning; each pair of years around a change switches `occ_class`; on the real table: one target per code and range, every target has a group; `test_inequality_config` still holds.
       Methodology: updated: both pipeline.yaml, src/schemas/silver/cps_silver.py (D-112, D-116, D-118)
+      **Done (2026-12-27):** As planned, in 19 files (limit 15), mostly tests. Also changed: `context.py` reads every row before it sets a column's type, so a Boolean column that starts empty stays Boolean; `cps_silver_pipeline.py` stops with the name of the job when the built table is absent. Tests of the real YAML use a stub table (`tests/occupation_stub.py`), so they run in a fresh clone; only the test on the real table is skipped there. Assumptions: a null flag in the table is a null target, so its missing flag is true; outside `year_range` the scheme column behaves like the output. The config hash of the existing crosswalk steps changes, so the donor years 1976–78 are rebuilt first. Hand mutations, each failing a test: `year_range` ignored; a null target not flagged; the band of 1971–82 ending in 1983; type inference from the first rows; the check for the built table removed.
 
 - [ ] **91.4** *(S)* Add the five categories to silver.
       Depends on: 91.3.
@@ -76,7 +77,7 @@ the real ones is skipped with a reason when they are absent.
 - [ ] **91.5** *(M)* Extract Table 1 of Technical Paper 59.
       Files: src/transforms/occupations/tp59.py, src/pipelines/tp59_pipeline.py, src/jobs/extract_tp59.py, tests (a fixture with invented numbers in the same layout, D-121)
       Rules:
-      - Input: the text made by `pdftotext -layout`, with 1980 codes printed; the parser never opens the PDF. Output in `data/reference/occupations/`: `tp59_table1.csv` with `occ1970,occ1980,sex,count,pct,pdf_page`.
+      - Input: the words with coordinates made by `pdftotext -bbox` for pages 15–45, with 1980 codes printed; the parser never opens the PDF. Half of the pages are scanned at a tilt of about 0.02, so rows are found after the tilt of each page is removed. Output in `data/reference/occupations/`: `tp59_table1.csv` with `occ1970,occ1980,sex,count,pct,pdf_page`.
       - Checks per 1970 category and sex: counts sum to the printed total within rounding; percents sum to 100 within 0.05 × number of components; men + women = both sexes. A failed category is listed with its page and left out.
       - `tp59_corrections.csv`, the same columns: a category in it replaces the parsed one whole and passes the same checks.
       - An unparsed line inside the table is reported, never skipped silently.

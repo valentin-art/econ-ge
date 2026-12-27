@@ -321,3 +321,92 @@ def test_scheme_column_changes_the_pipeline_hash() -> None:
     with_scheme = Pipeline([_step(scheme_column="educ_scheme")], name="p")
 
     assert without.compute_hash() != with_scheme.compute_hash()
+
+
+def _occupation_step(**kwargs) -> CrosswalkMap:
+    params = {
+        "crosswalk_key": "xw",
+        "code_column": "OCC",
+        "table_code_column": "code",
+        "table_value_column": "target",
+        "output_column": "occ",
+        "year_range": {"start_year": 1968, "end_year": 2025},
+    }
+    return CrosswalkMap("occ", **{**params, **kwargs})
+
+
+def _occupation_context() -> CleaningContext:
+    # Code 7 -> 23; code 0 has no occupation. The table also covers 1960-1967, so
+    # that only `year_range` keeps the step out of those years.
+    return _context(
+        pl.DataFrame(
+            {
+                "start_year": [1960, 1960],
+                "end_year": [2025, 2025],
+                "code": [7, 0],
+                "target": [23, None],
+            }
+        )
+    )
+
+
+def test_null_target_gives_null_and_true_flag_without_warning() -> None:
+    df = pl.DataFrame({"YEAR": [1970, 1970], "OCC": [7, 0]})
+
+    out, report = _occupation_step().apply(df, _occupation_context())
+
+    assert out["occ"].to_list() == [23, None]
+    assert out["_prov_occ_missing"].to_list() == [False, True]
+    assert report.warnings == []
+    assert report.branches_taken == {
+        "mapped": 1,
+        "missing_code": 0,
+        "null_code": 0,
+        "unmapped": 0,
+        "no_target": 1,
+    }
+
+
+def test_rows_outside_year_range_are_null_without_the_columns() -> None:
+    # 1967: a mapped code, a null code and an unknown one, none counted elsewhere.
+    df = pl.DataFrame({"YEAR": [1967, 1967, 1967, 1968], "OCC": [7, None, 55, 7]})
+
+    out, report = _occupation_step().apply(df, _occupation_context())
+
+    assert out["occ"].to_list() == [None, None, None, 23]
+    assert out["_prov_occ_missing"].to_list() == [None, None, None, False]
+    assert report.warnings == []
+    assert report.branches_taken == {
+        "mapped": 1,
+        "missing_code": 0,
+        "null_code": 0,
+        "unmapped": 0,
+        "outside_year_range": 3,
+    }
+
+
+def test_rows_outside_year_range_keep_the_existing_columns() -> None:
+    df = pl.DataFrame(
+        {
+            "YEAR": [1967, 2026, 2025],
+            "OCC": [7, 7, 7],
+            "occ": [5, 6, 9],
+            "_prov_occ_missing": [True, False, True],
+            "scheme": ["a", "b", "c"],
+        }
+    )
+
+    out, _ = _occupation_step(scheme_column="scheme").apply(df, _occupation_context())
+
+    assert out["occ"].to_list() == [5, 6, 23]
+    assert out["_prov_occ_missing"].to_list() == [True, False, False]
+    assert out["scheme"].to_list() == ["a", "b", "xw"]
+
+
+def test_validate_reads_the_table_columns_it_is_given() -> None:
+    context = _occupation_context()
+
+    assert _occupation_step().validate_context(context) == []
+    assert _occupation_step(table_value_column="x").validate_context(context) == [
+        "crosswalk 'xw' has no column 'x'"
+    ]

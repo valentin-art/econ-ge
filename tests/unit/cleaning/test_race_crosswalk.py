@@ -3,6 +3,7 @@
 from pathlib import Path
 
 import polars as pl
+from occupation_stub import CROSSWALKS
 
 from src.cleaning.base import Pipeline
 from src.cleaning.context import CleaningContext
@@ -10,7 +11,6 @@ from src.cleaning.steps.registry import STEP_BUILDERS
 
 ROOT = Path(__file__).parents[3] / "config" / "cleaning"
 CPS = ROOT / "cps"
-CROSSWALKS = ROOT / "crosswalks"
 FLAG = "_prov_race_bridge_missing"
 
 # IPUMS CPS RACE dictionary (data/reference/ipums/cps/cps_00032.json), every code

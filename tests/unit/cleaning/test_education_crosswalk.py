@@ -4,6 +4,7 @@ from pathlib import Path
 
 import polars as pl
 import pytest
+from occupation_stub import CROSSWALKS
 
 from src.cleaning.base import Pipeline
 from src.cleaning.context import CleaningContext
@@ -12,7 +13,6 @@ from src.cleaning.steps.registry import STEP_BUILDERS
 
 ROOT = Path(__file__).parents[3] / "config" / "cleaning"
 CPS = ROOT / "cps"
-CROSSWALKS = ROOT / "crosswalks"
 FLAG = "_prov_education_bridge_missing"
 
 # aa_clean/clean7909km.do:69-77 (grade completed, surveys 1962-1991).

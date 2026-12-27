@@ -2,6 +2,7 @@ from pathlib import Path
 
 import polars as pl
 import pytest
+from occupation_stub import CROSSWALKS as PRODUCTION_CROSSWALKS
 
 from src.cleaning.base import Pipeline
 from src.cleaning.context import CleaningContext, DonorFrame
@@ -11,7 +12,6 @@ from src.schemas.silver.cps_silver import column_descriptions, validate_cps_silv
 
 FIXTURES = Path(__file__).parent / "fixtures" / "config"
 PRODUCTION = Path(__file__).parents[3] / "config" / "cleaning" / "cps"
-PRODUCTION_CROSSWALKS = PRODUCTION.parent / "crosswalks"
 
 
 def test_five_step_pipeline_runs_end_to_end_against_fixture_config() -> None:
@@ -112,6 +112,8 @@ def test_production_pipeline_actually_runs_and_deflates_a_known_row() -> None:
             "EMPSTAT": [10] * 3,
             "AHRSWORKT": [40] * 3,
             "FULLPART": [1] * 3,
+            "OCC": [1] * 3,
+            "OCCLY": [1] * 3,
         }
     )
 
@@ -150,6 +152,8 @@ def test_production_universe_filters_at_every_boundary() -> None:
             "EMPSTAT": [10] * 7,
             "AHRSWORKT": [40] * 7,
             "FULLPART": [1] * 7,
+            "OCC": [1] * 7,
+            "OCCLY": [1] * 7,
             "POPSTAT": [1, 1, 2, None, 1, 1, 1],
             "ASECWT": [1.0, 1.0, 1.0, 1.0, -1.0, None, 0.0],
             "YEAR": [2001] * 7,
@@ -185,6 +189,10 @@ def test_production_universe_filters_at_every_boundary() -> None:
         "_prov_longest_job_allocation_allocated",
         "_prov_longest_job_topcode_hit",
         "_prov_longest_job_topcode_missing",
+        "_prov_occ1990dd_ly_missing",
+        "_prov_occ1990dd_missing",
+        "_prov_occ_ambiguous_ly_missing",
+        "_prov_occ_ambiguous_missing",
         "_prov_other_wage_allocation_allocated",
         "_prov_other_wage_topcode_hit",
         "_prov_other_wage_topcode_missing",
@@ -232,6 +240,8 @@ def test_production_pipeline_emits_core_columns_and_suffixed_source_codes() -> N
             "EMPSTAT": [10] * 2,
             "AHRSWORKT": [40] * 2,
             "FULLPART": [1] * 2,
+            "OCC": [1] * 2,
+            "OCCLY": [1] * 2,
         }
     )
 
@@ -276,6 +286,8 @@ def test_production_class_of_worker_flags_run_from_pipeline_yaml() -> None:
             "EMPSTAT": [10] * n,
             "AHRSWORKT": [40] * n,
             "FULLPART": [1] * n,
+            "OCC": [1] * n,
+            "OCCLY": [1] * n,
             "POPSTAT": [1] * n,
             "ASECWT": [1.0] * n,
             "YEAR": [2001] * n,
@@ -354,6 +366,8 @@ def test_production_ftfy_flags_run_from_pipeline_yaml() -> None:
             "EMPSTAT": [10] * 4,
             "AHRSWORKT": [40] * 4,
             "FULLPART": [1] * 4,
+            "OCC": [1] * 4,
+            "OCCLY": [1] * 4,
             "POPSTAT": [1] * 4,
             "ASECWT": [1.0] * 4,
             "YEAR": [1975, 2001, 2001, 2001],
@@ -421,6 +435,8 @@ def test_production_labor_supply_weights_use_cleaned_columns() -> None:
             "EMPSTAT": [10] * 3,
             "AHRSWORKT": [40] * 3,
             "FULLPART": [1] * 3,
+            "OCC": [1] * 3,
+            "OCCLY": [1] * 3,
             "POPSTAT": [1] * 3,
             "ASECWT": [2.0] * 3,
             "YEAR": [1975, 2001, 2001],
@@ -465,6 +481,8 @@ def test_production_2014_halves_scale_the_labor_supply_weights() -> None:
             "EMPSTAT": [10] * 2,
             "AHRSWORKT": [40] * 2,
             "FULLPART": [1] * 2,
+            "OCC": [1] * 2,
+            "OCCLY": [1] * 2,
             "POPSTAT": [1] * 2,
             "ASECWT": [800.0] * 2,
             "HFLAG": [0, 1],
@@ -501,6 +519,8 @@ def test_katz_murphy_config_keeps_its_limits_and_steps() -> None:
             "EMPSTAT": [10] * 2,
             "AHRSWORKT": [40] * 2,
             "FULLPART": [1] * 2,
+            "OCC": [1] * 2,
+            "OCCLY": [1] * 2,
             "POPSTAT": [1] * 2,
             "ASECWT": [800.0] * 2,
             "HFLAG": [0, 1],
@@ -549,6 +569,8 @@ def test_production_pipeline_full_window_passes_silver_schema() -> None:
             "EMPSTAT": [10] * n,
             "AHRSWORKT": [40] * n,
             "FULLPART": [1] * n,
+            "OCC": [1] * n,
+            "OCCLY": [1] * n,
             "POPSTAT": [1] * n,
             "ASECWT": [1.0] * n,
             "SERIAL": [1] * n,
@@ -617,6 +639,8 @@ def test_longest_job_loss_passes_silver_and_enters_only_a_wage_code_wage() -> No
             "EMPSTAT": [10] * 2,
             "AHRSWORKT": [40] * 2,
             "FULLPART": [1] * 2,
+            "OCC": [1] * 2,
+            "OCCLY": [1] * 2,
             "POPSTAT": [1] * 2,
             "ASECWT": [1.0] * 2,
             "SERIAL": [1] * 2,

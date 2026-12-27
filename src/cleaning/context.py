@@ -440,7 +440,11 @@ class CleaningContext(BaseModel):
                     f"no crosswalk named {unknown} in {crosswalks_dir} "
                     f"(available: {sorted(paths)})"
                 )
-            crosswalks = {name: pl.read_csv(paths[name]) for name in names}
+            # All rows set the dtype: a column may start with many empty cells.
+            crosswalks = {
+                name: pl.read_csv(paths[name], infer_schema_length=None)
+                for name in names
+            }
 
         return cls(
             source_profile=source_profile,
