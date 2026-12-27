@@ -262,13 +262,25 @@ Drafts, in the order agreed with the user on 2026-12-23; each is one PR under th
 
 ## Phase draft: Occupation mapping
 
-- **Layer:** silver; produces `occ_quadrant` (D-28), the crosswalk is a side input under `config/`.
-- **Goal:** OCC → task-quadrant mapping as a cleaning step with a crosswalk in `config/`.
-- **Scope:** crosswalk loading in `CleaningContext`, an `OccMapping` step, tests.
-- **Decisions:** blocked on Q-5. The user answers it at the start of this phase, with the number of
-  occupation groups and whether task measures are needed; it does not wait for the GE model
-  specification, which comes later (D-91).
-- **Done when:** every sample year maps to a quadrant with documented coverage gaps.
+- **Layer:** silver; the crosswalks and task tables are side inputs under `config/`. The core contract
+  reserves `occ_quadrant`; the new name is Q-20.
+- **Goal:** `OCC` and `OCCLY` in one occupation classification and five task categories, with
+  routineness and distance between occupations.
+- **Scope, detailed codes** (D-112): `occ1990dd` for survey years 1968–2025, with a column naming the
+  source classification. Dorn's crosswalks through 2019, our own table for the 2018 codes from 2020.
+- **Scope, categories** (D-113): non-routine cognitive, routine cognitive, routine manual, non-routine
+  manual, agriculture; `OCC` from 1962, `OCCLY` from 1963. The coarse codes before 1968 need one
+  table for `OCC` and another for `OCCLY`: the two lists differ.
+- **Scope, task measures** (D-114): routineness from DOT 1977 and distance from O*NET, each checked on
+  the other source.
+- **Out of scope:** detailed occupations before 1968; a correction of the 1983 break with Census
+  Technical Paper 59, unless calibration needs it.
+- **Decisions:** D-112 to D-114. Open: Q-19 (O*NET features), Q-20 (column names).
+- **Context:** `plans/occupation-mapping.md` (local, not in git): sources and links, measurements,
+  risks, details to settle before slicing.
+- **Done when:** every worker of 1962–2025 (`OCC`) and 1963–2025 (`OCCLY`) has one of the five
+  categories or a documented gap; from 1968 also `occ1990dd`; the shares at each classification
+  change are reported; every `occ1990dd` code has routineness and distances, or is listed as missing.
 
 ## Phase EP-90. Topcodes and labour-supply methodology
 

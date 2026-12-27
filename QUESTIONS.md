@@ -10,15 +10,22 @@ Seeded on 2026-12-23 from `docs/cleaning_known_issues.md` and
 `docs/harmonization_cleaning_plan.md`. A phase that touches one of these moves it under
 its own heading.
 
-### Q-5. Where does the OCC → task-quadrant crosswalk come from?
-
-Occupation mapping is blocked: the legacy `occ1990dd-recode.csv` (AA2011) is not in the
-repo and the `adjust_occ19{60,70,80,90}_occ1990dd.do` bridge files are empty. Options: the
-Dorn `occ1990dd` crosswalk, a DOT/O*NET task-index table, or another source the user names.
-No recommendation without the user's research choice.
-
 ### Q-9. Should `RACE` 999 ("Blank") be missing or "other"?
 
 D-55 makes it missing for now (null `race3`, hence null `educ_years` and `pexp`). aa_clean's
 `_race` puts every non-white, non-black code into 3, which would keep these rows. Needs a
 real-data count of 999 by year before deciding.
+
+## Occupation mapping (phase draft)
+
+### Q-19. Which O*NET features enter the occupational distance, and which version?
+
+D-114 takes the distance from detailed O*NET features but does not name them. Recommendation: all
+Abilities and Work Activities, with no hand selection, from the current version (31.1, December 2026),
+frozen. Alternatives: add Skills and Work Context; the 16 items behind the composites of Acemoglu
+and Autor.
+
+### Q-20. What is the column of the five categories called?
+
+The core contract in `ARCHITECTURE.md` reserves `occ_quadrant`, but D-113 has five categories, not
+four, and `OCC` and `OCCLY` need one column each. Recommendation: `occ_group` and `occ_group_ly`.

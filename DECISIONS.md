@@ -1029,3 +1029,40 @@ belong to one account, so others need their own, and published ciphertext rests 
 for good. Rejected: keeping it, which pays off in a private repository shared by several people or
 machines; rewriting the history, since the old versions are encrypted and new keys make them
 useless.
+
+## D-112. Occupations are harmonized to `occ1990dd`
+
+2026-12-27 (occupation mapping draft; answers Q-5). `OCC` (current job) and `OCCLY` (longest job last
+year) both go to `occ1990dd` (Dorn 2009; Autor and Dorn 2013). Survey years 1968–2019 use Dorn's
+crosswalks from the codes as delivered; 2020–2025 use our own table, 2018 Census code → `OCC10LY` →
+`occ1990dd`, because no published one is available to us. Every 2018 code in our data has exactly one
+`OCC10LY`. Detailed occupations start in 1968 and are reliable from 1983; a column names the source
+classification. Before 1968 the survey has 37 (`OCC`) and 25 (`OCCLY`) coarse codes: they map to the
+categories of D-113 only, and detail is not imputed. `OCC90LY` → `occ1990dd` is the robustness route.
+Rejected: `OCC90LY` or `OCC10LY` as the main classification, since more of their codes appear and
+vanish with the classification (codes present in every scheme since 1983 hold 96.0% and 92.1% of
+employment, against 99.1%), and the task data are keyed to `occ1990dd`.
+
+## D-113. Four task groups and agriculture
+
+2026-12-27 (occupation mapping draft). The model uses five categories, 1962–2025 for `OCC` and
+1963–2025 for `OCCLY`: non-routine cognitive, routine cognitive, routine manual, non-routine manual
+and agriculture. They are an extra column beside the detailed code. The groups come from the table of
+Acemoglu and Autor (2011), `occ1990dd-recode.csv`; protective services are non-routine manual, as
+there (Cortes and Gallipoli put them in non-routine cognitive). Agriculture, which Acemoglu and Autor
+drop, is a category of its own, because a general-equilibrium model needs all employment. Teaching
+assistants stay routine cognitive after 2019, as under the 2010 codes. Rejected: the group of the
+highest task index, which agrees with the table for only 41–54% of employment. Accepted: breaks of
+up to 2.7 points in the shares at classification changes; if the one of 1983 disturbs calibration,
+it is corrected with the double-coded sample of Census Technical Paper 59.
+
+## D-114. Routineness from DOT, occupational distance from O*NET
+
+2026-12-27 (occupation mapping draft). Two separate measures are built on `occ1990dd`. Routineness is
+RTI = ln R − ln M − ln A (Autor and Dorn 2013) from DOT 1977, checked on O*NET. Distance is
+(1 − AngSep) / 2, AngSep being the cosine between the standardized task vectors of two occupations
+(Gathmann and Schönberg 2010; Cortes and Gallipoli 2018), from detailed O*NET features, checked on the
+five DOT indices: with only five, drivers and janitors come out almost identical (0.04). O*NET is
+one fixed version, computed for all years and interpreted from 2003, when its regular data
+collection starts. DOT and O*NET are never spliced into one series: their routine indices correlate
+at 0.16–0.27, so a splice would look like technological change.
