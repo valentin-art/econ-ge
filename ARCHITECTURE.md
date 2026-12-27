@@ -80,8 +80,8 @@ variables with one meaning in every source; UPPERCASE columns are source codes a
 the Katz-Murphy research, and of any source combined with it in gold, carries: `survey_year`, `income_year`, `sex`, `age`, `educ_group` with `educ_scheme` (the
 grouping's name, D-79), `pexp` (potential experience),
 `wage_real_wk`, `wage_real_hr`, `weight` (the source's cross-section person weight, e.g.
-`ASECWT`), `occ_quadrant`. Types, units and codes live in `src/schemas/silver/`; CPS silver
-(`cps_silver.py`) carries all of these except `occ_quadrant`.
+`ASECWT`), `occ_group` (five task categories, D-113, D-116). Types, units and codes live in `src/schemas/silver/`; CPS silver
+(`cps_silver.py`) carries all of these except `occ_group`, which EP-91 adds.
 
 **Provenance chain (D-27).** raw sha256 in `_MANIFEST.yaml` → bronze → silver
 `context_hash` and `pipeline_hash` → model-input `_MANIFEST.json` (these hashes, the SQL of the

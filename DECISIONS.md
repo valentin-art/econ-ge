@@ -1066,3 +1066,66 @@ five DOT indices: with only five, drivers and janitors come out almost identical
 one fixed version, computed for all years and interpreted from 2003, when its regular data
 collection starts. DOT and O*NET are never spliced into one series: their routine indices correlate
 at 0.16–0.27, so a splice would look like technological change.
+
+## D-115. The task measures are a phase of their own
+
+2026-12-27 (EP-91). EP-91 builds the occupation codes, the five categories and the reports on them;
+routineness and distance (D-114) move to a later phase. Nothing in silver depends on the measures,
+and they still need decisions on the O*NET version, zeros in RTI and missing scores.
+
+## D-116. Occupation columns in silver
+
+2026-12-27 (EP-91; answers Q-20). `occ1990dd` and `occ1990dd_ly` (Int16), `occ_group` and
+`occ_group_ly` (Int8), `occ_ambiguous` and `occ_ambiguous_ly` (Boolean), for `OCC` and `OCCLY`; one
+`occ_class` (String) names the source classification, which the two share within an interview. The
+groups are numbers, like `educ_group` and `race3`: 1 non-routine cognitive, 2 routine cognitive,
+3 routine manual, 4 non-routine manual, 5 agriculture. `occ_quadrant` is dropped from the core
+contract. Military codes (905; 9840 from 2003) are null with the missing flag, and the rows stay:
+dropping them would change the sample of every wage result (D-20), and a sixth category would
+contradict D-113.
+
+## D-117. Codes missing from Dorn's files go through `OCC90LY`
+
+2026-12-27 (EP-91; adds to D-112). 2003–10 use `occ2000_occ1990dd`, code × 10. Its gaps (34 codes,
+0.13% of civilian employment) and those of `occ2010_occ1990dd` in 2011–19 (44 codes, 0.05%) are filled
+from the same person's `OCC90LY`, IPUMS's recode of `OCCLY` to 1990 codes, through
+`occ1990_occ1990dd`. Each gap code has exactly one `OCC90LY`, so a filled row is a constant of the
+table and holds for `OCC` too. The filled codes are listed beside the table. Rejected: leaving them
+null; `occ2005_occ1990dd`, which never contradicts `occ2000` but closes only a sixth of the gap.
+
+## D-118. The ambiguity flag has selectable criteria
+
+2026-12-27 (EP-91). The code table holds one Boolean column per criterion and the YAML names the one
+that fills `occ_ambiguous`: `routes` (the default: the main route and the `OCC90LY` route give
+different `occ1990dd`), `census2018` (a 2018 code whose 2010 origins have different `occ1990dd`),
+`tp59` (a 1970 code that splits in Census Technical Paper 59) or `any` of them. The threshold of
+`tp59` is set after its table is extracted. The flag is evidence, not proof: false means that no
+disagreement was found, and in 1992–2002 `OCC90LY` is almost the source code itself. By `routes` the
+flagged share of employment is 11.5% in 1968–70, 3.0% in 1971–82, 2.0% in 1983–2002 and 5–6% later,
+and `any` widens it only where a source exists. So its level is not compared across classifications,
+and it serves robustness checks, not the default sample.
+
+## D-119. Group tables: one exception, and the coarse codes
+
+2026-12-27 (EP-91; adds to D-113). `occ1990dd-recode.csv` covers all 330 codes, agriculture included:
+managers, professionals and technicians → 1; sales, office → 2; production, operators and laborers →
+3; protective, food and cleaning, personal services → 4; agriculture → 5. One exception: 472, animal
+caretakers except on farms, is a service, so 4 and not 5. The coarse codes follow the same groups:
+
+| Group | `OCC` 1962–67 | `OCCLY` 1963–67 |
+|---|---|---|
+| 1 | 1–6, 8–10 | 1–6, 8–10 |
+| 2 | 11–14 | 11–14 |
+| 3 | 15–28, 35–37 | 15–20, 25 |
+| 4 | 29–32 | 21–23 |
+| 5 | 7, 33, 34 | 7, 24 |
+
+99 is NIU and null.
+
+## D-120. Mobility is reported for all employed
+
+2026-12-27 (EP-91). The mobility report covers all employed people in silver (17+), weighted. Pairs
+between two surveys share `CPSIDP` and sex, with age up by 0–2 years, and take the weight of the first
+survey. `CPSIDP` links adjacent March surveys only from 1978–79, and not 1985–86 or 1995–96, so the
+changes of 1968 and 1971 are seen only within an interview. Rejected: ages 25–64, the sample of the
+first measurements, whose levels are therefore not comparable with the report.
