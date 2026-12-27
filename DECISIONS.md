@@ -977,3 +977,55 @@ series from different sources are compared, not spliced. The Mare-Winship and ba
 already loaded keeps its role of validation. Amends D-25, which rejected a second CPS silver.
 Rejected: only thresholds changed in the IPUMS config, since the ORG measures another wage and the
 Census files have other codes.
+
+## D-107. `inequality`: Pareto to 1993, Census swap values 1994–2010
+
+2026-12-27 (EP-90). A new research, `inequality`, replaces topcoded wages by survey year: through
+1993 from a Pareto tail (D-108), 1994–2010 with the person's value from the Census swap archive,
+from 2011 nothing, since the file is already swapped. For now it runs the Katz-Murphy model, so
+that a difference from `cps` comes from the top values; the user rebuilds it for the new model
+later. Swap values before 1994 rest on data Census itself censored (Hoffmann, Lee and Lemieux see a
+jump at 1993/94). A topcoded row without a swap value takes the same year's Pareto tail; the
+number is reported by year, and a share above a set limit stops the run. No paper read gives a rule
+for such a row. `cps` keeps 1.5. Rejected: the delivered value as the fallback, which is the
+threshold in 1994–95 and wrong in 2000; `swapvalues.csv`, which lacks the lowest values.
+
+## D-108. The Pareto tail of `inequality`
+
+2026-12-27 (EP-90). One alpha per year and group, by weighted maximum likelihood with topcoded rows
+as censored, on positive wages from the 90th percentile up, allocated rows included. A topcoded row
+gets a random draw with a fixed seed: the tail mean overstates mean logs (the college gap by up to
+0.0035 in 1993), while the draw's noise is at most 0.0009. The value (draw, mean, mean log) and the
+percentile are settings. At the 90th percentile mean/threshold is close to the Census cell means
+(1981 1.36 against 1.33, 1988 1.50 against 1.48); the 80th gives more. Self-employed longest-job
+earnings have their own alpha, as in Heathcote et al. (2023). `OINCWAGE` takes the alpha of
+wage earners' longest job, because few of its values are near the threshold: a departure from
+Heathcote et al., who fit each component, for 13 rows in 1988–93.
+
+## D-109. Thresholds and the hit rule of `inequality`
+
+2026-12-27 (EP-90). Thresholds are the official ones of the IPUMS "Income Top Codes" table, also
+where no row reaches them: `INCWAGE` 1962–67 is 99,999 although the data stop at 99,900, and
+`OINCWAGE` is 99,999 in all of 1988–95 (aa_clean's 95,000 and 90,000 are file maxima).
+**Exception: `INCWAGE` 1968–75 is 50,000.** IPUMS prints 99,999 there as inferred, but the data have
+34–154 rows a year at exactly 50,000 and none above, as in 1976, where 50,000 is official. A hit is
+value >= threshold, but strictly above it in 1996–2010, where Census replaced only higher values;
+the count then equals the swap archive for `INCLONGJ` in 1997–2003 and 2006–10. From 2011 the flag
+also marks true reports equal to the threshold (2012: 117 of 931); wages are not affected.
+
+## D-110. Hourly cap and low-wage limit of `inequality` are settings
+
+2026-12-27 (EP-90). The hourly cap is off by default. Threshold × 1.5 / 1400 is 2.14 thresholds at
+2,000 hours, and mean swap values are 2.0–2.2, so it would cut genuine wages. The other value applies
+that cap through 2009. Accepted: until the 260-hour limit comes with the new model, the hourly
+table keeps outliers from tiny hours; the Katz-Murphy runs use weekly wages. The low-wage limit is
+$67 a week and $1.675 an hour in 1982 dollars, as in `cps`; the other value is $40 and $1.
+
+## D-111. No credentials in git, not even encrypted
+
+2026-12-27 (EP-90). `secrets.enc.env` leaves the repository and stays a local, gitignored file;
+`.env.example` names the variables. Why: the repository is public and has one author, the keys
+belong to one account, so others need their own, and published ciphertext rests on one private key
+for good. Rejected: keeping it, which pays off in a private repository shared by several people or
+machines; rewriting the history, since the old versions are encrypted and new keys make them
+useless.

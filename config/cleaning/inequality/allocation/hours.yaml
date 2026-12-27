@@ -1,0 +1,10 @@
+# Used by the hours AllocationFlag step (D-41, D-42, D-50).
+#
+# IPUMS QUHRSWORKLY: 0 not allocated, 1 allocated. A code in neither list gives
+# a null flag; a year outside the bands is an error.
+not_allocated_codes: [0]
+bands:
+  - start_year: 1962
+    end_year: 2025
+    allocated_codes: [1]
+uncovered_years: error

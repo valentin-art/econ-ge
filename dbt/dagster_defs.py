@@ -38,8 +38,10 @@ dbt_project.prepare_if_dev()
 
 
 # dagster-dbt passes its own --select, which overrides the default selector in
-# selectors.yml, so the model outputs are excluded here.
-@dbt_assets(manifest=dbt_project.manifest_path, exclude="tag:model_outputs")
+# selectors.yml, so its exclusions are repeated here; Dagster runs cps only.
+@dbt_assets(
+    manifest=dbt_project.manifest_path, exclude="tag:model_outputs stg_inequality+"
+)
 def econ_ge_dbt_assets(context: AssetExecutionContext, dbt: DbtCliResource):
     yield from dbt.cli(["build"], context=context).stream()
 

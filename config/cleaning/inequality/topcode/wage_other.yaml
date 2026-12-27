@@ -1,0 +1,23 @@
+# OINCWAGE, survey years 1988+ (step other_wage_topcode, marked by other_wage_topcode_mark).
+# D-109: official IPUMS "Income Top Codes" thresholds, bands in survey years. A hit is
+# value >= threshold (gte), strictly above it (gt) in 1996-2010; multiplier 1.0 keeps
+# the value.
+multiplier: 1.0
+uncovered_years: error
+thresholds:
+  - {start_year: 1988, end_year: 1995, threshold: 99999, match_mode: gte}
+  - {start_year: 1996, end_year: 2002, threshold: 25000, match_mode: gt}
+  - {start_year: 2003, end_year: 2010, threshold: 35000, match_mode: gt}
+  - {start_year: 2011, end_year: 2011, threshold: 47000, match_mode: gte}
+  - {start_year: 2012, end_year: 2013, threshold: 50000, match_mode: gte}
+  - {start_year: 2014, end_year: 2014, threshold: 46000, match_mode: gte}
+  - {start_year: 2015, end_year: 2015, threshold: 56000, match_mode: gte}
+  - {start_year: 2016, end_year: 2017, threshold: 55000, match_mode: gte}
+  - {start_year: 2018, end_year: 2018, threshold: 56000, match_mode: gte}
+  - {start_year: 2019, end_year: 2019, threshold: 60000, match_mode: gte}
+  - {start_year: 2020, end_year: 2020, threshold: 70000, match_mode: gte}
+  - {start_year: 2021, end_year: 2021, threshold: 65000, match_mode: gte}
+  - {start_year: 2022, end_year: 2022, threshold: 75000, match_mode: gte}
+  - {start_year: 2023, end_year: 2023, threshold: 83991, match_mode: gte}
+  - {start_year: 2024, end_year: 2024, threshold: 85000, match_mode: gte}
+  - {start_year: 2025, end_year: 2025, threshold: 90000, match_mode: gte}

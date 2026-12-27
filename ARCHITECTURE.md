@@ -64,7 +64,8 @@ yet. The NBER bronze loaded now only validates IPUMS CPS (D-25, D-106).
 
 **One config per research (D-92, D-96, D-97).** `config/cleaning/<name>/` holds the extraction
 request (`extract.yaml`), the steps (`pipeline.yaml`), `source_profile.yaml` and the tables the
-steps need, and builds `silver/<name>/`. `cps` is the Katz-Murphy research. Bronze is shared, one
+steps need, and builds `silver/<name>/`. `cps` is the Katz-Murphy research; `inequality` has
+other top values (D-107). Bronze is shared, one
 sample per year. A run cleans the years its request names and loads only the donors and crosswalks
 its steps name.
 
@@ -95,8 +96,9 @@ connector in `src/pipelines/` runs it from `config/models/<run>.yaml` on a snaps
 `model_input/<run>/` and writes Parquet to `outputs/models/<run>/`; a new run overwrites both. It
 stops when a `*_scheme` column of an input does not hold the value the YAML names under `schemes`.
 dbt reads results back through views tagged `model_outputs`, which the normal build excludes.
-Dagster has one asset per YAML, started by hand: `dbt_build`, `models_run`, then
-`dbt_model_outputs`. `college_gap` joins its college codes at fixed shares of hours, each education
+Dagster runs `cps` only: one asset per YAML except `*_inequality.yaml`, started by hand:
+`dbt_build`, `models_run`, then `dbt_model_outputs`.
+`college_gap` joins its college codes at fixed shares of hours, each education
 group with its own (D-81, D-87). Methodological variants of a model (how cell wages are computed,
 weights, experience limit, periods) are settings in its YAML, and a published number is stored
 beside the estimate it is compared with (D-82, D-84, D-85). Adding a model and known limits:
@@ -118,7 +120,7 @@ parsing — `docs/ipums_cps_parsing.md`, `docs/ipums_bronze_cli.md`; BEA silver 
 | `src/harmonization/` | `cps_tables.py` only: transcribed constants, the transcription source for `config/cleaning/cps/*.yaml` (not `deflators/gdp_pce.yaml`, D-65); no cleaning logic (D-17) |
 | `src/transforms/bea/` | BEA capital services, rental prices, deflators, diagnostics |
 | `src/input_output/` | the IO boundary: csv, parquet |
-| `src/pipelines/` | stage orchestration in plain Python (`cps_silver_pipeline.py`, `model_input_pipeline.py`, `model_pipeline.py`, `gold_tables_pipeline.py`) |
+| `src/pipelines/` | stage orchestration in plain Python (`cps_swap_pipeline.py`, `cps_silver_pipeline.py`, `model_input_pipeline.py`, `model_pipeline.py`, `gold_tables_pipeline.py`) |
 | `src/gold/` | tables of `config/gold/`: YAML content in, a plain SELECT out; knows nothing of dbt (D-103) |
 | `src/models/` | models as pure functions (D-74) |
 | `src/jobs/` | thin `click` CLIs over pipelines (`uv run python -m src.jobs.<name>`) |
@@ -127,6 +129,7 @@ parsing — `docs/ipums_cps_parsing.md`, `docs/ipums_bronze_cli.md`; BEA silver 
 | `config/gold/` | one YAML per research: its gold tables (D-100) |
 | `config/models/` | one YAML per model run: function, input marts, parameters |
 | `dbt/`, `orchestration/` | separate environments (CLAUDE.md, «Environments») |
+| `dbt/macros/` | SQL shared by `cps` and `inequality`: the CPS wage sample, the columns-in-every-year check |
 | `dbt/models/generated/`, `dbt/tests/generated/` | written from `config/gold/` by `src.jobs.build_gold_models`, committed, never edited by hand (D-103); the second exists only when a research has generated staging |
 | `aa_clean/` | legacy Stata reference implementation (AKK/KM cleaning, 1962–2009); read-only, see `docs/aa_clean_cleaning_procedures.md` |
 | `notebooks/` | local exploration, gitignored for now (D-15); `nbstripout` strips outputs if tracked |
@@ -195,9 +198,23 @@ Full spec: `docs/instructions/cleaning_architecture.md`.
   earners) + `OINCWAGE`, each against aa_clean's MAXER/MAXWG; `INCWAGE` before. The 1.5
   multiplier only where the file holds the topcode itself, none from 2010; missing codes →
   null with `_prov_wage_topcode_missing`. Real wages use PCE, base 2008 = 1.0, one rebuilt
-  vintage for income years 1961–2024, and an uncovered year raises (D-65). A `gte` hit becomes threshold × multiplier, or keeps its value where the multiplier is 1.0 (D-63, D-64). Rates for any row with wage and weeks > 0; rate flags and
+  vintage for income years 1961–2024, and an uncovered year raises (D-65). A `gte` or `gt` hit becomes threshold × multiplier, or keeps its value where the multiplier is 1.0 (D-63, D-64). Rates for any row with wage and weeks > 0; rate flags and
   the hourly cap on survey-year bands in every year with the topcode's own multiplier;
   bottom-code flags null where the rate is null. aa_clean quirks are fixed, not replicated.
+- **Top values of `inequality` (D-107..D-110).** Topcoded wages: through survey year 1993 a draw from a
+  yearly Pareto tail, 1994–2010 the Census swap value (the Pareto tail if a row has none or one
+  below the threshold), from 2011 as delivered. `OINCWAGE` borrows the alpha of the wage earners'
+  longest job, also for its 30 Pareto rows of 1994–95. Official IPUMS thresholds, except
+  `INCWAGE` 1968–75 at 50,000; a hit is `>=`, but `>` in 1996–2010. The tail's value and percentile,
+  the hourly cap (off) and the low-wage limit are settings. `cps` keeps D-59 to D-64.
+- **Swap values and Pareto tails.** `uv run python -m src.jobs.parse_cps_swap` parses the Census
+  swap archive, put by hand into `raw/cps/supplementals/`, into `bronze/cps/swap/{year}.parquet`
+  (1994–2010). The `FunctionStep` `census_swap` (`functions/top_values.py`) joins them on `HSEQ` and
+  `PERNUM` and raises when the hits of a year without a value exceed `max_unmatched_share`. A step
+  with a `swap_key` gets all swap years in `CleaningContext.donors` for every year, so their sha256
+  is part of `context_hash`; a missing year raises. The step `pareto_tail` runs after it and fits
+  the `tails` of `pipeline.yaml`: each has a `name` and, optionally, `srcearn` (`wage` or
+  `not_wage` rows) and `alpha_from` (the tail whose alpha it takes).
 - **CPS education (D-45, D-46, D-79).** `CrosswalkMap` step `education_bridge` maps `EDUC` to
   `educ_group` (`Int8`) through the crosswalk chosen by `crosswalk_key` in `pipeline.yaml`
   (`cps_educ_educ5` by default, or `cps_educ_educ4`) and writes that key to `educ_scheme`; the CSV
@@ -210,8 +227,14 @@ Full spec: `docs/instructions/cleaning_architecture.md`.
   `cps_labor_supply` aggregate them; labour supply starts at income year 1963. `cps_wage_cells`
   holds the regression cells. Single years of experience go to 48, the ten-year bins to 39, both
   after rounding to the nearest year (D-88). The sample choices are `vars` in `dbt/dbt_project.yml`,
-  and an unknown value fails the build. These models use only `config`, `ref` and `var`, because
-  pytest runs their SQL in in-memory DuckDB.
+  and an unknown value fails the build. `inequality` shares the sample through the macro
+  `cps_wage_sample`; its `inequality_low_wage` picks the low-wage limit, and its tables
+  `inequality_wage_cells` and `inequality_labor_supply` come from `config/gold/inequality.yaml`.
+  These models use only `config`, `ref`, `var` and project macros, because pytest runs their SQL in
+  in-memory DuckDB.
+- **`inequality` is built by name.** A plain `dbt build` (`dbt/selectors.yml`) and Dagster
+  (`dbt/dagster_defs.py`) leave out `stg_inequality` and everything after it;
+  `dbt build --select +inequality_wage_cells +inequality_labor_supply` builds it.
 - **Provenance columns:** `_prov_{step_name}_{aspect}`; each step's docstring documents the
   columns it produces, their values and meaning. The silver schema accepts them.
 - **Statistical fits** come from the DataFrame itself when the switch is a structural fact
@@ -235,7 +258,7 @@ Full spec: `docs/instructions/cleaning_architecture.md`.
   year gets a `CleaningContext` with `donors={"cps_1976_78": DonorFrame}` (silver 1976–78
   reduced to the columns the bridges read, plus the files' sha256). It raises, with the
   command to run, if a donor year is missing or its record in `_RUN_REPORT.json` differs in
-  `pipeline_hash`, donor-free `context_hash` or `bronze_sha256`; `--with-donors` rebuilds
+  `pipeline_hash`, `context_hash` without these donors or `bronze_sha256`; `--with-donors` rebuilds
   1976–78 in the same run. Fits are reported through `FunctionResult` and `StepReport.fits`
   and written to `silver/<name>/_PRE1976_FITS.json` (pre-1976 years only).
 - **Pipeline hash (D-18).** `Pipeline.compute_hash()` hashes each step's class, name and
@@ -247,7 +270,7 @@ Full spec: `docs/instructions/cleaning_architecture.md`.
 - **Null `YEAR` (D-19)** is an input fault: `TopcodeAdjuster`, `DeflatorMergeStep`, `AllocationFlag`, `RangeCheck` and `CrosswalkMap` raise
   `ValueError` whatever `uncovered_years` says.
 - **Known gaps:** `QUESTIONS.md` (`RACE` 999 as missing or other, Q-9). The CPS silver run needs `INCLONGJ`, `OINCWAGE`,
-  `SRCEARN` in every bronze year;
+  `SRCEARN` in every bronze year, and that of `inequality` also `HSEQ`;
   the wage topcode multipliers, thresholds after 2009 and CPI values after income year 2008
   await the user's values (TODO in the yaml).
 
@@ -279,8 +302,8 @@ formulas:
   another silver is refused.
 - A column absent from a year's silver file is an error (D-101). For generated staging the test
   `dbt/tests/generated/stg_<silver>_columns_every_year.sql` checks this and that the flags are
-  Boolean; the hand-written `dbt/tests/singular/cps_silver_columns_every_year.sql` checks only that
-  the `cps` columns are present.
+  Boolean; the hand-written `dbt/tests/singular/{cps,inequality}_silver_columns_every_year.sql`
+  check only that the columns are present.
 
 ## BEA silver
 
@@ -302,7 +325,8 @@ until the model-specification phase decides the capital concepts.
 - Imports of project code start with `src.`, monkeypatch targets too; every package has an
   `__init__.py` (D-14).
 - Lint/type/format through pre-commit (`.pre-commit-config.yaml`): ruff, ruff-format,
-  mypy on `src/`, sqlfluff on `dbt/models/` (not `generated/`), detect-secrets, nbstripout.
+  mypy on `src/`, sqlfluff on `dbt/models/` (not `generated/`; `dbt/macros/` is not linted),
+  detect-secrets, nbstripout.
   `gate.sh` also runs Pyright on changed files in `src/` and `tests/`.
 - Naming is deliberately inconsistent (`econ-model` / `src` / `econ-ge` / `econ_ge`, D-8).
 

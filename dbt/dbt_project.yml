@@ -40,6 +40,8 @@ vars:
   cps_weights: akk  # akk | person
   cps_labor_sample: wage_and_self_employed  # wage_and_self_employed | all_workers
   cps_experience_rounding: nearest  # nearest | floor (D-88)
+  # Low-wage limit of `inequality` in 1982 dollars a week (D-110); the other cps_* settings apply to it too.
+  inequality_low_wage: usd_67  # usd_67 | usd_40
 
 tests:
   +severity: warn

@@ -60,6 +60,13 @@ class FunctionStep(Step):
             return self.fn.keywords.get("donor_key")
         return None
 
+    @property
+    def swap_key(self) -> str | None:
+        """The `swap_key` param bound to `fn`; a step with one reads swap values (D-107)."""
+        if isinstance(self.fn, functools.partial):
+            return self.fn.keywords.get("swap_key")
+        return None
+
     def fingerprint(self) -> dict:
         """`fn` is replaced by its dotted name, bound params and the sha256
         of its module's source file, so editing the module changes the hash

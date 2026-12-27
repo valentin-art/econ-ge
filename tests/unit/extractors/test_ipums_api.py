@@ -900,12 +900,11 @@ def test_extract_wraps_bad_api_request_with_flag_guidance(tmp_path: Path) -> Non
     assert isinstance(excinfo.value.__cause__, BadIpumsApiRequest)
 
 
-def test_extract_requests_per_variable_data_quality_flags(
+def test_extract_requests_data_quality_flags_for_the_whole_extract(
     tmp_path: Path, make_ddi_xml
 ) -> None:
-    # Guards the silent-kwarg regression: passing data_quality_flags to
-    # MicrodataExtract lands it in **kwargs as a top-level field while every
-    # per-variable entry still says false, and swallows a misspelled keyword.
+    # IPUMS refuses a per-variable request for a variable without a flag (HSEQ).
+    # ipumspy sends a misspelled keyword unchecked, hence the exact field name.
     client = _SequentialFakeClient(start_id=1, make_ddi_xml=make_ddi_xml)
     extractor = IPUMSExtractor(
         api_key=_FAKE_API_KEY, storage_dir=tmp_path, client=client
@@ -919,8 +918,9 @@ def test_extract_requests_per_variable_data_quality_flags(
     )
 
     built = client.submitted[0]
-    assert built["variables"]["AGE"]["dataQualityFlags"] is True
-    assert built["variables"]["SEX"]["dataQualityFlags"] is True
+    assert built["dataQualityFlags"] is True
+    assert built["variables"]["AGE"]["dataQualityFlags"] is False
+    assert built["variables"]["SEX"]["dataQualityFlags"] is False
 
 
 def test_extract_omits_data_quality_flags_when_false(
@@ -938,7 +938,49 @@ def test_extract_omits_data_quality_flags_when_false(
         data_quality_flags=False,
     )
 
-    assert client.submitted[0]["variables"]["AGE"]["dataQualityFlags"] is False
+    built = client.submitted[0]
+    assert built.get("dataQualityFlags", False) is False
+    assert built["variables"]["AGE"]["dataQualityFlags"] is False
+
+
+@pytest.mark.parametrize(
+    ("requested", "flags", "warned"),
+    [
+        pytest.param(True, {}, True, id="requested_none_delivered"),
+        pytest.param(True, {"AGE": ["QAGE"]}, False, id="one_flag_delivered"),
+        pytest.param(False, {}, False, id="not_requested"),
+    ],
+)
+def test_extract_warns_when_no_requested_quality_flag_is_delivered(
+    tmp_path: Path,
+    make_ddi_xml,
+    requested: bool,
+    flags: dict[str, list[str]],
+    warned: bool,
+) -> None:
+    extractor = IPUMSExtractor(
+        api_key=_FAKE_API_KEY,
+        storage_dir=tmp_path,
+        client=_SequentialFakeClient(
+            start_id=1, flags=flags, make_ddi_xml=make_ddi_xml
+        ),
+    )
+
+    # The second call is a cache hit, which stays silent.
+    for expected in ([["AGE", "HSEQ"]] if warned else [], []):
+        with structlog.testing.capture_logs() as logs:
+            extractor.extract(
+                collection="cps",
+                samples=["cps2006_09s"],
+                variables=["AGE", "HSEQ"],
+                data_quality_flags=requested,
+            )
+
+        assert [
+            e["variables"]
+            for e in logs
+            if e["event"] == "ipums_no_quality_flags_delivered"
+        ] == expected
 
 
 def _seed_cached_entry(tmp_path: Path, make_ddi_xml) -> Path:
@@ -1234,7 +1276,7 @@ def test_extract_accepts_lowercase_variable_names(tmp_path, make_ddi_xml) -> Non
     record = extractor.extract(
         collection="cps", samples=["cps2006_09s"], variables=["age"]
     )
-    assert client.submitted[0]["variables"]["AGE"]["dataQualityFlags"] is True
+    assert "AGE" in client.submitted[0]["variables"]
     assert record.metadata["variables"] == ("AGE",)
 
 
@@ -1252,7 +1294,7 @@ def test_extract_incremental_accepts_lowercase_variable_names(tmp_path: Path) ->
         collection="cps", samples=["cps2006_09s"], variables=["AGE", "SEX", "race"]
     )
 
-    assert client.submitted[0]["variables"]["RACE"]["dataQualityFlags"] is True
+    assert "RACE" in client.submitted[0]["variables"]
     assert records[0].metadata["variables"] == ("RACE",)
 
 

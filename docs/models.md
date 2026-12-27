@@ -98,14 +98,16 @@ gap by year); `_RUN.json` holds the elasticities `sigma_<regression>`.
 
 ## In Dagster
 
-Each YAML becomes the asset `models/<run>` once the `bea_python` location is loaded or
-reloaded; nothing else is needed. Start by hand, in this order: `dbt_build`, `models_run`
+Each YAML except `*_inequality.yaml` becomes the asset `models/<run>` once the `bea_python`
+location is loaded or reloaded; nothing else is needed. The `*_inequality` runs start with
+`src.jobs.run_model`, because Dagster builds the marts of `cps` only. Start by hand, in this order: `dbt_build`, `models_run`
 (runs every model), `dbt_model_outputs`.
 
 ## Known limits
 
 - The silver hashes in `_MANIFEST.json` are those at export time, so run `dbt build` after any
-  silver rebuild and before the model.
+  silver rebuild and before the model. The tables of `inequality` need
+  `dbt build --select +inequality_wage_cells +inequality_labor_supply`.
 - If the export succeeds and the model fails, the old results stay but their input snapshot is
   already replaced (`manifest_sha256` in `_RUN.json` no longer matches `_MANIFEST.json`).
 - An output folder without `_RUN.json` is an unfinished run.

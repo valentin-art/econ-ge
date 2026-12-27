@@ -9,29 +9,32 @@ progress, calibrated from microdata (CPS ASEC, IPUMS, US Census) and macro serie
 CPI). Data flows one direction: raw -> bronze (parsed, schema-validated) -> silver
 (cleaned/harmonized) -> gold (DuckDB, dbt reads silver Parquet in place; staging -> intermediate -> marts) ->
 model input (`data/model_input/`), with model outputs stored back for analysis. `src/` subpackages map onto those stages.
-Each research has its own folder `config/cleaning/<name>/` and builds `silver/<name>/` (D-92); `cps` is Katz-Murphy.
+Each research has its own folder `config/cleaning/<name>/` and builds `silver/<name>/` (D-92); `cps` is Katz-Murphy,
+`inequality` is `cps` with other top values (D-107).
 
 ## Setup
 
-**IMPORTANT: nothing runs without decrypting secrets first.** `.env` is committed empty
-(0 bytes), so `load_dotenv()` in `src/config/settings.py` supplies nothing — every
-credential comes from `.envrc`, which runs:
+**IMPORTANT: set the environment first.** No credentials are in git (D-111). `.env.example`
+names the variables: `BEA_API_KEY` and `IPUMS_API_KEY` (only the downloads need them) and
+`DATA_ROOT`. Copy it to `.env`, which is gitignored; `load_dotenv()` in `src/config/settings.py`
+reads it and never overrides a variable that is already set.
+
+The author's machine keeps `.env` empty and the keys in a local, gitignored `secrets.enc.env`,
+which the root `.envrc` decrypts with `sops` and an age key:
 
 ```bash
 export SOPS_AGE_KEY_FILE="$HOME/.config/sops/age/keys.txt"
 eval "$(sops -d --output-type dotenv secrets.enc.env | sed 's/^/export /')"
 ```
 
-It also exports `DATA_ROOT="${PWD}/data"`, read by `Settings.paths` and by dbt (the
+`.envrc` also exports `DATA_ROOT="${PWD}/data"`, read by `Settings.paths` and by dbt (the
 `read_parquet` source and the warehouse file `$DATA_ROOT/warehouse/econ_ge.duckdb` in
 `profiles.yml`, the same path as `Settings.paths.duckdb_path`), and creates
 `$DATA_ROOT/warehouse`, since DuckDB will not.
 
-So you need `direnv`, `sops`, and an age private key at that path whose public key
-matches `.sops.yaml`. `secrets.enc.env` (tracked, encrypted) holds `BEA_API_KEY` and
-`IPUMS_API_KEY`. Skip this and the failures
-are indirect, not obvious: dbt fails on `env_var(...)`, and the BEA/IPUMS extractors get
-empty-string API keys because `Settings` defaults them to `""` rather than raising.
+Skip this and the failures are indirect, not obvious: dbt fails on `env_var(...)`, and the
+BEA/IPUMS extractors get empty-string API keys because `Settings` defaults them to `""` rather
+than raising.
 DuckDB takes one writer at a time: do not run `dbt run` while another process holds the
 warehouse file open.
 
@@ -73,6 +76,7 @@ uv run pre-commit run ruff --all-files      # a single hook
 # CPS for one research: config/cleaning/<name>/
 uv run python -m src.jobs.extract_ipums --config <name>   # what is missing; --submit downloads (spends IPUMS quota)
 uv run python -m src.jobs.ipums_bronze parse              # raw -> bronze
+uv run python -m src.jobs.parse_cps_swap                 # Census swap zip -> bronze; `inequality` needs it
 uv run python -m src.jobs.clean_cps_silver --config <name>   # silver/<name>/; default cps
 
 # Gold tables: config/gold/<name>.yaml -> committed dbt models and tests in generated/ (D-103)
@@ -82,7 +86,8 @@ uv run python -m src.jobs.build_gold_models
 uv run python -m src.jobs.run_model <run>   # --no-export reuses the snapshot
 
 # dbt / Dagster (their own venvs)
-cd dbt && .venv/bin/dbt build               # run + tests; leaves the model output views out
+cd dbt && .venv/bin/dbt build               # run + tests; leaves out the model output views and `inequality`
+cd dbt && .venv/bin/dbt build --select +inequality_wage_cells +inequality_labor_supply
 cd dbt && .venv/bin/dbt build --select tag:model_outputs   # those views, after a model run
 # from the repo root: workspace.yaml joins the orchestration/ and dbt/ code locations
 DAGSTER_HOME="$PWD/.dagster_home" orchestration/.venv/bin/dagster dev
@@ -172,7 +177,7 @@ Documents, each with one job:
   and the files to `git add`.
 - Review reports go to `reviews/` (gitignored), in Russian; they are not committed.
 
-Closed phases with this workflow: EP-68, EP-73, EP-74, EP-75, EP-76, EP-77, EP-78, EP-79, EP-80, EP-81, EP-82, EP-83, EP-84, EP-85, EP-86, EP-87, EP-88, EP-89 (`docs/tickets/EP-n.md`).
+Closed phases with this workflow: EP-68, EP-73, EP-74, EP-75, EP-76, EP-77, EP-78, EP-79, EP-80, EP-81, EP-82, EP-83, EP-84, EP-85, EP-86, EP-87, EP-88, EP-89, EP-90 (`docs/tickets/EP-n.md`).
 
 ## Autonomous mode
 

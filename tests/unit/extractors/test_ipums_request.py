@@ -89,3 +89,19 @@ def test_km_request_has_64_march_samples_and_37_variables() -> None:
     assert "HFLAG" not in request.variables
     # ACTNLFLY plus the D-59 annual-wage components
     assert {"ACTNLFLY", "INCLONGJ", "OINCWAGE", "SRCEARN"} <= set(request.variables)
+
+
+def test_inequality_request_is_the_km_one_plus_four_variables() -> None:
+    km = load_extract_request(KM_PATH)
+    request = load_extract_request(KM_PATH.parents[1] / "inequality" / "extract.yaml")
+
+    assert request.collection == km.collection
+    assert request.samples == km.samples
+    assert set(km.variables) <= set(request.variables)
+    assert set(request.variables) - set(km.variables) == {
+        "HSEQ",
+        "LINENO",
+        "OCC90LY",
+        "OCC10LY",
+    }
+    assert len(request.variables) == 41

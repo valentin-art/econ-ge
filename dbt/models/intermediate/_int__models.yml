@@ -45,3 +45,48 @@ models:
         description: "wgt_wks, or the person weight under cps_weights = person."
       - name: hourly_weight
         description: "wgt_hrs, or the person weight under cps_weights = person."
+
+  - name: int_inequality_wage_sample
+    description: >
+      stg_inequality with the sample flags and weights of int_cps_wage_sample, set
+      by the same cps_* vars; inequality_low_wage picks the low-wage limit (D-110).
+    columns:
+      - name: pexp_bin
+        description: "Ten-year bin of pexp_year: 0, 10, 20 or 30 for [0,10) to [30,40); null for 40+ or unknown pexp."
+        tests:
+          - accepted_values:
+              arguments:
+                values: [0, 10, 20, 30]
+              config:
+                severity: error
+      - name: pexp_year
+        description: "Whole years of potential experience, rounded by cps_experience_rounding (D-88), 0 to 48; null for 49+ or unknown pexp (D-83)."
+        tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 48
+              config:
+                severity: error
+      - name: in_labor_sample
+        description: "True where the row's hours count in inequality_labor_supply; False before income year 1963 (D-73); never null."
+        tests:
+          - not_null:
+              config:
+                severity: error
+      - name: in_weekly_sample
+        description: "True where the row is in the weekly wage sample; never null."
+        tests:
+          - not_null:
+              config:
+                severity: error
+      - name: in_hourly_sample
+        description: "True where the row is in the hourly wage sample; never null."
+        tests:
+          - not_null:
+              config:
+                severity: error
+      - name: weekly_weight
+        description: "wgt_wks, or the person weight under cps_weights = person."
+      - name: hourly_weight
+        description: "wgt_hrs, or the person weight under cps_weights = person."

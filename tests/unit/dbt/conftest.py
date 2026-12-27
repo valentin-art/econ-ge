@@ -1,6 +1,7 @@
 """Runs dbt model and singular test SQL in in-memory DuckDB, without dbt or Jinja.
 
-Only `config`, `ref`, `source` and `var` are replaced, so a model using more Jinja fails here.
+Only the macros of `MACROS`, `config`, `ref`, `source` and `var` are replaced, so a model
+using more Jinja fails here.
 """
 
 import re
@@ -79,17 +80,48 @@ def project_vars() -> dict[str, Any]:
     return yaml.safe_load((DBT_DIR / "dbt_project.yml").read_text())["vars"]
 
 
-def render_model(model: str, **overrides: Any) -> str:
-    settings = project_vars()
-    assert set(overrides) <= set(settings), "override of a var the project lacks"
-    settings |= overrides
+MACROS = ("cps_wage_sample", "silver_columns_every_year")
 
+
+def expand_macros(sql: str) -> str:
+    """Inline the calls of `MACROS`; an argument is a quoted word or a `ref(..)`."""
+    for name in MACROS:
+        source = (DBT_DIR / "macros" / f"{name}.sql").read_text()
+        match = re.search(
+            rf"\{{% macro {name}\(([^)]*)\) %\}}\n(.*)\{{% endmacro %\}}",
+            source,
+            re.DOTALL,
+        )
+        assert match is not None, f"no macro {name}"
+        params, body = match.groups()
+
+        def inline(call: re.Match, params=params, body=body) -> str:
+            pairs = zip(params.split(","), call[1].split(","), strict=True)
+            for param, arg in pairs:
+                arg = arg.strip()
+                value = arg.strip("'") if arg[0] == "'" else f"{{{{ {arg} }}}}"
+                body = body.replace(f"{{{{ {param.strip()} }}}}", value)
+            return body
+
+        sql = re.sub(rf"\{{\{{\s*{name}\((.*?)\)\s*\}}\}}", inline, sql)
+    return sql
+
+
+def render_model(model: str, **overrides: Any) -> str:
     (path,) = (
         path
         for folder in ("models", "tests")
         for path in (DBT_DIR / folder).rglob(f"{model}.sql")
     )
-    sql = path.read_text()
+    return render_sql(path.read_text(), **overrides)
+
+
+def render_sql(sql: str, **overrides: Any) -> str:
+    settings = project_vars()
+    assert set(overrides) <= set(settings), "override of a var the project lacks"
+    settings |= overrides
+
+    sql = expand_macros(sql)
     sql = re.sub(r"\{\{\s*config\(.*?\)\s*\}\}", "", sql, flags=re.DOTALL)
     sql = re.sub(r"\{\{\s*ref\(['\"](\w+)['\"]\)\s*\}\}", r"\1", sql)
     sql = re.sub(
@@ -100,7 +132,7 @@ def render_model(model: str, **overrides: Any) -> str:
         lambda match: str(settings[match[1]]),
         sql,
     )
-    assert "{{" not in sql and "{%" not in sql, f"unsupported Jinja in {model}"
+    assert "{{" not in sql and "{%" not in sql, f"unsupported Jinja in {sql}"
     return sql
 
 

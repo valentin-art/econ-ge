@@ -30,6 +30,7 @@ def _bronze(year: int, ages: list[int], popstat: list[int]) -> pl.DataFrame:
             "YEAR": [year] * n,
             "SERIAL": list(range(1, n + 1)),
             "PERNUM": [1] * n,
+            "HSEQ": list(range(1, n + 1)),
             "AGE": ages,
             "POPSTAT": popstat,
             "ASECWT": [100.0] * n,
@@ -530,8 +531,18 @@ def test_pre1976_fits_go_to_their_own_file(
         "weeks_bridge",
     ]
     assert entry["steps"]["age_band_filter"] == {"b": [1.5]}
+    # From 1976 the fits are in the year's own record, and only where a step has some.
     report = json.loads((out / "_RUN_REPORT.json").read_text())["years"]
-    assert all("fits" not in s for y in report.values() for s in y["steps"])
+    recorded = {
+        year: [s["fits"] for s in record["steps"] if "fits" in s]
+        for year, record in report.items()
+    }
+    assert recorded == {
+        "1970": [],
+        "1976": [{"b": [1.5]}],
+        "1977": [{"b": [1.5]}],
+        "1978": [{"b": [1.5]}],
+    }
 
     # A second year merges with the first.
     _bronze(1971, [30], [1]).write_parquet(donor_bronze_dir / "1971.parquet")
@@ -1061,3 +1072,112 @@ def test_run_that_writes_nothing_does_not_warn_of_mixed_versions(
             )
 
     assert "cps_silver_mixed_versions" not in [e["event"] for e in logs]
+
+
+INEQUALITY_DIR = CONFIG_ROOT / "inequality"
+
+
+def _swap_bronze(folder: Path, value: float = 300_000.0) -> Path:
+    """Every swap year; 2000 has the value of person (HSEQ 1, PERNUM 1)."""
+    folder.mkdir(exist_ok=True)
+    for year in range(1994, 2011):
+        pl.DataFrame(
+            {
+                "survey_year": [year],
+                "h_seq": [1],
+                "pppos": [41],
+                "source": ["ern_val"],
+                "value": [value],
+            }
+        ).write_parquet(folder / f"{year}.parquet")
+    return folder
+
+
+def test_a_research_without_a_swap_step_reads_no_swap_bronze(tmp_path: Path) -> None:
+    pipeline = Pipeline.from_config(CONFIG_DIR / "pipeline.yaml", STEP_BUILDERS)
+
+    assert cps_silver_pipeline._swap_donors(pipeline, None) == {}
+    assert cps_silver_pipeline._swap_donors(pipeline, tmp_path / "absent") == {}
+
+
+@pytest.mark.parametrize("given", [False, True])
+def test_missing_swap_bronze_names_the_command(
+    bronze_dir: Path, tmp_path: Path, given: bool
+) -> None:
+    swap = _swap_bronze(tmp_path / "swap")
+    (swap / "2003.parquet").unlink()
+
+    with pytest.raises(FileNotFoundError, match="src.jobs.parse_cps_swap"):
+        run_cps_silver_pipeline(
+            bronze_dir,
+            INEQUALITY_DIR,
+            tmp_path / "silver",
+            crosswalks_dir=CROSSWALKS,
+            swap_dir=swap if given else None,
+        )
+
+
+def test_a_hit_takes_the_swap_value_and_the_context_hashes_the_file(
+    tmp_path: Path,
+) -> None:
+    bronze = tmp_path / "bronze"
+    bronze.mkdir()
+    # 2000: INCLONGJ above T = 150000, so it is a hit.
+    frame = _bronze(2000, [30, 40], [1, 1]).with_columns(
+        pl.Series("INCLONGJ", [200_000.0, 0.0])
+    )
+    frame.write_parquet(bronze / "2000.parquet")
+    swap = _swap_bronze(tmp_path / "swap")
+
+    def run(out: str):
+        return run_cps_silver_pipeline(
+            bronze,
+            INEQUALITY_DIR,
+            tmp_path / out,
+            crosswalks_dir=CROSSWALKS,
+            years=[2000],
+            swap_dir=swap,
+        )
+
+    first = run("first")
+    silver = pl.read_parquet(first.paths[2000])
+    assert silver["earn_longest_job_nom"].to_list() == [300_000, 0]
+    assert silver["_prov_longest_job_topcode_method"].to_list() == ["swap", None]
+    assert silver["wage_annual_nom"][0] == 300_000
+
+    _swap_bronze(swap, value=310_000.0)
+    assert run("second").context_hash != first.context_hash
+
+
+def test_a_pre1976_context_holds_swap_and_donors(
+    donor_bronze_dir: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    original = Pipeline.apply
+    seen: dict[int, list[str]] = {}
+
+    def spy(self, df, context):
+        seen[df["YEAR"][0]] = sorted(context.donors)
+        return original(self, df, context)
+
+    monkeypatch.setattr(Pipeline, "apply", spy)
+    out = tmp_path / "silver"
+    swap = _swap_bronze(tmp_path / "swap")
+    run_cps_silver_pipeline(
+        donor_bronze_dir,
+        INEQUALITY_DIR,
+        out,
+        crosswalks_dir=CROSSWALKS,
+        swap_dir=swap,
+        years=[1970, 1976, 1977, 1978],
+    )
+    assert seen[1970] == ["census_swap", "cps_1976_78"]
+    assert seen[1976] == ["census_swap"]
+    # The donors of the first run are current, not stale, in a later one.
+    run_cps_silver_pipeline(
+        donor_bronze_dir,
+        INEQUALITY_DIR,
+        out,
+        crosswalks_dir=CROSSWALKS,
+        swap_dir=swap,
+        years=[1970],
+    )

@@ -357,19 +357,16 @@ class IPUMSExtractor(Extractor):
                 {collection}_{extract_id:05d}.dat.gz/.xml pair is not on disk.
         """
 
+        # Extract-level flags: a per-variable request is refused as a whole if any
+        # variable has no flag.
         microdata_extract = MicrodataExtract(
             collection=collection,
             samples=list(samples),
             variables=list(variables),
             description=description,
             data_structure=data_structure,
+            data_quality_flags=data_quality_flags,
         )
-        if data_quality_flags:
-            # Per-variable rather than the extract-level `data_quality_flags=`
-            # kwarg: ipumspy forwards unknown kwargs to the API unvalidated, so a
-            # typo there would silently produce a flagless extract. Assumes IPUMS
-            # ignores the request for variables that have no flag.
-            microdata_extract.add_data_quality_flags(list(variables))
         try:
             self.client.submit_extract(microdata_extract)
         except BadIpumsApiRequest as exc:
@@ -541,6 +538,14 @@ class IPUMSExtractor(Extractor):
             metadata["topcode_flags"] = {
                 source: list(names) for source, names in summary.topcode_flags.items()
             }
+            # Not an error: a delta may hold only variables without flags.
+            if cached is None and data_quality_flags and not summary.quality_flags:
+                log.warning(
+                    "ipums_no_quality_flags_delivered",
+                    collection=collection,
+                    extract_id=extract_id,
+                    variables=list(variables),
+                )
         else:
             log.warning(
                 "ipums_delivered_variables_unrecorded",

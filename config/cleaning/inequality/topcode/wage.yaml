@@ -1,0 +1,12 @@
+# INCWAGE, survey years 1962-87 (step wage_topcode, marked by wage_topcode_mark).
+# D-109: official IPUMS "Income Top Codes" thresholds, bands in survey years. A hit is
+# value >= threshold (gte); multiplier 1.0 keeps the value.
+# Departure from IPUMS (D-109): 1968-75 is 50000, not the inferred 99999, because the data
+# are capped at 50000.
+multiplier: 1.0
+uncovered_years: error
+thresholds:
+  - {start_year: 1962, end_year: 1967, threshold: 99999, match_mode: gte}
+  - {start_year: 1968, end_year: 1981, threshold: 50000, match_mode: gte}
+  - {start_year: 1982, end_year: 1984, threshold: 75000, match_mode: gte}
+  - {start_year: 1985, end_year: 1987, threshold: 99999, match_mode: gte}

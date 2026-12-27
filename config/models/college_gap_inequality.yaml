@@ -1,0 +1,19 @@
+# college_gap.yaml on the gold tables of `inequality`; only `inputs` differ
+# (D-110). Settings and `published` are explained there.
+function: src.models.college_gap.run
+inputs:
+  wages: inequality_wage_cells
+  supply: inequality_labor_supply
+params:
+  ln_column: ln_wage_real_wk_mean
+  college: [4, 5]
+  high_school: 2
+  wage_method: predicted
+  weight_column: weight_sum_wk
+  quartic_groups: [[1], [2], [3], [4], [5]]
+  weights: hours
+  weight_years: null
+  cell_shares: own
+  max_experience: 39
+schemes:
+  educ_scheme: cps_educ_educ5

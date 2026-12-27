@@ -1,0 +1,10 @@
+# Used by the longest_job_allocation AllocationFlag step (D-66).
+#
+# IPUMS QINCLONG: 0 none, 1-3 allocated (as QINCWAGE, D-41); a code in neither
+# list gives a null flag; a year outside the bands is an error.
+not_allocated_codes: [0]
+bands:
+  - start_year: 1962
+    end_year: 2025
+    allocated_codes: [1, 2, 3]
+uncovered_years: error

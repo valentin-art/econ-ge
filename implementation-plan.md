@@ -270,39 +270,30 @@ Drafts, in the order agreed with the user on 2026-12-23; each is one PR under th
   specification, which comes later (D-91).
 - **Done when:** every sample year maps to a quadrant with documented coverage gaps.
 
-## Phase draft: Topcodes and labour-supply methodology
+## Phase EP-90. Topcodes and labour-supply methodology
 
-- **Remind the user first, before any ticket:** they add `HSEQ`, `LINENO`, `OCC90LY`, `OCC10LY` to
-  `extract.yaml` at the start of this phase (the user's decision, 2026-12-26); the Census swap values
-  cannot be joined without `HSEQ`. Settle before `--submit`: `HSEQ` starts in 1976 and `OCC90LY`,
-  `OCC10LY` in 1968, the samples in 1962, and the run without `--submit` does not ask IPUMS whether
-  a sample accepts a variable.
-- **Layer:** a new research folder `config/cleaning/<name>/` (D-92), silver flags, gold samples.
-  `cps` stays the Katz-Murphy replication and keeps its 1.5 multiplier.
-- **Goal:** wages, hours and samples for the new research (general equilibrium, occupational
-  choice, wage and earnings inequality), not for replication (the user's decision, 2026-12-26).
+- **Layer:** a new research folder `config/cleaning/inequality/` (D-92), its silver, its gold tables,
+  a model run. `cps` stays the Katz-Murphy replication, keeps its 1.5 multiplier and its numbers.
+- **Goal:** top-coded wages that suit research on general equilibrium, occupational choice and
+  inequality, not a replication. For now `inequality` runs the Katz-Murphy model on the new top
+  values; it is rebuilt for the new model later (the user's decision, 2026-12-26).
 - **Scope, top values** (survey years): through 1993 a Pareto tail estimated per year; 1994–2010
   the Census rank-proximity swap values, joined on `HSEQ` and the person number; from 2011 the
   values as delivered. Thresholds 2010–2025 from the IPUMS "Income Top Codes" table. Silver keeps
   the hit flag and the threshold, so a likelihood can treat the value as censored. A topcoded row
-  without a swap value needs a stated fallback. The hourly cap (D-62) must not follow a
-  multiplier of 1.0, which would cut it from $187.5 to $125 in 1996–2002.
-- **Scope, low values:** $1.675 an hour in 1982 dollars, and at least 260 hours a year for
-  dispersion measures.
-- **Scope, four gold samples:** (1) hours and occupational choice: all workers, self-employed,
-  part-time and allocated included, no wage filter, non-employment as an option; (2) prices by
-  cell: mean log wage of full-time wage workers without allocated earnings, reweighted for
-  nonresponse; (3) hourly wage inequality: P90/P50, P50/P10, variance of logs; (4) annual earnings
-  inequality, self-employed with their losses. No top-1% share as a target before 1994.
-- **Robustness:** half the current federal minimum wage; with and without allocated earnings;
-  cell means as delivered in 1996–2010.
-- **Scope, left from the earlier draft:** why the allocated share of wage workers halves at survey
-  year 1988 (17% to 9%), where the flag changes source (D-66); why hours rise by 8.5% in income
-  year 1965; the labour-supply choices of D-69; a silver flag for unpaid family workers in place
-  of the raw `classwly` = 29 in `int_cps_wage_sample`.
+  without a swap value takes the same year's Pareto tail. The hourly cap is a setting, off by default.
+- **Scope, low values:** as in `cps`, whose gold sample already uses $67 a week and $1.675 an hour in
+  1982 dollars; silver also has the $40 and $1.0 flags. `inequality` can choose the pair by a setting.
+- **Scope, extract:** `inequality/extract.yaml` has the variables of `cps` and the four below. The user
+  runs the download. IPUMS accepts a variable that early samples lack: `OINCWAGE` and `INCLONGJ`
+  (1988+) were requested for samples from 1962.
+- **Scope, comparison:** a Katz-Murphy run on `inequality` beside the one on `cps`; only the top values
+  differ.
+- **Out of scope, moved to the GE model specification draft (2026-12-26):** the four gold samples, the
+  260-hour limit, their robustness variants, and the open data checks of the earlier draft.
 - **Checked on 2026-12-26:** `SRCEARN` 1 is "Wage and salary"; `INCLONGJ`/`OINCWAGE` have only the
   code 99999999; the `OINCWAGE` threshold of 25,000 in 1996–2002 is right.
-- **Variables, new in the IPUMS extract** (the rest of `config/cleaning/cps/extract.yaml` stays):
+- **Variables, new in the IPUMS extract** (the rest is that of `config/cleaning/cps/extract.yaml`, which stays):
   - `HSEQ` (1976+): joins the Census swap values, with the person number;
   - `LINENO` (1962+): fallback for the person number if `PERNUM` + 40 is not the Census `pppos`;
   - `OCC90LY`, `OCC10LY` (1968+): harmonized occupation of the longest job, proposed for the same
@@ -321,14 +312,13 @@ Drafts, in the order agreed with the user on 2026-12-23; each is one PR under th
     without the lowest ones in most years, so a direct use biases the tail upwards. It checks the
     `HSEQ` join and is complete for `INCLONGJ` in 1988, 1996, 2004 and 2005;
   - `topcodes.txt` (IPUMS; same folder): cell means of Larrimore et al., 1976–2000, joined on year,
-    `SERIAL`, `PERNUM`; covers every topcoded wage row of these years; the fallback for a row without
-    a swap value, and a check of the Pareto tail. It has no `INCLONGJ` column.
+    `SERIAL`, `PERNUM`; covers every topcoded wage row of these years; a check of the
+    Pareto tail. It has no `INCLONGJ` column.
 - **Context:** `plans/topcodes-and-cps-sources.md` (local, not in git): measurements, thresholds,
   method details, open checks.
-- **Decisions:** D-59, D-62 to D-64, D-69, D-92; the main method above becomes a `D-n` when the
-  phase opens.
-- **Done when:** every survey year has a checked top-value method and threshold, the four samples
-  build, and the labour-supply choices are recorded as decisions.
+- **Decisions:** D-59, D-62 to D-64, D-92, D-96, D-97, D-101, D-107 to D-110.
+- **Done when:** `inequality` builds silver for every sample year with a hit flag and a threshold;
+  the Katz-Murphy model runs on its tables beside `cps`; `cps` silver, marts and estimates are unchanged.
 
 ## Phase draft: March CPS from the Census files (`asec_census`)
 
@@ -441,5 +431,20 @@ general-equilibrium model of the project, not the Katz-Murphy model, which was E
   the generalisation and the harmonisation get their own phases, not drafted yet.
 - **Scope:** documents only: equations, parameters, calibration targets, and the marts the
   model needs as input.
+- **Moved here from the EP-90 draft (2026-12-26), for the rebuild of the `inequality` research on the
+  new model.** Context, sources and measurements: `plans/topcodes-and-cps-sources.md`, sections 3, 4
+  and 7 (local, not in git).
+  - Four gold samples: (1) hours and occupational choice: all workers, self-employed, part-time and
+    allocated included, no wage filter, non-employment as an option; (2) prices by cell: mean log
+    wage of full-time wage workers without allocated earnings, reweighted for nonresponse;
+    (3) hourly wage inequality: P90/P50, P50/P10, variance of logs; (4) annual earnings inequality,
+    self-employed with their losses. No top-1% share as a target before 1994.
+  - Low values: $1.675 an hour in 1982 dollars, and at least 260 hours a year for dispersion measures.
+  - Robustness: half the current federal minimum wage; with and without allocated earnings; cell
+    means as delivered in 1996–2010.
+  - Open checks: why the allocated share of wage workers halves at survey year 1988 (17% to 9%),
+    where the flag changes source (D-66); why hours rise by 8.5% in income year 1965; the
+    labour-supply choices of D-69; a silver flag for unpaid family workers in place of the raw
+    `classwly` = 29 in `int_cps_wage_sample`.
 - **Decisions:** the user's research choices, D-91.
 - **Done when:** the user approves the spec and the first model-code phase is drafted from it.

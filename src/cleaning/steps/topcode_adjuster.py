@@ -13,7 +13,16 @@ Classes:
 import polars as pl
 
 from src.cleaning.base import Step, StepReport
-from src.cleaning.context import CleaningContext
+from src.cleaning.context import CleaningContext, YearBandThreshold
+
+
+def _band_hit(income: pl.Expr, band: YearBandThreshold) -> pl.Expr:
+    """Whether `income` hits `band`, by its `match_mode`."""
+    if band.match_mode == "gte":
+        return income >= band.threshold
+    if band.match_mode == "gt":
+        return income > band.threshold
+    return income == band.threshold
 
 
 class TopcodeAdjuster(Step):
@@ -30,8 +39,9 @@ class TopcodeAdjuster(Step):
     Without it the column is adjusted in place, no flag.
 
     The multiplier is the band's own, else the config default (D-59). An `exact`
-    hit is value x multiplier; a `gte` hit is threshold x multiplier, or keeps
-    its value when the multiplier is 1.0 (D-63, D-64).
+    hit is value x multiplier; a `gte` or `gt` (strictly above, D-109) hit is
+    threshold x multiplier, or keeps its value when the multiplier is 1.0
+    (D-63, D-64); `gte_match` counts both.
     `missing_values` are source missing codes: the output and hit are null and
     `_prov_{name}_missing` is True (only with `output_column`). `year_range`
     nulls output and hit outside `{start_year, end_year}` (survey year) without
@@ -141,11 +151,7 @@ class TopcodeAdjuster(Step):
         # For each row, set a dummy if a threshold (topcode) is reached.
         for band in cfg.thresholds:
             band_match = pl.col("YEAR").is_between(band.start_year, band.end_year)
-            band_hit = (
-                income >= band.threshold
-                if band.match_mode == "gte"
-                else income == band.threshold
-            )
+            band_hit = _band_hit(income, band)
 
             hit_expr = pl.when(band_match).then(band_hit).otherwise(hit_expr)
             mode_expr = (
@@ -183,7 +189,8 @@ class TopcodeAdjuster(Step):
         in_band = pl.col("_topcode_mode").is_not_null()
         income_is_null = income.is_null()
         exact_adjusted = df.filter(hit & (pl.col("_topcode_mode") == "exact")).height
-        gte_adjusted = df.filter(hit & (pl.col("_topcode_mode") == "gte")).height
+        above_mode = pl.col("_topcode_mode").is_in(["gte", "gt"])
+        gte_adjusted = df.filter(hit & above_mode).height
         null_income = df.filter(in_band & income_is_null & ~skipped).height
         in_band_not_hit = df.filter(~hit & in_band & ~income_is_null & ~skipped).height
         no_threshold = uncovered.height
@@ -204,12 +211,10 @@ class TopcodeAdjuster(Step):
                 )
             warnings.append(message)
 
-        # A gte hit becomes threshold x m (aa_clean, D-63) but keeps its value
+        # A gte/gt hit becomes threshold x m (aa_clean, D-63) but keeps its value
         # when m == 1.0 (D-64); an exact hit has value == threshold.
         base = (
-            pl.when(
-                (pl.col("_topcode_mode") == "gte") & (pl.col("_topcode_mult") != 1.0)
-            )
+            pl.when(above_mode & (pl.col("_topcode_mult") != 1.0))
             .then(pl.col("_topcode_thr"))
             .otherwise(income.cast(pl.Float64))
         )

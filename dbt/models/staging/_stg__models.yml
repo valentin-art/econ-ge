@@ -231,3 +231,8 @@ models:
         description: "True where the usual hours are imputed, False otherwise; never null."
       - name: transformed_at
         description: "current_timestamp at query time (view)."
+
+  - name: stg_inequality
+    description: >
+      One-to-one staging pass over silver.inequality_asec: every silver column
+      plus transformed_at (D-99). One row per person-year.

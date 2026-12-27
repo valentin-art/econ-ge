@@ -1,0 +1,19 @@
+# INCLONGJ, survey years 1988+ (step longest_job_topcode, marked by longest_job_topcode_mark).
+# D-109: official IPUMS "Income Top Codes" thresholds, bands in survey years. A hit is
+# value >= threshold (gte), strictly above it (gt) in 1996-2010; multiplier 1.0 keeps
+# the value.
+multiplier: 1.0
+uncovered_years: error
+thresholds:
+  - {start_year: 1988, end_year: 1995, threshold: 99999, match_mode: gte}
+  - {start_year: 1996, end_year: 2002, threshold: 150000, match_mode: gt}
+  - {start_year: 2003, end_year: 2010, threshold: 200000, match_mode: gt}
+  - {start_year: 2011, end_year: 2014, threshold: 250000, match_mode: gte}
+  - {start_year: 2015, end_year: 2015, threshold: 280000, match_mode: gte}
+  - {start_year: 2016, end_year: 2018, threshold: 300000, match_mode: gte}
+  - {start_year: 2019, end_year: 2019, threshold: 310000, match_mode: gte}
+  - {start_year: 2020, end_year: 2020, threshold: 360000, match_mode: gte}
+  - {start_year: 2021, end_year: 2021, threshold: 350000, match_mode: gte}
+  - {start_year: 2022, end_year: 2023, threshold: 400000, match_mode: gte}
+  - {start_year: 2024, end_year: 2024, threshold: 415000, match_mode: gte}
+  - {start_year: 2025, end_year: 2025, threshold: 458000, match_mode: gte}
