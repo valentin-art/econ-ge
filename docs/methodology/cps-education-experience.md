@@ -11,6 +11,8 @@ was completed, which IPUMS has merged into one code.
 Codes 1 and 999 and missing values give a null group and a flag. A code outside the table of its period also gives
 null and raises a warning (D-46).
 
+NIU ("not in universe") in the tables below marks a person who was not asked.
+
 ## Education groups
 
 The group is `educ_group`, and `educ_scheme` names the grouping used (D-79). A research uses one grouping at a time.

@@ -19,8 +19,8 @@ decision), confirmed/plausible, and the last `verdict:` line.
 # Read first
 
 - The rules in `CLAUDE.md`; the sections of `ARCHITECTURE.md` that apply, for a methodological rule
-  the section that `docs/methodology/rule-index.md` names, and the `DECISIONS.md` entries they cite; the ticket in `TICKETS.md` if one is named (Grep for
-  `**n.M**`, read that range; closed phases are in `docs/tickets/EP-n.md`). Violating them is
+  the section that `docs/methodology/rule-index.md` names, and the `DECISIONS.md` entries
+  they cite; the ticket in `TICKETS.md` if one is named (Grep for `**n.M**`, read that range; closed phases are in `docs/tickets/EP-n.md`). Violating them is
   a finding.
 - Open questions in `QUESTIONS.md`: code that silently answers one is a `decision` finding.
 - Use `codegraph_explore` for code outside the diff (call sites, helpers, neighbouring

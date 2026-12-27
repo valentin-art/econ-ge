@@ -2,7 +2,9 @@
 
 The first part describes how the occupation codes of the CPS, which change seven times, become one classification and five
 categories. The second describes what is measured about an occupation: how routine it is, how far it is from others and how
-hard it is to enter. All years are survey years.
+hard it is to enter. All years are survey years. The descriptions of occupations come from the Dictionary of Occupational
+Titles (DOT) and its successor, the database O*NET, both of the US Department of Labor; O*NET uses the Standard Occupational
+Classification (SOC).
 
 # Part 1. Codes and categories
 
@@ -85,9 +87,9 @@ for the main sample (D-118). The criterion is a setting:
 | Criterion | A code is ambiguous if | Years |
 |---|---|---|
 | `routes`, the default | the main route and the route through `OCC90LY` give different `occ1990dd` | from 1968 |
-| `census2018` | the 2010 codes from which a 2018 code was formed have different `occ1990dd` | 2020–2025 |
-| `tp59` | at least 20% of its workers would get another `occ1990dd` through their 1980 code | 1971–1982 |
-| `any` | one of the above holds | from 1968 |
+| `census2018` | the 2010 codes from which a 2018 code was formed have different `occ1990dd`; those without one are ignored | 2020–2025 |
+| `tp59` | at least 20% of its workers would get another `occ1990dd`, or none, through their 1980 code | 1971–1982 |
+| `any` | one of the above holds; it adds to `routes` only in 1971–82 and 2020–25 | from 1968 |
 
 - **`tp59`** uses Census Technical Paper 59, in which the same workers have 1970 and 1980 codes. With the limit of 20%, 81 of 424
   codes are ambiguous, 22% of employment in 1971–82. The limit is a judgement: 50% would miss managers not elsewhere classified, with
@@ -130,8 +132,8 @@ no table of the CPS uses them yet. Unlike other cleaned data they combine severa
 | Preparation, `job_zone` | O*NET 31.1 | 329 |
 | Knowledge distance, `knowledge_distance` | O*NET 31.1 | 329 |
 
-**The sources are never joined into one series** (D-114). The routine scores of DOT and O*NET correlate at 0.16–0.27, so a splice would
-look like technological change.
+**The sources are never joined into one series** (D-114). The routine scores of DOT and O*NET correlate at only 0.26 (cognitive)
+and 0.40 (manual), so a splice would look like technological change.
 
 ## Routineness
 

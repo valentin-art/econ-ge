@@ -208,3 +208,13 @@ their file hash is part of `pipeline_hash`.
       after 2009 and hours before 1976), one run on Sonnet per version. Before: 89.0k tokens, 45 tool calls, 101 s.
       After: 89.9k, 40 calls, 89 s. Both answers name the same rules, decisions and files. The old copy had to work
       around two contradictions in `ARCHITECTURE.md`, which are now gone.
+
+- [x] **93.R** *(S)* Review fixes of phase EP-93.
+      Round 1 (grade A-): 3 must-fix, 5 cheap-fix, 1 defer, 1 decision. Files: docs/methodology/, DECISIONS.md,
+      two comments in config/cleaning/cps/topcode/, three instruction files in .claude/.
+      **Done (2026-12-27):** D-132, `cps` has no thresholds from 2010 (the user chose to record the behaviour).
+      Must-fix: the age ceiling does not make years comparable; five missing departures from `aa_clean`; one
+      pair of correlations of DOT with O*NET, that of EP-92. Cheap-fix: null weeks and hours without `race3`;
+      criteria of ambiguous codes; False values of the work flags; where an audit writes an engineering rule;
+      the reference in architect.md. No code changed, so no tests and no mutations. The three wording fixes in
+      .claude/ had no before/after run of their own.

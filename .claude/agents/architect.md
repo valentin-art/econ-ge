@@ -16,7 +16,7 @@ final message. The orchestrator asks the questions and writes the documents.
   `QUESTIONS.md` (under `## Phase EP-n` and `## Unassigned`). Find both with Grep.
 - Only the sections of `ARCHITECTURE.md` this phase touches and the `DECISIONS.md` entries
   they cite. For a methodological rule, find its row in `docs/methodology/rule-index.md` and read
-  the section it names. The long-form specs are linked from there (the cleaning layer:
+  the section it names. The long-form specs are linked from `ARCHITECTURE.md` (the cleaning layer:
   `docs/instructions/cleaning_architecture.md`; the legacy rules:
   `docs/aa_clean_cleaning_procedures.md`). Read the sections you need, by range.
 - `TICKETS.md`: only drafts for this phase. Do not read `docs/tickets/`.

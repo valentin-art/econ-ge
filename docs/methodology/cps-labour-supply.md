@@ -22,7 +22,8 @@ Three flags, kept apart so that each final table can choose its definition (D-49
 | `full_time` | `usual_hours` ≥ 35, as in Autor, Katz and Kearney (2008) | from 1976; null where hours are imputed |
 | `full_time_self` | `FULLPART` 1: the person reports full-time work last year | all |
 
-- Code 9 of `WKSWORK2` and of `FULLPART` is missing.
+- Code 9 of `WKSWORK2` and of `FULLPART` is missing. A person who did not work (code 0) is False in `full_year` and
+  `full_time_self`, and null in `full_time`.
 - **`full_time` is null before 1976** (D-53). Imputed hours are averages of a group, so a threshold on them would sort
   groups, not persons. `aa_clean` uses the answer in `FULLPART` in all years, and so do the final tables by default.
 - There is no full-time full-year column in the cleaned data, and no conversion to full-time equivalents. Final
@@ -49,7 +50,7 @@ The person gets the mean `weeks_worked` of the donors with the same sex, `race3`
 | Weeks | 1–13 | 14–26 | 27–39 | 40–47 | 48–49 | 50–52 |
 
 The means are not weighted, as in `aa_clean`. Code 0, did not work, gives 0 weeks and is not an imputation; code 9 gives
-null (D-56).
+null (D-56). A person who worked but has no `race3`, or whose cell has no donors, gets null weeks.
 
 ### Hours
 

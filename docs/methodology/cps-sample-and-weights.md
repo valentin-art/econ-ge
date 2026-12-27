@@ -72,11 +72,13 @@ Weights multiplied by weeks and hours are in [cps-labour-supply.md](cps-labour-s
 ## Sex, age and race
 
 - **`sex`**: 1 male, 2 female; any other code is null and flagged (D-32).
-- **`age`**: age at the survey, with 90 for everyone above 90 (D-33), as in `aa_clean`. Published top codes of age
-  differ between years, and the common ceiling makes them equal.
+- **`age`**: age at the survey, with 90 for everyone above 90 (D-33); `aa_clean` does this only before 1992. The top
+  code of age in the source differs between years. Where it is below 90, the ceiling does not make years comparable, so
+  the oldest ages should not be compared over time. The final tables end at 65.
 - **`race3`**: 1 white (`RACE` 100), 2 black (200), 3 every other code, including all multiracial codes used from
   2003 (D-51). Race enters only years of schooling and the imputation of hours before 1976.
-- **`RACE` 999 ("Blank")** gives a null `race3`, and with it null schooling and experience. This is provisional
+- **`RACE` 999 ("Blank")** gives a null `race3`, and with it null schooling and experience, and before 1976
+  null imputed weeks and hours. This is provisional
   (D-55); the alternative, group 3 as in `aa_clean`, is open question Q-9 in [QUESTIONS.md](../../QUESTIONS.md).
 
 ## Class of worker

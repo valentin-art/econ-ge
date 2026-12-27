@@ -46,7 +46,8 @@ the source variable stays unchanged beside the new one (D-33).
   moved by 0.02–0.03 and fitted the published one worse.
 - **From 2010 nothing is adjusted** (D-132): `cps` has no thresholds and no cap, and wages are as delivered. The flags of hits and
   of high weekly and hourly wages are null, which means not checked, not "not topcoded". Means may
-  jump between 2009 and 2010, most of all for college graduates.
+  jump between 2009 and 2010, most of all for college graduates; the college premium did not (0.678, 0.677 and 0.675 in 2008–2010,
+  EP-87).
 - **1962–1964.** Only a wage of exactly 90,000 is a hit, so one of 99,900 would stay as it is.
 
 ### Weekly and hourly wages
@@ -58,7 +59,8 @@ Short work can turn a wage below the annual threshold into an implausible weekly
 - an hourly wage above $L / 1400$ is flagged (`_prov_wage_rate_topcode_hr`) and **set to** $L / 1400$. The 1,400 hours are 40
   weeks of 35 hours.
 
-This holds in every year through 2009, also in 1962 and 1964–67, where `aa_clean` has no cap.
+This holds in every year through 2009, also in 1962 and 1964–67, where `aa_clean` has no cap. In
+1962–64 $L$ uses the annual threshold of 90,000, where `aa_clean` uses 99,900.
 
 ## `inequality`
 
