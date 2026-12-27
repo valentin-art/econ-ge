@@ -74,7 +74,7 @@ Details:
   error and not repeated (D-57).
 
 The regressors cover every combination of the brackets, full-time status and labour-force status, so a prediction
-equals the weighted mean of its cell (D-57).
+equals the weighted mean of its cell wherever the cell has donors (D-57).
 
 ## Allocated weeks and hours
 

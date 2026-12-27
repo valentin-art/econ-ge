@@ -58,7 +58,7 @@ Pass agents the text they need in the prompt.
   that starts with `Ticket <n.M>.`; parts of a ticket keep its number. End with the
   `Co-Authored-By` line the session gives you.
 - Documents are committed with the work (D-12): a ticket's commit includes its `TICKETS.md`
-  update. Keep a decision (`DECISIONS.md`, `ARCHITECTURE.md`, `QUESTIONS.md`) in its own
+  update. Keep a decision (`DECISIONS.md`, its rule, `QUESTIONS.md`) in its own
   commit, so a ticket's diff stays only that ticket.
 
 ## 1. Prepare
@@ -78,7 +78,8 @@ round whose review did not finish gets that review.
    (`## Phase draft: ...`) gets its number now. Move the questions it needs in
    `QUESTIONS.md` under `## Phase EP-n`. Run `architect` for the phase.
 2. Put its questions to the user. For each answer: add a `D-n` to `DECISIONS.md`, put the
-   rule in `ARCHITECTURE.md`, remove the `Q-n`.
+   rule in `ARCHITECTURE.md`, or a methodological one in `docs/methodology/` with a row in its
+   `rule-index.md` (D-130), remove the `Q-n`.
 3. Continue `architect` through `SendMessage` with the answers, for the final tickets.
 4. Show the list with sizes and ask: «Утвердить», «Правки», «Остановить». Free text counts
    as edits. Added, removed or merged tickets are always the user's call.

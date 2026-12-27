@@ -1,8 +1,8 @@
 # Open questions
 
 Questions only the user decides, grouped by phase (`## Phase EP-n`, questions `Q-n`). An
-answer becomes a `DECISIONS.md` entry, its rule goes to `ARCHITECTURE.md`, and the question
-is removed from here. Numbers are never reused.
+answer becomes a `DECISIONS.md` entry, its rule goes to `docs/methodology/` (method) or
+`ARCHITECTURE.md` (engineering), and the question is removed from here. Numbers are never reused.
 
 ## Unassigned
 

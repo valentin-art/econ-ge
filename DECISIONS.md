@@ -1,7 +1,8 @@
 # Decisions
 
 Why econ-ge is built the way `ARCHITECTURE.md` describes, and what was rejected. The user
-takes decisions; the rule lives in `ARCHITECTURE.md` or `CLAUDE.md`. Entries are only
+takes decisions; the rule lives in `ARCHITECTURE.md`, `CLAUDE.md` or,
+if it is methodological, `docs/methodology/` (D-130). Entries are only
 appended and numbers are never reused. A reversed decision gets a new entry that says
 "Supersedes D-k"; the old entry changes only its "Superseded by" line.
 

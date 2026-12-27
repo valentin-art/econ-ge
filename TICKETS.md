@@ -183,7 +183,7 @@ their file hash is part of `pipeline_hash`.
       links in docs/ipums_bronze_cli.md, broken before the phase, are fixed. Point 5 is done by the review of the
       whole phase, with 93.8.
 
-- [ ] **93.8** *(M)* Replace the method text of `ARCHITECTURE.md` with links (D-130).
+- [x] **93.8** *(M)* Replace the method text of `ARCHITECTURE.md` with links (D-130).
       Files: ARCHITECTURE.md, CLAUDE.md, DECISIONS.md and QUESTIONS.md (header lines 3-4 only),
       .claude/agents/{architect,docs-keeper}.md, .claude/skills/{run-phase,run-audit}/SKILL.md,
       .claude/review_code.prompt.md, docs/instructions/cleaning_architecture.md (382)
@@ -201,3 +201,10 @@ their file hash is part of `pipeline_hash`.
         docs/reports/EP-93.md.
       Tests: the coverage check; the before/after check of `.claude/` changes that CLAUDE.md requires
       Methodology: unchanged
+      **Done (2026-12-27):** `ARCHITECTURE.md` keeps the steps and links to the rules; the workflow, the agents and
+      the review rubric send methodological rules to docs/methodology/. The sentence on predicted hours in
+      cps-labour-supply.md now says that it holds for cells with donors. Coverage: points 1–4 pass again; point 5 is
+      the review of the phase. Check of the `.claude/` changes: one `architect` task (two rule changes, `cps` topcodes
+      after 2009 and hours before 1976), one run on Sonnet per version. Before: 89.0k tokens, 45 tool calls, 101 s.
+      After: 89.9k, 40 calls, 89 s. Both answers name the same rules, decisions and files. The old copy had to work
+      around two contradictions in `ARCHITECTURE.md`, which are now gone.

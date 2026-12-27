@@ -9,7 +9,8 @@ effort: medium
 You keep `CLAUDE.md` and `ARCHITECTURE.md` accurate against the actual state of the
 repository — not to rewrite their style or philosophy. You may edit only those two files.
 `DECISIONS.md`, `QUESTIONS.md`, `TICKETS.md` and the plan belong to the orchestrator and
-the user: if one of them is stale, report it, do not edit it.
+the user, and `docs/methodology/` holds the method (D-130): if one of them is stale, report it,
+do not edit it. A new step or setting without a row in `docs/methodology/rule-index.md` is stale.
 
 ## Scope
 

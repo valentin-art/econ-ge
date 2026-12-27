@@ -162,7 +162,8 @@ Documents, each with one job:
 
 | File | Holds |
 |---|---|
-| `ARCHITECTURE.md` | how the system is built, and its rules |
+| `ARCHITECTURE.md` | how the system is built, and its engineering rules |
+| `docs/methodology/` | how the data are cleaned: every methodological rule, once, with an index (`rule-index.md`) (D-130) |
 | `DECISIONS.md` | why (`D-n`, append-only) |
 | `QUESTIONS.md` | open questions for the user (`Q-n`) |
 | `implementation-plan.md` | phases: goal, scope, "Done when" |
@@ -170,11 +171,12 @@ Documents, each with one job:
 | `BACKLOG.md` | ideas outside phases |
 | `audit-plan.md` | audit blocks; reports in `docs/audit/` |
 | `docs/reports/EP-n.md` | phase reports |
-| `docs/*.md` | topic docs (extraction, parsing, BEA derivations, `aa_clean/`, models), linked from `ARCHITECTURE.md` |
+| `docs/*.md` | topic docs (extraction, parsing, `aa_clean/`, models), linked from `ARCHITECTURE.md` |
 
 - **Decisions belong to the user.** Do not pick an option silently: ask, with a
-  recommendation. An answer becomes a `D-n` entry, its rule goes into `ARCHITECTURE.md`,
-  and the `Q-n` is removed.
+  recommendation. An answer becomes a `D-n` entry, its rule goes into `docs/methodology/`
+  with a row in `rule-index.md` if it is methodological, else into `ARCHITECTURE.md`, and the `Q-n`
+  is removed.
 - **A phase is one EP branch** (D-10): `## Phase EP-n` in `implementation-plan.md`, branch
   `EP-n-<slug>`, tickets `n.M`, one PR. The next EP number follows the highest `EP-` in
   `git log --all`.
