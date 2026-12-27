@@ -14,7 +14,8 @@ the source files state no licence (D-121).
 
 It needs `silver/cps/<floor_year>.parquet` (`uv run python -m src.jobs.clean_cps_silver`) and the
 files below in `data/raw/occupations/`. The task scores are for the routineness table, the codes of
-`occ1990dd-recode.csv` for both tables, the other files for the task distance.
+`occ1990dd-recode.csv` for every table, the other files for the task distance. The entry
+requirements have inputs of their own, listed with `occ1990dd_entry.parquet` below.
 
 | Source | Role | sha256 |
 |---|---|---|
@@ -90,3 +91,56 @@ raised too. `routine` is not floored.
 
 A very low manual floor gives the floored codes a very high `rti` from the manual term alone;
 `floored_manual` marks them.
+
+### `occ1990dd_entry.parquet`
+
+How hard it is to enter an occupation (D-126). One row per `occ1990dd` code, levels only.
+
+| Column | Type | Meaning |
+|---|---|---|
+| `occ1990dd` | Int16 | occupation code |
+| `required_education` | Float64 | mean of the 12 O*NET categories of required education, weighted by their frequency; 1 = less than a high school diploma, 12 = post-doctoral training |
+| `job_zone` | Float64 | O*NET Job Zone, the preparation needed (education, experience and training on the job), averaged over occupations |
+
+The education categories and the zones are ordinal, so their means are an approximation: equal steps
+between neighbouring levels are assumed. Job Zone runs from 1 to 5, but 31.1 merges 1 and 2, so it
+has four levels, 2 to 5.
+
+It needs `silver/cps/<year>.parquet` for every year 2020-25,
+`config/cleaning/crosswalks/cps_occ1990dd.csv`, and:
+
+| Source | Role | sha256 |
+|---|---|---|
+| `data/raw/occupations/db_31_1_csv.zip` | O*NET 31.1: `education.csv`, `job_zones.csv` in the folder `db_31_1_csv/` | `34cc83255d3b112094f404470b2b122dee955261c56fed4a5fc7271ec3edb9cf` |
+| `data/reference/occupations/occ2018_soc2018.csv` | 2018 SOC codes of each 2018 Census code: `occ2018,soc2018` | `c8d414272948b2e6d9e2d05905be5e474639281dea167b10ed3c8e246855cce1` |
+
+The zip is from https://www.onetcenter.org/dl_files/database/db_31_1_csv.zip. O*NET is licensed CC
+BY 4.0 and asks for this attribution:
+
+> O*NET 31.1 Database by the U.S. Department of Labor, Employment and Training Administration
+> (USDOL/ETA), used under the CC BY 4.0 license. The data were modified: averaged to occ1990dd
+> occupations.
+
+`occ2018_soc2018.csv` is made by hand from the sheet "2018 Census Occ Code List" of
+`data/raw/occupations/census/2018-occupation-code-list-and-crosswalk.xlsx` (sha256 in
+`config/cleaning/crosswalks/README.md`): the rows with a four-digit Census code, columns "2018
+Census Code" (as `occ2018`, an integer) and "2018 SOC Code" (as `soc2018`, as written there),
+without the two codes whose SOC is "none" (9830, 9920). It has 568 rows, one per `occ2018`.
+
+**Scores.** `required_education` comes from `Element ID` 2.D.1 of `education.csv`: the mean of
+`Category` 1-12 weighted by `Data Value`, the share of each category. O*NET gives it on the scale
+`RL` or `RQ`, never both for one occupation; the 12 categories mean the same, so both are read.
+`job_zone` is the `Job Zone` of `job_zones.csv`.
+
+**Mapping (D-126).** Each step is a weighted mean over the units that have the score.
+
+1. O*NET-SOC (`11-1011.00`) to six-digit SOC (`11-1011`): detailed codes weighted equally.
+2. SOC to 2018 Census code by `occ2018_soc2018.csv`, SOC codes weighted equally. A group code of
+   the list is read as a prefix, its trailing zeros and `X` cut (`11-2030`, `15-124X`, `13-20XX`,
+   `51-4XXX`); an SOC goes to the code with the longest matching prefix.
+3. 2018 Census code to `occ1990dd` by the rows of `cps_occ1990dd.csv` with `start_year` = 2020,
+   weighted by the weighted employed of CPS 2020-25 in each 2018 code (`OCC`, `ASECWT`). A code
+   without a score or without employment does not count.
+
+An `occ1990dd` code left without a score is null; the log event `occupation_onet_missing` lists
+such codes. Most are codes that the 2018 classification merged away (D-127).

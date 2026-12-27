@@ -62,7 +62,7 @@ In `silver/occupations/`, built by `src.jobs.build_occupation_tasks`:
       Methodology: updated: config/cleaning/occupations/tasks.yaml (`task_domains: [abilities, work_activities]`, `onet_scale: IM`; D-124), config/cleaning/occupations/README.md
       **Done (2026-12-27):** as specified; the job file needed no change. On real data: 108,900 pairs, symmetric, zero diagonal, at most 0.93, null only for 349 and 415. Nearest to physicians are physicians' assistants (0.06), to truck drivers excavating machine operators (0.06) and bus drivers (0.07). Assumptions: a unit of zero weight does not count; a code at the mean of every feature would have no cosine and come out null, not guarded. Hand mutations that made tests fail: no scale filter, a plain mean for the weighted one, no division by the standard deviation, 0 for null in incomplete pairs, the constant-feature check off, the archive's mapping instead of Dorn's.
 
-- [ ] **92.3** *(M)* Required education and Job Zone from O*NET 31.1, codes with scores of their own.
+- [x] **92.3** *(M)* Required education and Job Zone from O*NET 31.1, codes with scores of their own.
       Depends on: 92.2.
       Files: src/transforms/occupations/onet31.py, src/pipelines/occupation_entry_pipeline.py, src/jobs/build_occupation_tasks.py, config/cleaning/occupations/README.md, tests/unit/transforms/occupations/test_onet31.py, tests/unit/pipelines/test_occupation_entry_pipeline.py
       Rules:
@@ -71,6 +71,9 @@ In `silver/occupations/`, built by `src.jobs.build_occupation_tasks`:
       - 2018 Census code -> `occ1990dd` by the rows of `cps_occ1990dd.csv` with `start_year` = 2020. Weight = employment by source code from `occupation_cells` (`OCC`) of `silver/cps`, survey years `LINKED_YEARS`; all these years must exist. Codes without a score or without employment do not count. An `occ1990dd` left with no score is null.
       Tests: education mean by hand; both range errors; `.01` codes averaged; `11-2030` takes 11-2032 and 11-2033; a detailed row wins over a broad one; a tie is refused; employment weights by hand; null without a score; missing file or silver year named; pipeline with a small zip and the exact schema.
       Methodology: updated: config/cleaning/occupations/README.md (O*NET 31.1, CC BY 4.0 attribution, how `occ2018_soc2018.csv` is made; D-126)
+      **Done (2026-12-27):** as above. Assumptions: a null category or zone counts as out of range; SOCs that match no 2018 code are dropped without a log (none in 31.1); the job writes the task tables before it reads the entry inputs.
+      Hand mutations, each caught by a test: unweighted education mean; no longest-prefix filter; equal weights instead of employment; the both-scales check off; 2025 left out of the survey years.
+      Real build: 330 rows, 26 null `required_education` and 25 null `job_zone`. The extra one is 473: its SOC 11-9013 has a Job Zone but no education data in 31.1. Physicians (84) 11.28, the mean of 11 physician SOCs and one surgeon SOC; family physicians alone have 10.87.
 
 - [ ] **92.4** *(M)* Merged occupations take the scores of their successor.
       Depends on: 92.3.

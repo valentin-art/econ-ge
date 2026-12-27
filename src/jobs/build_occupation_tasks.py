@@ -6,6 +6,7 @@ uv run python -m src.jobs.build_occupation_tasks
 import click
 
 from src.config.settings import settings
+from src.pipelines.occupation_entry_pipeline import build_occupation_entry
 from src.pipelines.occupation_tasks_pipeline import build_occupation_tasks
 from src.utils.logging import configure_logging
 
@@ -19,6 +20,15 @@ def main() -> None:
             raw_dir=settings.paths.raw / "occupations",
             silver_dir=settings.paths.silver / "cps",
             config_path=settings.cleaning_config_root / "occupations" / "tasks.yaml",
+            out_dir=settings.paths.silver / "occupations",
+        )
+        written += build_occupation_entry(
+            raw_dir=settings.paths.raw / "occupations",
+            silver_dir=settings.paths.silver / "cps",
+            reference_dir=settings.paths.reference / "occupations",
+            crosswalk_path=settings.cleaning_config_root
+            / "crosswalks"
+            / "cps_occ1990dd.csv",
             out_dir=settings.paths.silver / "occupations",
         )
     except (FileNotFoundError, ValueError) as exc:
