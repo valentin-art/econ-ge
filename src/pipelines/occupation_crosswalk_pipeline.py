@@ -4,17 +4,20 @@ from pathlib import Path
 
 import polars as pl
 import structlog
+import yaml
 from pandas.io.stata import StataReader
 
 from src.transforms.occupations.crosswalk import (
     DORN_YEARS,
     LINKED_YEARS,
+    add_ambiguity_criteria,
     build_code_table,
     build_group_table,
     clean_dorn_table,
     extend_code_table,
     weighted_coverage,
 )
+from src.transforms.occupations.tp59 import SCHEMA as TP59_SCHEMA
 
 logger = structlog.get_logger(__name__)
 
@@ -53,10 +56,53 @@ def _read_bronze(bronze_dir: Path) -> pl.DataFrame:
     return pl.concat(frames)
 
 
+def _read_min_share(config_path: Path) -> float:
+    config = yaml.safe_load(config_path.read_text(encoding="utf-8")) or {}
+    share = config.get("tp59_min_share")
+    if not isinstance(share, int | float) or not 0 < share <= 1:
+        raise ValueError(
+            f"{config_path}: tp59_min_share must be in (0, 1], got {share!r}"
+        )
+    return share
+
+
+def _read_reference(path: Path, schema: pl.Schema, made_by: str) -> pl.DataFrame:
+    if not path.exists():
+        raise FileNotFoundError(f"{path} is missing: {made_by}")
+    return pl.read_csv(path, schema_overrides=schema)
+
+
 def build_occupation_crosswalk(
-    raw_dir: Path, bronze_dir: Path, out_dir: Path
+    raw_dir: Path,
+    bronze_dir: Path,
+    reference_dir: Path,
+    config_path: Path,
+    out_dir: Path,
 ) -> list[Path]:
-    """Build both tables from `raw_dir` (data/raw/occupations) and CPS bronze."""
+    """Build both tables from the published files and CPS bronze.
+
+    Args:
+        raw_dir: data/raw/occupations.
+        bronze_dir: CPS bronze.
+        reference_dir: data/reference/occupations.
+        config_path: config/cleaning/occupations/crosswalk.yaml.
+        out_dir: config/cleaning/crosswalks.
+
+    Raises:
+        FileNotFoundError: an input is missing.
+        ValueError: `tp59_min_share` is not in (0, 1]; see the transforms.
+    """
+    min_share = _read_min_share(config_path)
+    pairs = _read_reference(
+        reference_dir / "occ2010_occ2018.csv",
+        pl.Schema({"occ2010": pl.Int64, "occ2018": pl.Int64}),
+        "export it by hand as config/cleaning/crosswalks/README.md says",
+    )
+    tp59 = _read_reference(
+        reference_dir / "tp59_table1.csv",
+        TP59_SCHEMA,
+        "run `uv run python -m src.jobs.extract_tp59`",
+    )
     recode = pl.read_csv(raw_dir / "acemoglu_autor_table5" / "occ1990dd-recode.csv")
     groups = build_group_table(recode)
     valid_codes = set(recode["occ1990dd"])
@@ -67,6 +113,7 @@ def build_occupation_crosswalk(
         clean_dorn_table(dorn[1990], valid_codes),
         data,
     )
+    codes = add_ambiguity_criteria(codes, pairs, tp59, min_share)
 
     filled = codes.filter(pl.col("route") == "occ90ly_fill")
     logger.info(

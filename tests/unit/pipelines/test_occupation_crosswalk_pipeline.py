@@ -2,6 +2,7 @@ from pathlib import Path
 
 import pandas as pd
 import polars as pl
+import pytest
 from structlog.testing import capture_logs
 
 from src.pipelines.occupation_crosswalk_pipeline import build_occupation_crosswalk
@@ -38,7 +39,52 @@ def _write_bronze(bronze_dir: Path, year: int, rows: list[tuple]) -> None:
     )
 
 
+def _write_inputs(tmp_path: Path, min_share: str = "tp59_min_share: 0.3") -> None:
+    reference = tmp_path / "reference"
+    reference.mkdir()
+    (reference / "occ2010_occ2018.csv").write_text("occ2010,occ2018\n0010,1005\n")
+    # 1970 code 10: 3 of 4 go to 1980 code 10, 1 to a code that is not in Dorn's file.
+    (reference / "tp59_table1.csv").write_text(
+        "occ1970,occ1980,sex,count,pct,pdf_page\n"
+        "10,,total,4,100.0,15\n"
+        "10,10,total,3,75.0,15\n"
+        "10,999,total,1,25.0,15\n"
+    )
+    (tmp_path / "crosswalk.yaml").write_text(min_share)
+
+
+def _build(tmp_path: Path) -> list[Path]:
+    return build_occupation_crosswalk(
+        tmp_path / "raw",
+        tmp_path / "bronze",
+        tmp_path / "reference",
+        tmp_path / "crosswalk.yaml",
+        tmp_path / "out",
+    )
+
+
+@pytest.mark.parametrize("value", ["0", "-0.1", "1.5", "'0.2'", "null"])
+def test_threshold_outside_0_1_is_refused(tmp_path, value):
+    _write_inputs(tmp_path, f"tp59_min_share: {value}")
+
+    with pytest.raises(ValueError, match="tp59_min_share"):
+        _build(tmp_path)
+
+
+@pytest.mark.parametrize(
+    ("name", "made_by"),
+    [("tp59_table1.csv", "src.jobs.extract_tp59"), ("occ2010_occ2018.csv", "README")],
+)
+def test_missing_input_is_named(tmp_path, name, made_by):
+    _write_inputs(tmp_path)
+    (tmp_path / "reference" / name).unlink()
+
+    with pytest.raises(FileNotFoundError, match=f"{name} is missing.*{made_by}"):
+        _build(tmp_path)
+
+
 def test_writes_both_tables(tmp_path):
+    _write_inputs(tmp_path)
     _write_raw(tmp_path / "raw")
     _write_bronze(
         tmp_path / "bronze",
@@ -55,12 +101,16 @@ def test_writes_both_tables(tmp_path):
     pl.DataFrame({"OCC": [1]}).write_parquet(tmp_path / "bronze" / "1967.parquet")
 
     with capture_logs() as logs:
-        written = build_occupation_crosswalk(
-            tmp_path / "raw", tmp_path / "bronze", tmp_path / "out"
-        )
+        written = _build(tmp_path)
 
     assert [p.name for p in written] == ["cps_occ1990dd.csv", "occ1990dd_group.csv"]
     codes, groups = (pl.read_csv(p) for p in written)
+    # 1/4 of 1970 code 10 goes elsewhere, under the threshold of 0.3 in the YAML.
+    split = codes.filter(pl.col("start_year") == 1971, pl.col("code") == 10)
+    assert split.select("ambiguous_tp59", "tp59_other_share").rows() == [(False, 0.25)]
+    linked = codes.filter(pl.col("code") == 1005)
+    assert linked["ambiguous_census2018"].to_list() == [False]
+    codes = codes.select(codes.columns[:6])
     assert codes.filter(pl.col("start_year") == 2011).rows() == [
         (2011, 2019, 0, None, "dorn", None),
         (2011, 2019, 10, 472, "dorn", None),

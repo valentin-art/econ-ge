@@ -204,6 +204,80 @@ def extend_code_table(
     return pl.DataFrame(records, schema=schema, orient="row"), left_out
 
 
+def add_ambiguity_criteria(
+    codes: pl.DataFrame,
+    pairs: pl.DataFrame,
+    tp59: pl.DataFrame,
+    tp59_min_share: float,
+) -> pl.DataFrame:
+    """Add `census2018`, `tp59`, `any` and `tp59_other_share` (D-118, D-123).
+
+    Args:
+        codes: the result of `extend_code_table`.
+        pairs: `occ2010`, `occ2018`, one row per pair.
+        tp59: Table 1 of Technical Paper 59 as `extract_tp59` writes it.
+        tp59_min_share: from this share of other targets a 1970 code is split.
+    """
+    year = codes.schema["start_year"]
+
+    # 2020-25: a 2018 code whose 2010 origins have different targets. An origin
+    # without a target drops out of the join.
+    base = codes.filter(
+        pl.col("start_year") == DORN_YEARS[2010][0], pl.col("occ1990dd").is_not_null()
+    ).select(pl.col("code").alias("occ2010"), "occ1990dd")
+    census2018 = (
+        pairs.join(base, on="occ2010")
+        .group_by(pl.col("occ2018").alias("code"))
+        .agg((pl.col("occ1990dd").n_unique() > 1).alias("ambiguous_census2018"))
+        .with_columns(pl.lit(LINKED_YEARS[0], dtype=year).alias("start_year"))
+    )
+
+    # 1971-82: the share of a 1970 category whose 1980 code leads elsewhere, a
+    # 1980 code without a target included.
+    main = codes.filter(
+        pl.col("start_year") == DORN_YEARS[1970][0], pl.col("occ1990dd").is_not_null()
+    ).select("start_year", "code", "occ1990dd")
+    via_1980 = codes.filter(pl.col("start_year") == DORN_YEARS[1980][0]).select(
+        pl.col("code").alias("occ1980"), pl.col("occ1990dd").alias("via_1980")
+    )
+    other = pl.col("via_1980").ne_missing(pl.col("occ1990dd"))
+    shares = (
+        # Rows without `occ1980` are the printed totals.
+        tp59.filter(pl.col("sex") == "total", pl.col("occ1980").is_not_null())
+        .join(main, left_on="occ1970", right_on="code")
+        .join(via_1980, on="occ1980", how="left")
+        .group_by("start_year", pl.col("occ1970").alias("code"))
+        .agg(
+            (pl.col("count").filter(other).sum() / pl.col("count").sum()).alias(
+                "tp59_other_share"
+            )
+        )
+    )
+
+    criteria = ["ambiguous_routes", "ambiguous_census2018", "ambiguous_tp59"]
+    keys = ["start_year", "code"]
+    return (
+        codes.join(census2018, on=keys, how="left", maintain_order="left")
+        .join(shares, on=keys, how="left", maintain_order="left")
+        .with_columns(
+            (pl.col("tp59_other_share") >= tp59_min_share).alias("ambiguous_tp59")
+        )
+        .with_columns(
+            pl.when(pl.all_horizontal(pl.col(c).is_null() for c in criteria))
+            .then(None)
+            .otherwise(pl.any_horizontal(pl.col(c).fill_null(False) for c in criteria))
+            .alias("ambiguous_any")
+        )
+        .select(
+            *codes.columns,
+            "ambiguous_census2018",
+            "ambiguous_tp59",
+            "ambiguous_any",
+            "tp59_other_share",
+        )
+    )
+
+
 def weighted_coverage(
     table: pl.DataFrame, data: pl.DataFrame
 ) -> dict[tuple[int, int], float]:

@@ -2,6 +2,7 @@ import polars as pl
 import pytest
 
 from src.transforms.occupations.crosswalk import (
+    add_ambiguity_criteria,
     build_code_table,
     build_group_table,
     clean_dorn_table,
@@ -285,3 +286,134 @@ def test_both_niu_codes_of_1971_82_are_not_pairs():
     assert _row(table, 1971, 999) == (None, "dorn", None)
     assert _row(table, 1971, 0) == (None, "dorn", None)
     assert left_out[1971, 1982] == []
+
+
+def _codes(rows: list[tuple]) -> pl.DataFrame:
+    """Rows of start_year, code, occ1990dd, ambiguous_routes."""
+    return pl.DataFrame(
+        [(start, start, code, occ, "dorn", flag) for start, code, occ, flag in rows],
+        schema={
+            "start_year": pl.Int32,
+            "end_year": pl.Int32,
+            "code": pl.Int64,
+            "occ1990dd": pl.Int64,
+            "route": pl.String,
+            "ambiguous_routes": pl.Boolean,
+        },
+        orient="row",
+    )
+
+
+def _pairs(rows: list[tuple]) -> pl.DataFrame:
+    schema = {"occ2010": pl.Int64, "occ2018": pl.Int64}
+    return pl.DataFrame(rows, schema=schema, orient="row")
+
+
+def _tp59(rows: list[tuple]) -> pl.DataFrame:
+    """Rows of occ1970, occ1980, sex, count."""
+    schema = {"occ1970": pl.Int64, "occ1980": pl.Int64, "sex": pl.String}
+    return pl.DataFrame(rows, schema=schema | {"count": pl.Int64}, orient="row")
+
+
+# The 1983-91 rows are Dorn's 1980 file; 905 has no target.
+CODES_1980 = [(1983, 100, 4, None), (1983, 101, 23, None), (1983, 102, 4, None)]
+CODES_1980 += [(1983, 905, None, None)]
+
+
+def _criterion(table: pl.DataFrame, start_year: int, column: str) -> dict:
+    part = table.filter(pl.col("start_year") == start_year)
+    return dict(part.select("code", column).iter_rows())
+
+
+def test_census2018_by_the_targets_of_the_2010_origins():
+    codes = _codes(
+        # 2003-10 gives 220 another target: only the 2011-19 rows count.
+        [(2003, 220, 68, None), (2011, 200, 23, None), (2011, 210, 68, None)]
+        + [(2011, 220, 23, None), (2011, 230, None, None), (2011, 300, 4, False)]
+        + [(2020, code, 4, False) for code in range(300, 305)]
+    )
+    pairs = _pairs(
+        [(200, 300), (210, 300), (200, 301), (220, 301), (200, 302), (230, 302)]
+        + [(230, 303), (999, 303)]
+    )
+
+    table = add_ambiguity_criteria(codes, pairs, _tp59([]), 0.2)
+
+    # 302: the origin without a target is ignored. 303: no valid origin. 304: none.
+    assert _criterion(table, 2020, "ambiguous_census2018") == {
+        300: True,
+        301: False,
+        302: False,
+        303: None,
+        304: None,
+    }
+    assert _criterion(table, 2011, "ambiguous_census2018")[300] is None
+
+
+def test_tp59_share_of_workers_who_get_another_target():
+    codes = _codes(
+        CODES_1980
+        + [(1971, code, 4, None) for code in (10, 11, 16, 17, 18)]
+        + [(1971, 12, None, None), (1992, 10, 4, None)]
+    )
+    tp59 = _tp59(
+        [
+            (10, None, "total", 100),  # the printed total is not a component
+            (10, 100, "total", 70),
+            (10, 101, "total", 30),
+            (10, 101, "female", 25),
+            (11, 100, "total", 50),
+            (11, 102, "total", 30),
+            (11, 101, "total", 20),
+            (12, 100, "total", 5),
+            (16, 100, "total", 9),
+            (16, 905, "total", 1),  # no target
+            (17, 100, "total", 3),
+            (17, 777, "total", 1),  # not a 1980 code of the table
+            (513, 100, "total", 5),  # not a 1970 code
+        ]
+    )
+
+    table = add_ambiguity_criteria(codes, _pairs([]), tp59, 0.2)
+
+    # 30/100; 20/100, the threshold itself; 1/10; 1/4; not extracted; null target.
+    assert _criterion(table, 1971, "tp59_other_share") == {
+        10: 0.3,
+        11: 0.2,
+        16: 0.1,
+        17: 0.25,
+        18: None,
+        12: None,
+    }
+    assert _criterion(table, 1971, "ambiguous_tp59") == {
+        10: True,
+        11: True,
+        16: False,
+        17: True,
+        18: None,
+        12: None,
+    }
+    assert _criterion(table, 1992, "tp59_other_share") == {10: None}
+
+
+def test_any_criterion():
+    codes = _codes(
+        CODES_1980
+        + [(1971, 10, 4, True), (1971, 11, 4, None), (1971, 14, 4, False)]
+        + [(1971, 15, 4, None), (2011, 200, 23, None), (2011, 210, 68, None)]
+        + [(2020, 300, 4, False), (2020, 303, 4, False)]
+    )
+    tp59 = _tp59([(11, 101, "total", 1)])
+
+    table = add_ambiguity_criteria(codes, _pairs([(200, 300), (210, 300)]), tp59, 0.2)
+
+    assert _criterion(table, 1971, "ambiguous_any") == {
+        10: True,
+        11: True,
+        14: False,
+        15: None,
+    }
+    assert _criterion(table, 2020, "ambiguous_any") == {300: True, 303: False}
+    new = ["ambiguous_census2018", "ambiguous_tp59", "ambiguous_any"]
+    assert table.columns == [*codes.columns, *new, "tp59_other_share"]
+    assert table.select(codes.columns).equals(codes)
