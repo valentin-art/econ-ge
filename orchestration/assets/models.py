@@ -48,6 +48,9 @@ def _model_asset(config_path: Path) -> AssetsDefinition:
     return model_run
 
 
+# Dagster runs cps only: dbt_build does not build the marts of `inequality`.
 model_assets = [
-    _model_asset(path) for path in sorted(settings.models_config_root.glob("*.yaml"))
+    _model_asset(path)
+    for path in sorted(settings.models_config_root.glob("*.yaml"))
+    if not path.stem.endswith("_inequality")
 ]

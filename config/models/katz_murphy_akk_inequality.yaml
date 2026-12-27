@@ -1,0 +1,44 @@
+# katz_murphy_akk.yaml on the gold tables of `inequality`; only `inputs` differ
+# (D-110). Settings and `published` are explained there.
+function: src.models.katz_murphy.run
+inputs:
+  wages: inequality_wage_cells
+  supply: inequality_labor_supply
+params:
+  max_experience: 39
+  gap:
+    ln_column: ln_wage_real_wk_mean
+    college: [4, 5]
+    high_school: 2
+    wage_method: predicted
+    weight_column: weight_sum_wk
+    quartic_groups: [[1], [2], [3], [4, 5]]
+    weights: hours
+    weight_years: [1967, 2002]
+    cell_shares: own
+  supply:
+    wage_column: wage_real_wk_mean
+    efficiency: average
+    college_share: {1: 0, 2: 0, 3: 0.5, 4: 1, 5: 1}
+    wage_years: [1963, 2003]
+  regressions:
+    - name: linear_1963_1987
+      years: [1963, 1987]
+      trend: linear
+      published: {supply: -0.638, time: 0.026, constant: -0.165}
+    - name: linear_1963_2003
+      years: [1963, 2003]
+      trend: linear
+      published: {supply: -0.462, time: 0.020, constant: -0.004}
+    - name: post1992_1963_2003
+      years: [1963, 2003]
+      trend: post1992
+      published: {supply: -0.612, time: 0.025, time_post_1992: -0.007, constant: -0.142}
+    - name: linear_1963_2024
+      years: [1963, 2024]
+      trend: linear
+    - name: post1992_1963_2024
+      years: [1963, 2024]
+      trend: post1992
+schemes:
+  educ_scheme: cps_educ_educ5
