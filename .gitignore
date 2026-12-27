@@ -252,3 +252,7 @@ plans/
 # Personal working files, not tracked (D-15)
 *.code-workspace
 notebooks/
+
+# Occupation tables built by src.jobs.build_occupation_crosswalk from files without a licence (D-121)
+config/cleaning/crosswalks/cps_occ1990dd.csv
+config/cleaning/crosswalks/occ1990dd_group.csv

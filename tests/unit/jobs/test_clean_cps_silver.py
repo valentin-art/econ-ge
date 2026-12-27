@@ -1,10 +1,12 @@
 import json
+import shutil
 from pathlib import Path
 
 import polars as pl
 import pytest
 import structlog
 from click.testing import CliRunner
+from occupation_stub import CROSSWALKS
 
 from src.jobs import clean_cps_silver
 
@@ -24,7 +26,10 @@ def test_job_writes_requested_year_under_settings_silver(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(clean_cps_silver.settings.paths, "root", tmp_path)
-    monkeypatch.setattr(clean_cps_silver.settings, "cleaning_config_root", CONFIG_ROOT)
+    config_root = tmp_path / "config"
+    shutil.copytree(CONFIG_ROOT / "cps", config_root / "cps")
+    shutil.copytree(CROSSWALKS, config_root / "crosswalks")
+    monkeypatch.setattr(clean_cps_silver.settings, "cleaning_config_root", config_root)
     bronze = clean_cps_silver.settings.paths.ipums_bronze_dir("cps")
     bronze.mkdir(parents=True)
     for year in (2000, 2005):
@@ -50,6 +55,8 @@ def test_job_writes_requested_year_under_settings_silver(
                 "EMPSTAT": [10],
                 "AHRSWORKT": [40],
                 "FULLPART": [1],
+                "OCC": [1],
+                "OCCLY": [1],
             }
         ).write_parquet(bronze / f"{year}.parquet")
 

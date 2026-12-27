@@ -9,6 +9,7 @@ import polars as pl
 import pytest
 import structlog
 import yaml
+from occupation_stub import CROSSWALKS
 
 from src.cleaning.base import Pipeline
 from src.cleaning.context import CleaningContext, DonorFrame
@@ -20,7 +21,6 @@ from src.schemas.silver.cps_silver import column_descriptions
 
 CONFIG_ROOT = Path(__file__).resolve().parents[3] / "config" / "cleaning"
 CONFIG_DIR = CONFIG_ROOT / "cps"
-CROSSWALKS = CONFIG_ROOT / "crosswalks"
 
 
 def _bronze(year: int, ages: list[int], popstat: list[int]) -> pl.DataFrame:
@@ -48,6 +48,8 @@ def _bronze(year: int, ages: list[int], popstat: list[int]) -> pl.DataFrame:
             "EMPSTAT": [10, 36, 0, 22][:n],
             "AHRSWORKT": [40, 0, 99, 20][:n],
             "FULLPART": [1, 2, 9, 0][:n],
+            "OCC": [1] * n,
+            "OCCLY": [1] * n,
         }
     )
 
@@ -187,7 +189,15 @@ def test_sidecar_counts_drops_and_hashes(bronze_dir: Path, tmp_path: Path) -> No
         CONFIG_DIR,
         source="ipums_cps_asec",
         crosswalks_dir=CROSSWALKS,
-        crosswalk_names=["cps_educ_educ5", "cps_educ_years", "cps_race_race3"],
+        crosswalk_names=[
+            "cps_educ_educ5",
+            "cps_educ_years",
+            "cps_occ1990dd",
+            "cps_occ_coarse_group",
+            "cps_occly_coarse_group",
+            "occ1990dd_group",
+            "cps_race_race3",
+        ],
     )
     pipeline = Pipeline.from_config(CONFIG_DIR / "pipeline.yaml", STEP_BUILDERS)
     assert "context_hash" not in report and "pipeline_hash" not in report
@@ -1181,3 +1191,17 @@ def test_a_pre1976_context_holds_swap_and_donors(
         swap_dir=swap,
         years=[1970],
     )
+
+
+@pytest.mark.parametrize("table", ["cps_occ1990dd", "occ1990dd_group"])
+def test_without_a_built_table_the_error_names_the_job(
+    bronze_dir: Path, tmp_path: Path, table: str
+) -> None:
+    crosswalks = tmp_path / "crosswalks"
+    shutil.copytree(CROSSWALKS, crosswalks)
+    (crosswalks / f"{table}.csv").unlink()
+
+    with pytest.raises(ValueError, match="build_occupation_crosswalk"):
+        run_cps_silver_pipeline(
+            bronze_dir, CONFIG_DIR, tmp_path / "silver", crosswalks_dir=crosswalks
+        )

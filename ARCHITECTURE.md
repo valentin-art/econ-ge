@@ -64,7 +64,8 @@ yet. The NBER bronze loaded now only validates IPUMS CPS (D-25, D-106).
 
 **One config per research (D-92, D-96, D-97).** `config/cleaning/<name>/` holds the extraction
 request (`extract.yaml`), the steps (`pipeline.yaml`), `source_profile.yaml` and the tables the
-steps need, and builds `silver/<name>/`. `cps` is the Katz-Murphy research; `inequality` has
+steps need, and builds `silver/<name>/`; `crosswalks/` (shared) and `occupations/` (settings of
+the code-table job) are not researches. `cps` is the Katz-Murphy research; `inequality` has
 other top values (D-107). Bronze is shared, one
 sample per year. A run cleans the years its request names and loads only the donors and crosswalks
 its steps name.
@@ -80,8 +81,8 @@ variables with one meaning in every source; UPPERCASE columns are source codes a
 the Katz-Murphy research, and of any source combined with it in gold, carries: `survey_year`, `income_year`, `sex`, `age`, `educ_group` with `educ_scheme` (the
 grouping's name, D-79), `pexp` (potential experience),
 `wage_real_wk`, `wage_real_hr`, `weight` (the source's cross-section person weight, e.g.
-`ASECWT`), `occ_quadrant`. Types, units and codes live in `src/schemas/silver/`; CPS silver
-(`cps_silver.py`) carries all of these except `occ_quadrant`.
+`ASECWT`), `occ_group` (five task categories, D-113, D-116). Types, units and codes live in `src/schemas/silver/`; CPS silver
+(`cps_silver.py`) carries all of these.
 
 **Provenance chain (D-27).** raw sha256 in `_MANIFEST.yaml` → bronze → silver
 `context_hash` and `pipeline_hash` → model-input `_MANIFEST.json` (these hashes, the SQL of the
@@ -119,12 +120,13 @@ parsing — `docs/ipums_cps_parsing.md`, `docs/ipums_bronze_cli.md`; BEA silver 
 | `src/cleaning/` | CPS cleaning layer: `base.py` (`Step`, `Pipeline`, reports), `context.py` (`CleaningContext`), `steps/`, `custom_functions.py`, `functions/` (a research's own functions, D-95), `pre1976.py` (donor-based bridges), `wages.py` (annual wage from components, wage rates, rate topcode and bottom-code flags) |
 | `src/harmonization/` | `cps_tables.py` only: transcribed constants, the transcription source for `config/cleaning/cps/*.yaml` (not `deflators/gdp_pce.yaml`, D-65); no cleaning logic (D-17) |
 | `src/transforms/bea/` | BEA capital services, rental prices, deflators, diagnostics |
+| `src/transforms/occupations/` | occupation code tables, Technical Paper 59 extraction, silver diagnostics |
 | `src/input_output/` | the IO boundary: csv, parquet |
-| `src/pipelines/` | stage orchestration in plain Python (`cps_swap_pipeline.py`, `cps_silver_pipeline.py`, `model_input_pipeline.py`, `model_pipeline.py`, `gold_tables_pipeline.py`) |
+| `src/pipelines/` | stage orchestration in plain Python (`cps_swap_pipeline.py`, `cps_silver_pipeline.py`, `model_input_pipeline.py`, `model_pipeline.py`, `gold_tables_pipeline.py`, `tp59_pipeline.py`, `occupation_crosswalk_pipeline.py`, `occupation_report_pipeline.py`) |
 | `src/gold/` | tables of `config/gold/`: YAML content in, a plain SELECT out; knows nothing of dbt (D-103) |
 | `src/models/` | models as pure functions (D-74) |
 | `src/jobs/` | thin `click` CLIs over pipelines (`uv run python -m src.jobs.<name>`) |
-| `config/cleaning/<name>/` | one research (D-92): `extract.yaml`, `pipeline.yaml`, `source_profile.yaml` and, if its steps need them, `topcode/`, `deflators/`, `allocation/`; `crosswalks/` is shared |
+| `config/cleaning/<name>/` | one research (D-92): `extract.yaml`, `pipeline.yaml`, `source_profile.yaml` and, if its steps need them, `topcode/`, `deflators/`, `allocation/`; `crosswalks/` is shared; `occupations/` holds the settings of the code-table job, not a research |
 | `config/parsing/<source>/` | the bronze column contract |
 | `config/gold/` | one YAML per research: its gold tables (D-100) |
 | `config/models/` | one YAML per model run: function, input marts, parameters |
@@ -166,7 +168,9 @@ Full spec: `docs/instructions/cleaning_architecture.md`.
 - **Current steps:** `BandFilter`, `MembershipFilter`, `TopcodeCapStep`, `TopcodeAdjuster`,
   `DeflatorMergeStep`, `DerivedWeightsStep`, `AllocationFlag`, `MembershipFlag`
   (`absent_column="null"` gives a null flag with a warning when the column is missing),
-  `CrosswalkMap` (optional `key_columns` match the code and those columns together),
+  `CrosswalkMap` (optional `key_columns` match the code and those columns together;
+  `table_code_column` and `table_value_column` name the table's columns; rows outside `year_range`
+  keep the existing value),
   `RangeCheck`, `BandFlag`, `FunctionStep`. A phase "without new steps"
   may add `custom_functions.py` functions and optional step parameters, not `Step`
   classes (D-31).
@@ -222,6 +226,14 @@ Full spec: `docs/instructions/cleaning_architecture.md`.
   by survey year (pre-1992 grade completed, 1992+ attainment); 1/999/null and unmapped codes
   give null with `_prov_education_bridge_missing` (unmapped also warn). Only `EDUC` is read;
   pre-1992 rows also list the group codes 10, 20, 30, 70 (D-47) and code 73, some college (D-89).
+- **CPS occupation (D-112, D-113, D-116..D-119, D-121..D-123).** `src.jobs.build_occupation_crosswalk`
+  writes `cps_occ1990dd.csv` (code by survey-year range to `occ1990dd`, with ambiguity flags) and
+  `occ1990dd_group.csv` into `config/cleaning/crosswalks/` from `data/raw/occupations/`, CPS bronze
+  and `data/reference/occupations/`. Both are gitignored (D-121), so the job runs before the silver
+  run. `CrosswalkMap` steps write `occ1990dd`, `occ_group` (1962–67 from the committed coarse
+  tables) and `occ_ambiguous`, each also as `_ly` from `OCCLY`; `functions/occupation.py` writes
+  `occ_class`. `src.jobs.report_occupations` writes diagnostics of silver to
+  `outputs/occupations/<name>/`. Sources and known gaps: `config/cleaning/crosswalks/README.md`.
 - **CPS gold marts (D-67..D-69, D-73, D-83, D-88).** `int_cps_wage_sample` flags the weekly, hourly
   and labour samples and assigns the `pexp` cells; `cps_wages_weekly`, `cps_wages_hourly` and
   `cps_labor_supply` aggregate them; labour supply starts at income year 1963. `cps_wage_cells`

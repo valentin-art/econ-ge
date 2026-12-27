@@ -686,3 +686,18 @@ def test_from_config_passes_donors_through() -> None:
         config_dir=FIXTURES / "cps", source="ipums_cps_asec", donors={"d": donor}
     )
     assert ctx.donors["d"] is donor
+
+
+def test_crosswalk_column_that_starts_empty_keeps_its_dtype(tmp_path: Path) -> None:
+    # 200 empty cells before the first value: the dtype comes from every row.
+    rows = "".join(f"{code},\n" for code in range(200)) + "200,true\n"
+    (tmp_path / "xw.csv").write_text("code,flag\n" + rows)
+
+    context = CleaningContext.from_config(
+        config_dir=FIXTURES / "cps",
+        source="ipums_cps_asec",
+        crosswalks_dir=tmp_path,
+    )
+
+    assert context.crosswalks["xw"]["flag"].dtype == pl.Boolean
+    assert context.crosswalks["xw"]["flag"].to_list() == [None] * 200 + [True]

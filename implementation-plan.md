@@ -260,40 +260,50 @@ Drafts, in the order agreed with the user on 2026-12-23; each is one PR under th
   run on them gives the same estimates; the synthetic research gets a table from YAML alone; a
   missing column, also one missing from a single year's file, fails by name.
 
-## Phase draft: Occupation mapping
+## Phase EP-91. Occupation mapping
 
-- **Layer:** silver; the crosswalks and task tables are side inputs under `config/`. The core contract
-  reserves `occ_quadrant`; the new name is Q-20.
-- **Goal:** `OCC` and `OCCLY` in one occupation classification and five task categories, with
-  routineness and distance between occupations.
-- **Scope, detailed codes** (D-112): `occ1990dd` for survey years 1968–2025, with a column naming the
-  source classification. Dorn's crosswalks through 2019, our own table for the 2018 codes from 2020.
-- **Scope, categories** (D-113): non-routine cognitive, routine cognitive, routine manual, non-routine
-  manual, agriculture; `OCC` from 1962, `OCCLY` from 1963. The coarse codes before 1968 need one
-  table for `OCC` and another for `OCCLY`: the two lists differ.
-- **Scope, task measures** (D-114): routineness from DOT 1977 and distance from O*NET, each checked on
-  the other source.
-- **Scope, ambiguous codes:** a flag for source codes that split between several `occ1990dd` codes, so
-  that an analysis can leave them out. The harmonized code itself is never changed by it.
+- **Layer:** silver; the code tables are side inputs under `config/cleaning/crosswalks/`.
+- **Goal:** `OCC` and `OCCLY` in one occupation classification and five task categories.
+- **Scope, detailed codes** (D-112, D-117): `occ1990dd` for survey years 1968–2025, with a column naming
+  the source classification. Dorn's crosswalks through 2019, our own table for the 2018 codes from
+  2020; codes missing from Dorn's files go through `OCC90LY`.
+- **Scope, categories** (D-113, D-116, D-119): non-routine cognitive, routine cognitive, routine manual,
+  non-routine manual, agriculture; `OCC` from 1962, `OCCLY` from 1963. The coarse codes before 1968
+  need one table for `OCC` and another for `OCCLY`: the two lists differ.
+- **Scope, ambiguous codes** (D-118): a flag with selectable criteria, among them the double-coded sample
+  of Census Technical Paper 59, so that an analysis can leave such codes out. The harmonized code
+  itself is never changed by it.
 - **Scope, checks:** tests of the crosswalks (each code and year has exactly one target, the target
-  exists, no code of the data is left out silently); a report of occupational mobility at each
-  classification change, within an interview (`OCCLY` → `OCC`) and between two surveys (`CPSIDP`).
+  exists, no code of the data is left out silently); a report of coverage and category shares, and of
+  occupational mobility at each classification change, within an interview (`OCCLY` → `OCC`) and
+  between two surveys (`CPSIDP`, D-120).
 - **Scope, notebook:** a new, small diagnostic notebook in `notebooks/` (local, not in git: D-15) that
-  reads silver and the side tables and holds no mapping logic: coverage by year and classification; shares of the five
-  categories with the classification changes marked; the largest jumps of single `occ1990dd` codes;
-  the share of ambiguous codes; mobility by both measures; routineness by category, DOT against
-  O*NET; the nearest and farthest pairs of well-known occupations.
-- **Out of scope:** detailed occupations before 1968; a correction of the 1983 break with Census
-  Technical Paper 59, unless calibration needs it; a correction of mobility for coding errors
-  (`BACKLOG.md`, "Occupations").
-- **Decisions:** D-112 to D-114. Open: Q-19 (O*NET features), Q-20 (column names).
+  reads silver and the side tables and holds no mapping logic: coverage by year and classification;
+  shares of the five categories with the classification changes marked; the largest jumps of single
+  `occ1990dd` codes; the share of ambiguous codes; mobility by both measures.
+- **Out of scope:** routineness and distance (D-115, the draft below); detailed occupations before
+  1968; a correction of the 1983 break with Census Technical Paper 59, unless calibration needs it; a
+  correction of mobility for coding errors (`BACKLOG.md`, "Occupations").
+- **Decisions:** D-112, D-113, D-115 to D-123.
 - **Context:** `plans/occupation-mapping.md` (local, not in git): sources and links, measurements,
-  risks, details to settle before slicing.
+  risks. Raw files: `data/raw/occupations/`.
 - **Done when:** every worker of 1962–2025 (`OCC`) and 1963–2025 (`OCCLY`) has one of the five
   categories or a documented gap; from 1968 also `occ1990dd`; the shares at each classification
-  change and the mobility by both measures are reported; the crosswalk tests pass; ambiguous codes
-  carry the flag; every `occ1990dd` code has routineness and distances, or is listed as missing; the
-  diagnostic notebook runs from top to bottom.
+  change and the mobility by both measures are reported, with the years `CPSIDP` cannot link named as
+  gaps; the crosswalk tests pass; ambiguous codes carry the flag; the diagnostic notebook runs from
+  top to bottom.
+
+## Phase draft: Occupational tasks
+
+- **Layer:** side tables keyed to `occ1990dd`, after EP-91.
+- **Goal:** routineness of occupations and distance between them (D-114, D-115).
+- **Scope:** routineness from DOT 1977 and distance from O*NET, each checked on the other source; the
+  task panels of the diagnostic notebook (routineness by category, DOT against O*NET, the nearest
+  and farthest pairs of well-known occupations).
+- **Decisions:** D-114. Open: Q-19, Q-21, Q-22.
+- **Context:** `plans/occupation-mapping.md`, sections 4 and 5. Raw files are in `data/raw/occupations/`,
+  O*NET 31.1 included (`db_31_1_csv.zip`, https://www.onetcenter.org/dl_files/database/db_31_1_csv.zip).
+- **Done when:** every `occ1990dd` code has routineness and distances, or is listed as missing.
 
 ## Phase EP-90. Topcodes and labour-supply methodology
 

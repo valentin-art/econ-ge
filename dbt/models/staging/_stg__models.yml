@@ -181,6 +181,28 @@ models:
         description: "CPI price deflator; null if unknown"
       - name: gdp_pce_deflator
         description: "GDP PCE price deflator; null if unknown"
+      - name: occ1990dd
+        description: "Occupation, occ1990dd code; null if unknown or not harmonized"
+      - name: occ1990dd_ly
+        description: "Last year's occupation, occ1990dd code; null if unknown or not harmonized"
+      - name: occ_group
+        description: "Occupation group: 1 = non-routine cognitive, 2 = routine cognitive, 3 = routine manual, 4 = non-routine manual, 5 = agriculture; null if unknown"
+        tests:
+          - accepted_values:
+              arguments:
+                values: [1, 2, 3, 4, 5]
+      - name: occ_group_ly
+        description: "Last year's occupation group, codes of occ_group; null if unknown"
+        tests:
+          - accepted_values:
+              arguments:
+                values: [1, 2, 3, 4, 5]
+      - name: occ_ambiguous
+        description: "The occupation code may map to another occ1990dd; null if not assessed"
+      - name: occ_ambiguous_ly
+        description: "Last year's occupation code may map to another occ1990dd; null if not assessed"
+      - name: occ_class
+        description: "Source classification of the occupation codes; null if the year has none"
       - name: _prov_core_demographics_sex_missing
         description: "True where the sex code is not recognised."
       - name: _prov_education_bridge_missing
@@ -189,6 +211,22 @@ models:
         description: "True where race3 is unknown."
       - name: _prov_schooling_years_missing
         description: "True where educ_years is unknown."
+      - name: _prov_occ1990dd_missing
+        description: "True where occ1990dd is unknown; null before 1968."
+      - name: _prov_occ1990dd_ly_missing
+        description: "True where occ1990dd_ly is unknown; null before 1968."
+      - name: _prov_occ_group_coarse_missing
+        description: "True where the 1962-67 occ_group is unknown; null from 1968."
+      - name: _prov_occ_group_ly_coarse_missing
+        description: "True where the 1962-67 occ_group_ly is unknown; null from 1968."
+      - name: _prov_occ_group_missing
+        description: "True where occ_group is unknown; null before 1968."
+      - name: _prov_occ_group_ly_missing
+        description: "True where occ_group_ly is unknown; null before 1968."
+      - name: _prov_occ_ambiguous_missing
+        description: "True where occ_ambiguous is unknown; null before 1968."
+      - name: _prov_occ_ambiguous_ly_missing
+        description: "True where occ_ambiguous_ly is unknown; null before 1968."
       - name: _prov_usual_hours_missing
         description: "True where usual hours are not reported; null for years without the question."
       - name: _prov_usual_hours_out_of_bounds

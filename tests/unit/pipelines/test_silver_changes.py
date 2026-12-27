@@ -7,13 +7,13 @@ import polars as pl
 import pytest
 import structlog
 import yaml
+from occupation_stub import CROSSWALKS
 
 from src.pipelines import silver_changes
 from src.pipelines.cps_silver_pipeline import run_cps_silver_pipeline
 from src.pipelines.silver_changes import changes_from_previous
 
 CONFIG_ROOT = Path(__file__).resolve().parents[3] / "config" / "cleaning"
-CROSSWALKS = CONFIG_ROOT / "crosswalks"
 EVENT = "cps_silver_values_changed"
 
 
@@ -137,6 +137,8 @@ def _bronze(year: int) -> pl.DataFrame:
             "EMPSTAT": [10, 10],
             "AHRSWORKT": [40, 40],
             "FULLPART": [1, 1],
+            "OCC": [1, 1],
+            "OCCLY": [1, 1],
         }
     )
 

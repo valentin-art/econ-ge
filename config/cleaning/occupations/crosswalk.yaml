@@ -1,0 +1,5 @@
+# Settings of src.jobs.build_occupation_crosswalk; not a research folder.
+
+# D-123: a 1970 code is split if at least this share of its workers in Technical
+# Paper 59 would get another occ1990dd through their 1980 code.
+tp59_min_share: 0.20

@@ -1,6 +1,8 @@
 from collections.abc import Mapping
 from pathlib import Path
 
+from occupation_stub import CROSSWALKS
+
 from src.cleaning.base import Pipeline
 from src.cleaning.context import CleaningContext
 from src.cleaning.steps.registry import STEP_BUILDERS
@@ -26,7 +28,7 @@ def _build(research: str) -> tuple[CleaningContext, Pipeline]:
     context = CleaningContext.from_config(
         config_dir=ROOT / research,
         source="ipums_cps_asec",
-        crosswalks_dir=ROOT / "crosswalks",
+        crosswalks_dir=CROSSWALKS,
     )
     return context, Pipeline.from_config(
         ROOT / research / "pipeline.yaml", STEP_BUILDERS
