@@ -132,7 +132,7 @@ their file hash is part of `pipeline_hash`.
       **Done (2026-12-27):** the document, with every one of the 11 settings. The count of thin cells is quoted from
       the EP-84 report, before experience was extended to 48 years. No new rule in code, so no mutations.
 
-- [ ] **93.6** *(L)* Describe occupations in one document.
+- [x] **93.6** *(L)* Describe occupations in one document.
       Files: docs/methodology/{occupations,rule-index}.md; config/cleaning/crosswalks/README.md,
       config/cleaning/occupations/README.md
       Rules:
@@ -147,6 +147,8 @@ their file hash is part of `pipeline_hash`.
       Tests: uv run pytest tests/unit/pipelines/test_occupation_crosswalk_pipeline.py
       tests/unit/pipelines/test_occupation_entry_pipeline.py -q
       Methodology: unchanged; the two README files under config/cleaning/ lose the moved text
+      **Done (2026-12-27):** the document; both READMEs keep what is needed to run the jobs and link to it. The correlation
+      of the task distance with DOT is given as 0.48, the final report of EP-92. No new rule in code, so no mutations.
 
 - [ ] **93.7** *(M)* List the departures from `aa_clean`, delete the old plans, check coverage.
       Files: docs/methodology/{departures-from-aa-clean,README,rule-index}.md; delete

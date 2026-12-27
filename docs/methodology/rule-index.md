@@ -105,3 +105,27 @@ Step names are those of `config/cleaning/cps/pipeline.yaml` and `config/cleaning
 | `cps_wage_cells` | [Tables](cps-gold-tables.md#tables) | D-83 | `dbt/models/marts/labor/cps_wage_cells.sql` |
 | `cps_labor_supply` | [Tables](cps-gold-tables.md#tables) | D-49, D-69, D-83 | `dbt/models/marts/labor/cps_labor_supply.sql` |
 | `inequality_wage_cells`, `inequality_labor_supply`, `cps_wage_cells_yaml`, `cps_labor_supply_yaml` | [Tables declared in a file](cps-gold-tables.md#tables-declared-in-a-file) | D-100, D-101, D-102, D-104 | `config/gold/` |
+
+### Occupation codes and categories
+
+| Rule or step | Section | D-n | Code |
+|---|---|---|---|
+| `occ1990dd`, `occ1990dd_ly` | [The common classification](occupations.md#the-common-classification) | D-112, D-116, D-117, D-122 | `src/transforms/occupations/crosswalk.py` |
+| `occ_class` | [The common classification](occupations.md#the-common-classification) | D-116 | `src/cleaning/functions/occupation.py` |
+| Persons without a job, military, codes in no table | [Persons without an occupation](occupations.md#persons-without-an-occupation) | D-116; — for the codes without a job | `src/transforms/occupations/crosswalk.py` |
+| `occ_group`, `occ_group_ly` | [Five categories](occupations.md#five-categories) | D-113, D-119 | `src/transforms/occupations/crosswalk.py` |
+| `occ_group_coarse`, `occ_group_ly_coarse` | [Five categories](occupations.md#five-categories) | D-119 | `config/cleaning/crosswalks/cps_occ_coarse_group.csv`, `cps_occly_coarse_group.csv` |
+| `occ_ambiguous`, `occ_ambiguous_ly`; `tp59_min_share` | [Ambiguous codes](occupations.md#ambiguous-codes) | D-118, D-123 | `config/cleaning/occupations/crosswalk.yaml` |
+| Mobility | [Coverage and mobility](occupations.md#coverage-and-mobility) | D-120 | `src/transforms/occupations/mobility.py` |
+
+### Measures of occupations
+
+| Rule or step | Section | D-n | Code |
+|---|---|---|---|
+| Routineness; `floor_year`, `floor_percentile` | [Routineness](occupations.md#routineness) | D-114, D-125 | `src/transforms/occupations/tasks.py`, `config/cleaning/occupations/tasks.yaml` |
+| Task distance; `task_domains`, `onet_scale` | [Task distance](occupations.md#task-distance) | D-114, D-124; — for suppressed values | `src/transforms/occupations/distance.py`, `src/transforms/occupations/onet.py` |
+| Required education, Job Zone | [Entry requirements](occupations.md#entry-requirements) | D-126 | `src/transforms/occupations/onet31.py` |
+| Knowledge distance | [Knowledge distance](occupations.md#knowledge-distance) | D-126 | `src/transforms/occupations/onet31.py` |
+| Successors; `successor_min_share` | [How O*NET 31.1 reaches the occupations](occupations.md#how-onet-311-reaches-the-occupations) | D-126, D-127 | `src/transforms/occupations/successors.py` |
+| Checks | [Checks against other sources](occupations.md#checks-against-other-sources) | D-125 | `src/pipelines/occupation_task_report_pipeline.py` |
+| Place and form of the tables | [Part 2](occupations.md#part-2-measures-of-an-occupation) | D-128 | `src/pipelines/occupation_tasks_pipeline.py` |
