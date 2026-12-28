@@ -1315,3 +1315,13 @@ The user keeps the data where an agent session cannot reach them, runs the jobs,
 data. Numbers from the PSID do not enter git. Checks in the code print no values. The user reviews all PSID code
 before it is merged. Rejected: aggregate reports for debugging, because small cells, extremes and rare codes can
 point to single persons.
+
+## D-135. Agents may read the official PSID codebooks, frequencies included
+
+2026-12-28. Official PSID documentation that opens without a login may be read whole, with its frequencies: it is
+published, like the papers of D-134. The user checked that the variable descriptions and their frequencies open
+after a logout. The frequencies are not copied into code, tests or documents, and the synthetic files do not
+reproduce them. Numbers from the user's runs stay closed, also when they equal the codebook: the user compares
+them. The setup files and codebooks are kept in `docs/psid/`, outside git. Amends D-134, which allowed code labels
+only without frequencies. Rejected: cutting the frequencies out of the PDF files, which is fragile and protects
+nothing that is not already public.
