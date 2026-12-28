@@ -1298,3 +1298,20 @@ the PSID literature and conventions, not from the CPS. The GE model specificatio
 `asec_census` and CPS ORG move to the end of the plan: the user does not work on them for now and prepares other
 data for the model first. Amends D-91: the specification is no longer the last phase and does not wait for these
 two drafts; it still waits for every phase ahead of it. The details of each PSID phase are decided at its start.
+
+## D-134. PSID: agents write code and never see the data
+
+2026-12-28. The PSID conditions of use restrict AI tools in conjunction with PSID data, so agents work on the PSID
+phases without the data. The user reads the restriction as a ban on AI reading or processing the data, not on
+writing code without access to it. The full text was not read by an agent; the user checks the current version.
+
+Agents may use: variable names, column positions and types; codes and their labels without frequencies; published
+papers; synthetic data; and from a run of the user, only the name of a check, the wave, the variable and pass or
+fail. Agents may not use: PSID files or anything derived from them (bronze, silver, gold, warehouse, reports,
+logs), aggregates from the user's runs, also when debugging, and messages that hold values. They do not run PSID
+jobs on the real data.
+
+The user keeps the data where an agent session cannot reach them, runs the jobs, reads the reports and checks the
+data. Numbers from the PSID do not enter git. Checks in the code print no values. The user reviews all PSID code
+before it is merged. Rejected: aggregate reports for debugging, because small cells, extremes and rare codes can
+point to single persons.

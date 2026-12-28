@@ -394,6 +394,9 @@ analysis, the open questions and the tickets belong to the start of each phase.
   hand-written dbt SQL, and about 1,000–1,200 with tests. Documents, notebooks, YAML and CSV tables and
   generated dbt files are not counted. A phase that its tickets show to be larger is split before it starts.
 - **Every phase** adds its section to `docs/methodology/` (D-130).
+- **Data access (D-134):** agents write the code from metadata and test it on synthetic data; they never see PSID
+  data, raw or aggregated. The user runs the jobs, reads the reports and reviews all code. Where "Done when" asks
+  for a report or a count, the code produces it and the user confirms it; the numbers do not enter git.
 - **Out of scope for all of them:** wealth, consumption.
 
 ## Phase draft: PSID sources and bronze
@@ -402,11 +405,13 @@ analysis, the open questions and the tickets belong to the start of each phase.
 - **Goal:** the PSID files as typed Parquet, with the original variable names.
 - **Scope:** the family file of each wave from 1968 to 2023, the cross-year individual file and the
   Retrospective Occupation–Industry files of 1968–1980. The user downloads the archives by hand to
-  `data/raw/psid/`; the code reads the column layout from the setup files in the archives, parses the
-  fixed-width text and keeps a YAML list of variables, with a manifest and a schema check.
-- **To settle at the start:** the first wave; whether bronze holds all variables or the listed ones.
-- **Done when:** each chosen wave is in `bronze/psid/`, row counts equal the codebooks, and a repeated
-  run changes nothing.
+  a place that agent sessions cannot reach (D-134), given to the code by a setting; the code reads the column
+  layout from the setup files in the archives, parses the fixed-width text and keeps a YAML list of variables,
+  with a manifest and a schema check. A generator makes synthetic files from the setup files for the tests.
+- **To settle at the start:** the first wave; whether bronze holds all variables or the listed ones; where the
+  PSID layers and their warehouse are kept.
+- **Done when:** the parser passes on synthetic files, and the user confirms on the real ones that each chosen
+  wave is in bronze, row counts equal the codebooks, and a repeated run changes nothing.
 
 ## Phase draft: PSID panel
 

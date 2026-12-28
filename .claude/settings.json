@@ -28,6 +28,12 @@
       "Edit(/docs/**)",
       "Write(/docs/**)",
       "Write(/reviews/**)"
+    ],
+    "deny": [
+      "Read(/data/**/psid/**)",
+      "Read(/data/**/psid*)",
+      "Read(/outputs/**/psid/**)",
+      "Read(/outputs/**/psid*)"
     ]
   }
 }

@@ -189,6 +189,15 @@ Documents, each with one job:
 
 Closed phases with this workflow: EP-68, EP-73, EP-74, EP-75, EP-76, EP-77, EP-78, EP-79, EP-80, EP-81, EP-82, EP-83, EP-84, EP-85, EP-86, EP-87, EP-88, EP-89, EP-90, EP-91, EP-92, EP-93 (`docs/tickets/EP-n.md`).
 
+## PSID data: no access for agents (D-134)
+
+Applies to the main session and every subagent. Never open, list, query or run a job on PSID data or
+anything derived from them (bronze, silver, gold, warehouse, reports, logs), raw or aggregated, wherever
+they are kept. Do not ask the user for values, counts or shares. Work from variable names, layouts, code
+labels without frequencies, published papers and synthetic data; from the user's runs, take only the
+check name, wave, variable and pass or fail. PSID checks and errors in the code must print no values. The user runs
+the jobs and reviews all PSID code before merge.
+
 ## Autonomous mode
 
 - `/run-phase <EP-n> [ticket=n.M] [review=n.M]` (`.claude/skills/run-phase/SKILL.md`) runs
