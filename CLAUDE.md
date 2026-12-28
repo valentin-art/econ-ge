@@ -195,7 +195,7 @@ Applies to the main session and every subagent. Never open, list, query or run a
 anything derived from them (bronze, silver, gold, warehouse, reports, logs), raw or aggregated, wherever
 they are kept. Do not ask the user for values, counts or shares. Work from variable names, layouts, code
 labels, published papers and synthetic data; from the user's runs, take only the check name, wave,
-variable and pass or fail. Official PSID documentation that opens without a login may be read whole, but
+variable, pass or fail, and the class and code line of an unexpected error (D-138). Official PSID documentation that opens without a login may be read whole, but
 its frequencies are never copied into code, tests or documents. Setup files are in `docs/psid/setup/`,
 codebooks in `docs/psid/codebooks/`, both gitignored. PSID checks and errors in the code must print no values. The user runs
 the jobs and reviews all PSID code before merge.
