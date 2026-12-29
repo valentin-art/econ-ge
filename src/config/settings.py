@@ -79,8 +79,42 @@ class DataPaths(BaseSettings):
         return self.reference / "ipums" / collection
 
 
+class PsidRootError(ValueError):
+    """PSID_ROOT breaks a rule; the message never quotes the path."""
+
+
+class PsidPaths(BaseSettings):
+    """The PSID folders, absolute and outside the repository (D-136); checked on use."""
+
+    model_config = SettingsConfigDict(env_prefix="PSID_")
+
+    # No default, and `DATA_ROOT` never stands in for it.
+    root: str = ""
+
+    @property
+    def raw(self) -> Path:
+        return self._folder("raw")
+
+    @property
+    def bronze(self) -> Path:
+        return self._folder("bronze")
+
+    def _folder(self, name: str) -> Path:
+        if not self.root:
+            raise PsidRootError("PSID_ROOT is not set")
+        root = Path(self.root)
+        if not root.is_absolute():
+            raise PsidRootError("PSID_ROOT must be an absolute path")
+        # Resolved, so that a symlink into the repository counts.
+        folder = (root / name).resolve()
+        if any(p.is_relative_to(_REPO_ROOT) for p in (root.resolve(), folder)):
+            raise PsidRootError("PSID_ROOT must be outside the repository")
+        return folder
+
+
 class Settings(BaseSettings):
     paths: DataPaths = DataPaths()
+    psid: PsidPaths = PsidPaths()
     # Sibling of data/, not nested under DataPaths - holds versioned YAML +
     # crosswalk config for the src/cleaning/ methodology layer
     # (CleaningContext.from_config), not raw/bronze/silver data.

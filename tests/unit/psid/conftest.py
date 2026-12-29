@@ -1,6 +1,10 @@
-"""Synthetic PSID setup texts; no PSID data is read (D-134)."""
+"""Synthetic PSID setup texts, records and archives; no PSID data is read (D-134)."""
+
+from zipfile import ZipFile
 
 import pytest
+
+from src.config.settings import PsidPaths, settings
 
 # (type, name, start, end)
 FOUR_VARIABLES = (
@@ -50,6 +54,37 @@ def build_records(values, variables=FOUR_VARIABLES, ending=b"\n") -> list[bytes]
         + ending
         for row in values
     ]
+
+
+@pytest.fixture(autouse=True)
+def psid_root(monkeypatch, tmp_path):
+    """Every PSID test works under `tmp_path`, so none can reach a real PSID_ROOT."""
+    root = tmp_path / "psid"
+    root.mkdir()
+    monkeypatch.setenv("PSID_ROOT", str(root))
+    monkeypatch.setattr(settings, "psid", PsidPaths())
+    return root
+
+
+@pytest.fixture
+def make_archive(psid_root):
+    """Zip a synthetic `raw/{file}.zip` of three records; `v2` sets the field V2."""
+
+    def make(file="FAM1968", v2=("11111", "22222", "33333"), members=None):
+        if members is None:
+            values = [{"V1": "1", "V2": text, "V9": "ab"} for text in v2]
+            members = {
+                f"Data/{file}.TXT": b"".join(build_records(values)),
+                f"{file.lower()}.do": build_setup_text(file).encode("cp1252"),
+            }
+        path = psid_root / "raw" / f"{file.lower()}.zip"
+        path.parent.mkdir(exist_ok=True)
+        with ZipFile(path, "w") as archive:
+            for name, content in members.items():
+                archive.writestr(name, content)
+        return path
+
+    return make
 
 
 @pytest.fixture

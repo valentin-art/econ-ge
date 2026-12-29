@@ -106,7 +106,7 @@ a test that reads `docs/psid/setup/` skips when the folder is absent. No codeboo
       Hand mutations, each failed a test: every check off, unconverted text kept as null, no finite check, blank
       not null, no strip, strip of all white space, not Latin-1, CRLF kept, the line stripped before its length.
 
-- [ ] **94.4** *(L)* Build PSID bronze from the archives with a manifest and a safe job.
+- [x] **94.4** *(L)* Build PSID bronze from the archives with a manifest and a safe job.
       Files: src/config/settings.py; src/pipelines/psid_bronze_pipeline.py; src/jobs/parse_psid_bronze.py;
       tests/unit/config/test_settings.py; tests/unit/psid/{conftest,test_pipeline,test_job}.py
       Rules:
@@ -128,6 +128,14 @@ a test that reads `docs/psid/setup/` skips when the folder is absent. No codeboo
       relative or in the repository -> error; a marker value never appears in stdout or stderr.
       Local: all 44 layouts with 3 synthetic rows each pass (Rows replaced by 3), else skip.
       Methodology: unchanged
+      **Done (2026-12-29):** the job builds `bronze/` and prints only check lines. Assumptions: a damaged manifest
+      stops the run (`psid unexpected_... fail`), and the user deletes it to rebuild; `settings_hash` covers the
+      order of the list; `PARSER_VERSION` is raised by hand when the parser changes its output; an error without a
+      file has the subject `psid`; a Polars panic is caught too, though Rust may print its own line to stderr.
+      Every PSID test sets PSID_ROOT to a temporary folder. Hand mutations, each failed a test: every check and
+      PSID_ROOT rule off, the `raw/` check off, each hash and the version left out of `unchanged`, `--force`,
+      `--file` and the exit code ignored, the manifest saved late or without the other entries, a temporary file
+      left, the message added to the unexpected line, the first of our frames instead of the last.
 
 Manual step after the phase, for the user: close the agent sessions, open the container, set `PSID_ROOT`, run
 `uv run python -m src.jobs.parse_psid_bronze` twice (44 `pass`, then 44 `unchanged`), and report only the check lines.
