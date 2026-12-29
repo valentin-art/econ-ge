@@ -1,6 +1,7 @@
 """CLI entry point: parse the PSID archives under `PSID_ROOT` into bronze parquet.
 
-No network: the archives are put into `raw/` by hand. The output holds no values (D-134).
+No network: the archives are put into `raw/` by hand. Stdout holds no values (D-134). Pass on
+stdout only: a Polars panic may write its own text to stderr.
     uv run python -m src.jobs.parse_psid_bronze [--file FAM1968] [--force]
 """
 

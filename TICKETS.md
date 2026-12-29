@@ -137,5 +137,20 @@ a test that reads `docs/psid/setup/` skips when the folder is absent. No codeboo
       `--file` and the exit code ignored, the manifest saved late or without the other entries, a temporary file
       left, the message added to the unexpected line, the first of our frames instead of the last.
 
+- [x] **94.R** *(S)* Review fixes of phase EP-94.
+      Files: src/pipelines/psid_bronze_pipeline.py; src/jobs/parse_psid_bronze.py;
+      tests/unit/psid/{__init__,test_pipeline,test_variables}.py
+      Rules:
+      - `written_file` compares the content of the re-read Parquet, not only its types and row count.
+      - The individual list equals the variables of IND2023ER chosen by label (local test, needs the setup files).
+      - `tests/unit/psid` is a package, so its `conftest.py` no longer hides the one of `tests/unit/dbt`.
+      - The job's docstring says that a Polars panic may write its own text to stderr: pass on stdout only.
+      Methodology: unchanged
+      **Done (2026-12-29):** review round 1 graded the phase A: one must-fix (documents, done with the phase
+      documents), four cheap fixes (here), two deferred. Updated tests: `test_written_file_keeps_the_old_output`
+      (one changed value), new `test_individual_list_is_the_one_chosen_by_label`. Hand mutations, each failed a
+      test: ER30020 replaced by ER30023 (age); the height compared instead of the content. `PARSER_VERSION` stays 1,
+      so bronze files already built stay valid.
+
 Manual step after the phase, for the user: close the agent sessions, open the container, set `PSID_ROOT`, run
 `uv run python -m src.jobs.parse_psid_bronze` twice (44 `pass`, then 44 `unchanged`), and report only the check lines.

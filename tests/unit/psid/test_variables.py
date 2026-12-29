@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 
 import pytest
@@ -11,6 +12,13 @@ SETUP_DIR = ROOT / "docs" / "psid" / "setup"
 FAMILY_FILES = [f"FAM{year}" for year in range(1968, 1994)] + [
     f"FAM{year}ER" for year in [*range(1994, 1998), *range(1999, 2024, 2)]
 ]
+# The individual variables bronze keeps, by label; birth weight (ER32014) is not one.
+LISTED = re.compile(
+    r"INTERVIEW NUMBER|^PERSON NUMBER|^SEQUENCE NUMBER"
+    r"|^RELATION(SHIP)? TO (HEAD|REFERENCE PERSON)"
+    r"|\bIND(IVIDUAL)?\b.*\b(WEIGHT|WT)\b"
+    r"|^SAMPLING ERROR|^SEX OF INDIVIDUAL|^WHETHER SAMPLE OR NONSAMPLE"
+)
 
 
 def test_files_and_counts():
@@ -36,6 +44,15 @@ def test_listed_names_are_in_the_setup_files():
 
         assert set(listed.variables) <= set(is_string)
         assert not any(is_string[name] for name in listed.decimals)
+
+
+@pytest.mark.skipif(not SETUP_DIR.is_dir(), reason="no local PSID setup files")
+def test_individual_list_is_the_one_chosen_by_label():
+    text = (SETUP_DIR / "IND2023ER.do").read_text(encoding="cp1252")
+    variables = parse_setup(text, "IND2023ER").variables
+    by_label = {v.name for v in variables if LISTED.search(v.label)}
+
+    assert by_label == set(load_psid_variables(CONFIG)["IND2023ER"].variables)
 
 
 def load_text(tmp_path, text):

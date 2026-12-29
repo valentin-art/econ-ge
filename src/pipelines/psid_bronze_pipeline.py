@@ -138,7 +138,7 @@ def _write_checked(frame: pl.DataFrame, target: Path, file: str) -> str:
     try:
         frame.write_parquet(temporary)
         written = pl.read_parquet(temporary)
-        if written.schema != frame.schema or written.height != frame.height:
+        if written.schema != frame.schema or not written.equals(frame):
             raise PsidCheckError(file, "written_file")
         digest = _sha256(temporary)
         temporary.replace(target)

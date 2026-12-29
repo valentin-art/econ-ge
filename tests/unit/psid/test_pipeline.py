@@ -214,7 +214,14 @@ def retyped(frame):
     return frame.with_columns(pl.col("V1").cast(pl.String))
 
 
-@pytest.mark.parametrize("damage", [shorter, renamed, retyped])
+def one_value(frame):
+    first = pl.int_range(pl.len()) == 0
+    return frame.with_columns(
+        pl.when(first).then(pl.col("V1") + 1).otherwise("V1").alias("V1")
+    )
+
+
+@pytest.mark.parametrize("damage", [shorter, renamed, retyped, one_value])
 def test_written_file_keeps_the_old_output(
     psid_root, make_archive, monkeypatch, damage
 ):
