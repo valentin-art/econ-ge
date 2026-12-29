@@ -1,6 +1,8 @@
 from pathlib import Path
 
-from src.config.settings import DataPaths
+import pytest
+
+from src.config.settings import DataPaths, PsidPaths, PsidRootError
 from src.extractors.bea import bea_api
 from src.extractors.ipums import ipums_api
 
@@ -55,3 +57,45 @@ def test_extractor_default_storage_dirs_use_raw(monkeypatch, tmp_path):
     assert (
         ipums_api.IPUMSExtractor(api_key="k").storage_dir == tmp_path / "raw" / "ipums"
     )
+
+
+def psid_paths(monkeypatch, root) -> PsidPaths:
+    """PsidPaths under a test value; the real PSID_ROOT of `.env` is never used."""
+    if root is None:
+        monkeypatch.delenv("PSID_ROOT", raising=False)
+    else:
+        monkeypatch.setenv("PSID_ROOT", str(root))
+    return PsidPaths()
+
+
+def test_psid_folders_are_under_psid_root(monkeypatch, tmp_path):
+    """D-136: raw/ and bronze/ under PSID_ROOT, whatever DATA_ROOT says."""
+    monkeypatch.setenv("DATA_ROOT", str(tmp_path / "data"))
+
+    paths = psid_paths(monkeypatch, tmp_path / "psid")
+
+    assert paths.raw == tmp_path / "psid" / "raw"
+    assert paths.bronze == tmp_path / "psid" / "bronze"
+    assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize(
+    "root", [None, "", "psid", "~/psid", _REPO_ROOT, _REPO_ROOT / "data" / "psid"]
+)
+def test_bad_psid_root_fails_on_use(monkeypatch, root):
+    paths = psid_paths(monkeypatch, root)
+
+    for name in ("raw", "bronze"):
+        with pytest.raises(PsidRootError, match="PSID_ROOT"):
+            getattr(paths, name)
+
+
+def test_symlink_into_the_repository_counts(monkeypatch, tmp_path):
+    (tmp_path / "link").symlink_to(_REPO_ROOT)
+    (tmp_path / "psid").mkdir()
+    (tmp_path / "psid" / "bronze").symlink_to(_REPO_ROOT / "data")
+
+    with pytest.raises(PsidRootError):
+        psid_paths(monkeypatch, tmp_path / "link").raw
+    with pytest.raises(PsidRootError):
+        psid_paths(monkeypatch, tmp_path / "psid").bronze

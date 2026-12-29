@@ -399,19 +399,23 @@ analysis, the open questions and the tickets belong to the start of each phase.
   for a report or a count, the code produces it and the user confirms it; the numbers do not enter git.
 - **Out of scope for all of them:** wealth, consumption.
 
-## Phase draft: PSID sources and bronze
+## Phase EP-94. PSID sources and bronze
 
 - **Layer:** raw, bronze.
 - **Goal:** the PSID files as typed Parquet, with the original variable names.
-- **Scope:** the family file of each wave from 1968 to 2023, the cross-year individual file and the
-  Retrospective Occupation–Industry files of 1968–1980. The user downloads the archives by hand to
-  a place that agent sessions cannot reach (D-134), given to the code by a setting; the code reads the column
-  layout from the setup files in the archives, parses the fixed-width text and keeps a YAML list of variables,
-  with a manifest and a schema check. A generator makes synthetic files from the setup files for the tests.
-- **To settle at the start:** the first wave; whether bronze holds all variables or the listed ones; where the
-  PSID layers and their warehouse are kept.
-- **Done when:** the parser passes on synthetic files, and the user confirms on the real ones that each chosen
-  wave is in bronze, row counts equal the codebooks, and a repeated run changes nothing.
+- **Scope:** the 43 family files of 1968–2023 and the cross-year individual file (`IND2023ER`). The code reads the
+  column layout, the labels and the expected row count from the Stata setup files, parses the fixed-width text in
+  the archives, and keeps the variables of a YAML list, with a manifest and a schema check. A generator makes
+  synthetic archives from the setup files for the tests. The Retrospective Occupation–Industry files are not
+  needed: the family files of 1968–1980 already hold their three-digit codes for heads and wives.
+- **Data access (D-134, D-135):** the user keeps the archives and every PSID output in an encrypted container
+  that is closed during agent sessions; the code gets its place from a setting of its own, not from `DATA_ROOT`.
+  The job prints only the wave, the name of a check, the variable and pass or fail, and for an unexpected error
+  its class and place in the code (D-138); no message holds a value or a count.
+- **Decisions:** the first wave is 1968; D-136 (sources, `PSID_ROOT`, listed variables), D-137 (types and
+  decimals), D-138 (unexpected errors).
+- **Done when:** the parser passes on synthetic archives, and the user confirms on the real ones that every wave
+  is in bronze, the row counts equal those of the setup files, and a repeated run changes nothing.
 
 ## Phase draft: PSID panel
 
@@ -468,11 +472,11 @@ analysis, the open questions and the tickets belong to the start of each phase.
 
 - **Layer:** silver; reuses the tables in `config/cleaning/crosswalks/`.
 - **Goal:** the occupation of each worker in `occ1990dd` and the five task categories (D-112, D-113).
-- **Scope:** 1970 Census codes through 2001, those of 1968–1980 from the retrospective files; 2000 codes
-  from 2003; 2010 codes from 2017. Dorn's crosswalks for all three are already in the project. The link
+- **Scope:** 1970 Census codes through 2001, those of 1968–1980 from the family files (D-136); 2000 codes
+  from 2003; 2010 codes in 2017–2023. Dorn's crosswalks for all three are already in the project. The link
   to routineness and distances goes through `occ1990dd` (D-124, D-125).
-- **To check:** the coverage of the retrospective files, which hold selected heads and wives only; the
-  codes in the waves after 2017; the coverage of spouses in the early waves.
+- **To check:** the coverage of the 1968–1980 codes, which exist for selected heads and wives only; the coverage of
+  spouses in the early waves.
 - **Done when:** every employed person of the covered waves has a category or a documented gap, and the
   category shares at each change of classification are reported.
 
@@ -484,7 +488,7 @@ analysis, the open questions and the tickets belong to the start of each phase.
   sample, so that the periods compare; transition tables of the five categories; mobility by age,
   education and sex; moves into and out of employment.
 - **Scope, coding errors:** a flag for a probable false move, with the raw move kept beside it. The
-  retrospective files are the reference (Kambourov and Manovskii 2008), but they end in 1980, so a later
+  retrospective codes of 1968–1980 are the reference (Kambourov and Manovskii 2008), but they end in 1980, so a later
   move needs other evidence, such as a change of employer.
 - **To settle at the start:** the rule for a real move. The correction for the CPS stays in
   `BACKLOG.md` ("Occupations").

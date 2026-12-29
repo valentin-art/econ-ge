@@ -1325,3 +1325,39 @@ reproduce them. Numbers from the user's runs stay closed, also when they equal t
 them. The setup files and codebooks are kept in `docs/psid/`, outside git. Amends D-134, which allowed code labels
 only without frequencies. Rejected: cutting the frequencies out of the PDF files, which is fragile and protects
 nothing that is not already public.
+
+## D-136. PSID bronze: sources, place and variables
+
+2026-12-28 (EP-94). Bronze takes the 43 family files of 1968–2023 and the individual file `IND2023ER`. The column
+layout, the labels and the expected row count come from the Stata setup file inside each archive, so that layout
+and data are of one release. The Retrospective Occupation–Industry files are not used: the family files of
+1968–1980 already hold their three-digit codes for heads and wives, added in 2013.
+
+The archives and all PSID output are under `PSID_ROOT` (`raw/`, `bronze/`), an absolute path outside the
+repository without a default. `DATA_ROOT` never stands in for it. The job stops before it creates anything when
+the setting or `raw/` is missing: an unmounted container leaves an ordinary folder, and the output would land on
+an unencrypted disk.
+
+Bronze keeps only the variables listed in `config/parsing/psid/variables.yaml`: at first the interview and person
+numbers, sequence numbers, relation to the head and all individual weights. This is an exception to the rule that
+bronze drops no columns; rows, names and codes are unchanged. A later phase adds its variables and the user runs
+the job again. Rejected: all columns (up to 5,632 in a file); the variables of all later phases now, which would
+settle their measures before those phases.
+
+## D-137. PSID bronze: types and decimals
+
+2026-12-28 (EP-94). A variable marked `str` in the setup file stays a string, without outer spaces. The others are
+`Int64`; the field width is in the manifest, so a leading zero can be restored. Blank is null, and codes such as 0,
+9 and 999 stay. A record of another length than the layout fails the file.
+
+The setup files do not mention decimals. The codebook formats and the field widths show that the point is written
+in the text, so the numbers are stored as they are, without scaling. The YAML list marks the decimal variables
+(`Float64`), and the check `decimal_point` fails when a marked variable has no point in any value. Without the
+check, a point that is only implied would be a silent factor of 10 or 100.
+
+## D-138. The PSID job may print the class and the place of an unexpected error
+
+2026-12-28 (EP-94). An unexpected error is reported as the file, the class of the exception and the module and line
+of our code, without its message and without a traceback, which can quote values. Amends D-134, which allowed only
+the check, the wave, the variable and pass or fail. The place in the code holds no data and makes errors easier to
+fix without access to them.
