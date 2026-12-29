@@ -57,7 +57,7 @@ a test that reads `docs/psid/setup/` skips when the folder is absent. No codeboo
       identity check off, columns check off, positions check off, `long` taken as a string, variable left out of
       the error text.
 
-- [ ] **94.2** *(M)* Declare the bronze variables of each PSID file.
+- [x] **94.2** *(M)* Declare the bronze variables of each PSID file.
       Files: config/parsing/psid/variables.yaml; src/config/psid_parsing.py; tests/unit/psid/test_variables.py
       Rules:
       - Form: `files: {FAM1968: {variables: [...], decimals: [...]}}`, flow-style lists; `decimals` is optional and
@@ -68,13 +68,20 @@ a test that reads `docs/psid/setup/` skips when the folder is absent. No codeboo
         V4302, V5202, V5702, V6302, V6902, V7502, V8202, V8802, V10002, V11102, V12502, V13702, V14802, V16302,
         V17702, V19002, V20302, V21602, ER2002, ER5002, ER7002, ER10002, ER13002, ER17002, ER21002, ER25002,
         ER36002, ER42002, ER47302, ER53002, ER60002, ER66002, ER72002, ER78002, ER82002.
-      - IND2023ER, 200 variables found by label: 43 `INTERVIEW NUMBER`, `PERSON NUMBER` (ER30002), 42 `SEQUENCE
-        NUMBER` (none in 1968), 43 `RELATION(SHIP) TO HEAD / REFERENCE PERSON`, 67 individual weights (57 core or
-        core/immigrant, 5 Latino, 5 combined), ER31996, ER31997, ER32000, ER32006. `decimals`: the weights whose
+      - IND2023ER, 202 variables found by label: 43 `INTERVIEW NUMBER`, `PERSON NUMBER` (ER30002), 42 `SEQUENCE
+        NUMBER` (none in 1968), 43 `RELATION(SHIP) TO HEAD / REFERENCE PERSON`, 69 individual weights (57 core or
+        core/immigrant, 6 Latino, 6 combined), ER31996, ER31997, ER32000, ER32006. `decimals`: the weights whose
         codebook format NUM(w.d) has d > 0.
-      Tests: the 44 keys; 44 family and 200 individual variables; ER30019 is a decimal, ER30001 is not; each loader
+      Tests: the 44 keys; 44 family and 202 individual variables; ER30019 is a decimal, ER30001 is not; each loader
       error. Local: every listed name is in its setup file and no decimal is a `str`, else skip.
       Methodology: updated: config/parsing/psid/variables.yaml (D-136, D-137)
+      **Done (2026-12-29):** 246 variables. The plan counted 67 weights and missed the 1994 pair ER33120 (`LAT IND
+      WEIGHT 94`) and ER33121 (`COMBO IND WEIGHT 94`); the user added both. Decimals: 55 weights, all but the 14
+      cross-section weights of 1997-2023, whose format has no decimals. Assumptions: V3 (1968, `FAMILY NUMBER`) is a
+      family id; ER32014 (birth weight) is not a sampling weight; an empty `decimals` or `files` and a repeated file
+      are errors too. Hand mutations, each failed a test: the checks for a stray decimal, a duplicate, an empty
+      list, an unknown key and a repeated file off; in the YAML a file or a variable removed, a wrong decimal, an
+      unknown name.
 
 - [ ] **94.3** *(M)* Parse fixed-width records into typed columns without exposing values.
       Files: src/parsers/psid/records.py; tests/unit/psid/{conftest,test_records}.py
