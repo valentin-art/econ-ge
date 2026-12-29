@@ -36,7 +36,7 @@ a test that reads `docs/psid/setup/` skips when the folder is absent. No codeboo
         `test-writer`. The closed container stays the real barrier.
       Methodology: unchanged
 
-- [ ] **94.1** *(M)* Read a PSID Stata setup file into a checked layout.
+- [x] **94.1** *(M)* Read a PSID Stata setup file into a checked layout.
       Files: src/parsers/psid/{__init__,checks,setup_file}.py; tests/unit/psid/{conftest,test_setup_file}.py
       Rules:
       - `PsidCheckError(file, check, variable=None)`; its text is `FAM1968 setup_columns fail`, or
@@ -51,6 +51,11 @@ a test that reads `docs/psid/setup/` skips when the folder is absent. No codeboo
       record_length 11, only V9 a string, `V197_A` at 7-9; one broken text per check gives that check name.
       Local: all 44 setup files parse, else skip.
       Methodology: unchanged
+      **Done (2026-12-29):** all 44 local setup files parse. Assumptions: `ascii_file_date` is the header text
+      as written; labels are kept verbatim; a missing or repeated label and a repeated name are `setup_columns`;
+      only `str` and `long` are accepted as types. Hand mutations, each failed a test: unread text allowed,
+      identity check off, columns check off, positions check off, `long` taken as a string, variable left out of
+      the error text.
 
 - [ ] **94.2** *(M)* Declare the bronze variables of each PSID file.
       Files: config/parsing/psid/variables.yaml; src/config/psid_parsing.py; tests/unit/psid/test_variables.py
