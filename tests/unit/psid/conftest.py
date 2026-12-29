@@ -40,6 +40,23 @@ using [path]\\{file}.txt, clear
 """
 
 
+def build_records(values, variables=FOUR_VARIABLES, ending=b"\n") -> list[bytes]:
+    """Fixed-width lines; `values` holds one {name: text} per record, unnamed fields blank."""
+    return [
+        "".join(
+            row.get(name, "").rjust(end - start + 1)
+            for _, name, start, end in variables
+        ).encode("latin-1")
+        + ending
+        for row in values
+    ]
+
+
 @pytest.fixture
 def setup_text():
     return build_setup_text
+
+
+@pytest.fixture
+def records():
+    return build_records

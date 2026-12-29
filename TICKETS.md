@@ -83,7 +83,7 @@ a test that reads `docs/psid/setup/` skips when the folder is absent. No codeboo
       list, an unknown key and a repeated file off; in the YAML a file or a variable removed, a wrong decimal, an
       unknown name.
 
-- [ ] **94.3** *(M)* Parse fixed-width records into typed columns without exposing values.
+- [x] **94.3** *(M)* Parse fixed-width records into typed columns without exposing values.
       Files: src/parsers/psid/records.py; tests/unit/psid/{conftest,test_records}.py
       Rules:
       - `parse_records(lines, layout, selected) -> pl.DataFrame`: reads line by line and slices only the listed
@@ -99,6 +99,12 @@ a test that reads `docs/psid/setup/` skips when the folder is absent. No codeboo
       line short or long -> `record_length`; one row fewer -> `row_count`. For each failure, a marker value such as
       `7Q7Q7` is absent from the error text and `__cause__` is None.
       Methodology: unchanged
+      **Done (2026-12-29):** `decimal_point` is tested per variable; an all-blank decimal passes. Assumptions: only
+      spaces are a blank, so a tab or a lone `.` fails `numeric`; `+5` is 5; an exponent form such as `1e5` is read
+      in a decimal and fails in an integer; a number beyond Int64 fails; one line ending is removed, so an empty
+      last line fails `record_length`. A synthetic file of 90,000 records and 200 fields takes 11 s and 1.1 GB.
+      Hand mutations, each failed a test: every check off, unconverted text kept as null, no finite check, blank
+      not null, no strip, strip of all white space, not Latin-1, CRLF kept, the line stripped before its length.
 
 - [ ] **94.4** *(L)* Build PSID bronze from the archives with a manifest and a safe job.
       Files: src/config/settings.py; src/pipelines/psid_bronze_pipeline.py; src/jobs/parse_psid_bronze.py;
