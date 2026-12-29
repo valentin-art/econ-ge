@@ -63,6 +63,15 @@ them) and potential experience are row-level silver variables. IPUMS ASEC is
 the main CPS source; Census March and ORG files may feed silver folders of their own, not built
 yet. The NBER bronze loaded now only validates IPUMS CPS (D-25, D-106).
 
+**PSID bronze (D-134..D-138).** `src.jobs.parse_psid_bronze` reads `PSID_ROOT/raw/*.zip` and writes
+`PSID_ROOT/bronze/{file}.parquet` with `_MANIFEST.yaml`. `PSID_ROOT` is an absolute path outside the
+repository with no default, never replaced by `DATA_ROOT`; the job stops when it or `raw/` is
+missing, so an unmounted container never gets output on an open disk. A file is rebuilt when its
+archive, list, `PARSER_VERSION` or Parquet changed. The code prints only check lines and, for an
+unexpected error, its class and code line, never a value; only stdout may be passed on, since a Polars
+panic may write its own text to stderr. Agents never run it on the data. Rules:
+`docs/methodology/psid-sources.md`.
+
 **One config per research (D-92, D-96, D-97).** `config/cleaning/<name>/` holds the extraction
 request (`extract.yaml`), the steps (`pipeline.yaml`), `source_profile.yaml` and the tables the
 steps need, and builds `silver/<name>/`; `crosswalks/` (shared) and `occupations/` (settings of
@@ -114,7 +123,7 @@ parsing — `docs/ipums_cps_parsing.md`, `docs/ipums_bronze_cli.md`; BEA silver 
 
 | Path | Role |
 |---|---|
-| `src/config/` | `settings.py` (`Settings`, env-driven infrastructure), `sources.py` (fixed source constants: tables, sample window, reference year), `parsing.py` |
+| `src/config/` | `settings.py` (`Settings`, env-driven infrastructure), `sources.py` (fixed source constants: tables, sample window, reference year), `parsing.py`, `psid_parsing.py` (the PSID variable list) |
 | `src/extractors/` | download and cache raw data; `base.py`, `manifest.py`, one subpackage per source |
 | `src/parsers/` | raw → bronze per source; `cps/dictionary_lookup.py` resolves code meanings from saved dictionaries |
 | `src/schemas/` | bronze and silver column contracts |
@@ -123,7 +132,7 @@ parsing — `docs/ipums_cps_parsing.md`, `docs/ipums_bronze_cli.md`; BEA silver 
 | `src/transforms/bea/` | BEA capital services, rental prices, deflators, diagnostics |
 | `src/transforms/occupations/` | occupation code tables, Technical Paper 59 extraction, silver diagnostics, task, entry-requirement and distance measures with their checks |
 | `src/input_output/` | the IO boundary: csv, parquet |
-| `src/pipelines/` | stage orchestration in plain Python (`cps_swap_pipeline.py`, `cps_silver_pipeline.py`, `model_input_pipeline.py`, `model_pipeline.py`, `gold_tables_pipeline.py`, `tp59_pipeline.py`, `occupation_crosswalk_pipeline.py`, `occupation_report_pipeline.py`, `occupation_tasks_pipeline.py`, `occupation_entry_pipeline.py`, `occupation_task_report_pipeline.py`) |
+| `src/pipelines/` | stage orchestration in plain Python (`psid_bronze_pipeline.py`, `cps_swap_pipeline.py`, `cps_silver_pipeline.py`, `model_input_pipeline.py`, `model_pipeline.py`, `gold_tables_pipeline.py`, `tp59_pipeline.py`, `occupation_crosswalk_pipeline.py`, `occupation_report_pipeline.py`, `occupation_tasks_pipeline.py`, `occupation_entry_pipeline.py`, `occupation_task_report_pipeline.py`) |
 | `src/gold/` | tables of `config/gold/`: YAML content in, a plain SELECT out; knows nothing of dbt (D-103) |
 | `src/models/` | models as pure functions (D-74) |
 | `src/jobs/` | thin `click` CLIs over pipelines (`uv run python -m src.jobs.<name>`) |
@@ -324,7 +333,7 @@ until the model-specification phase decides the capital concepts.
 
 - **Polars for new cleaning-layer code**; existing BEA/parser/schema code stays pandas (D-2).
 - `structlog.get_logger(__name__)` for logging; stdlib `logging` only in `src/utils/logging.py`.
-- Filesystem paths only via `Settings.paths`.
+- Filesystem paths only via `Settings.paths`; PSID paths via `Settings.psid`.
 - Imports of project code start with `src.`, monkeypatch targets too; every package has an
   `__init__.py` (D-14).
 - Lint/type/format through pre-commit (`.pre-commit-config.yaml`): ruff, ruff-format,
@@ -339,6 +348,8 @@ until the model-specification phase decides the capital concepts.
   no real data under `data/`. `gate.sh` runs `tests/unit`.
 - A test pins the written rule (methodology, a paper, the legacy `aa_clean/` code), with
   expected values worked out by hand — never copied from the code's output.
+- `tests/unit/psid/` holds the PSID parser and job tests: its fixture points `PSID_ROOT` to a temporary folder.
+  The `PsidPaths` tests in `tests/unit/config/` set the variable themselves.
 - `tests/unit/dbt/` runs dbt model and singular test SQL in in-memory DuckDB, without dbt.
 - `tests/unit/agent_tools/` covers the agent scripts in `.claude/scripts/`.
 

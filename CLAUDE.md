@@ -16,8 +16,8 @@ Each research has its own folder `config/cleaning/<name>/` and builds `silver/<n
 ## Setup
 
 **IMPORTANT: set the environment first.** No credentials are in git (D-111). `.env.example`
-names the variables: `BEA_API_KEY` and `IPUMS_API_KEY` (only the downloads need them) and
-`DATA_ROOT`. Copy it to `.env`, which is gitignored; `load_dotenv()` in `src/config/settings.py`
+names the variables: `BEA_API_KEY` and `IPUMS_API_KEY` (only the downloads need them),
+`DATA_ROOT` and `PSID_ROOT` (only the PSID job, run by the user). Copy it to `.env`, which is gitignored; `load_dotenv()` in `src/config/settings.py`
 reads it and never overrides a variable that is already set.
 
 The author's machine keeps `.env` empty and the keys in a local, gitignored `secrets.enc.env`,
@@ -87,6 +87,9 @@ uv run python -m src.jobs.report_occupations --config <name>  # after silver; de
 uv run python -m src.jobs.build_occupation_tasks           # after the silver of `cps`, 1968-2025
 uv run python -m src.jobs.report_occupation_tasks          # after it; outputs/occupations/tasks/
 
+# PSID bronze: only the user runs it (D-134), with the container open and no agent session
+uv run python -m src.jobs.parse_psid_bronze              # PSID_ROOT/raw -> PSID_ROOT/bronze; --file, --force
+
 # Gold tables: config/gold/<name>.yaml -> committed dbt models and tests in generated/ (D-103)
 uv run python -m src.jobs.build_gold_models
 
@@ -141,7 +144,7 @@ entirely, so the same code runs unchanged in notebooks, tests, CLI jobs, and ass
   larger half of the codebase.
 - `structlog` for logging (`structlog.get_logger(__name__)`), not stdlib `logging`
   (which appears only in `src/utils/logging.py`, the configuration entry point).
-- Resolve all filesystem paths via `Settings.paths`, never hardcoded. `data/` is
+- Resolve all filesystem paths via `Settings.paths` (PSID paths via `Settings.psid`), never hardcoded. `data/` is
   gitignored at every depth — never commit anything under it, and note that a doc placed
   under a nested `data/` directory would be silently ignored too.
 - `src/input_output/` is the IO boundary (csv/parquet); `src/jobs/` are thin
@@ -222,7 +225,7 @@ the jobs and reviews all PSID code before merge.
   `src/schemas/**`) are listed as `watched`: their diff is read and must be named by the ticket.
 - `.claude/scripts/guard.py` — a PreToolUse hook per role: `developer` cannot touch git state,
   dependencies, secrets (`sops`), `docker`, `dbt run|build|seed`, `dagster` or the network
-  jobs (`src.jobs.*`). A broken guard blocks the call.
+  jobs (`src.jobs.*`); neither it nor `test-writer` may name `/mnt/p` (the PSID container) in a command. A broken guard blocks the call.
 - Scripts in `.claude/scripts/` run on the system `python3`, not the project venv; their
   tests are `tests/unit/agent_tools/`.
 - No mutation testing yet (D-13): `developer` breaks each new rule by hand and reports it.

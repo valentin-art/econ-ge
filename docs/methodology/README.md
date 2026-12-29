@@ -16,6 +16,7 @@ method of Katz and Murphy (1992); knowledge of the code is not needed. How the s
 | [cps-top-values.md](cps-top-values.md) | topcoded wages, separately for the two researches |
 | [cps-gold-tables.md](cps-gold-tables.md) | samples and settings of the final tables, their cells and statistics |
 | [occupations.md](occupations.md) | occupation codes over time, five categories, routineness, distances, entry requirements |
+| [psid-sources.md](psid-sources.md) | PSID files, the variables kept, types and checks of bronze |
 | [bea-capital.md](bea-capital.md) | IT and non-IT capital, user cost, output |
 | [departures-from-aa-clean.md](departures-from-aa-clean.md) | where the CPS cleaning differs from the Stata code it is based on |
 | [rule-index.md](rule-index.md) | every rule, with its section, decision and place in the code |
@@ -42,11 +43,11 @@ Details: [cps-top-values.md](cps-top-values.md), [cps-wages.md](cps-wages.md),
 - **Survey year and income year.** The March CPS of year $t$ asks about earnings, weeks and the longest job of
   year $t-1$. A *survey year* is the year of the interview, an *income year* the one before. Each rule says which
   one its years are.
-- **Stages.** *Bronze* is the source as delivered; *silver* is the cleaned data, one row per person; *gold* holds
+- **Stages.** *Bronze* is the source as delivered (for the PSID, only the listed variables, D-136); *silver* is the cleaned data, one row per person; *gold* holds
   the samples and the aggregated tables. Real wages and experience are built in silver, beside the nominal values (D-26).
 - **Rows are flagged, not dropped.** Silver drops only persons outside the universe. Every other restriction is a
   flag, applied in gold (D-20).
-- **Missing values** are null, never a code. A flag that begins with `_prov_` records what a rule did to the row.
+- **Missing values** are null, never a code, from silver on; bronze keeps the codes of the source. A flag that begins with `_prov_` records what a rule did to the row.
 - **Names.** Variables in capitals (`INCWAGE`) are the source's own; those in lower case (`wage_annual_nom`) are built
   here. The source's `AGE` and `SEX` are kept as `AGE_SRC` and `SEX_SRC`, because the database does not tell `AGE` from
   `age` (D-36).

@@ -34,7 +34,8 @@
       "Read(/data/**/psid*)",
       "Read(/outputs/**/psid/**)",
       "Read(/outputs/**/psid*)",
-      "Read(//mnt/p/**)"
+      "Read(//mnt/p/**)",
+      "Bash(uv run python -m src.jobs.parse_psid_bronze*)"
     ]
   }
 }

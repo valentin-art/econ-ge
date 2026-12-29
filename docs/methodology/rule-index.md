@@ -130,3 +130,13 @@ Step names are those of `config/cleaning/cps/pipeline.yaml` and `config/cleaning
 | Successors; `successor_min_share` | [How O*NET 31.1 reaches the occupations](occupations.md#how-onet-311-reaches-the-occupations) | D-126, D-127 | `src/transforms/occupations/successors.py` |
 | Checks | [Checks against other sources](occupations.md#checks-against-other-sources) | D-125 | `src/pipelines/occupation_task_report_pipeline.py` |
 | Place and form of the tables | [Part 2](occupations.md#part-2-measures-of-an-occupation) | D-128 | `src/pipelines/occupation_tasks_pipeline.py` |
+
+## PSID
+
+| Rule or constant | Section | D-n | Code |
+|---|---|---|---|
+| Files; layout from the setup file | [Files](psid-sources.md#files) | D-136 | `src/parsers/psid/setup_file.py` |
+| Variables kept | [Variables](psid-sources.md#variables) | D-136 | `config/parsing/psid/variables.yaml` |
+| Types, blanks, codes kept | [Types and missing values](psid-sources.md#types-and-missing-values) | D-137 | `src/parsers/psid/records.py` |
+| Decimals not scaled; `decimal_point` | [Types and missing values](psid-sources.md#types-and-missing-values) | D-137 | `config/parsing/psid/variables.yaml`, `src/parsers/psid/records.py` |
+| Checks before a file is written | [Checks](psid-sources.md#checks) | D-136, D-137 | `src/parsers/psid/`, `src/pipelines/psid_bronze_pipeline.py` |
