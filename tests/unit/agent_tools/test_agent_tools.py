@@ -84,6 +84,9 @@ def denied(role: str, tool: str, tool_input: dict[str, str]) -> bool:
         ("uv run python -m src.pipelines.ipums_extract_pipeline", True),
         ("uv run python src/jobs/ipums_bronze.py", True),
         ("bash scripts/run_bea_pipeline.sh", True),
+        ("ls /mnt/p", True),
+        ("cat /mnt/p/raw/fam1968.zip", True),
+        ("ls /mnt/project", False),
     ],
 )
 def test_developer_bash(command, expected):

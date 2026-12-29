@@ -39,6 +39,10 @@ DEVELOPER_BASH = (
         "jobs, the warehouse and the APIs (network, quota, real data) are not for"
         " agents: test on synthetic data, or return status BLOCKED",
     ),
+    (
+        re.compile(r"/mnt/p(?![\w-])"),
+        "the PSID container is closed to agents (D-134): use synthetic data",
+    ),
 )
 REVIEWER_BASH = re.compile(r"^\s*git\s+(?:show|diff|log|status)(?:\s|$)")
 SHELL_CONTROL = re.compile(r"[;&|<>`\n]|\$\(")

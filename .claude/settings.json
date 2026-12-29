@@ -33,7 +33,8 @@
       "Read(/data/**/psid/**)",
       "Read(/data/**/psid*)",
       "Read(/outputs/**/psid/**)",
-      "Read(/outputs/**/psid*)"
+      "Read(/outputs/**/psid*)",
+      "Read(//mnt/p/**)"
     ]
   }
 }
