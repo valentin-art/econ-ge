@@ -18,3 +18,100 @@ Ticket format:
 After the work: **Done (YYYY-MM-DD):** what was done, assumptions, the hand mutations.
 
 ---
+
+## Phase EP-95 — PSID panel
+
+Commit prefix: `EP-95`. Branch `EP-95-psid-panel`. Decisions: D-139 (samples), D-140 (weights), D-141 (rows and
+status), D-142 (reference person and spouse), D-143 (pipeline and key), D-144 (deny rule); D-134, D-135 and D-138 for
+the data. The user makes every commit. Tests are written by the agents (`TESTS=agent`).
+
+Every ticket: no PSID data is opened; committed tests use synthetic records, and a test that reads `docs/psid/setup/`
+skips when the folder is absent. No check or error prints a value or a count.
+
+- [x] **95.0** *(S)* Recorded the decisions, the methodology and the tickets; denied every PSID job to agents.
+      Files: DECISIONS.md, ARCHITECTURE.md, implementation-plan.md, TICKETS.md, .claude/settings.json,
+      docs/methodology/{psid-panel,README,rule-index}.md
+      Methodology: unchanged (the rules of D-139..D-143 are written, the code follows)
+
+- [ ] **95.1** *(S)* Table of PSID variable names, samples and roles by wave. About 100 src lines.
+      Files: config/cleaning/psid/panel.yaml, src/config/psid_panel.py, src/config/psid_parsing.py
+      (`_UniqueKeyLoader` becomes `UniqueKeyLoader`), tests/unit/psid/test_panel_config.py
+      Rules:
+      - `waves`: one block per name, keyed by survey year: `family_file`, `family_number`, `family_id`,
+        `sequence_number`, `relation_code`, `weight_long`, `weight_cross` (D-21). 43 waves: 1968-1997 yearly,
+        1999-2023 every second year. 1968 uses `V3` and `ER30001`. `sequence_number` starts in 1969,
+        `weight_cross` in 1997; any other gap is an error. `person`: `ER30001`, `ER30002`, `ER32006`,
+        `stratum: ER31996`, `cluster: ER31997`.
+      - `samples`, ranges of ER30001: `src` 1-2930, `immigrant_1997` 3001-3511, `immigrant_2017` 4001-4851,
+        `seo` 5001-6872, `latino` 7001-9308 (D-139).
+      - `roles`, codes by first and last wave (D-142): 1968: reference person 1, spouse 2; 1969-1982: 1; 2, 9;
+        1983-2015: 10; 20, 22, 88, 90; 2017-2023: 10; 20, 22, 88, 90, 92.
+      - An unknown key, a duplicate, overlapping ranges or a wave without a role band raises `ValueError`.
+      Tests: 43 waves and only the two allowed gaps; every name is in config/parsing/psid/variables.yaml; with
+      the local setup files, each label has the right wave and concept (skipped without them); each malformed
+      YAML fails.
+      Methodology: updated: config/cleaning/psid/panel.yaml (D-139, D-140, D-142)
+      Done when: the table loads and agrees with the bronze list and the setup labels.
+
+- [ ] **95.2** *(M)* One row per person and wave from bronze frames. About 160 src lines.
+      Files: src/cleaning/psid_panel.py, src/schemas/silver/psid_silver.py, tests/unit/psid/test_panel.py
+      Rules:
+      - Rows and `fu_status` (D-141). From 1969 a sequence number above 0 gives a row: 1-20 `in_fu`, 51-59
+        `institution`, 71-80 `moved_out`, 81-89 `died`. In 1968 ER30003 > 0 gives a row: ER30002 1-19 `in_fu`,
+        20-26 `institution`, 227 `moved_out`, 228 `died`. Any other or null code fails `status_code`. An
+        interview number above 0 alone gives no row.
+      - Family: join on the interview number of the wave. A null or duplicate family number fails `family_key`;
+        an `in_fu` person without a family record fails `family_match`; for other statuses it is not an error.
+      - `role` (D-142): `reference_person`, `spouse` or `other` by the codes of panel.yaml, only for `in_fu`;
+        null for the other statuses. Two reference persons in one family fail `one_reference_person`. No
+        reference person, or two spouses, is not an error.
+      - Columns: `survey_year`, `income_year` (survey_year - 1), `person_id` (ER30001 * 1000 + ER30002),
+        `family_id`, `fu_status`, `sequence_number` (null in 1968), `relation_code`, `role`, `sample`,
+        `weight_long`, `weight_cross` (null before 1997), `stratum`, `cluster`, `ER30001`, `ER30002`,
+        `ER32006`. Weights as delivered; no `weight` and no `_prov_` column. A number outside the ranges fails
+        `sample_range`, a repeated `survey_year`, `person_id` fails `person_key`, any other breach `schema`.
+        Failures are `PsidCheckError` with wave, check and variable, never a value.
+      Tests (synthetic frames): interview number above 0 with sequence number 0 gives no row; each status at both
+      ends of its range, and 21, 50, 60, 70, 90 fail; 1968: ER30002 19, 20, 26, 227, 228, and ER30003 = 0 gives
+      no row; the old head (code 10, sequence 71) has a null role and the new head is the one reference person; an
+      institutionalised person with code 10 or 20 has a null role; 1968 codes 8 and 9 are never a spouse; 9 is a
+      spouse in 1969 and 1982; the codes change at 1983; 88, 90 and 92 are spouses in 2017; 98 is `other`; 20 with
+      88 in one family passes; two reference persons fail; both ends of each sample range and a number in a gap;
+      no message holds a value.
+      Methodology: updated: src/schemas/silver/psid_silver.py (D-139 to D-143)
+      Done when: synthetic waves 1968, 1969, 1982, 1983, 1997, 2015 and 2017 give the expected rows.
+
+- [ ] **95.3** *(M)* Job from bronze to `PSID_ROOT/silver/psid/`. About 160 src lines.
+      Files: src/pipelines/psid_panel_pipeline.py, src/jobs/build_psid_panel.py, src/config/settings.py
+      (`PsidPaths.silver`, `PsidPaths.reports`), src/pipelines/psid_bronze_pipeline.py (`_write_checked` and
+      `_sha256` become `write_checked` and `sha256_file`), tests/unit/psid/test_panel_job.py, the `PsidPaths`
+      tests in tests/unit/config/
+      Rules:
+      - Every wave is built and checked before anything is written; a failed wave does not stop the others from
+        being checked. If any fails, nothing is written and the exit code is 1.
+      - Writes `{survey_year}.parquet` and, last, `_MANIFEST.yaml` with the sha256 of the bronze files, of
+        panel.yaml and of each output.
+      - Without the bronze folder the job stops before it creates anything (D-136). A missing bronze file fails
+        `bronze_present`, a missing column `bronze_columns`. Nothing is written under `DATA_ROOT`.
+      - Stdout: `<wave> pass`, `<wave> <check> <variable> fail`, or the class and code line of an unexpected error
+        (D-134, D-138). No counts, no `structlog`.
+      Tests: end to end on synthetic bronze of all 43 waves; two bad waves are both named and the old silver stays;
+      no bronze folder creates nothing; a planted value never reaches stdout, also on an unexpected error; two runs
+      give equal files; the bronze tests pass and `PARSER_VERSION` is unchanged.
+      Methodology: unchanged
+      Done when: the job passes on synthetic bronze; the user confirms that every real wave passes.
+
+- [ ] **95.4** *(S)* Report of persons and weights per wave and sample. About 60 src lines.
+      Files: src/cleaning/psid_panel.py, src/pipelines/psid_panel_pipeline.py, src/jobs/build_psid_panel.py,
+      tests/unit/psid/test_panel_report.py
+      Rules:
+      - `PSID_ROOT/reports/psid/panel.csv`, one row per `survey_year`, `sample`, `fu_status`: `persons`,
+        `reference_persons`, `spouses`, and for each weight the persons with a positive value and the sum.
+      - `PSID_ROOT/reports/psid/panel_families.csv`, one row per wave: `families`, `families_without_persons` (no
+        `in_fu` person), `families_without_reference_person`, `families_with_two_spouses` (two or more),
+        `persons_without_family_record` (statuses other than `in_fu`).
+      - Written after silver, on every successful run. The job prints only `report written`.
+      Tests: exact counts and sums on a synthetic panel with all four statuses; a family with codes 20 and 88
+      counts once; `weight_cross` is empty before 1997, not 0; stdout holds no count.
+      Methodology: unchanged
+      Done when: both files are written under a temporary `PSID_ROOT`; the user reads the real ones.

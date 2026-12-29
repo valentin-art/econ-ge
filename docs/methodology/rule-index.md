@@ -140,3 +140,9 @@ Step names are those of `config/cleaning/cps/pipeline.yaml` and `config/cleaning
 | Types, blanks, codes kept | [Types and missing values](psid-sources.md#types-and-missing-values) | D-137 | `src/parsers/psid/records.py` |
 | Decimals not scaled; `decimal_point` | [Types and missing values](psid-sources.md#types-and-missing-values) | D-137 | `config/parsing/psid/variables.yaml`, `src/parsers/psid/records.py` |
 | Checks before a file is written | [Checks](psid-sources.md#checks) | D-136, D-137 | `src/parsers/psid/`, `src/pipelines/psid_bronze_pipeline.py` |
+| Person key, family join, `V3` in 1968, `income_year` | [Key and join](psid-panel.md#key-and-join) | D-141 | `config/cleaning/psid/panel.yaml`, `src/cleaning/psid_panel.py` |
+| `fu_status`; who has a row | [Rows and status](psid-panel.md#rows-and-status) | D-141 | `src/cleaning/psid_panel.py` |
+| `role` | [Reference person and spouse](psid-panel.md#reference-person-and-spouse) | D-142 | `config/cleaning/psid/panel.yaml`, `src/cleaning/psid_panel.py` |
+| `sample` | [Samples](psid-panel.md#samples) | D-139 | `config/cleaning/psid/panel.yaml` |
+| `weight_long`, `weight_cross` | [Weights](psid-panel.md#weights) | D-140 | `config/cleaning/psid/panel.yaml` |
+| Checks before silver is written | [Checks](psid-panel.md#checks) | D-141, D-142, D-143 | `src/cleaning/psid_panel.py`, `src/pipelines/psid_panel_pipeline.py` |

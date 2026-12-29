@@ -417,7 +417,7 @@ analysis, the open questions and the tickets belong to the start of each phase.
 - **Done when:** the parser passes on synthetic archives, and the user confirms on the real ones that every wave
   is in bronze, the row counts equal those of the setup files, and a repeated run changes nothing.
 
-## Phase draft: PSID panel
+## Phase EP-95. PSID panel
 
 - **Layer:** silver: `config/cleaning/psid/` and `silver/psid/` (D-92).
 - **Goal:** one row per person and wave, with a stable person key and weights.
@@ -426,7 +426,8 @@ analysis, the open questions and the tickets belong to the start of each phase.
   and `income_year`, annual waves to 1997 and one every two years after.
 - **Scope, framework:** only what a second source needs from the silver pipeline, which is written for
   the CPS today; `cps` and `inequality` results stay unchanged.
-- **To settle at the start:** which samples enter (SRC, SEO, immigrant, Latino) and with which weights.
+- **Decisions:** D-139 (samples), D-140 (weights), D-141 (rows and status), D-142 (reference person and spouse),
+  D-143 (a pipeline and a key of its own), D-144 (one deny rule for PSID jobs).
 - **Done when:** the person–wave key is unique, every wave passes the silver schema, and the persons and
   their weights are reported per wave and sample.
 

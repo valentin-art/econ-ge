@@ -72,6 +72,12 @@ unexpected error, its class and code line, never a value; only stdout may be pas
 panic may write its own text to stderr. Agents never run it on the data. Rules:
 `docs/methodology/psid-sources.md`.
 
+**PSID silver (D-139..D-143).** `src.jobs.build_psid_panel` reads PSID bronze and writes
+`PSID_ROOT/silver/psid/{survey_year}.parquet`, one row per person and wave, and a report in
+`PSID_ROOT/reports/psid/`. It has its own small pipeline, schema and settings
+(`config/cleaning/psid/panel.yaml`), shares no code path with the CPS, and writes nothing unless every
+wave passes. Rules: `docs/methodology/psid-panel.md`.
+
 **One config per research (D-92, D-96, D-97).** `config/cleaning/<name>/` holds the extraction
 request (`extract.yaml`), the steps (`pipeline.yaml`), `source_profile.yaml` and the tables the
 steps need, and builds `silver/<name>/`; `crosswalks/` (shared) and `occupations/` (settings of
@@ -80,8 +86,8 @@ other top values (D-107). Bronze is shared, one
 sample per year. A run cleans the years its request names and loads only the donors and crosswalks
 its steps name.
 
-**General silver check (D-93, D-94).** `survey_year`, `SERIAL`, `PERNUM` and `weight` are required,
-the key is unique per year, and other schema columns are checked only if present. A description
+**General silver check (D-93, D-94).** For the CPS `survey_year`, `SERIAL`, `PERNUM` and `weight` are required
+(the PSID has the key `survey_year`, `person_id`, D-143), the key is unique per year, and other schema columns are checked only if present. A description
 gives a column's meaning, not its method: the method is in the config folder, copied beside silver
 for every version that built a year. A rebuild warns about changed numbers (D-98).
 
@@ -91,7 +97,7 @@ variables with one meaning in every source; UPPERCASE columns are source codes a
 the Katz-Murphy research, and of any source combined with it in gold, carries: `survey_year`, `income_year`, `sex`, `age`, `educ_group` with `educ_scheme` (the
 grouping's name, D-79), `pexp` (potential experience),
 `wage_real_wk`, `wage_real_hr`, `weight` (the source's cross-section person weight, e.g.
-`ASECWT`), `occ_group` (five task categories, D-113, D-116). Types, units and codes live in `src/schemas/silver/`; CPS silver
+`ASECWT`; PSID silver carries two weights instead until gold picks one, D-140), `occ_group` (five task categories, D-113, D-116). Types, units and codes live in `src/schemas/silver/`; CPS silver
 (`cps_silver.py`) carries all of these.
 
 **Provenance chain (D-27).** raw sha256 in `_MANIFEST.yaml` → bronze → silver
