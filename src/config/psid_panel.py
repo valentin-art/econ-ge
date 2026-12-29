@@ -1,15 +1,29 @@
-"""The PSID panel names, samples and roles, `config/cleaning/psid/panel.yaml` (D-21, D-143)."""
+"""The PSID panel names, samples and roles, `config/cleaning/psid/panel.yaml` (D-21, D-143, D-145)."""
 
 from collections import Counter
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from src.config.psid_parsing import UniqueKeyLoader
 
 SURVEY_YEARS = (*range(1968, 1998), *range(1999, 2024, 2))
+# The columns every panel has, in output order; `person` follows them.
+PANEL_COLUMNS = (
+    "survey_year",
+    "income_year",
+    "person_id",
+    "family_id",
+    "fu_status",
+    "sequence_number",
+    "relation_code",
+    "role",
+    "sample",
+    "weight_long",
+    "weight_cross",
+)
 # The only gaps: 1968 has no sequence number and the cross-section weight starts in 1997.
 _FIRST_WAVE = {"sequence_number": 1969, "weight_cross": 1997}
 
@@ -48,21 +62,6 @@ class WaveVariables(_Strict):
         return self
 
 
-class PersonVariables(_Strict):
-    """The individual file variables that do not change between waves."""
-
-    ER30001: str
-    ER30002: str
-    ER32006: str
-    stratum: str
-    cluster: str
-
-    @model_validator(mode="after")
-    def check_names(self) -> "PersonVariables":
-        _check_unique("names", [name for _, name in self])
-        return self
-
-
 class RoleBand(_Strict):
     """The relation codes of the waves `first` to `last` (D-142)."""
 
@@ -86,9 +85,24 @@ class PsidPanelConfig(_Strict):
     """The whole table; `samples` holds the first and last `ER30001` of each (D-139)."""
 
     waves: WaveVariables
-    person: PersonVariables
+    # Silver name -> individual file variable that does not change between waves.
+    person: dict[str, Annotated[str, Field(min_length=1)]]
     samples: dict[Sample, tuple[int, int]] = Field(min_length=5)
     roles: tuple[RoleBand, ...]
+
+    @field_validator("person")
+    @classmethod
+    def check_person(cls, person: dict[str, str]) -> dict[str, str]:
+        missing = sorted({"ER30001", "ER30002"} - set(person))
+        if missing:
+            raise ValueError(f"person: missing {missing}")
+        # Such a name would silently overwrite a column of the panel (D-145).
+        own = {*PANEL_COLUMNS, *WaveVariables.model_fields}
+        reserved = sorted(name for name in person if name.lower() in own)
+        if reserved:
+            raise ValueError(f"person: reserved names {reserved}")
+        _check_unique("names", list(person.values()))
+        return person
 
     @model_validator(mode="after")
     def check_ranges(self) -> "PsidPanelConfig":

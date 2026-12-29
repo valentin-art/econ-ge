@@ -22,8 +22,8 @@ After the work: **Done (YYYY-MM-DD):** what was done, assumptions, the hand muta
 ## Phase EP-95 — PSID panel
 
 Commit prefix: `EP-95`. Branch `EP-95-psid-panel`. Decisions: D-139 (samples), D-140 (weights), D-141 (rows and
-status), D-142 (reference person and spouse), D-143 (pipeline and key), D-144 (deny rule); D-134, D-135 and D-138 for
-the data. The user makes every commit. Tests are written by the agents (`TESTS=agent`).
+status), D-142 (reference person and spouse), D-143 (pipeline and key), D-144 (deny rule), D-145 (required
+columns); D-134, D-135 and D-138 for the data. The user makes every commit. Tests are written by the agents (`TESTS=agent`).
 
 Every ticket: no PSID data is opened; committed tests use synthetic records, and a test that reads `docs/psid/setup/`
 skips when the folder is absent. No check or error prints a value or a count.
@@ -59,8 +59,9 @@ skips when the folder is absent. No check or error prints a value or a count.
       two waves of `relation_code` swapped, the combined weight of 1995 in `weight_long`, the checks of role bands, of
       sample overlap and of missing waves switched off.
 
-- [ ] **95.2** *(M)* One row per person and wave from bronze frames. About 160 src lines.
-      Files: src/cleaning/psid_panel.py, src/schemas/silver/psid_silver.py, tests/unit/psid/test_panel.py
+- [x] **95.2** *(M)* One row per person and wave from bronze frames. About 160 src lines.
+      Files: src/cleaning/psid_panel.py, src/schemas/silver/psid_silver.py, src/config/psid_panel.py,
+      tests/unit/psid/{test_panel,test_panel_config}.py
       Rules:
       - Rows and `fu_status` (D-141). From 1969 a sequence number above 0 gives a row: 1-20 `in_fu`, 51-59
         `institution`, 71-80 `moved_out`, 81-89 `died`. In 1968 ER30003 > 0 gives a row: ER30002 1-19 `in_fu`,
@@ -77,6 +78,9 @@ skips when the folder is absent. No check or error prints a value or a count.
         `ER32006`. Weights as delivered; no `weight` and no `_prov_` column. A number outside the ranges fails
         `sample_range`, a repeated `survey_year`, `person_id` fails `person_key`, any other breach `schema`.
         Failures are `PsidCheckError` with wave, check and variable, never a value.
+      - Only `survey_year`, `person_id`, `weight_long` and `weight_cross` are required; other known columns are
+        checked if present, unknown ones pass, names equal but for case fail `schema`. `person` of panel.yaml
+        requires only ER30001 and ER30002 and refuses the names of the panel's own columns (D-145).
       Tests (synthetic frames): interview number above 0 with sequence number 0 gives no row; each status at both
       ends of its range, and 21, 50, 60, 70, 90 fail; 1968: ER30002 19, 20, 26, 227, 228, and ER30003 = 0 gives
       no row; the old head (code 10, sequence 71) has a null role and the new head is the one reference person; an
@@ -84,8 +88,20 @@ skips when the folder is absent. No check or error prints a value or a count.
       spouse in 1969 and 1982; the codes change at 1983; 88, 90 and 92 are spouses in 2017; 98 is `other`; 20 with
       88 in one family passes; two reference persons fail; both ends of each sample range and a number in a gap;
       no message holds a value.
-      Methodology: updated: src/schemas/silver/psid_silver.py (D-139 to D-143)
+      Methodology: updated: src/schemas/silver/psid_silver.py (D-139 to D-143, D-145)
       Done when: synthetic waves 1968, 1969, 1982, 1983, 1997, 2015 and 2017 give the expected rows.
+      **Done (2026-12-29):** `build_wave(year, individual, family, config)`; about 255 src lines. A wave stops at its
+      first failed check. Assumptions: the cross-section weights are whole numbers in bronze and become Float64 here; a
+      null `relation_code` of an `in_fu` person, a null weight and a negative weight fail `schema`; the relation of
+      the others, `family_id`, `stratum`, `cluster` and `ER32006` may be null; a null sequence number, or a null
+      ER30003 in 1968, fails `status_code`; `build_wave` raises `bronze_columns` itself; the status ranges are
+      constants in the code. Hand mutations, each failed a test: `in_fu` to 21, ER30003 >= 0 in 1968, a role outside
+      the family unit, code 9 as a spouse in 1968, either end of a range left out, `family_match` and
+      `one_reference_person` off, `weight_cross` 0 before 1997.
+      After the user's review the schema and `person` were opened (D-145). Assumptions: a `person` name the schema
+      does not know keeps its bronze type; the output has the panel's columns, then `person` in the order of
+      panel.yaml. Hand mutations, each failed a test: the weights not required, the case check off, a cross-column
+      check without its columns, the reserved names off, unknown columns dropped by `build_wave`.
 
 - [ ] **95.3** *(M)* Job from bronze to `PSID_ROOT/silver/psid/`. About 160 src lines.
       Files: src/pipelines/psid_panel_pipeline.py, src/jobs/build_psid_panel.py, src/config/settings.py

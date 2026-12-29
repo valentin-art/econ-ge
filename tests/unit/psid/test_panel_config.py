@@ -62,7 +62,7 @@ def test_first_and_last_wave():
 def test_person_samples_and_roles():
     config = load_psid_panel(CONFIG)
 
-    assert dict(config.person) == {
+    assert config.person == {
         "ER30001": "ER30001",
         "ER30002": "ER30002",
         "ER32006": "ER32006",
@@ -97,7 +97,7 @@ def test_names_are_in_the_bronze_lists():
     config = load_psid_panel(CONFIG)
 
     individual = set(bronze["IND2023ER"].variables)
-    assert {name for _, name in config.person} <= individual
+    assert set(config.person.values()) <= individual
     for name in INDIVIDUAL_NAMES:
         assert set(getattr(config.waves, name).values()) <= individual
     for year, file in config.waves.family_file.items():
@@ -163,11 +163,11 @@ def test_person_names_have_the_concept_of_their_labels():
     labels = setup_labels("IND2023ER")
     person = load_psid_panel(CONFIG).person
 
-    assert labels[person.ER30001] == "1968 INTERVIEW NUMBER"
-    assert re.fullmatch("PERSON NUMBER +68", labels[person.ER30002])
-    assert labels[person.ER32006] == "WHETHER SAMPLE OR NONSAMPLE"
-    assert labels[person.stratum] == "SAMPLING ERROR STRATUM"
-    assert labels[person.cluster] == "SAMPLING ERROR CLUSTER"
+    assert labels[person["ER30001"]] == "1968 INTERVIEW NUMBER"
+    assert re.fullmatch("PERSON NUMBER +68", labels[person["ER30002"]])
+    assert labels[person["ER32006"]] == "WHETHER SAMPLE OR NONSAMPLE"
+    assert labels[person["stratum"]] == "SAMPLING ERROR STRATUM"
+    assert labels[person["cluster"]] == "SAMPLING ERROR CLUSTER"
 
 
 def rename_key(mapping, old, new):
@@ -177,7 +177,13 @@ def rename_key(mapping, old, new):
 BROKEN = {
     "unknown top key": lambda c: c.update(sample={}),
     "unknown name": lambda c: c["waves"].update(weight={1968: "ER30019"}),
-    "unknown person key": lambda c: c["person"].update(sex="ER32000"),
+    "no ER30001": lambda c: c["person"].pop("ER30001"),
+    "no ER30002": lambda c: c["person"].pop("ER30002"),
+    "empty person variable": lambda c: c["person"].update(sex=""),
+    "person variable not a string": lambda c: c["person"].update(sex=1),
+    "name of a wave": lambda c: c["person"].update(family_number="X"),
+    "name the panel makes": lambda c: c["person"].update(role="X"),
+    "name in another case": lambda c: c["person"].update(Weight_Long="X"),
     "unknown band key": lambda c: c["roles"][0].update(head=[1]),
     "unknown sample": lambda c: rename_key(c["samples"], "seo", "seo_"),
     "missing sample": lambda c: c["samples"].pop("latino"),
@@ -211,6 +217,44 @@ def test_malformed_config_is_a_value_error(tmp_path, breaks):
 
     with pytest.raises(ValueError):
         load_psid_panel(path)
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "survey_year",
+        "income_year",
+        "person_id",
+        "fu_status",
+        "role",
+        "sample",
+        "family_file",
+        "family_number",
+        "family_id",
+        "sequence_number",
+        "relation_code",
+        "weight_long",
+        "weight_cross",
+        "SAMPLE",
+    ],
+)
+def test_a_reserved_person_name_is_a_value_error(tmp_path, name):
+    payload = yaml.safe_load(CONFIG.read_text(encoding="utf-8"))
+    payload["person"][name] = "X"
+    path = tmp_path / "panel.yaml"
+    path.write_text(yaml.safe_dump(payload), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="reserved names"):
+        load_psid_panel(path)
+
+
+def test_person_needs_only_the_two_numbers(tmp_path):
+    payload = yaml.safe_load(CONFIG.read_text(encoding="utf-8"))
+    payload["person"] = {"ER30001": "ER30001", "ER30002": "ER30002", "sex": "X"}
+    path = tmp_path / "panel.yaml"
+    path.write_text(yaml.safe_dump(payload), encoding="utf-8")
+
+    assert load_psid_panel(path).person == payload["person"]
 
 
 @pytest.mark.parametrize(

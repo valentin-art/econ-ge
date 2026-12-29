@@ -1,0 +1,166 @@
+"""One row per person and PSID wave from the bronze frames (D-139 to D-143, D-145)."""
+
+from collections.abc import Mapping
+from typing import Any
+
+import polars as pl
+
+from src.config.psid_panel import PANEL_COLUMNS, PsidPanelConfig
+from src.parsers.psid.checks import PsidCheckError
+from src.schemas.silver.psid_silver import PsidSilverRow, validate_psid_silver
+
+# First and last code of each status (D-141).
+_STATUS_BY_SEQUENCE_NUMBER = {
+    "in_fu": (1, 20),
+    "institution": (51, 59),
+    "moved_out": (71, 80),
+    "died": (81, 89),
+}
+# 1968 has no sequence number, so the person number gives the status (D-141).
+_STATUS_BY_PERSON_NUMBER_1968 = {
+    "in_fu": (1, 19),
+    "institution": (20, 26),
+    "moved_out": (227, 227),
+    "died": (228, 228),
+}
+
+
+def _individual_sources(year: int, config: PsidPanelConfig) -> dict[str, str]:
+    """Silver name -> variable of the individual file, for the names the wave has."""
+    waves = config.waves
+    by_wave = {
+        "family_id": waves.family_id,
+        "sequence_number": waves.sequence_number,
+        "relation_code": waves.relation_code,
+        "weight_long": waves.weight_long,
+        "weight_cross": waves.weight_cross,
+    }
+    sources = {name: years[year] for name, years in by_wave.items() if year in years}
+    return sources | config.person
+
+
+def _check_input(
+    frame: pl.DataFrame, variable: str, dtype: type[pl.DataType] | None, wave: str
+) -> None:
+    if variable not in frame.columns:
+        raise PsidCheckError(wave, "bronze_columns", variable)
+    if dtype is not None and frame.schema[variable] != dtype:
+        raise PsidCheckError(wave, "schema", variable)
+
+
+def _select_people(
+    individual: pl.DataFrame, sources: dict[str, str], wave: str
+) -> pl.DataFrame:
+    """The variables of the wave under their silver names."""
+    for name, variable in sources.items():
+        # The longitudinal weight is the only decimal one in bronze (D-137).
+        dtype = pl.Float64 if name == "weight_long" else pl.Int64
+        # A variable the schema does not know keeps its bronze dtype (D-145).
+        known = name in PsidSilverRow.columns
+        _check_input(individual, variable, dtype if known else None, wave)
+    people = individual.select(
+        pl.col(variable).alias(name) for name, variable in sources.items()
+    )
+    if "sequence_number" not in sources:
+        people = people.with_columns(sequence_number=pl.lit(None, pl.Int64))
+    if "weight_cross" not in sources:
+        return people.with_columns(weight_cross=pl.lit(None, pl.Float64))
+    return people.with_columns(pl.col("weight_cross").cast(pl.Float64))
+
+
+def _name_of_range(code: pl.Expr, ranges: Mapping[Any, tuple[int, int]]) -> pl.Expr:
+    """The name whose range holds the code; null if none does."""
+    return pl.coalesce(
+        pl.when(code.is_between(first, last)).then(pl.lit(name))
+        for name, (first, last) in ranges.items()
+    )
+
+
+def _rows_with_status(
+    people: pl.DataFrame, year: int, sources: dict[str, str], wave: str
+) -> pl.DataFrame:
+    """Who has a row in the wave, with `fu_status` (D-141)."""
+    if year == 1968:
+        relation = pl.col("relation_code")
+        rows = people.filter(relation.is_null() | (relation > 0))
+        if rows["relation_code"].null_count():
+            raise PsidCheckError(wave, "status_code", sources["relation_code"])
+        code, ranges = "ER30002", _STATUS_BY_PERSON_NUMBER_1968
+    else:
+        sequence = pl.col("sequence_number")
+        # A null stays to fail below.
+        rows = people.filter(sequence.is_null() | (sequence != 0))
+        code, ranges = "sequence_number", _STATUS_BY_SEQUENCE_NUMBER
+    rows = rows.with_columns(fu_status=_name_of_range(pl.col(code), ranges))
+    if rows["fu_status"].null_count():
+        raise PsidCheckError(wave, "status_code", sources[code])
+    return rows
+
+
+def _role(year: int, config: PsidPanelConfig) -> pl.Expr:
+    """Null outside the family unit: the code can refer to an earlier head (D-142)."""
+    band = config.role_band(year)
+    code = pl.col("relation_code")
+    return (
+        pl.when(pl.col("fu_status") != "in_fu")
+        .then(None)
+        .when(code.is_in(band.reference_person))
+        .then(pl.lit("reference_person"))
+        .when(code.is_in(band.spouse))
+        .then(pl.lit("spouse"))
+        .otherwise(pl.lit("other"))
+    )
+
+
+def _check_family_records(
+    rows: pl.DataFrame,
+    family: pl.DataFrame,
+    year: int,
+    config: PsidPanelConfig,
+    wave: str,
+) -> None:
+    number = config.waves.family_number[year]
+    _check_input(family, number, pl.Int64, wave)
+    numbers = family[number]
+    if numbers.null_count() or numbers.is_duplicated().any():
+        raise PsidCheckError(wave, "family_key", number)
+    in_fu_ids = rows.filter(pl.col("fu_status") == "in_fu")["family_id"]
+    matched = in_fu_ids.is_in(numbers.implode()) & (in_fu_ids != 0)
+    if not matched.fill_null(False).all():
+        raise PsidCheckError(wave, "family_match", config.waves.family_id[year])
+
+
+def _check_one_reference_person(rows: pl.DataFrame, variable: str, wave: str) -> None:
+    heads = rows.filter(pl.col("role") == "reference_person")
+    if heads["family_id"].is_duplicated().any():
+        raise PsidCheckError(wave, "one_reference_person", variable)
+
+
+def build_wave(
+    year: int,
+    individual: pl.DataFrame,
+    family: pl.DataFrame,
+    config: PsidPanelConfig,
+) -> pl.DataFrame:
+    """The silver rows of one wave, from the bronze individual and family files.
+
+    Raises:
+        PsidCheckError: the wave fails a check; the error holds no value (D-134).
+    """
+    wave = str(year)
+    sources = _individual_sources(year, config)
+    people = _select_people(individual, sources, wave)
+    rows = _rows_with_status(people, year, sources, wave)
+    rows = rows.with_columns(
+        survey_year=pl.lit(year, pl.Int16),
+        income_year=pl.lit(year - 1, pl.Int16),
+        person_id=pl.col("ER30001") * 1000 + pl.col("ER30002"),
+        role=_role(year, config),
+        sample=_name_of_range(pl.col("ER30001"), config.samples),
+    )
+    if rows["sample"].null_count():
+        raise PsidCheckError(wave, "sample_range", sources["ER30001"])
+    _check_family_records(rows, family, year, config, wave)
+    rows = validate_psid_silver(rows.select(*PANEL_COLUMNS, *config.person), wave)
+    _check_one_reference_person(rows, sources["relation_code"], wave)
+    return rows

@@ -1,0 +1,101 @@
+"""Schema of one wave of the PSID silver panel (D-139 to D-143, D-145).
+
+Only the key and the weights are required; the other columns are checked if present
+and unknown ones pass. `weight_long` and `weight_cross` stand in for the `weight`
+of the CPS contract (D-140).
+"""
+
+from typing import Literal
+
+import patito as pt
+import polars as pl
+
+from src.config.psid_panel import Sample
+from src.parsers.psid.checks import PsidCheckError
+
+FuStatus = Literal["in_fu", "institution", "moved_out", "died"]
+Role = Literal["reference_person", "spouse", "other"]
+
+
+class PsidSilverRow(pt.Model):
+    survey_year: int = pt.Field(dtype=pl.Int16, ge=1968, description="Wave")
+    income_year: int = pt.Field(
+        dtype=pl.Int16, description="Calendar year the income refers to"
+    )
+    person_id: int = pt.Field(dtype=pl.Int64, description="ER30001 * 1000 + ER30002")
+    family_id: int | None = pt.Field(
+        dtype=pl.Int64, description="Interview number of the wave"
+    )
+    fu_status: FuStatus = pt.Field(
+        dtype=pl.String, description="Where the person was at the interview"
+    )
+    sequence_number: int | None = pt.Field(
+        dtype=pl.Int64, description="Sequence number; null in 1968"
+    )
+    relation_code: int | None = pt.Field(
+        dtype=pl.Int64, description="Relation to the reference person, as delivered"
+    )
+    role: Role | None = pt.Field(
+        dtype=pl.String, description="Null outside the family unit"
+    )
+    sample: Sample = pt.Field(dtype=pl.String, description="PSID sample of the person")
+    weight_long: float = pt.Field(
+        dtype=pl.Float64, ge=0, description="Longitudinal weight, as delivered"
+    )
+    weight_cross: float | None = pt.Field(
+        dtype=pl.Float64, ge=0, description="Cross-section weight; null before 1997"
+    )
+    stratum: int | None = pt.Field(dtype=pl.Int64, description="Sampling error stratum")
+    cluster: int | None = pt.Field(dtype=pl.Int64, description="Sampling error cluster")
+    ER30001: int = pt.Field(dtype=pl.Int64, description="1968 interview number")
+    ER30002: int = pt.Field(dtype=pl.Int64, description="Person number")
+    ER32006: int | None = pt.Field(dtype=pl.Int64, description="Sample or nonsample")
+
+
+REQUIRED_COLUMNS = ("survey_year", "person_id", "weight_long", "weight_cross")
+KEY_COLUMNS = ["survey_year", "person_id"]
+
+
+def _cross_column_breaches() -> dict[str, pl.Expr]:
+    """Per column, the rows whose null does not fit the wave or the status."""
+    in_fu = pl.col("fu_status") == "in_fu"
+    year = pl.col("survey_year")
+    return {
+        "relation_code": in_fu & pl.col("relation_code").is_null(),
+        "role": pl.col("role").is_null() == in_fu,
+        "sequence_number": pl.col("sequence_number").is_null() != (year == 1968),
+        "weight_cross": pl.col("weight_cross").is_null() != (year < 1997),
+    }
+
+
+def validate_psid_silver(frame: pl.DataFrame, wave: str) -> pl.DataFrame:
+    """Validate one wave.
+
+    Raises:
+        PsidCheckError: `schema` or `person_key`.
+    """
+    # DuckDB would silently read one of two such columns for the other (D-36).
+    lowered = [name.lower() for name in frame.columns]
+    clashes = [name for name in frame.columns if lowered.count(name.lower()) > 1]
+    if clashes:
+        raise PsidCheckError(wave, "schema", min(clashes))
+    for required in REQUIRED_COLUMNS:
+        if required not in frame.columns:
+            raise PsidCheckError(wave, "schema", required)
+    try:
+        PsidSilverRow.validate(
+            frame, allow_missing_columns=True, allow_superfluous_columns=True
+        )
+    except pt.exceptions.DataFrameValidationError as error:
+        # Patito quotes values, hence `from None`; its error order is not fixed.
+        failed = {str(item["loc"][0]) for item in error.errors()}
+        column = next((name for name in PsidSilverRow.columns if name in failed), None)
+        raise PsidCheckError(wave, "schema", column) from None
+    for column, breach in _cross_column_breaches().items():
+        if not set(breach.meta.root_names()) <= set(frame.columns):
+            continue
+        if frame.filter(breach).height:
+            raise PsidCheckError(wave, "schema", column)
+    if frame.select(KEY_COLUMNS).is_duplicated().any():
+        raise PsidCheckError(wave, "person_key", "person_id")
+    return frame

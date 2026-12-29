@@ -15,7 +15,9 @@ no figures from them. Page numbers are those of the codebook of `IND2023ER`.
 - **Years.** `survey_year` is the wave, `income_year` the year before it. The PSID asks about the previous year in every
   wave, also after 1997, when the interviews are two years apart.
 
-The names of the variables in each wave are in `config/cleaning/psid/panel.yaml` (D-21).
+The names of the variables in each wave are in `config/cleaning/psid/panel.yaml` (D-21). Silver requires only the key and
+the two weights (D-145). Other variables of the individual file that do not change between waves, such as `stratum` or
+`ER32006`, are listed in `person` and can be left out or added there.
 
 ## Rows and status
 
@@ -88,7 +90,7 @@ Two weights are kept as delivered (D-140). There is no `weight` column: each fin
 - The immigrants of 2017 have `weight_long` 0 in 2017 and are not for longitudinal analysis in that wave (p. 1224).
 - The year 1997 is a break: the weights change, part of the SEO sample leaves and the immigrants enter.
 
-`stratum` and `cluster` are kept for standard errors.
+`stratum` and `cluster` are kept for standard errors; they are optional (D-145).
 
 ## Checks
 
@@ -101,7 +103,7 @@ Silver is written only if every wave passes; otherwise the earlier version stays
 | `family_key`, `family_match` | the family number is null or repeated; a person in the family unit has no family record |
 | `one_reference_person` | a family has two reference persons |
 | `sample_range` | `ER30001` is in no sample |
-| `person_key`, `schema` | a person is repeated in a wave; the columns differ from the schema |
+| `person_key`, `schema` | a person is repeated in a wave; a key or weight column is missing; two names differ only in case; a column has another type than expected, or a weight or the relation of a person in the family unit is missing or a weight is below 0 |
 
 The report for the user has the persons and weights by wave, sample and status, and the families by wave. It stays under
 `PSID_ROOT`; the job prints only that it was written.
