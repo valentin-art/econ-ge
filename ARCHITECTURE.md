@@ -72,7 +72,7 @@ unexpected error, its class and code line, never a value; only stdout may be pas
 panic may write its own text to stderr. Agents never run it on the data. Rules:
 `docs/methodology/psid-sources.md`.
 
-**PSID silver (D-139..D-143).** `src.jobs.build_psid_panel` reads PSID bronze and writes
+**PSID silver (D-139..D-143, D-145).** `src.jobs.build_psid_panel` reads PSID bronze and writes
 `PSID_ROOT/silver/psid/{survey_year}.parquet`, one row per person and wave, and a report in
 `PSID_ROOT/reports/psid/`. It has its own small pipeline, schema and settings
 (`config/cleaning/psid/panel.yaml`), shares no code path with the CPS, and writes nothing unless every
@@ -87,7 +87,7 @@ sample per year. A run cleans the years its request names and loads only the don
 its steps name.
 
 **General silver check (D-93, D-94).** For the CPS `survey_year`, `SERIAL`, `PERNUM` and `weight` are required
-(the PSID has the key `survey_year`, `person_id`, D-143), the key is unique per year, and other schema columns are checked only if present. A description
+(for the PSID `survey_year`, `person_id`, `weight_long` and `weight_cross`, D-143, D-145), the key is unique per year, and other schema columns are checked only if present. A description
 gives a column's meaning, not its method: the method is in the config folder, copied beside silver
 for every version that built a year. A rebuild warns about changed numbers (D-98).
 

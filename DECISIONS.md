@@ -1410,3 +1410,11 @@ its logs with row counts and shares little code.
 2026-12-29 (EP-95). The project settings deny every command `uv run python -m src.jobs.*psid*` to agents, so the jobs of
 later phases are covered when their names contain `psid`. The rule matches one way of writing the command: the closed
 container stays the real barrier. Extends D-134.
+
+## D-145. PSID silver requires only its key and weights
+
+2026-12-29 (EP-95). The schema requires `survey_year`, `person_id`, `weight_long` and `weight_cross`, as D-93 does for
+the CPS. Every other known column is checked if present, and unknown columns pass. In `panel.yaml`, `person` requires
+only `ER30001` and `ER30002`; a research can leave out `stratum`, `cluster` or `ER32006`, or add a variable of the
+individual file, without a change of code. The names of the panel's own columns are reserved. Amends D-143. Rejected: a
+closed list of 16 columns in a fixed order, which makes every research carry data it does not use.

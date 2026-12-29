@@ -427,7 +427,8 @@ analysis, the open questions and the tickets belong to the start of each phase.
 - **Scope, framework:** only what a second source needs from the silver pipeline, which is written for
   the CPS today; `cps` and `inequality` results stay unchanged.
 - **Decisions:** D-139 (samples), D-140 (weights), D-141 (rows and status), D-142 (reference person and spouse),
-  D-143 (a pipeline and a key of its own), D-144 (one deny rule for PSID jobs).
+  D-143 (a pipeline and a key of its own), D-144 (one deny rule for PSID jobs),
+  D-145 (only the key and the weights are required).
 - **Done when:** the person–wave key is unique, every wave passes the silver schema, and the persons and
   their weights are reported per wave and sample.
 
