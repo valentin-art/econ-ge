@@ -33,8 +33,8 @@ class _Config(BaseModel):
     files: dict[str, FileVariables] = Field(min_length=1)
 
 
-class _UniqueKeyLoader(yaml.SafeLoader):
-    # PyYAML keeps the last of two equal keys, which would drop a file's list unseen.
+class UniqueKeyLoader(yaml.SafeLoader):
+    # PyYAML keeps the last of two equal keys, which would drop an entry unseen.
     def construct_mapping(self, node, deep=False):
         keys = Counter(key.value for key, _ in node.value)
         duplicates = sorted(key for key, count in keys.items() if count > 1)
@@ -49,5 +49,5 @@ def load_psid_variables(path: Path) -> dict[str, FileVariables]:
     Raises:
         ValueError: an empty list, a duplicate, an unknown key or a stray decimal.
     """
-    payload = yaml.load(path.read_text(encoding="utf-8"), Loader=_UniqueKeyLoader)
+    payload = yaml.load(path.read_text(encoding="utf-8"), Loader=UniqueKeyLoader)
     return _Config.model_validate(payload).files

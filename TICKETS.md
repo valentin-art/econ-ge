@@ -33,7 +33,7 @@ skips when the folder is absent. No check or error prints a value or a count.
       docs/methodology/{psid-panel,README,rule-index}.md
       Methodology: unchanged (the rules of D-139..D-143 are written, the code follows)
 
-- [ ] **95.1** *(S)* Table of PSID variable names, samples and roles by wave. About 100 src lines.
+- [x] **95.1** *(S)* Table of PSID variable names, samples and roles by wave. About 100 src lines.
       Files: config/cleaning/psid/panel.yaml, src/config/psid_panel.py, src/config/psid_parsing.py
       (`_UniqueKeyLoader` becomes `UniqueKeyLoader`), tests/unit/psid/test_panel_config.py
       Rules:
@@ -52,6 +52,12 @@ skips when the folder is absent. No check or error prints a value or a count.
       YAML fails.
       Methodology: updated: config/cleaning/psid/panel.yaml (D-139, D-140, D-142)
       Done when: the table loads and agrees with the bronze list and the setup labels.
+      **Done (2026-12-29):** as planned; 117 src lines and a table of 307 lines, one per wave and name, so the size
+      check says OVER (430 of 400). Every name agrees with the label of its wave in the setup files. Assumptions: all
+      five samples are required and no other is accepted; a variable listed twice and an empty or reversed range are
+      errors; the test, not the loader, compares the names with the bronze list. Hand mutations, each failed a test:
+      two waves of `relation_code` swapped, the combined weight of 1995 in `weight_long`, the checks of role bands, of
+      sample overlap and of missing waves switched off.
 
 - [ ] **95.2** *(M)* One row per person and wave from bronze frames. About 160 src lines.
       Files: src/cleaning/psid_panel.py, src/schemas/silver/psid_silver.py, tests/unit/psid/test_panel.py
