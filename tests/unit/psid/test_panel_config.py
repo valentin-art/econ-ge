@@ -91,6 +91,16 @@ def test_person_samples_and_roles():
         2017: ((10,), (20, 22, 88, 90, 92)),
         2023: ((10,), (20, 22, 88, 90, 92)),
     }
+    records = {year: config.role_band(year).spouse_record for year in bands}
+    assert records == {
+        1968: (2,),
+        1969: (2,),
+        1982: (2,),
+        1983: (20, 22),
+        2015: (20, 22),
+        2017: (20, 22),
+        2023: (20, 22),
+    }
 
 
 def test_names_are_in_the_bronze_lists():
@@ -229,6 +239,71 @@ def test_education_names_have_the_wave_and_concept_of_their_labels():
         assert re.fullmatch(expected, labels[variable]), year
 
 
+def family_lists(config):
+    """(name of the list, its first wave, variables by year) of every family list."""
+    head, spouse = config.by_wave.reference_person, config.by_wave.spouse
+    return (
+        ("head_race", 1968, head.race3),
+        ("marital", 1968, head.marital_status),
+        ("wife_race", 1985, spouse.race3),
+    )
+
+
+def test_family_variables_waves_and_ends():
+    lists = family_lists(load_psid_panel(CONFIG))
+
+    for name, first, by_year in lists:
+        assert sorted(by_year) == [y for y in YEARS if y >= first], name
+    assert [(by_year[first], by_year[2023]) for _, first, by_year in lists] == [
+        ("V181", "ER85121"),
+        ("V239", "ER85782"),
+        ("V12293", "ER84994"),
+    ]
+
+
+def test_family_variables_are_in_the_bronze_lists():
+    bronze = load_psid_variables(BRONZE)
+    config = load_psid_panel(CONFIG)
+
+    for _, _, by_year in family_lists(config):
+        for year, variable in by_year.items():
+            file = bronze[config.waves.family_file[year]]
+            assert variable in file.variables, year
+            assert variable not in file.decimals, year
+
+
+# The first mention of race, where the label says which.
+MENTION = r"( \(1 MEN\)| 1|-1ST MENTION|-MENTION 1)"
+
+
+def family_label(name, year):
+    if name == "marital":
+        # A year in the label must be the wave.
+        return rf"({year} )?MAR(ITAL)? STATUS(-HD|-GENERATED| +G1| {year})?"
+    if name == "wife_race":
+        return rf"[A-Z0-9/]+ RACE OF (WIFE|WF|SPOUSE).*{MENTION}"
+    if year < 1985:
+        return r"RACE( \(FROM 1972( INT| DATA)?\))?"
+    return rf"[A-Z0-9/]+ RACE OF (HEAD|HD|REFERENCE PERSON).*{MENTION}"
+
+
+@pytest.mark.skipif(not SETUP_DIR.is_dir(), reason="no local PSID setup files")
+def test_family_variables_have_the_concept_of_their_labels():
+    config = load_psid_panel(CONFIG)
+    labels = {
+        year: setup_labels(file) for year, file in config.waves.family_file.items()
+    }
+
+    for name, _, by_year in family_lists(config):
+        for year, variable in by_year.items():
+            expected = family_label(name, year)
+            assert re.fullmatch(expected, labels[year][variable]), (name, year)
+
+
+def family_of(config, who="reference_person", name="race3"):
+    return config["by_wave"][who][name]
+
+
 def rename_key(mapping, old, new):
     mapping[new] = mapping.pop(old)
 
@@ -280,6 +355,29 @@ BROKEN = {
     "name by wave as person": lambda c: c["person"].update(age="X"),
     "flag as person": lambda c: c["person"].update(_prov_age_missing="X"),
     "education as person": lambda c: c["person"].update(educ_years="X"),
+    "no reference_person": lambda c: c["by_wave"].pop("reference_person"),
+    "no spouse": lambda c: c["by_wave"].pop("spouse"),
+    "no marital list": lambda c: c["by_wave"]["reference_person"].pop("marital_status"),
+    "unknown family name": lambda c: c["by_wave"]["spouse"].update(marital_status={}),
+    "unknown family year": lambda c: family_of(c).update({1998: "X"}),
+    "empty family variable": lambda c: family_of(c).update({1968: ""}),
+    "head race lacks a wave": lambda c: family_of(c).pop(1999),
+    "marital lacks 1968": lambda c: family_of(c, name="marital_status").pop(1968),
+    "wife race lacks 1985": lambda c: family_of(c, "spouse").pop(1985),
+    "wife race lacks 2023": lambda c: family_of(c, "spouse").pop(2023),
+    "family variable twice in a list": lambda c: family_of(c).update({1969: "V181"}),
+    "family variable in two lists": lambda c: family_of(c, "spouse").update(
+        {1985: "V11938"}
+    ),
+    "no spouse_record": lambda c: c["roles"][0].pop("spouse_record"),
+    "empty spouse_record": lambda c: c["roles"][0].update(spouse_record=[]),
+    "record code not a spouse": lambda c: c["roles"][2].update(spouse_record=[20, 9]),
+    "race as person": lambda c: c["person"].update(race3="X"),
+    "marital as person": lambda c: c["person"].update(marital_status="X"),
+    "race flag as person": lambda c: c["person"].update(_prov_race3_missing="X"),
+    "marital flag as person": lambda c: c["person"].update(
+        _prov_marital_status_missing="X"
+    ),
 }
 
 

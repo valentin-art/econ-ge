@@ -69,6 +69,16 @@ class PsidSilverRow(pt.Model):
     educ_scheme: Literal["psid_years_educ4"] = pt.Field(
         dtype=pl.String, description="Coding behind educ_years and educ_group"
     )
+    race3: int | None = pt.Field(
+        dtype=pl.Int8, ge=1, le=3, description="1 white, 2 black, 3 other"
+    )
+    marital_status: int | None = pt.Field(
+        dtype=pl.Int8,
+        ge=1,
+        le=5,
+        description="1 married or cohabiting, 2 never married, 3 widowed, "
+        "4 divorced, 5 separated",
+    )
 
 
 REQUIRED_COLUMNS = ("survey_year", "person_id", "weight_long", "weight_cross")

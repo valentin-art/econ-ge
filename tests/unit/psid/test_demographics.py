@@ -1,13 +1,26 @@
-"""Age, sex and education from their source codes (psid-demographics.md; D-149; EP-96)."""
+"""Demographics from their source codes (psid-demographics.md; D-149, D-151, D-152)."""
 
 import polars as pl
 import pytest
 
-from src.cleaning.psid_demographics import add_age, add_educ, add_sex, group_of_years
+from src.cleaning.psid_demographics import (
+    add_age,
+    add_educ,
+    add_marital_status,
+    add_race,
+    add_sex,
+    group_of_years,
+)
 from src.cleaning.psid_panel import build_wave
 from src.parsers.psid.checks import PsidCheckError
 from src.schemas.silver.psid_silver import validate_psid_silver
-from tests.unit.psid.test_panel import CONFIG, bronze, build, families
+from tests.unit.psid.test_panel import (
+    CONFIG,
+    bronze,
+    build,
+    families,
+    family_variables,
+)
 
 
 @pytest.mark.parametrize(
@@ -199,3 +212,188 @@ def test_the_schema_allows_zero_years():
     frame = build(1983, {}).with_columns(educ_years=pl.lit(0.0))
 
     assert validate_psid_silver(frame, "1983").height == 1
+
+
+RACE = [(1, 1), (2, 2), (3, 3), (4, 3), (5, 3), (6, 3), (7, 3)]
+NO_RACE = [(0, None), (8, None), (9, None), (None, None)]
+
+
+def family_codes(role: str, code: int | None) -> pl.DataFrame:
+    """One person with the same code in every family variable."""
+    return pl.DataFrame(
+        {
+            "role": [role],
+            "relation_code": [20],
+            "reference_person_race3": [code],
+            "reference_person_marital_status": [code],
+            "spouse_race3": [code],
+        },
+        schema_overrides={
+            "reference_person_race3": pl.Int64,
+            "reference_person_marital_status": pl.Int64,
+            "spouse_race3": pl.Int64,
+        },
+    )
+
+
+@pytest.mark.parametrize("role", ["reference_person", "spouse"])
+@pytest.mark.parametrize(("code", "race"), RACE + NO_RACE)
+def test_race_of_a_code(role, code, race):
+    result = add_race(family_codes(role, code), (20, 22), True)
+
+    assert result["race3"].to_list() == [race]
+    assert result["_prov_race3_missing"].to_list() == [race is None]
+    assert result.schema["race3"] == pl.Int8
+
+
+@pytest.mark.parametrize("year", [1968, 1969, 2023])
+@pytest.mark.parametrize(
+    ("code", "status"),
+    [(1, 1), (2, 2), (3, 3), (4, 4), (5, 5), (0, None), (6, None), (7, None)]
+    + [(9, None), (None, None)],
+)
+def test_marital_status_of_a_code(year, code, status):
+    result = add_marital_status(family_codes("reference_person", code), year)
+
+    assert result["marital_status"].to_list() == [status]
+    assert result["_prov_marital_status_missing"].to_list() == [status is None]
+    assert result.schema["marital_status"] == pl.Int8
+
+
+@pytest.mark.parametrize(("year", "status"), [(1968, 5), (1969, None), (2023, None)])
+def test_married_spouse_absent_is_a_code_of_1968_only(year, status):
+    result = build(
+        year,
+        {"relation_code": 1 if year < 1983 else 10},
+        reference_person_marital_status=8,
+    )
+
+    assert result["marital_status"].to_list() == [status]
+    assert result["_prov_marital_status_missing"].to_list() == [status is None]
+
+
+def couple(year: int, spouse_code: int, **codes) -> pl.DataFrame:
+    """A reference person and one spouse of the same family."""
+    head = 1 if year < 1983 else 10
+    return build(
+        year,
+        {"relation_code": head},
+        {"ER30002": 2, "relation_code": spouse_code},
+        **codes,
+    )
+
+
+def of_person(frame: pl.DataFrame, index: int) -> tuple:
+    names = (
+        "race3",
+        "marital_status",
+        "_prov_race3_missing",
+        "_prov_marital_status_missing",
+    )
+    return frame.select(names).row(index)
+
+
+@pytest.mark.parametrize(
+    ("year", "code", "race"),
+    [
+        (1968, 2, None),  # no variable about the wife before 1985
+        (1984, 20, None),
+        (1985, 20, 2),
+        (1985, 22, 2),
+        (2023, 20, 2),
+        (2023, 22, 2),
+    ],
+)
+def test_the_spouse_with_a_record(year, code, race):
+    result = couple(year, code, spouse_race3=2, reference_person_marital_status=4)
+
+    assert of_person(result, 0) == (1, 4, False, False)
+    assert of_person(result, 1) == (race, 1, False, False)
+
+
+@pytest.mark.parametrize("raw", [0, 9, None])
+def test_a_spouse_with_a_record_and_no_race_is_flagged(raw):
+    result = couple(1985, 20, spouse_race3=raw)
+
+    assert of_person(result, 1) == (None, 1, True, False)
+
+
+@pytest.mark.parametrize(
+    ("year", "code"), [(1982, 9), (1985, 88), (2015, 90), (2017, 92), (2023, 88)]
+)
+def test_a_spouse_without_a_record(year, code):
+    result = couple(year, code, spouse_race3=9, reference_person_marital_status=9)
+
+    assert of_person(result, 1) == (None, 1, False, False)
+
+
+@pytest.mark.parametrize(
+    "person",
+    [
+        {"relation_code": 30},  # another member
+        {"relation_code": 10, "sequence_number": 71},  # moved out
+        {"relation_code": 20, "sequence_number": 51},  # in an institution
+    ],
+)
+def test_who_owns_no_family_record(person):
+    result = build(1985, {"ER30002": 2} | person, reference_person_race3=9)
+
+    assert of_person(result, 0) == (None, None, False, False)
+
+
+def test_each_person_gets_the_codes_of_the_own_family():
+    people = [
+        {"ER30002": 1, "family_id": 502, "relation_code": 20},
+        {"ER30002": 2, "family_id": 500},
+        {"ER30002": 3, "family_id": 502},
+        {"ER30002": 4, "family_id": 500, "relation_code": 20},
+    ]
+
+    result = build(
+        1985,
+        *people,
+        numbers=(501, 500, 502),
+        reference_person_race3=[7, 1, 2],
+        reference_person_marital_status=[2, 3, 4],
+        spouse_race3=[1, 2, 3],
+    )
+
+    assert result["ER30002"].to_list() == [1, 2, 3, 4]
+    assert result["race3"].to_list() == [3, 1, 2, 2]
+    assert result["marital_status"].to_list() == [1, 3, 4, 1]
+
+
+@pytest.mark.parametrize("name", family_variables(1985))
+def test_a_missing_family_variable_fails(name):
+    variable = family_variables(1985)[name]
+    family = families(1985).drop(variable)
+
+    with pytest.raises(PsidCheckError) as error:
+        build_wave(1985, bronze(1985, {}), family, CONFIG)
+
+    assert (error.value.check, error.value.variable) == ("bronze_columns", variable)
+
+
+@pytest.mark.parametrize("name", family_variables(1985))
+def test_a_family_variable_of_another_dtype_fails(name):
+    variable = family_variables(1985)[name]
+    family = families(1985).with_columns(pl.col(variable).cast(pl.Float64))
+
+    with pytest.raises(PsidCheckError) as error:
+        build_wave(1985, bronze(1985, {}), family, CONFIG)
+
+    assert (error.value.check, error.value.variable) == ("schema", variable)
+
+
+@pytest.mark.parametrize(
+    ("column", "value"),
+    [("race3", 0), ("race3", 4), ("marital_status", 0), ("marital_status", 6)],
+)
+def test_the_schema_refuses_a_family_value_out_of_range(column, value):
+    frame = build(1983, {})
+    changed = frame.with_columns(pl.lit(value, frame.schema[column]).alias(column))
+
+    with pytest.raises(PsidCheckError) as error:
+        validate_psid_silver(changed, "1983")
+
+    assert (error.value.check, error.value.variable) == ("schema", column)

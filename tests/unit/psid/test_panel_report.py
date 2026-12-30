@@ -10,6 +10,7 @@ from src.cleaning.psid_panel import count_families
 from src.config.psid_panel import load_psid_panel
 from src.jobs.build_psid_panel import main
 from src.pipelines import psid_panel_pipeline
+from tests.unit.psid.test_panel_job import family_frame
 
 PANEL = Path(__file__).resolve().parents[3] / "config" / "cleaning" / "psid"
 CONFIG = load_psid_panel(PANEL / "panel.yaml")
@@ -92,7 +93,7 @@ def bronze(psid_root, monkeypatch):
     for year in YEARS:
         number = pl.Series(CONFIG.waves.family_number[year], FAMILIES, dtype=pl.Int64)
         name = CONFIG.waves.family_file[year]
-        number.to_frame().write_parquet(folder / f"{name}.parquet")
+        family_frame(number).write_parquet(folder / f"{name}.parquet")
     return folder
 
 

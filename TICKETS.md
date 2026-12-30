@@ -76,7 +76,7 @@ a variable but its code gives no value.
       to 13 and 16 to 17, the flag inverted, the flag set in a wave without the variable, the variables of 1983 and 1984
       swapped.
 
-- [ ] **96.3** *(M)* Race and marital status from the family files. About 170 lines.
+- [x] **96.3** *(M)* Race and marital status from the family files. About 170 lines.
       Files: as 96.2, and src/config/psid_panel.py
       Rules:
       - `by_wave.reference_person` and `by_wave.spouse` name family variables; they join on `family_id` for persons in the
@@ -89,6 +89,14 @@ a variable but its code gives no value.
       Tests: each code; spouse before and after 1985; codes 9, 88, 90 and 92; another family member is null; the join keeps
       the rows.
       Methodology: updated: config/cleaning/psid/panel.yaml, src/schemas/silver/psid_silver.py (D-151, D-152)
+      **Done (2026-12-30):** as planned, 298 lines, about half of them YAML. `psid_panel_pipeline.py` needed no change.
+      Assumptions: `spouse_record` is a key of each band in `roles` and may hold only codes of its `spouse`; code 8 of the
+      marital status is null after 1968; a flag is true only for a person with a record of their own, so never for a spouse
+      with code 9, 88, 90 or 92, and never for the marital status of a spouse; a family variable that bronze lacks fails the
+      wave (`bronze_columns`). Hand mutations, each failed a test: 8 accepted as a race, 7 left out of other, 8 of 1968 left
+      null, 8 made 5 in all waves, the status of the spouse not set, every spouse code given a record, persons outside the
+      family unit given values, the races of head and spouse swapped, the race flag inverted, the checks of `spouse_record`
+      and of repeated family variables switched off.
 
 - [ ] **96.4** *(M)* Children in the family and the report of shares. About 150 lines.
       Files: src/cleaning/psid_demographics.py, src/cleaning/psid_reports.py (new), src/schemas/silver/psid_silver.py,

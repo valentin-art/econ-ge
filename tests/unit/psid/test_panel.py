@@ -54,17 +54,40 @@ def bronze(year: int, *people: dict) -> pl.DataFrame:
     return pl.DataFrame(columns)
 
 
-def families(year: int, *numbers) -> pl.DataFrame:
+FAMILY_DEFAULTS = {
+    "reference_person_race3": 1,
+    "reference_person_marital_status": 1,
+    "spouse_race3": 2,
+}
+
+
+def family_variables(year: int) -> dict[str, str]:
+    """Name -> family file variable of the wave; no spouse race before 1985."""
+    head, spouse = CONFIG.by_wave.reference_person, CONFIG.by_wave.spouse
+    lists = [head.race3, head.marital_status, spouse.race3]
+    return {
+        name: years[year]
+        for name, years in zip(FAMILY_DEFAULTS, lists, strict=True)
+        if year in years
+    }
+
+
+def families(year: int, *numbers, **codes) -> pl.DataFrame:
+    """A family file; `codes` holds one code, or one per family, by name."""
     default = 17 if year == 1968 else 500
     values = list(numbers) or [default]
-    return pl.DataFrame(
-        {CONFIG.waves.family_number[year]: values},
-        schema={CONFIG.waves.family_number[year]: pl.Int64},
-    )
+    number = CONFIG.waves.family_number[year]
+    columns = {number: pl.Series(values, dtype=pl.Int64)}
+    for name, variable in family_variables(year).items():
+        code = codes.get(name, FAMILY_DEFAULTS[name])
+        per_family = code if isinstance(code, list) else [code] * len(values)
+        columns[variable] = pl.Series(per_family, dtype=pl.Int64)
+    return pl.DataFrame(columns)
 
 
-def build(year: int, *people: dict, numbers=()) -> pl.DataFrame:
-    return build_wave(year, bronze(year, *people), families(year, *numbers), CONFIG)
+def build(year: int, *people: dict, numbers=(), **codes) -> pl.DataFrame:
+    family = families(year, *numbers, **codes)
+    return build_wave(year, bronze(year, *people), family, CONFIG)
 
 
 def failure(year: int, *people: dict, numbers=()) -> tuple[str, str, str | None]:
@@ -106,6 +129,10 @@ def test_one_row_of_a_wave(year):
         "educ_group": None if year == 1969 else 3,
         "educ_scheme": "psid_years_educ4",
         "_prov_educ_years_missing": False,
+        "race3": 1,
+        "marital_status": 1,
+        "_prov_race3_missing": False,
+        "_prov_marital_status_missing": False,
     }
 
 
@@ -476,6 +503,10 @@ def test_a_panel_without_the_optional_person_variables():
         "educ_group",
         "educ_scheme",
         "_prov_educ_years_missing",
+        "race3",
+        "marital_status",
+        "_prov_race3_missing",
+        "_prov_marital_status_missing",
     ]
     assert result["_prov_sex_missing"].to_list() == [False]
 

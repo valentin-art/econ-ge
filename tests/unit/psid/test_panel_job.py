@@ -50,6 +50,16 @@ def individual_frame() -> pl.DataFrame:
     return pl.DataFrame(columns)
 
 
+def family_frame(number: pl.Series) -> pl.DataFrame:
+    """The family numbers and every family variable any wave uses, all coded 1."""
+    head, spouse = CONFIG.by_wave.reference_person, CONFIG.by_wave.spouse
+    lists = (head.race3, head.marital_status, spouse.race3)
+    one = pl.lit(1, pl.Int64)
+    return number.to_frame().with_columns(
+        one.alias(variable) for years in lists for variable in years.values()
+    )
+
+
 @pytest.fixture(scope="module")
 def synthetic_bronze(tmp_path_factory):
     folder = tmp_path_factory.mktemp("bronze")
@@ -61,7 +71,7 @@ def synthetic_bronze(tmp_path_factory):
             dtype=pl.Int64,
         )
         name = CONFIG.waves.family_file[year]
-        number.to_frame().write_parquet(folder / f"{name}.parquet")
+        family_frame(number).write_parquet(folder / f"{name}.parquet")
     return folder
 
 

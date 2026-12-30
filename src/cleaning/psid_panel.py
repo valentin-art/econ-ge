@@ -5,7 +5,13 @@ from typing import Any
 
 import polars as pl
 
-from src.cleaning.psid_demographics import add_age, add_educ, add_sex
+from src.cleaning.psid_demographics import (
+    add_age,
+    add_educ,
+    add_marital_status,
+    add_race,
+    add_sex,
+)
 from src.config.psid_panel import DEMOGRAPHIC_COLUMNS, PANEL_COLUMNS, PsidPanelConfig
 from src.parsers.psid.checks import PsidCheckError
 from src.schemas.silver.psid_silver import PsidSilverRow, validate_psid_silver
@@ -130,6 +136,36 @@ def _check_family_records(
         raise PsidCheckError(wave, "family_match", config.waves.family_id[year])
 
 
+def _family_sources(year: int, config: PsidPanelConfig) -> dict[str, str]:
+    """Name -> variable of the family file, for the names the wave has."""
+    head, spouse = config.by_wave.reference_person, config.by_wave.spouse
+    by_wave = {
+        "reference_person_race3": head.race3,
+        "reference_person_marital_status": head.marital_status,
+        "spouse_race3": spouse.race3,
+    }
+    return {name: years[year] for name, years in by_wave.items() if year in years}
+
+
+def _join_family(
+    rows: pl.DataFrame,
+    family: pl.DataFrame,
+    sources: dict[str, str],
+    number: str,
+    wave: str,
+) -> pl.DataFrame:
+    """The family codes beside each person, in the order of the persons."""
+    for variable in sources.values():
+        _check_input(family, variable, pl.Int64, wave)
+    codes = family.select(
+        pl.col(number).alias("family_id"),
+        *(pl.col(variable).alias(name) for name, variable in sources.items()),
+    )
+    if "spouse_race3" not in sources:
+        codes = codes.with_columns(spouse_race3=pl.lit(None, pl.Int64))
+    return rows.join(codes, on="family_id", how="left", maintain_order="left")
+
+
 def _check_one_reference_person(rows: pl.DataFrame, variable: str, wave: str) -> None:
     heads = rows.filter(pl.col("role") == "reference_person")
     if heads["family_id"].is_duplicated().any():
@@ -164,6 +200,12 @@ def build_wave(
     rows = add_age(rows, "age" in sources)
     rows = add_sex(rows, "sex" in sources)
     rows = add_educ(rows, "educ_code" in sources)
+    family_sources = _family_sources(year, config)
+    number = config.waves.family_number[year]
+    rows = _join_family(rows, family, family_sources, number, wave)
+    spouse_record = config.role_band(year).spouse_record
+    rows = add_race(rows, spouse_record, "spouse_race3" in family_sources)
+    rows = add_marital_status(rows, year)
     columns = (*PANEL_COLUMNS, *config.person, *DEMOGRAPHIC_COLUMNS)
     rows = validate_psid_silver(rows.select(columns), wave)
     _check_one_reference_person(rows, sources["relation_code"], wave)

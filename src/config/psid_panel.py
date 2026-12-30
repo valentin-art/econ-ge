@@ -2,7 +2,7 @@
 
 from collections import Counter
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import Annotated, ClassVar, Literal
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -34,6 +34,10 @@ DEMOGRAPHIC_COLUMNS = (
     "educ_group",
     "educ_scheme",
     "_prov_educ_years_missing",
+    "race3",
+    "marital_status",
+    "_prov_race3_missing",
+    "_prov_marital_status_missing",
 )
 # The only gaps: 1968 has no sequence number and the cross-section weight starts in 1997.
 _FIRST_WAVE = {"sequence_number": 1969, "weight_cross": 1997}
@@ -73,23 +77,59 @@ class WaveVariables(_Strict):
         return self
 
 
-class IndividualByWave(_Strict):
-    """Per silver name, survey year -> individual file variable; a wave may lack one."""
+VariableByYear = dict[int, Annotated[str, Field(min_length=1)]]
 
-    age: dict[int, Annotated[str, Field(min_length=1)]]
-    educ_code: dict[int, Annotated[str, Field(min_length=1)]]
+
+class _ListsByWave(_Strict):
+    """Per silver name, survey year -> variable; every wave from `first` on is needed."""
+
+    first: ClassVar[int | None] = None  # None: a wave may lack one
 
     @model_validator(mode="after")
-    def check_years(self) -> "IndividualByWave":
+    def check_years(self) -> "_ListsByWave":
         for name, by_year in self:
             unknown = sorted(set(by_year) - set(SURVEY_YEARS))
             if unknown:
                 raise ValueError(f"{name}: unknown waves {unknown}")
+            needed = {y for y in SURVEY_YEARS if self.first and y >= self.first}
+            missing = sorted(needed - set(by_year))
+            if missing:
+                raise ValueError(f"{name}: missing waves {missing}")
         return self
+
+
+class IndividualByWave(_ListsByWave):
+    """Variables of the individual file."""
+
+    age: VariableByYear
+    educ_code: VariableByYear
+
+
+class ReferencePersonByWave(_ListsByWave):
+    """Variables of the family file about the reference person."""
+
+    first = SURVEY_YEARS[0]
+    race3: VariableByYear
+    marital_status: VariableByYear
+
+
+class SpouseByWave(_ListsByWave):
+    """Variables of the family file about the spouse."""
+
+    first = 1985
+    race3: VariableByYear
 
 
 class ByWave(_Strict):
     individual: IndividualByWave
+    reference_person: ReferencePersonByWave
+    spouse: SpouseByWave
+
+    @model_validator(mode="after")
+    def check_family_variables(self) -> "ByWave":
+        lists = [*self.reference_person, *self.spouse]
+        _check_unique("variables", [v for _, years in lists for v in years.values()])
+        return self
 
 
 class RoleBand(_Strict):
@@ -99,12 +139,16 @@ class RoleBand(_Strict):
     last: int
     reference_person: tuple[int, ...] = Field(min_length=1)
     spouse: tuple[int, ...] = Field(min_length=1)
+    # The spouse codes that own the spouse's data in the family file (D-151).
+    spouse_record: tuple[int, ...] = Field(min_length=1)
 
     @model_validator(mode="after")
     def check_band(self) -> "RoleBand":
         if self.first > self.last:
             raise ValueError(f"band ends before it starts: {self.first}")
         _check_unique("codes", [*self.reference_person, *self.spouse])
+        if not set(self.spouse_record) <= set(self.spouse):
+            raise ValueError(f"spouse_record holds a code not in spouse: {self.first}")
         return self
 
 
