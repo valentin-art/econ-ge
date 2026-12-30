@@ -1439,3 +1439,62 @@ and divorces.
 between waves: the reference person is 1 to 1982 and 10 from 1983. It keeps its lowercase name, an exception to D-28,
 because the source name differs in every wave. Analysis uses `role`, which has one meaning in all waves (D-142). Rejected:
 `RELATION_CODE`, which is not a source name either and needs a rebuild of silver.
+
+## D-148. PSID age is the survey year minus one birth year
+
+2026-12-30 (EP-96). `age` grows by exactly one a calendar year. The birth year is the most frequent of the person's own
+reports (asked from 1983; a tie goes to the latest report); without a report it is the median of `survey_year` minus the
+reported age. The reported age stays beside it: two correct answers can differ from this age by a year, because the month
+of the interview moves, so only a difference of two years or more is marked as an error of the report. PSID-SHELF also
+computes age from the birth year. Rejected: correcting the reported ages only above a tolerance, which leaves an age that
+stands still or jumps by two.
+
+## D-149. PSID education: years, four groups, and the code 0
+
+2026-12-30 (EP-96). `educ_years` comes from the individual file, which has exact years for heads and wives in 1968, 1972,
+1975 and every wave from 1976; 17 stays, although in 1976–1982 it was recoded to 16 for them. `educ_group` has four
+groups: below 12, 12, 13–15, 16 and more. The one-digit categories of the family files (heads 1969–1971, 1973, 1974; wives
+1973, 1974) only check the result and never enter silver as education. The code 0 has several meanings (no schooling, not
+applicable, still in school in 1968), so it is missing at first, and becomes 0 years only for a person who gave it as a
+reference person or spouse after 1968 and has no other answer in any wave. No schooling did exist: 2.3 percent of persons
+of 25 and over in the 1960 census. The remaining zeros are reported by birth year and sample. Rejected: midpoints of the
+categories, which make false jumps; five groups as in the CPS, because 17 means some postgraduate work and is absent in
+1976–1982; 0 always missing, which loses the least educated.
+
+## D-150. PSID education is repaired in steps
+
+2026-12-30 (EP-96). (1) Special codes and 0 become missing. (2) From three answers, the series becomes the non-decreasing
+one nearest to the answers in absolute distance: this removes an odd value in the middle and keeps growth. (3) From four
+answers and at age 25 or over, a single odd first or last answer takes its neighbour's value. (4) Heads and
+wives were asked when they were new and in a few waves (all in 1975, 1985 and 2009, all wives in 1972, wives with a
+questionnaire of their own in 1976, everyone aged 5-49 in 1995, an update in every wave from 2013); in between their answer
+was copied. A rise between two real answers is placed by the school dates of 1985, 1995 and 2009: E is the year that
+belongs to the new answer (high school graduation for 12, the degree for 16, the last year in college for 13-15 and 17,
+the last year in school in 1995). Copies from E on take the new answer, earlier copies take the larger of the old answer
+and the new one less one year for each year before E, at any age. Without a usable date (none given, E not later than the
+last real answer, still in school) and with the last real answer given before age 25, the copies grow by one year a
+calendar year up to the next answer; from age 25 the rise stays in the wave that reports it. Real answers do not change. (5) Missing years between equal answers are
+filled; between different answers of one group only the group is filled; at 25 or over, the nearest earlier answer is
+used, or the nearest later one if there is none. (6) The group follows from the years. With one or two answers nothing is
+corrected. The age 25 is the usual lower limit of attainment tables. Rejected: the median or the maximum over life, which
+erase schooling in progress or keep one high error for ever.
+Some jumps will stay; the notebooks of the phases show them.
+
+## D-151. PSID race is the person's most frequent own answer
+
+2026-12-30 (EP-96). Race is asked about the head from 1968 and the wife from 1985. `race3` (white, black, other) is the
+most frequent first mention among the person's own records as reference person or spouse, for all waves; a tie goes to the
+latest. The records of 1973–1984 count only if there is no other, because they are copies of 1972 and a family that split
+off got the race of its main family. A person with no record of their own has null: race is not taken from the parents, the
+head or the husband. PSID-SHELF uses the same majority rule. Rejected: the last answer, which one error decides; the
+median, because race codes are names; filling from parents, which fails for adoption and hardly matters for reference
+persons and spouses, who answer themselves.
+
+## D-152. PSID marital status and children
+
+2026-12-30 (EP-96). `marital_status` covers reference persons and spouses only and comes from the generated family
+variable, which counts permanent cohabitation as marriage: married or cohabiting, never married, widowed, divorced,
+separated. It is not repaired between waves, since filling can hide a divorce and a new marriage. `children_in_family` is
+the number of persons under 18 in the family unit other than the reference person and spouse, counted from the rows of
+silver. Rejected: a status for other members from the married pairs indicator, which never says who is single, widowed or
+divorced; own children, which need the Childbirth and Adoption History file.

@@ -94,8 +94,8 @@ Two weights are kept as delivered (D-140). There is no `weight` column: each fin
 
 ## Repair between waves
 
-Not built yet: the panel has no variable to repair. The principle is fixed (D-146), and each variable gets its rule in the
-phase that adds it.
+Not built yet: it has a phase of its own. The principle is fixed (D-146), and the rules of age, education and race are in
+[psid-demographics.md](psid-demographics.md).
 
 - The codes of each wave are cleaned first. Then all waves are taken together and a value is repaired from the same person's
   other waves, never from a mean of a sample.

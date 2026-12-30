@@ -385,7 +385,7 @@ Drafts, in the order agreed with the user on 2026-12-23; each is one PR under th
 
 ## PSID phases (drafts)
 
-Eight small phases, in this order, before the GE model specification (D-133). They give the PSID
+Nine small phases, in this order, before the GE model specification (D-133). They give the PSID
 counterpart of what the CPS has: demographics, labour supply, earnings and occupational mobility, by the
 practice recommended for the PSID, not by copying the CPS rules. These are outlines: the detailed
 analysis, the open questions and the tickets belong to the start of each phase.
@@ -433,20 +433,30 @@ analysis, the open questions and the tickets belong to the start of each phase.
 - **Done when:** the person–wave key is unique, every wave passes the silver schema, and the persons and
   their weights are reported per wave and sample.
 
-## Phase draft: PSID demographics
+## Phase EP-96. PSID demographics
 
-- **Layer:** silver.
-- **Goal:** the demographics of each person and wave.
+- **Layer:** bronze (the variable list) and silver.
+- **Goal:** the demographics of each person and wave, as reported in that wave.
 - **Scope:** age, sex, race, education, marital status, children, under the names of the core contract
   where they exist; missing codes become null plus a flag.
-- **Scope, framework:** variables whose names change by wave or that come from the family files; the step that
-  repairs values between waves, on all waves together before silver is written (D-146).
-- **Decisions:** D-146 (repair between waves in silver, a rule per variable, a flag).
-- **To settle at the start:** the repair rule and tolerance of each variable (age from one birth year, contradictory
-  sex or race, education that falls, marital status between two equal values); the education groups that match
-  those of the CPS.
-- **Done when, repair:** the filled and corrected values of each variable are reported per wave.
-- **Done when:** the shares by sex, age and education are reported per wave.
+- **Scope, framework:** variables whose names change by wave or that come from the family files. The bronze list also gets
+  the variables that only the next phase reads, so that bronze is rebuilt once.
+- **Decisions:** D-148 (age), D-149 (education), D-151 (race), D-152 (marital status and children).
+- **Done when:** the shares by sex, age and education are reported per wave, and the phase notebook shows the falls and jumps
+  of reported education between waves.
+
+## Phase draft: PSID repair between waves
+
+- **Layer:** silver.
+- **Goal:** one consistent history of age, race and education for each person.
+- **Scope:** the step that repairs values on all waves together before silver is written (D-146): age from one birth year,
+  the most frequent race, the steps of education.
+- **Decisions:** D-146, D-148 to D-151.
+- **To check by tests:** the limits of three and four answers in D-150.
+- **To settle at the start:** whether the year of a school date counts as reached in the wave of that same year.
+- **Done when:** the filled and corrected values of each variable are reported per wave, the falls and jumps in education
+  that stay are counted and shown in the notebook beside those before the repair, the zeros that stay are reported by birth year and sample, and the filled education is compared with the
+  categories of 1969–1974.
 
 ## Phase draft: PSID labour supply
 
