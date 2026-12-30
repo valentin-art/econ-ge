@@ -27,6 +27,7 @@ PEOPLE_DEFAULTS = {
     "weight_cross": 2,
     "age": 40,
     "sex": 2,
+    "educ_code": 14,
 }
 
 
@@ -99,6 +100,12 @@ def test_one_row_of_a_wave(year):
         "age": 40,
         "_prov_age_missing": False,
         "_prov_sex_missing": False,
+        # Every wave of this test but 1969 has an education variable.
+        "educ_code": None if year == 1969 else 14,
+        "educ_years": None if year == 1969 else 14.0,
+        "educ_group": None if year == 1969 else 3,
+        "educ_scheme": "psid_years_educ4",
+        "_prov_educ_years_missing": False,
     }
 
 
@@ -464,6 +471,11 @@ def test_a_panel_without_the_optional_person_variables():
         "age",
         "_prov_age_missing",
         "_prov_sex_missing",
+        "educ_code",
+        "educ_years",
+        "educ_group",
+        "educ_scheme",
+        "_prov_educ_years_missing",
     ]
     assert result["_prov_sex_missing"].to_list() == [False]
 

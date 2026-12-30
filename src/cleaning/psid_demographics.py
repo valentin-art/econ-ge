@@ -23,3 +23,30 @@ def add_sex(people: pl.DataFrame, in_wave: bool) -> pl.DataFrame:
     return people.with_columns(
         sex=value, _prov_sex_missing=value.is_null() & pl.lit(in_wave)
     )
+
+
+def group_of_years(years: pl.Expr) -> pl.Expr:
+    """Below 12, 12, 13-15, 16 and more years as 1-4 (D-149); fractions are allowed."""
+    group = (
+        pl.when(years < 12)
+        .then(1)
+        .when(years < 13)
+        .then(2)
+        .when(years < 16)
+        .then(3)
+        .when(years.is_not_null())
+        .then(4)
+    )
+    return group.cast(pl.Int8)
+
+
+def add_educ(people: pl.DataFrame, in_wave: bool) -> pl.DataFrame:
+    """Years of school, codes 1-17, and their group; 0 is missing here (D-149)."""
+    code = pl.col("educ_code")
+    years = pl.when(code.is_between(1, 17)).then(code).cast(pl.Float64)
+    return people.with_columns(
+        educ_years=years,
+        educ_group=group_of_years(years),
+        educ_scheme=pl.lit("psid_years_educ4"),
+        _prov_educ_years_missing=years.is_null() & pl.lit(in_wave),
+    )

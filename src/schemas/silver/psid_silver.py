@@ -56,6 +56,19 @@ class PsidSilverRow(pt.Model):
     sex: int | None = pt.Field(
         dtype=pl.Int8, ge=1, le=2, description="1 male, 2 female"
     )
+    educ_code: int | None = pt.Field(
+        dtype=pl.Int64, description="Education code of the wave, as delivered"
+    )
+    # From 0: the repair phase gives 0 years to some persons (D-149).
+    educ_years: float | None = pt.Field(
+        dtype=pl.Float64, ge=0, le=17, description="Years of school completed"
+    )
+    educ_group: int | None = pt.Field(
+        dtype=pl.Int8, ge=1, le=4, description="Below 12, 12, 13-15, 16 and more"
+    )
+    educ_scheme: Literal["psid_years_educ4"] = pt.Field(
+        dtype=pl.String, description="Coding behind educ_years and educ_group"
+    )
 
 
 REQUIRED_COLUMNS = ("survey_year", "person_id", "weight_long", "weight_cross")

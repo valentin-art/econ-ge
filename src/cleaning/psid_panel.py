@@ -5,7 +5,7 @@ from typing import Any
 
 import polars as pl
 
-from src.cleaning.psid_demographics import add_age, add_sex
+from src.cleaning.psid_demographics import add_age, add_educ, add_sex
 from src.config.psid_panel import DEMOGRAPHIC_COLUMNS, PANEL_COLUMNS, PsidPanelConfig
 from src.parsers.psid.checks import PsidCheckError
 from src.schemas.silver.psid_silver import PsidSilverRow, validate_psid_silver
@@ -62,7 +62,7 @@ def _select_people(
     people = individual.select(
         pl.col(variable).alias(name) for name, variable in sources.items()
     )
-    optional = ("sequence_number", "weight_cross", "age", "sex")
+    optional = ("sequence_number", "weight_cross", "age", "sex", "educ_code")
     absent = [n for n in optional if n not in sources]
     people = people.with_columns(pl.lit(None, pl.Int64).alias(n) for n in absent)
     return people.with_columns(pl.col("weight_cross").cast(pl.Float64))
@@ -163,6 +163,7 @@ def build_wave(
     _check_family_records(rows, family, year, config, wave)
     rows = add_age(rows, "age" in sources)
     rows = add_sex(rows, "sex" in sources)
+    rows = add_educ(rows, "educ_code" in sources)
     columns = (*PANEL_COLUMNS, *config.person, *DEMOGRAPHIC_COLUMNS)
     rows = validate_psid_silver(rows.select(columns), wave)
     _check_one_reference_person(rows, sources["relation_code"], wave)

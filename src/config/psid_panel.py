@@ -25,7 +25,16 @@ PANEL_COLUMNS = (
     "weight_cross",
 )
 # Added after the `person` columns; `sex` is one of those.
-DEMOGRAPHIC_COLUMNS = ("age", "_prov_age_missing", "_prov_sex_missing")
+DEMOGRAPHIC_COLUMNS = (
+    "age",
+    "_prov_age_missing",
+    "_prov_sex_missing",
+    "educ_code",
+    "educ_years",
+    "educ_group",
+    "educ_scheme",
+    "_prov_educ_years_missing",
+)
 # The only gaps: 1968 has no sequence number and the cross-section weight starts in 1997.
 _FIRST_WAVE = {"sequence_number": 1969, "weight_cross": 1997}
 
@@ -68,6 +77,7 @@ class IndividualByWave(_Strict):
     """Per silver name, survey year -> individual file variable; a wave may lack one."""
 
     age: dict[int, Annotated[str, Field(min_length=1)]]
+    educ_code: dict[int, Annotated[str, Field(min_length=1)]]
 
     @model_validator(mode="after")
     def check_years(self) -> "IndividualByWave":

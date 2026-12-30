@@ -78,6 +78,8 @@ def individual_frame() -> pl.DataFrame:
                 columns[variable] = pl.Series(value, dtype=dtype)
     for variable in CONFIG.by_wave.individual.age.values():
         columns[variable] = pl.Series([40] * len(PEOPLE), dtype=pl.Int64)
+    for variable in CONFIG.by_wave.individual.educ_code.values():
+        columns[variable] = pl.Series([12] * len(PEOPLE), dtype=pl.Int64)
     return pl.DataFrame(columns)
 
 

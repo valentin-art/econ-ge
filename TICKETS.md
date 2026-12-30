@@ -59,7 +59,7 @@ a variable but its code gives no value.
       test: 126 accepted as an age, 9 accepted as a sex, the age flag inverted, the ages of 2013 and 2015 swapped, the
       checks of repeated variables and of unknown years switched off.
 
-- [ ] **96.2** *(S)* Years and groups of education. About 80 lines.
+- [x] **96.2** *(S)* Years and groups of education. About 80 lines.
       Files: config/cleaning/psid/panel.yaml, src/cleaning/psid_demographics.py, src/schemas/silver/psid_silver.py,
       src/pipelines/psid_panel_pipeline.py, tests/unit/psid/
       Rules:
@@ -69,6 +69,12 @@ a variable but its code gives no value.
         16 and more is 4. `educ_scheme` is `psid_years_educ4`.
       Tests: codes 0, 1, 11, 12, 13, 15, 16, 17, 96, 98, 99; a wave without the variable is null and not flagged.
       Methodology: updated: config/cleaning/psid/panel.yaml, src/schemas/silver/psid_silver.py (D-149)
+      **Done (2026-12-30):** as planned, 97 lines. `psid_panel_pipeline.py` needed no change; `src/config/psid_panel.py` and
+      `src/cleaning/psid_panel.py` did, for the new columns. Assumptions: `educ_scheme` is in every row, also without an
+      education, as in the CPS silver; only `educ_years` has a flag; the schema allows 0 years, which the repair will give;
+      `group_of_years` accepts fractions. Hand mutations, each failed a test: 0 and 96 accepted as years, the limit 12 moved
+      to 13 and 16 to 17, the flag inverted, the flag set in a wave without the variable, the variables of 1983 and 1984
+      swapped.
 
 - [ ] **96.3** *(M)* Race and marital status from the family files. About 170 lines.
       Files: as 96.2, and src/config/psid_panel.py

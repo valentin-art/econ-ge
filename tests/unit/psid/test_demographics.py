@@ -1,9 +1,9 @@
-"""Age and sex from their source codes (psid-demographics.md, "Age"; EP-96)."""
+"""Age, sex and education from their source codes (psid-demographics.md; D-149; EP-96)."""
 
 import polars as pl
 import pytest
 
-from src.cleaning.psid_demographics import add_age, add_sex
+from src.cleaning.psid_demographics import add_age, add_educ, add_sex, group_of_years
 from src.cleaning.psid_panel import build_wave
 from src.parsers.psid.checks import PsidCheckError
 from src.schemas.silver.psid_silver import validate_psid_silver
@@ -91,3 +91,111 @@ def test_the_schema_refuses_a_value_out_of_range(column, value):
         validate_psid_silver(changed, "1983")
 
     assert (error.value.check, error.value.variable) == ("schema", column)
+
+
+@pytest.mark.parametrize(
+    ("code", "years", "group", "missing"),
+    [
+        (0, None, None, True),  # several meanings, repaired later (D-149)
+        (1, 1.0, 1, False),
+        (11, 11.0, 1, False),
+        (12, 12.0, 2, False),
+        (13, 13.0, 3, False),
+        (15, 15.0, 3, False),
+        (16, 16.0, 4, False),
+        (17, 17.0, 4, False),
+        (96, None, None, True),
+        (98, None, None, True),
+        (99, None, None, True),
+        (None, None, None, True),
+    ],
+)
+def test_education_of_a_code(code, years, group, missing):
+    frame = pl.DataFrame({"educ_code": [code]}, schema={"educ_code": pl.Int64})
+
+    result = add_educ(frame, True)
+
+    assert result.to_dicts() == [
+        {
+            "educ_code": code,
+            "educ_years": years,
+            "educ_group": group,
+            "educ_scheme": "psid_years_educ4",
+            "_prov_educ_years_missing": missing,
+        }
+    ]
+    assert result.schema["educ_years"] == pl.Float64
+    assert result.schema["educ_group"] == pl.Int8
+
+
+@pytest.mark.parametrize(
+    ("years", "group"),
+    [
+        (0.0, 1),
+        (11.5, 1),
+        (12.0, 2),
+        (12.5, 2),
+        (13.0, 3),
+        (15.5, 3),
+        (16.0, 4),
+        (None, None),
+    ],
+)
+def test_group_of_repaired_years(years, group):
+    frame = pl.DataFrame({"years": [years]}, schema={"years": pl.Float64})
+
+    result = frame.select(group=group_of_years(pl.col("years")))
+
+    assert result["group"].to_list() == [group]
+
+
+@pytest.mark.parametrize("year", [1969, 1970, 1971, 1973, 1974])
+def test_a_wave_without_an_education_variable(year):
+    result = build(year, {"relation_code": 1})
+
+    assert result.select("^.*educ.*$").to_dicts() == [
+        {
+            "educ_code": None,
+            "educ_years": None,
+            "educ_group": None,
+            "educ_scheme": "psid_years_educ4",
+            "_prov_educ_years_missing": False,
+        }
+    ]
+    assert result.schema == build(1983, {}).schema
+
+
+def test_the_wave_keeps_the_code_behind_missing_years():
+    people = [{"ER30002": 1, "educ_code": 99}, {"ER30002": 2, "relation_code": 30}]
+
+    result = build(1983, *people)
+
+    assert result["educ_code"].to_list() == [99, 14]
+    assert result["educ_years"].to_list() == [None, 14.0]
+    assert result["_prov_educ_years_missing"].to_list() == [True, False]
+
+
+@pytest.mark.parametrize(
+    ("column", "value"),
+    [
+        ("educ_years", -1.0),
+        ("educ_years", 18.0),
+        ("educ_group", 0),
+        ("educ_group", 5),
+        ("educ_scheme", None),
+    ],
+)
+def test_the_schema_refuses_bad_education(column, value):
+    frame = build(1983, {})
+    changed = frame.with_columns(pl.lit(value, frame.schema[column]).alias(column))
+
+    with pytest.raises(PsidCheckError) as error:
+        validate_psid_silver(changed, "1983")
+
+    assert (error.value.check, error.value.variable) == ("schema", column)
+
+
+def test_the_schema_allows_zero_years():
+    frame = build(1983, {}).with_columns(educ_years=pl.lit(0.0))
+
+    assert validate_psid_silver(frame, "1983").height == 1

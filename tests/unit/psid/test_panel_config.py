@@ -200,6 +200,35 @@ def test_age_names_have_the_wave_and_concept_of_their_labels():
         assert re.fullmatch(expected, labels[variable]), year
 
 
+EDUC_LABEL = (
+    "YRS SCHL COMPL|COMPLETED EDUCATION|HIGHEST GRADE FINISH|K49 EDUCATION|"
+    "EDUCATION ATTAINED|COMPLETED EDUC|COMPLETED EDUC-IND|"
+    "YRS COMPLETED EDUC|YRS COMPLETED EDUCATION|YEARS COMPLETED EDUCATION"
+)
+
+
+def test_education_waves_and_variables():
+    educ = load_psid_panel(CONFIG).by_wave.individual.educ_code
+
+    assert sorted(educ) == [y for y in YEARS if y not in (1969, 1970, 1971, 1973, 1974)]
+    assert (educ[1968], educ[1976], educ[1993], educ[1994], educ[2023]) == (
+        "ER30010",
+        "ER30197",
+        "ER30820",
+        "ER33115",
+        "ER35152",
+    )
+
+
+@pytest.mark.skipif(not SETUP_DIR.is_dir(), reason="no local PSID setup files")
+def test_education_names_have_the_wave_and_concept_of_their_labels():
+    labels = setup_labels("IND2023ER")
+
+    for year, variable in load_psid_panel(CONFIG).by_wave.individual.educ_code.items():
+        expected = f"({EDUC_LABEL}) +{year % 100:02d}"
+        assert re.fullmatch(expected, labels[variable]), year
+
+
 def rename_key(mapping, old, new):
     mapping[new] = mapping.pop(old)
 
@@ -250,6 +279,7 @@ BROKEN = {
     "variable of a person by wave": lambda c: age_of(c).update({1969: "ER32000"}),
     "name by wave as person": lambda c: c["person"].update(age="X"),
     "flag as person": lambda c: c["person"].update(_prov_age_missing="X"),
+    "education as person": lambda c: c["person"].update(educ_years="X"),
 }
 
 
