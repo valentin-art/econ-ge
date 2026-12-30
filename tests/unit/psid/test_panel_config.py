@@ -103,6 +103,10 @@ def test_names_are_in_the_bronze_lists():
     for year, file in config.waves.family_file.items():
         assert file == f"FAM{year}" + ("ER" if year >= 1994 else "")
         assert config.waves.family_number[year] in bronze[file].variables
+    # `_select_people` expects Float64 for the longitudinal weight only.
+    decimals = set(bronze["IND2023ER"].decimals)
+    assert set(config.waves.weight_long.values()) <= decimals
+    assert not set(config.waves.weight_cross.values()) & decimals
 
 
 def weight_long_label(year):

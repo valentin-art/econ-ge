@@ -428,7 +428,8 @@ analysis, the open questions and the tickets belong to the start of each phase.
   the CPS today; `cps` and `inequality` results stay unchanged.
 - **Decisions:** D-139 (samples), D-140 (weights), D-141 (rows and status), D-142 (reference person and spouse),
   D-143 (a pipeline and a key of its own), D-144 (one deny rule for PSID jobs),
-  D-145 (only the key and the weights are required), D-146 (repair between waves, built in the demographics phase).
+  D-145 (only the key and the weights are required), D-146 (repair between waves, built in the demographics phase),
+  D-147 (`relation_code` keeps the source codes).
 - **Done when:** the person–wave key is unique, every wave passes the silver schema, and the persons and
   their weights are reported per wave and sample.
 

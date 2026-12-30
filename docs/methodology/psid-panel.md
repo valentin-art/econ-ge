@@ -40,7 +40,7 @@ they no longer live, and their weights can be above 0.
 ## Reference person and spouse
 
 `role` is `reference_person`, `spouse` or `other`, by the relation code of the wave (D-142). `relation_code` keeps the
-code as delivered; its meaning changes between waves.
+code as delivered; its meaning changes between waves, so never filter all waves by one code: use `role` (D-147).
 
 | Waves | Reference person | Spouse or partner |
 |---|---|---|
@@ -116,6 +116,7 @@ Silver is written only if every wave passes; otherwise the earlier version stays
 | `one_reference_person` | a family has two reference persons |
 | `sample_range` | `ER30001` is in no sample |
 | `person_key`, `schema` | a person is repeated in a wave; a key or weight column is missing; two names differ only in case; a column has another type than expected, or a weight or the relation of a person in the family unit is missing or a weight is below 0 |
+| `written_file` | a file read back from the disk differs from what was written; the files can then be mixed, and no manifest is left |
 
 The report for the user has the persons and weights by wave, sample and status, and the families by wave. It stays under
 `PSID_ROOT`; the job prints only that it was written.

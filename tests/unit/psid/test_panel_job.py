@@ -195,6 +195,17 @@ def test_unexpected_error_of_a_wave_hides_its_message(bronze, monkeypatch, error
     assert MARKER not in out
 
 
+def test_interrupt_stops_the_job(psid_root, bronze, monkeypatch):
+    def interrupt(*args):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(psid_panel_pipeline, "build_wave", interrupt)
+
+    # click turns the interrupt that reaches it into `Aborted!`.
+    assert invoke() == (1, "", "\nAborted!\n")
+    assert not (psid_root / "silver").exists()
+
+
 def test_unreadable_individual_file_is_one_line(bronze):
     (bronze / "IND2023ER.parquet").write_text(MARKER, encoding="utf-8")
 

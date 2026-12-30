@@ -45,7 +45,7 @@ Layers (D-20, D-23). Each layer drops only what its row allows.
 |---|---|---|---|---|---|
 | raw | downloads as delivered, `_MANIFEST.yaml` with sha256 | — | change or drop anything | file | `src/extractors/`; `Settings.paths.raw` (`data/raw/`, D-23); manifest paths relative to their directory (D-29) |
 | bronze | parsed, typed raw | split a file by record type | rename, recode, drop rows or columns; missing codes stay. PSID keeps only the listed columns (D-136) | source × extract × year | `src/parsers/`, `src/schemas/bronze/`; Parquet by year |
-| silver | one source, cleaned and harmonized to the core contract | drop invalid/technical records and records outside the research's universe (D-92; counted in `StepReport`); row-level methodology (missing codes, topcodes, allocation, deflation, bridges, experience, crosswalks) with `_prov_*` flags; analysis samples as boolean flags | change grain, combine sources, apply an analysis sample | source record (CPS person × survey year, PSID person × wave) | `src/cleaning/` (CPS), `src/transforms/bea/` (BEA, D-24), `src/schemas/silver/`; Parquet |
+| silver | one source, cleaned and harmonized to the core contract | drop invalid/technical records and records outside the research's universe (D-92; counted in `StepReport`); row-level methodology (missing codes, topcodes, allocation, deflation, bridges, experience, crosswalks) with `_prov_*` flags; analysis samples as boolean flags | change grain, combine sources, apply an analysis sample | source record (CPS person × survey year, PSID person × wave) | `src/cleaning/` (CPS, PSID panel), `src/transforms/bea/` (BEA, D-24), `src/schemas/silver/`; Parquet |
 | gold | model concepts | dbt staging (views one-to-one over silver: rename, cast), intermediate (apply sample flags, assign cells, union sources), marts (cell × year and year series) | — | cell × year, year | `dbt/models/{staging,intermediate,marts}/`, `config/gold/` → `src/gold/` → `dbt/models/generated/`; DuckDB file `data/warehouse/econ_ge.duckdb`, no load step |
 | model input | the marts one model version reads, with a manifest of upstream hashes | select and export | hold any logic | as the mart | `Settings.paths.model_input` (`data/model_input/`, D-23); Parquet |
 | outputs | model results | — | — | — | `Settings.paths.outputs`; read back by dbt as a source |
@@ -74,7 +74,8 @@ panic may write its own text to stderr. Agents never run it on the data. Rules:
 
 **PSID silver (D-139..D-143, D-145, D-146).** `src.jobs.build_psid_panel` reads PSID bronze and writes
 `PSID_ROOT/silver/psid/{survey_year}.parquet`, one row per person and wave, and a report in
-`PSID_ROOT/reports/psid/`. It has its own small pipeline, schema and settings
+`PSID_ROOT/reports/psid/`; `_MANIFEST.yaml` beside silver holds the sha256 of its inputs and outputs.
+It has its own small pipeline, schema and settings
 (`config/cleaning/psid/panel.yaml`), shares no code path with the CPS, and writes nothing unless every
 wave passes. Repair of a person's values between waves belongs here, on all waves together before the
 write, not in gold (D-146; not built yet). Rules: `docs/methodology/psid-panel.md`.
@@ -82,7 +83,9 @@ write, not in gold (D-146; not built yet). Rules: `docs/methodology/psid-panel.m
 **One config per research (D-92, D-96, D-97).** `config/cleaning/<name>/` holds the extraction
 request (`extract.yaml`), the steps (`pipeline.yaml`), `source_profile.yaml` and the tables the
 steps need, and builds `silver/<name>/`; `crosswalks/` (shared) and `occupations/` (settings of
-the code-table and task-table jobs) are not researches. `cps` is the Katz-Murphy research; `inequality` has
+the code-table and task-table jobs) are not researches. `psid/` is not a CPS research: it has only
+`panel.yaml`, on purpose, because `clean_cps_silver` accepts any folder with a `pipeline.yaml` (D-143).
+`cps` is the Katz-Murphy research; `inequality` has
 other top values (D-107). Bronze is shared, one
 sample per year. A run cleans the years its request names and loads only the donors and crosswalks
 its steps name.
@@ -94,7 +97,9 @@ for every version that built a year. A rebuild warns about changed numbers (D-98
 
 **Column names (D-28) and the Katz-Murphy core.** Lowercase columns are harmonized project
 variables with one meaning in every source; UPPERCASE columns are source codes as delivered
-(`INCWAGE`, `CLASSWLY`), and the codes behind a harmonized variable stay beside it. The silver of
+(`INCWAGE`, `CLASSWLY`), and the codes behind a harmonized variable stay beside it. Exception:
+PSID `relation_code` is a source code whose name and codes change by wave; analysis uses `role` (D-147).
+The silver of
 the Katz-Murphy research, and of any source combined with it in gold, carries: `survey_year`, `income_year`, `sex`, `age`, `educ_group` with `educ_scheme` (the
 grouping's name, D-79), `pexp` (potential experience),
 `wage_real_wk`, `wage_real_hr`, `weight` (the source's cross-section person weight, e.g.
@@ -130,20 +135,20 @@ parsing — `docs/ipums_cps_parsing.md`, `docs/ipums_bronze_cli.md`; BEA silver 
 
 | Path | Role |
 |---|---|
-| `src/config/` | `settings.py` (`Settings`, env-driven infrastructure), `sources.py` (fixed source constants: tables, sample window, reference year), `parsing.py`, `psid_parsing.py` (the PSID variable list) |
+| `src/config/` | `settings.py` (`Settings`, env-driven infrastructure), `sources.py` (fixed source constants: tables, sample window, reference year), `parsing.py`, `psid_parsing.py` (the PSID variable list), `psid_panel.py` (PSID names, samples and roles by wave) |
 | `src/extractors/` | download and cache raw data; `base.py`, `manifest.py`, one subpackage per source |
 | `src/parsers/` | raw → bronze per source; `cps/dictionary_lookup.py` resolves code meanings from saved dictionaries |
 | `src/schemas/` | bronze and silver column contracts |
-| `src/cleaning/` | CPS cleaning layer: `base.py` (`Step`, `Pipeline`, reports), `context.py` (`CleaningContext`), `steps/`, `custom_functions.py`, `functions/` (a research's own functions, D-95), `pre1976.py` (donor-based bridges), `wages.py` (annual wage from components, wage rates, rate topcode and bottom-code flags) |
+| `src/cleaning/` | CPS cleaning layer: `base.py` (`Step`, `Pipeline`, reports), `context.py` (`CleaningContext`), `steps/`, `custom_functions.py`, `functions/` (a research's own functions, D-95), `pre1976.py` (donor-based bridges), `wages.py` (annual wage from components, wage rates, rate topcode and bottom-code flags); `psid_panel.py` is outside that layer: PSID person × wave rows from bronze |
 | `src/harmonization/` | `cps_tables.py` only: transcribed constants, the transcription source for `config/cleaning/cps/*.yaml` (not `deflators/gdp_pce.yaml`, D-65); no cleaning logic (D-17) |
 | `src/transforms/bea/` | BEA capital services, rental prices, deflators, diagnostics |
 | `src/transforms/occupations/` | occupation code tables, Technical Paper 59 extraction, silver diagnostics, task, entry-requirement and distance measures with their checks |
 | `src/input_output/` | the IO boundary: csv, parquet |
-| `src/pipelines/` | stage orchestration in plain Python (`psid_bronze_pipeline.py`, `cps_swap_pipeline.py`, `cps_silver_pipeline.py`, `model_input_pipeline.py`, `model_pipeline.py`, `gold_tables_pipeline.py`, `tp59_pipeline.py`, `occupation_crosswalk_pipeline.py`, `occupation_report_pipeline.py`, `occupation_tasks_pipeline.py`, `occupation_entry_pipeline.py`, `occupation_task_report_pipeline.py`) |
+| `src/pipelines/` | stage orchestration in plain Python (`psid_bronze_pipeline.py`, `psid_panel_pipeline.py`, `cps_swap_pipeline.py`, `cps_silver_pipeline.py`, `model_input_pipeline.py`, `model_pipeline.py`, `gold_tables_pipeline.py`, `tp59_pipeline.py`, `occupation_crosswalk_pipeline.py`, `occupation_report_pipeline.py`, `occupation_tasks_pipeline.py`, `occupation_entry_pipeline.py`, `occupation_task_report_pipeline.py`) |
 | `src/gold/` | tables of `config/gold/`: YAML content in, a plain SELECT out; knows nothing of dbt (D-103) |
 | `src/models/` | models as pure functions (D-74) |
 | `src/jobs/` | thin `click` CLIs over pipelines (`uv run python -m src.jobs.<name>`) |
-| `config/cleaning/<name>/` | one research (D-92): `extract.yaml`, `pipeline.yaml`, `source_profile.yaml` and, if its steps need them, `topcode/`, `deflators/`, `allocation/`; `crosswalks/` is shared; `occupations/` holds the settings of the code-table and task-table jobs, not a research |
+| `config/cleaning/<name>/` | one research (D-92): `extract.yaml`, `pipeline.yaml`, `source_profile.yaml` and, if its steps need them, `topcode/`, `deflators/`, `allocation/`; `crosswalks/` is shared; `occupations/` holds the settings of the code-table and task-table jobs, not a research; `psid/` holds only the PSID panel's `panel.yaml` (D-143) |
 | `config/parsing/<source>/` | the bronze column contract |
 | `config/gold/` | one YAML per research: its gold tables (D-100) |
 | `config/models/` | one YAML per model run: function, input marts, parameters |

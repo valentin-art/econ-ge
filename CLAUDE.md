@@ -11,13 +11,14 @@ CPI). Data flows one direction: raw -> bronze (parsed, schema-validated) -> silv
 model input (`data/model_input/`), with model outputs stored back for analysis. `src/` subpackages map onto those stages.
 Each research has its own folder `config/cleaning/<name>/` and builds `silver/<name>/` (D-92); `cps` is Katz-Murphy,
 `inequality` is `cps` with other top values (D-107). `crosswalks/` (shared tables) and `occupations/`
-(settings of the code-table and task-table jobs) there are not researches.
+(settings of the code-table and task-table jobs) there are not researches. `psid/` (the PSID panel)
+is not a CPS research; its silver is under `PSID_ROOT`, not `DATA_ROOT`.
 
 ## Setup
 
 **IMPORTANT: set the environment first.** No credentials are in git (D-111). `.env.example`
 names the variables: `BEA_API_KEY` and `IPUMS_API_KEY` (only the downloads need them),
-`DATA_ROOT` and `PSID_ROOT` (only the PSID job, run by the user). Copy it to `.env`, which is gitignored; `load_dotenv()` in `src/config/settings.py`
+`DATA_ROOT` and `PSID_ROOT` (only the PSID jobs, run by the user). Copy it to `.env`, which is gitignored; `load_dotenv()` in `src/config/settings.py`
 reads it and never overrides a variable that is already set.
 
 The author's machine keeps `.env` empty and the keys in a local, gitignored `secrets.enc.env`,
@@ -87,8 +88,9 @@ uv run python -m src.jobs.report_occupations --config <name>  # after silver; de
 uv run python -m src.jobs.build_occupation_tasks           # after the silver of `cps`, 1968-2025
 uv run python -m src.jobs.report_occupation_tasks          # after it; outputs/occupations/tasks/
 
-# PSID bronze: only the user runs it (D-134), with the container open and no agent session
+# PSID bronze and silver: only the user runs them (D-134), with the container open and no agent session
 uv run python -m src.jobs.parse_psid_bronze              # PSID_ROOT/raw -> PSID_ROOT/bronze; --file, --force
+uv run python -m src.jobs.build_psid_panel                # PSID_ROOT/bronze -> PSID_ROOT/silver/psid, reports/psid
 
 # Gold tables: config/gold/<name>.yaml -> committed dbt models and tests in generated/ (D-103)
 uv run python -m src.jobs.build_gold_models

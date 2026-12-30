@@ -61,10 +61,8 @@ def _select_people(
     people = individual.select(
         pl.col(variable).alias(name) for name, variable in sources.items()
     )
-    if "sequence_number" not in sources:
-        people = people.with_columns(sequence_number=pl.lit(None, pl.Int64))
-    if "weight_cross" not in sources:
-        return people.with_columns(weight_cross=pl.lit(None, pl.Float64))
+    absent = [n for n in ("sequence_number", "weight_cross") if n not in sources]
+    people = people.with_columns(pl.lit(None, pl.Int64).alias(n) for n in absent)
     return people.with_columns(pl.col("weight_cross").cast(pl.Float64))
 
 

@@ -1432,3 +1432,10 @@ adds the variable. This fits the layers: one source, the same grain, and harmoni
 D-102 leaves to gold what depends on a sample; its remark that cleaning sees one year at a time is about the CPS. Rejected:
 repair in gold, which every table would repeat; a general forward and backward fill, which moves the dates of marriages
 and divorces.
+
+## D-147. `relation_code` of the PSID is a source code with a lowercase name
+
+2026-12-30 (EP-95, review). `relation_code` holds the relation to the reference person as delivered, and its codes change
+between waves: the reference person is 1 to 1982 and 10 from 1983. It keeps its lowercase name, an exception to D-28,
+because the source name differs in every wave. Analysis uses `role`, which has one meaning in all waves (D-142). Rejected:
+`RELATION_CODE`, which is not a source name either and needs a rebuild of silver.

@@ -23,7 +23,7 @@ After the work: **Done (YYYY-MM-DD):** what was done, assumptions, the hand muta
 
 Commit prefix: `EP-95`. Branch `EP-95-psid-panel`. Decisions: D-139 (samples), D-140 (weights), D-141 (rows and
 status), D-142 (reference person and spouse), D-143 (pipeline and key), D-144 (deny rule), D-145 (required
-columns); D-134, D-135 and D-138 for the data. The user makes every commit. Tests are written by the agents (`TESTS=agent`).
+columns), D-146 (repair between waves, recorded only), D-147 (`relation_code`); D-134, D-135 and D-138 for the data. The user makes every commit. Tests are written by the agents (`TESTS=agent`).
 
 Every ticket: no PSID data is opened; committed tests use synthetic records, and a test that reads `docs/psid/setup/`
 skips when the folder is absent. No check or error prints a value or a count.
@@ -122,7 +122,7 @@ skips when the folder is absent. No check or error prints a value or a count.
       give equal files; the bronze tests pass and `PARSER_VERSION` is unchanged.
       Methodology: unchanged
       Done when: the job passes on synthetic bronze; the user confirms that every real wave passes.
-      **Done (2026-12-29):** as planned; 175 changed src lines. The run on the real files is the user's.
+      **Done (2026-12-29):** as planned; 175 changed src lines. The user confirmed that every real wave passes.
       Assumptions: a missing individual file gives one line, `IND2023ER bronze_present fail`, and no wave is checked;
       `pass` means that the wave was checked, and a write that fails adds a line and exit code 1; the old manifest is
       removed before the first file is replaced, so an interrupted write can leave mixed files but no manifest; the
@@ -151,4 +151,11 @@ skips when the folder is absent. No check or error prints a value or a count.
       for the whole group stays empty. A failed report gives a line with the subject `report` and exit code 1, and silver
       stays; each CSV is replaced on its own, so one of the two can then be old. Six hand mutations each failed a test:
       an empty weight written as 0, spouses counted instead of families, persons of the family unit counted as without a
-      record, a report after a failed wave, a count on stdout, a failed report with exit code 0.
+      record, a report after a failed wave, a count on stdout, a failed report with exit code 0. The user confirmed that the
+      report is written on the real files and agrees with silver and bronze.
+- [x] **95.R** Review fixes of phase EP-95 (`reviews/EP-95-round-1.md`: grade A, no must-fix).
+      **Done (2026-12-30):** 6 src lines. A test ties the types of the weights to the bronze list
+      (`test_names_are_in_the_bronze_lists`); a test shows that an interrupt stops the job
+      (`test_interrupt_stops_the_job`); `_select_people` fills absent columns in one step, with the same result. D-147
+      records the name `relation_code`. The documents name the new modules and the `written_file` check. Hand mutations,
+      each failed a test: a longitudinal weight taken off the `decimals` list, an interrupt turned into a failure line.
