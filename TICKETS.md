@@ -103,7 +103,7 @@ skips when the folder is absent. No check or error prints a value or a count.
       panel.yaml. Hand mutations, each failed a test: the weights not required, the case check off, a cross-column
       check without its columns, the reserved names off, unknown columns dropped by `build_wave`.
 
-- [ ] **95.3** *(M)* Job from bronze to `PSID_ROOT/silver/psid/`. About 160 src lines.
+- [x] **95.3** *(M)* Job from bronze to `PSID_ROOT/silver/psid/`. About 160 src lines.
       Files: src/pipelines/psid_panel_pipeline.py, src/jobs/build_psid_panel.py, src/config/settings.py
       (`PsidPaths.silver`, `PsidPaths.reports`), src/pipelines/psid_bronze_pipeline.py (`_write_checked` and
       `_sha256` become `write_checked` and `sha256_file`), tests/unit/psid/test_panel_job.py, the `PsidPaths`
@@ -122,6 +122,13 @@ skips when the folder is absent. No check or error prints a value or a count.
       give equal files; the bronze tests pass and `PARSER_VERSION` is unchanged.
       Methodology: unchanged
       Done when: the job passes on synthetic bronze; the user confirms that every real wave passes.
+      **Done (2026-12-29):** as planned; 175 changed src lines. The run on the real files is the user's.
+      Assumptions: a missing individual file gives one line, `IND2023ER bronze_present fail`, and no wave is checked;
+      `pass` means that the wave was checked, and a write that fails adds a line and exit code 1; the old manifest is
+      removed before the first file is replaced, so an interrupted write can leave mixed files but no manifest; the
+      manifest holds hashes only. Hand mutations, each failed a test: silver written although a wave failed, a stop at
+      the first failed wave, the old manifest kept, no check of the bronze folder, exit code 0 on a failure, the
+      message of an unexpected error printed.
 
 - [ ] **95.4** *(S)* Report of persons and weights per wave and sample. About 60 src lines.
       Files: src/cleaning/psid_panel.py, src/pipelines/psid_panel_pipeline.py, src/jobs/build_psid_panel.py,

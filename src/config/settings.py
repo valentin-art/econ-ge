@@ -99,6 +99,14 @@ class PsidPaths(BaseSettings):
     def bronze(self) -> Path:
         return self._folder("bronze")
 
+    @property
+    def silver(self) -> Path:
+        return self._folder("silver/psid")
+
+    @property
+    def reports(self) -> Path:
+        return self._folder("reports/psid")
+
     def _folder(self, name: str) -> Path:
         if not self.root:
             raise PsidRootError("PSID_ROOT is not set")

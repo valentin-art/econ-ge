@@ -91,14 +91,14 @@ def _build_file(
     target = bronze_dir / f"{file}.parquet"
     source = {
         "archive": archive_path.name,
-        "archive_sha256": _sha256(archive_path),
+        "archive_sha256": sha256_file(archive_path),
         "settings_hash": hashlib.sha256(
             selected.model_dump_json().encode()
         ).hexdigest(),
         "parser_version": PARSER_VERSION,
     }
     if not force and previous is not None and target.is_file():
-        expected = source | {"parquet_sha256": _sha256(target)}
+        expected = source | {"parquet_sha256": sha256_file(target)}
         if all(previous.get(key) == value for key, value in expected.items()):
             return None
 
@@ -109,7 +109,7 @@ def _build_file(
         with archive.open(data_member) as lines:
             frame = parse_records(lines, layout, selected)
 
-    parquet_sha256 = _write_checked(frame, target, file)
+    parquet_sha256 = write_checked(frame, target, file)
     return source | {
         "ascii_file_date": layout.ascii_file_date,
         "rows": frame.height,
@@ -131,7 +131,7 @@ def _find_member(archive: ZipFile, file: str, name: str) -> str:
     return matches[0]
 
 
-def _write_checked(frame: pl.DataFrame, target: Path, file: str) -> str:
+def write_checked(frame: pl.DataFrame, target: Path, file: str) -> str:
     """Replace `target` only by a file that reads back as `frame`; return its sha256."""
     target.parent.mkdir(exist_ok=True)
     temporary = target.with_name(f"{target.name}.tmp")
@@ -140,7 +140,7 @@ def _write_checked(frame: pl.DataFrame, target: Path, file: str) -> str:
         written = pl.read_parquet(temporary)
         if written.schema != frame.schema or not written.equals(frame):
             raise PsidCheckError(file, "written_file")
-        digest = _sha256(temporary)
+        digest = sha256_file(temporary)
         temporary.replace(target)
     finally:
         temporary.unlink(missing_ok=True)
@@ -160,7 +160,7 @@ def _describe_columns(frame: pl.DataFrame, layout: SetupLayout) -> dict[str, dic
     }
 
 
-def _sha256(path: Path) -> str:
+def sha256_file(path: Path) -> str:
     with path.open("rb") as stream:
         return hashlib.file_digest(stream, "sha256").hexdigest()
 

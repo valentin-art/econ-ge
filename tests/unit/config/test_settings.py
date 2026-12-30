@@ -69,13 +69,15 @@ def psid_paths(monkeypatch, root) -> PsidPaths:
 
 
 def test_psid_folders_are_under_psid_root(monkeypatch, tmp_path):
-    """D-136: raw/ and bronze/ under PSID_ROOT, whatever DATA_ROOT says."""
+    """D-136: the PSID folders are under PSID_ROOT, whatever DATA_ROOT says."""
     monkeypatch.setenv("DATA_ROOT", str(tmp_path / "data"))
 
     paths = psid_paths(monkeypatch, tmp_path / "psid")
 
     assert paths.raw == tmp_path / "psid" / "raw"
     assert paths.bronze == tmp_path / "psid" / "bronze"
+    assert paths.silver == tmp_path / "psid" / "silver" / "psid"
+    assert paths.reports == tmp_path / "psid" / "reports" / "psid"
     assert list(tmp_path.iterdir()) == []
 
 
@@ -85,7 +87,7 @@ def test_psid_folders_are_under_psid_root(monkeypatch, tmp_path):
 def test_bad_psid_root_fails_on_use(monkeypatch, root):
     paths = psid_paths(monkeypatch, root)
 
-    for name in ("raw", "bronze"):
+    for name in ("raw", "bronze", "silver", "reports"):
         with pytest.raises(PsidRootError, match="PSID_ROOT"):
             getattr(paths, name)
 

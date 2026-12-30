@@ -1,0 +1,112 @@
+"""PSID silver: the bronze files to one Parquet per wave and a manifest (D-136, D-139).
+
+Nothing here logs or prints: the lines it yields are all a run may show (D-134, D-138).
+"""
+
+from collections.abc import Iterator
+from pathlib import Path
+
+import polars as pl
+import yaml
+
+from src.cleaning.psid_panel import build_wave
+from src.config.psid_panel import SURVEY_YEARS, PsidPanelConfig, load_psid_panel
+from src.config.settings import PsidRootError
+from src.parsers.psid.checks import PsidCheckError
+from src.pipelines.psid_bronze_pipeline import (
+    MANIFEST_NAME,
+    sha256_file,
+    unexpected_line,
+    write_checked,
+)
+
+_INDIVIDUAL_FILE = "IND2023ER"
+
+
+def build_psid_panel(
+    bronze_dir: Path, silver_dir: Path, config_path: Path
+) -> Iterator[tuple[str, bool]]:
+    """Check every wave, then write all of them or none; yield each output line.
+
+    Raises:
+        PsidRootError: `bronze_dir` is not there; nothing has been made.
+    """
+    # An unmounted container leaves an ordinary folder, on an unencrypted disk (D-136).
+    if not bronze_dir.is_dir():
+        raise PsidRootError("PSID_ROOT has no bronze/ folder")
+    config = load_psid_panel(config_path)
+    hashes: dict[str, str] = {}
+    try:
+        individual = _read_bronze(
+            bronze_dir, _INDIVIDUAL_FILE, _INDIVIDUAL_FILE, hashes
+        )
+    except BaseException as error:
+        yield _failure_line(_INDIVIDUAL_FILE, error), False
+        return
+
+    waves = {}
+    for year in SURVEY_YEARS:
+        try:
+            waves[year] = _build(year, individual, bronze_dir, config, hashes)
+            line = f"{year} pass"
+        except BaseException as error:
+            line = _failure_line(str(year), error)
+        yield line, year in waves
+    if len(waves) < len(SURVEY_YEARS):
+        return
+
+    subject = "psid"
+    try:
+        silver_dir.mkdir(parents=True, exist_ok=True)
+        manifest_path = silver_dir / MANIFEST_NAME
+        # Gone first, so that an interrupted write leaves none that vouches for it.
+        manifest_path.unlink(missing_ok=True)
+        outputs = {}
+        for year, frame in waves.items():
+            subject = str(year)
+            target = silver_dir / f"{year}.parquet"
+            outputs[target.name] = write_checked(frame, target, subject)
+        subject = "psid"
+        manifest = {
+            "bronze_sha256": hashes,
+            "config_sha256": {config_path.name: sha256_file(config_path)},
+            "output_sha256": outputs,
+        }
+        temporary = manifest_path.with_name(f"{MANIFEST_NAME}.tmp")
+        temporary.write_text(yaml.safe_dump(manifest, sort_keys=False), "utf-8")
+        temporary.replace(manifest_path)
+    except BaseException as error:
+        yield _failure_line(subject, error), False
+
+
+def _build(
+    year: int,
+    individual: pl.DataFrame,
+    bronze_dir: Path,
+    config: PsidPanelConfig,
+    hashes: dict[str, str],
+) -> pl.DataFrame:
+    name = config.waves.family_file[year]
+    family = _read_bronze(bronze_dir, name, str(year), hashes)
+    return build_wave(year, individual, family, config)
+
+
+def _read_bronze(
+    bronze_dir: Path, name: str, subject: str, hashes: dict[str, str]
+) -> pl.DataFrame:
+    """Read `<name>.parquet` and record its sha256 in `hashes`."""
+    path = bronze_dir / f"{name}.parquet"
+    if not path.is_file():
+        raise PsidCheckError(subject, "bronze_present")
+    hashes[path.name] = sha256_file(path)
+    return pl.read_parquet(path)
+
+
+def _failure_line(subject: str, error: BaseException) -> str:
+    """The line of a failure; an interrupt is raised again."""
+    if isinstance(error, (KeyboardInterrupt, SystemExit)):
+        raise error
+    if isinstance(error, PsidCheckError):
+        return str(error)
+    # `BaseException`: a Polars panic is not an `Exception` and can quote values.
+    return unexpected_line(subject, error)
