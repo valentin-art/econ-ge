@@ -92,6 +92,18 @@ Two weights are kept as delivered (D-140). There is no `weight` column: each fin
 
 `stratum` and `cluster` are kept for standard errors; they are optional (D-145).
 
+## Repair between waves
+
+Not built yet: the panel has no variable to repair. The principle is fixed (D-146), and each variable gets its rule in the
+phase that adds it.
+
+- The codes of each wave are cleaned first. Then all waves are taken together and a value is repaired from the same person's
+  other waves, never from a mean of a sample.
+- Each variable has a rule of its own; without one it is not repaired. No rows are added.
+- The reported value stays beside the repaired one, and a `_prov_` column says `reported`, `filled` or `corrected`.
+- Hours, earnings, employment and occupation are never filled from other waves.
+- A family is followed through its persons, not by `family_id`.
+
 ## Checks
 
 Silver is written only if every wave passes; otherwise the earlier version stays.

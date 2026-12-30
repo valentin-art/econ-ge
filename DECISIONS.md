@@ -1418,3 +1418,17 @@ the CPS. Every other known column is checked if present, and unknown columns pas
 only `ER30001` and `ER30002`; a research can leave out `stratum`, `cluster` or `ER32006`, or add a variable of the
 individual file, without a change of code. The names of the panel's own columns are reserved. Amends D-143. Rejected: a
 closed list of 16 columns in a fixed order, which makes every research carry data it does not use.
+
+## D-146. PSID values are repaired between waves in silver
+
+2026-12-30 (EP-95). Before silver is written, the cleaned waves are joined into one table, sorted by person and wave, and
+missing or contradictory values are repaired there; the result is written by wave as before. Each variable has its own rule
+in the config, and a variable without a rule is not repaired. A repair uses only the person's own records in other waves,
+never a mean of a sample. It adds no rows (D-141). The value as reported stays beside the repaired one (D-20), and a
+`_prov_` column says whether the value was reported, filled or corrected (D-27). Hours, earnings, employment and
+occupation are never filled from other waves: that would add false stability and lower mobility. A family is not followed
+by `family_id`, which is new in every wave, but through its persons. The rules and tolerances are decided in the phase that
+adds the variable. This fits the layers: one source, the same grain, and harmonization over time belongs to silver (D-21).
+D-102 leaves to gold what depends on a sample; its remark that cleaning sees one year at a time is about the CPS. Rejected:
+repair in gold, which every table would repeat; a general forward and backward fill, which moves the dates of marriages
+and divorces.

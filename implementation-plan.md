@@ -428,7 +428,7 @@ analysis, the open questions and the tickets belong to the start of each phase.
   the CPS today; `cps` and `inequality` results stay unchanged.
 - **Decisions:** D-139 (samples), D-140 (weights), D-141 (rows and status), D-142 (reference person and spouse),
   D-143 (a pipeline and a key of its own), D-144 (one deny rule for PSID jobs),
-  D-145 (only the key and the weights are required).
+  D-145 (only the key and the weights are required), D-146 (repair between waves, built in the demographics phase).
 - **Done when:** the person–wave key is unique, every wave passes the silver schema, and the persons and
   their weights are reported per wave and sample.
 
@@ -438,8 +438,13 @@ analysis, the open questions and the tickets belong to the start of each phase.
 - **Goal:** the demographics of each person and wave.
 - **Scope:** age, sex, race, education, marital status, children, under the names of the core contract
   where they exist; missing codes become null plus a flag.
-- **To settle at the start:** the repair of age and education that contradict each other between waves;
-  the education groups that match those of the CPS.
+- **Scope, framework:** variables whose names change by wave or that come from the family files; the step that
+  repairs values between waves, on all waves together before silver is written (D-146).
+- **Decisions:** D-146 (repair between waves in silver, a rule per variable, a flag).
+- **To settle at the start:** the repair rule and tolerance of each variable (age from one birth year, contradictory
+  sex or race, education that falls, marital status between two equal values); the education groups that match
+  those of the CPS.
+- **Done when, repair:** the filled and corrected values of each variable are reported per wave.
 - **Done when:** the shares by sex, age and education are reported per wave.
 
 ## Phase draft: PSID labour supply

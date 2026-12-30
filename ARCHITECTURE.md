@@ -72,11 +72,12 @@ unexpected error, its class and code line, never a value; only stdout may be pas
 panic may write its own text to stderr. Agents never run it on the data. Rules:
 `docs/methodology/psid-sources.md`.
 
-**PSID silver (D-139..D-143, D-145).** `src.jobs.build_psid_panel` reads PSID bronze and writes
+**PSID silver (D-139..D-143, D-145, D-146).** `src.jobs.build_psid_panel` reads PSID bronze and writes
 `PSID_ROOT/silver/psid/{survey_year}.parquet`, one row per person and wave, and a report in
 `PSID_ROOT/reports/psid/`. It has its own small pipeline, schema and settings
 (`config/cleaning/psid/panel.yaml`), shares no code path with the CPS, and writes nothing unless every
-wave passes. Rules: `docs/methodology/psid-panel.md`.
+wave passes. Repair of a person's values between waves belongs here, on all waves together before the
+write, not in gold (D-146; not built yet). Rules: `docs/methodology/psid-panel.md`.
 
 **One config per research (D-92, D-96, D-97).** `config/cleaning/<name>/` holds the extraction
 request (`extract.yaml`), the steps (`pipeline.yaml`), `source_profile.yaml` and the tables the
