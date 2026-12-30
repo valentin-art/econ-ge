@@ -1361,3 +1361,81 @@ check, a point that is only implied would be a silent factor of 10 or 100.
 of our code, without its message and without a traceback, which can quote values. Amends D-134, which allowed only
 the check, the wave, the variable and pass or fail. The place in the code holds no data and makes errors easier to
 fix without access to them.
+
+## D-139. PSID panel: every sample stays, with a column that names it
+
+2026-12-29 (EP-95). The rows of all PSID samples stay in silver, and `sample` is built from the 1968 interview
+number: `src`, `seo`, `immigrant_1997`, `immigrant_2017`, `latino`. The sample for analysis is SRC and SEO up to 1996,
+and SRC, SEO and the immigrants from 1997, because the published weights are made for these. Unweighted work must leave
+out `latino` itself. Rejected: dropping the Latino rows, which can remove one member of a mixed family; SRC only, and
+SRC with SEO, which have no weight of their own from 1997; SRC, SEO and Latino, possible only in 1990–1995.
+
+## D-140. PSID panel: two weights and no `weight` yet
+
+2026-12-29 (EP-95). Silver carries `weight_long` (the longitudinal weight, 1968–2023) and `weight_cross` (the
+cross-section weight, from 1997, null before), as delivered. They differ in scale and coverage: a person who joined a
+family by marriage has 0 in the first, and the 2017 immigrants have 0 there in 2017. The choice of one weight for a
+table belongs to the gold phase. An exception to the `weight` of the core contract. Rejected: the longitudinal weight
+alone, which never counts spouses who married in; a joined series, with a break in scale and coverage in 1997.
+
+## D-141. PSID panel: a row for everyone the wave lists, with a status
+
+2026-12-29 (EP-95). A person has a row in a wave when the sequence number is above 0. `fu_status` says whether the
+person was in the family unit, in an institution, had moved out or had died. The wave 1968 has no sequence number: a
+person has a row when the relation to the head (`ER30003`) is above 0, and the person number gives the status. The
+1968 family file is joined by `V3`, which its codebook calls the link with later interviews. Family data and weighted
+statistics are used only for persons in the family unit. Rejected: only persons in the family unit, which loses the
+reason why a person leaves; every person with an interview number, which includes people who joined later.
+
+## D-142. PSID panel: reference person and spouse
+
+2026-12-29 (EP-95). The reference person has relation code 1 to 1982 and 10 from 1983. The spouse or partner has code
+2, and from 1969 to 1982 also 9 (husband of the head); from 1983 the codes 20, 22, 88 and 90, and from 2017 also 92.
+In 1968 code 9 means "not available" and code 8 a spouse who had left, so neither is a spouse. `role` is given only to
+persons in the family unit: for the others the code can refer to the head of the previous wave. Two reference persons
+in one family are an error; two spouses are allowed and counted. The family files may have no spouse data for the codes
+9, 88, 90 and 92; later phases check this. Rejected: only 2, 20 and 22.
+
+## D-143. PSID silver has a pipeline and a key of its own
+
+2026-12-29 (EP-95). A small pipeline builds PSID silver from `config/cleaning/psid/panel.yaml`, with its own schema and
+the key `survey_year`, `person_id`. No CPS file changes, so `cps` and `inequality` cannot move. Silver and its reports
+are under `PSID_ROOT` (`silver/psid/`, `reports/psid/`), never under `DATA_ROOT`. The file is not called
+`pipeline.yaml`: `clean_cps_silver` accepts any folder with one and would write to `DATA_ROOT`. Amends D-93: the key
+`SERIAL`, `PERNUM` is that of the CPS. Extends D-136. Rejected: one general pipeline, which touches the CPS path and
+its logs with row counts and shares little code.
+
+## D-144. One deny rule for every PSID job
+
+2026-12-29 (EP-95). The project settings deny every command `uv run python -m src.jobs.*psid*` to agents, so the jobs of
+later phases are covered when their names contain `psid`. The rule matches one way of writing the command: the closed
+container stays the real barrier. Extends D-134.
+
+## D-145. PSID silver requires only its key and weights
+
+2026-12-29 (EP-95). The schema requires `survey_year`, `person_id`, `weight_long` and `weight_cross`, as D-93 does for
+the CPS. Every other known column is checked if present, and unknown columns pass. In `panel.yaml`, `person` requires
+only `ER30001` and `ER30002`; a research can leave out `stratum`, `cluster` or `ER32006`, or add a variable of the
+individual file, without a change of code. The names of the panel's own columns are reserved. Amends D-143. Rejected: a
+closed list of 16 columns in a fixed order, which makes every research carry data it does not use.
+
+## D-146. PSID values are repaired between waves in silver
+
+2026-12-30 (EP-95). Before silver is written, the cleaned waves are joined into one table, sorted by person and wave, and
+missing or contradictory values are repaired there; the result is written by wave as before. Each variable has its own rule
+in the config, and a variable without a rule is not repaired. A repair uses only the person's own records in other waves,
+never a mean of a sample. It adds no rows (D-141). The value as reported stays beside the repaired one (D-20), and a
+`_prov_` column says whether the value was reported, filled or corrected (D-27). Hours, earnings, employment and
+occupation are never filled from other waves: that would add false stability and lower mobility. A family is not followed
+by `family_id`, which is new in every wave, but through its persons. The rules and tolerances are decided in the phase that
+adds the variable. This fits the layers: one source, the same grain, and harmonization over time belongs to silver (D-21).
+D-102 leaves to gold what depends on a sample; its remark that cleaning sees one year at a time is about the CPS. Rejected:
+repair in gold, which every table would repeat; a general forward and backward fill, which moves the dates of marriages
+and divorces.
+
+## D-147. `relation_code` of the PSID is a source code with a lowercase name
+
+2026-12-30 (EP-95, review). `relation_code` holds the relation to the reference person as delivered, and its codes change
+between waves: the reference person is 1 to 1982 and 10 from 1983. It keeps its lowercase name, an exception to D-28,
+because the source name differs in every wave. Analysis uses `role`, which has one meaning in all waves (D-142). Rejected:
+`RELATION_CODE`, which is not a source name either and needs a rebuild of silver.

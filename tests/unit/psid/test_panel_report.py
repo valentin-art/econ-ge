@@ -1,0 +1,157 @@
+"""The report of persons, weights and families, on synthetic bronze (D-134, D-139, D-141)."""
+
+from pathlib import Path
+
+import polars as pl
+import pytest
+from click.testing import CliRunner
+
+from src.cleaning.psid_panel import count_families
+from src.config.psid_panel import load_psid_panel
+from src.jobs.build_psid_panel import main
+from src.pipelines import psid_panel_pipeline
+
+PANEL = Path(__file__).resolve().parents[3] / "config" / "cleaning" / "psid"
+CONFIG = load_psid_panel(PANEL / "panel.yaml")
+# The last wave without a cross-section weight and the first with one.
+YEARS = (1996, 1997)
+# ER30001, interview, sequence number, relation, longitudinal and cross-section weight.
+PEOPLE = [
+    (17, 500, 1, 10, 1.5, 2),
+    (17, 500, 2, 20, 0.0, 3),
+    (17, 500, 3, 88, 2.0, 0),
+    (17, 500, 4, 30, 1.0, 1),
+    (17, 500, 51, 30, 0.5, 0),  # institution, with a record
+    (17, 999, 71, 10, 4.0, 5),  # moved out, no record
+    (17, 0, 81, 10, 0.0, 0),  # died, no record
+    (17, 600, 1, 30, 3.0, 4),  # a family without a reference person
+    (3001, 700, 1, 10, 1.25, 6),
+]
+# 800 has no persons.
+FAMILIES = [500, 600, 700, 800]
+
+PERSONS_HEADER = (
+    "survey_year,sample,fu_status,persons,reference_persons,spouses,"
+    "weight_long_positive,weight_long_sum,weight_cross_positive,weight_cross_sum\n"
+)
+PERSONS = PERSONS_HEADER + (
+    "1996,immigrant_1997,in_fu,1,1,0,1,1.25,,\n"
+    "1996,src,died,1,0,0,0,0.0,,\n"
+    "1996,src,in_fu,5,1,2,4,7.5,,\n"
+    "1996,src,institution,1,0,0,1,0.5,,\n"
+    "1996,src,moved_out,1,0,0,1,4.0,,\n"
+    "1997,immigrant_1997,in_fu,1,1,0,1,1.25,1,6.0\n"
+    "1997,src,died,1,0,0,0,0.0,0,0.0\n"
+    "1997,src,in_fu,5,1,2,4,7.5,4,10.0\n"
+    "1997,src,institution,1,0,0,1,0.5,0,0.0\n"
+    "1997,src,moved_out,1,0,0,1,4.0,1,5.0\n"
+)
+FAMILY_HEADER = (
+    "survey_year,families,families_without_persons,"
+    "families_without_reference_person,families_with_two_spouses,"
+    "persons_without_family_record\n"
+)
+FAMILY_LINES = FAMILY_HEADER + "1996,4,1,1,1,2\n1997,4,1,1,1,2\n"
+
+
+def individual_frame() -> pl.DataFrame:
+    """The same people in both waves."""
+    er30001, family_id, sequence, relation, long, cross = zip(*PEOPLE, strict=True)
+    columns = {
+        variable: pl.Series([3] * len(PEOPLE), dtype=pl.Int64)
+        for variable in CONFIG.person.values()
+    }
+    columns["ER30001"] = pl.Series(er30001, dtype=pl.Int64)
+    columns["ER30002"] = pl.Series(range(1, len(PEOPLE) + 1), dtype=pl.Int64)
+    for year in YEARS:
+        values = {
+            "family_id": family_id,
+            "sequence_number": sequence,
+            "relation_code": relation,
+            "weight_long": long,
+            "weight_cross": cross,
+        }
+        for name, value in values.items():
+            variable = getattr(CONFIG.waves, name).get(year)
+            if variable is not None:
+                dtype = pl.Float64 if name == "weight_long" else pl.Int64
+                columns[variable] = pl.Series(value, dtype=dtype)
+    return pl.DataFrame(columns)
+
+
+@pytest.fixture
+def bronze(psid_root, monkeypatch):
+    monkeypatch.setattr(psid_panel_pipeline, "SURVEY_YEARS", YEARS)
+    folder = psid_root / "bronze"
+    folder.mkdir()
+    individual_frame().write_parquet(folder / "IND2023ER.parquet")
+    for year in YEARS:
+        number = pl.Series(CONFIG.waves.family_number[year], FAMILIES, dtype=pl.Int64)
+        name = CONFIG.waves.family_file[year]
+        number.to_frame().write_parquet(folder / f"{name}.parquet")
+    return folder
+
+
+def invoke():
+    result = CliRunner().invoke(main, [])
+    return result.exit_code, result.stdout, result.stderr
+
+
+def test_report_of_persons_and_families(psid_root, bronze):
+    assert invoke() == (0, "1996 pass\n1997 pass\nreport written\n", "")
+
+    reports = psid_root / "reports" / "psid"
+    assert sorted(path.name for path in reports.iterdir()) == [
+        "panel.csv",
+        "panel_families.csv",
+    ]
+    assert (reports / "panel.csv").read_text("utf-8") == PERSONS
+    assert (reports / "panel_families.csv").read_text("utf-8") == FAMILY_LINES
+
+
+def test_person_of_the_family_unit_is_never_without_a_record():
+    """`build_wave` rejects such a row; the count is of the other statuses only."""
+    rows = pl.DataFrame(
+        {
+            "family_id": [1, 2, None],
+            "fu_status": ["in_fu", "moved_out", "died"],
+            "role": ["reference_person", None, None],
+        }
+    )
+    family = pl.DataFrame({CONFIG.waves.family_number[1997]: [3]})
+
+    counts = count_families(rows, family, 1997, CONFIG)
+
+    assert counts["persons_without_family_record"].to_list() == [2]
+
+
+def test_failed_wave_leaves_the_old_report(psid_root, bronze):
+    reports = psid_root / "reports" / "psid"
+    reports.mkdir(parents=True)
+    (reports / "panel.csv").write_text("old", encoding="utf-8")
+    (bronze / f"{CONFIG.waves.family_file[1997]}.parquet").unlink()
+
+    assert invoke() == (1, "1996 pass\n1997 bronze_present fail\n", "")
+    assert [path.name for path in reports.iterdir()] == ["panel.csv"]
+    assert (reports / "panel.csv").read_text("utf-8") == "old"
+
+
+def test_failed_report_keeps_silver(psid_root, bronze, monkeypatch):
+    def explode(*args, **kwargs):
+        raise OSError("QZJXK")
+
+    monkeypatch.setattr(pl.DataFrame, "write_csv", explode)
+
+    code, out, err = invoke()
+
+    lines = out.splitlines()
+    assert (code, lines[:2], len(lines), err) == (1, ["1996 pass", "1997 pass"], 3, "")
+    assert lines[2].startswith("report unexpected_OSError src.pipelines.")
+    assert "QZJXK" not in out
+    silver = psid_root / "silver" / "psid"
+    assert sorted(path.name for path in silver.iterdir()) == [
+        "1996.parquet",
+        "1997.parquet",
+        "_MANIFEST.yaml",
+    ]
+    assert list((psid_root / "reports" / "psid").iterdir()) == []

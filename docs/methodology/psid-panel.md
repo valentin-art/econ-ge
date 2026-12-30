@@ -1,0 +1,122 @@
+# PSID: panel
+
+How the family files and the individual file of the PSID become one row per person and wave: who has a row, who is the
+reference person or the spouse, which sample a person comes from, and which weights are kept. The files are described in
+[psid-sources.md](psid-sources.md). Agents write this code without access to the data (D-134), so this document gives
+no figures from them. Page numbers are those of the codebook of `IND2023ER`.
+
+## Key and join
+
+- **Person.** `person_id` = `ER30001` × 1000 + `ER30002`: the 1968 interview number and the person number, unique for
+  every individual (p. 2). It never changes.
+- **Family.** Each wave of the individual file is joined to its family file by the interview number of that wave,
+  `family_id`. For 1968 this is `V3`, not the interview number `V2`: the codebook calls `V3` the link with later
+  reinterviews (D-141). `family_id` is new in every wave and does not follow a family over time.
+- **Years.** `survey_year` is the wave, `income_year` the year before it. The PSID asks about the previous year in every
+  wave, also after 1997, when the interviews are two years apart.
+
+The names of the variables in each wave are in `config/cleaning/psid/panel.yaml` (D-21). Silver requires only the key and
+the two weights (D-145). Other variables of the individual file that do not change between waves, such as `stratum` or
+`ER32006`, are listed in `person` and can be left out or added there.
+
+## Rows and status
+
+A person has a row in a wave when the sequence number is above 0 (D-141). An interview number alone is not enough:
+people who joined a family later carry the number of that family for earlier waves.
+
+| `fu_status` | Sequence number, from 1969 | 1968: `ER30002`, when `ER30003` > 0 |
+|---|---|---|
+| `in_fu`: in the family unit | 1–20 | 1–19 |
+| `institution` | 51–59 | 20–26 |
+| `moved_out` since the previous interview | 71–80 | 227 |
+| `died` since the previous interview | 81–89 | 228 |
+
+The wave 1968 has no sequence number, so its status comes from the person number (p. 3–4, 10). Original members who
+were left off the 1968 list by mistake have a 1968 weight but no row in 1968 (p. 11).
+
+**Use only `in_fu` for family data and weighted statistics.** The others carry the interview number of a family in which
+they no longer live, and their weights can be above 0.
+
+## Reference person and spouse
+
+`role` is `reference_person`, `spouse` or `other`, by the relation code of the wave (D-142). `relation_code` keeps the
+code as delivered; its meaning changes between waves, so never filter all waves by one code: use `role` (D-147).
+
+| Waves | Reference person | Spouse or partner |
+|---|---|---|
+| 1968 | 1 | 2 |
+| 1969–1982 | 1 | 2; 9, husband of the head |
+| 1983–2015 | 10 | 20 legal spouse; 22 partner; 88 partner in the first year; 90 legal spouse of the head |
+| 2017–2023 | 10 | the same, and 92, partner who did not cooperate |
+
+- **1968:** code 9 means "not available" and code 8 a spouse who moved out or died; neither is a spouse (p. 4–5).
+- **Code 90** is the legal husband of the head to 2013 and a legal spouse who did not cooperate from 2015.
+- **Outside the family unit `role` is null.** The relation of these persons can refer to the head of the previous wave,
+  so a head who moved out keeps code 10 (p. 690).
+- **Two reference persons** in one family stop the build. Two spouses do not: the codebook does not exclude code 88 or 90
+  beside 20 or 22. The report counts such families, and families without a reference person.
+- **Partners of the same sex** are in code 98 with other nonrelatives in 1983–2015 and cannot be told apart; they are
+  `other`.
+
+The family files may have no spouse data for the codes 9, 88, 90 and 92. The phases that read those data check it.
+
+## Samples
+
+`sample` comes from the 1968 interview number `ER30001` (p. 2). Every sample stays in silver (D-139).
+
+| `sample` | `ER30001` | |
+|---|---|---|
+| `src` | 1–2930 | national sample of 1968 |
+| `seo` | 5001–6872 | low-income sample of 1968; part of it was dropped in 1997 |
+| `immigrant_1997` | 3001–3511 | immigrants added in 1997 and 1999 |
+| `immigrant_2017` | 4001–4851 | added in 2017 and 2019 |
+| `latino` | 7001–9308 | Latino sample of 1990 and 1992, interviewed to 1995 |
+
+For analysis: `src` and `seo` up to 1996; `src`, `seo` and the immigrants from 1997. The published weights are made for
+these samples. Work without weights must leave out `latino` itself.
+
+## Weights
+
+Two weights are kept as delivered (D-140). There is no `weight` column: each final table will choose one.
+
+| Column | Waves | Above 0 for |
+|---|---|---|
+| `weight_long` | 1968–2023 | members of the sample: SRC and SEO to 1996, with the immigrants from 1997 |
+| `weight_cross` | 1997–2023, null before | persons in responding families, also those who joined by marriage |
+
+- They have different scales and must not be joined into one series without normalizing.
+- A person who joined a family by marriage has `weight_long` 0, so statistics of spouses with this weight leave out part
+  of them. Before 1997 there is no other weight.
+- The immigrants of 2017 have `weight_long` 0 in 2017 and are not for longitudinal analysis in that wave (p. 1224).
+- The year 1997 is a break: the weights change, part of the SEO sample leaves and the immigrants enter.
+
+`stratum` and `cluster` are kept for standard errors; they are optional (D-145).
+
+## Repair between waves
+
+Not built yet: the panel has no variable to repair. The principle is fixed (D-146), and each variable gets its rule in the
+phase that adds it.
+
+- The codes of each wave are cleaned first. Then all waves are taken together and a value is repaired from the same person's
+  other waves, never from a mean of a sample.
+- Each variable has a rule of its own; without one it is not repaired. No rows are added.
+- The reported value stays beside the repaired one, and a `_prov_` column says `reported`, `filled` or `corrected`.
+- Hours, earnings, employment and occupation are never filled from other waves.
+- A family is followed through its persons, not by `family_id`.
+
+## Checks
+
+Silver is written only if every wave passes; otherwise the earlier version stays.
+
+| Check | Fails when |
+|---|---|
+| `bronze_present`, `bronze_columns` | a bronze file or a column of it is missing |
+| `status_code` | a sequence number, or a person number of 1968, is in no range of the table above |
+| `family_key`, `family_match` | the family number is null or repeated; a person in the family unit has no family record |
+| `one_reference_person` | a family has two reference persons |
+| `sample_range` | `ER30001` is in no sample |
+| `person_key`, `schema` | a person is repeated in a wave; a key or weight column is missing; two names differ only in case; a column has another type than expected, or a weight or the relation of a person in the family unit is missing or a weight is below 0 |
+| `written_file` | a file read back from the disk differs from what was written; the files can then be mixed, and no manifest is left |
+
+The report for the user has the persons and weights by wave, sample and status, and the families by wave. It stays under
+`PSID_ROOT`; the job prints only that it was written.

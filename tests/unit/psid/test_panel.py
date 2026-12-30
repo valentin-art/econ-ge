@@ -1,0 +1,559 @@
+"""Synthetic bronze frames; codes and names come from the real panel.yaml (D-141, D-142)."""
+
+import traceback
+from pathlib import Path
+
+import polars as pl
+import pytest
+
+from src.cleaning.psid_panel import build_wave
+from src.config.psid_panel import load_psid_panel
+from src.parsers.psid.checks import PsidCheckError
+from src.schemas.silver.psid_silver import validate_psid_silver
+
+ROOT = Path(__file__).resolve().parents[3]
+CONFIG = load_psid_panel(ROOT / "config" / "cleaning" / "psid" / "panel.yaml")
+
+PEOPLE_DEFAULTS = {
+    "ER30001": 17,
+    "ER30002": 1,
+    "ER32006": 1,
+    "stratum": 3,
+    "cluster": 2,
+    "family_id": 500,
+    "sequence_number": 1,
+    "relation_code": 10,
+    "weight_long": 1.5,
+    "weight_cross": 2,
+}
+
+
+def variables(year: int) -> dict[str, str]:
+    """Silver name -> individual file variable of the wave."""
+    names = ["family_id", "sequence_number", "relation_code", "weight_long"]
+    names.append("weight_cross")
+    by_wave = {name: getattr(CONFIG.waves, name) for name in names}
+    found = {name: years[year] for name, years in by_wave.items() if year in years}
+    return found | dict(CONFIG.person)
+
+
+def bronze(year: int, *people: dict) -> pl.DataFrame:
+    """An individual file of the wave; each person overrides the defaults."""
+    columns = {}
+    for name, variable in variables(year).items():
+        # In 1968 `family_id` is ER30001 itself, so ER30001 wins.
+        if year == 1968 and name == "family_id":
+            continue
+        dtype = pl.Float64 if name == "weight_long" else pl.Int64
+        values = [person.get(name, PEOPLE_DEFAULTS[name]) for person in people]
+        columns[variable] = pl.Series(values, dtype=dtype)
+    return pl.DataFrame(columns)
+
+
+def families(year: int, *numbers) -> pl.DataFrame:
+    default = 17 if year == 1968 else 500
+    values = list(numbers) or [default]
+    return pl.DataFrame(
+        {CONFIG.waves.family_number[year]: values},
+        schema={CONFIG.waves.family_number[year]: pl.Int64},
+    )
+
+
+def build(year: int, *people: dict, numbers=()) -> pl.DataFrame:
+    return build_wave(year, bronze(year, *people), families(year, *numbers), CONFIG)
+
+
+def failure(year: int, *people: dict, numbers=()) -> tuple[str, str, str | None]:
+    with pytest.raises(PsidCheckError) as error:
+        build(year, *people, numbers=numbers)
+    return error.value.file, error.value.check, error.value.variable
+
+
+@pytest.mark.parametrize("year", [1968, 1969, 1982, 1983, 1997, 2015, 2017])
+def test_one_row_of_a_wave(year):
+    head = 1 if year < 1983 else 10
+
+    row = build(year, {"relation_code": head, "sequence_number": 1}).to_dicts()[0]
+
+    assert row == {
+        "survey_year": year,
+        "income_year": year - 1,
+        "person_id": 17001,  # 17 * 1000 + 1
+        "family_id": 17 if year == 1968 else 500,
+        "fu_status": "in_fu",
+        "sequence_number": None if year == 1968 else 1,
+        "relation_code": head,
+        "role": "reference_person",
+        "sample": "src",
+        "weight_long": 1.5,
+        "weight_cross": 2.0 if year >= 1997 else None,
+        "stratum": 3,
+        "cluster": 2,
+        "ER30001": 17,
+        "ER30002": 1,
+        "ER32006": 1,
+    }
+
+
+def test_all_waves_have_the_same_columns_and_dtypes():
+    frames = [build(year, {"relation_code": 1}) for year in (1968, 1969, 1997, 2023)]
+
+    assert all(frame.schema == frames[0].schema for frame in frames)
+    assert frames[0].schema["weight_cross"] == pl.Float64
+    assert frames[0].schema["sequence_number"] == pl.Int64
+    assert pl.concat(frames).height == 4
+
+
+def test_interview_number_without_a_sequence_number_gives_no_row():
+    result = build(1983, {}, {"ER30002": 2, "sequence_number": 0, "family_id": 500})
+
+    assert result["ER30002"].to_list() == [1]
+
+
+@pytest.mark.parametrize(
+    ("sequence", "status"),
+    [
+        (1, "in_fu"),
+        (20, "in_fu"),
+        (51, "institution"),
+        (59, "institution"),
+        (71, "moved_out"),
+        (80, "moved_out"),
+        (81, "died"),
+        (89, "died"),
+    ],
+)
+def test_status_of_a_sequence_number(sequence, status):
+    result = build(1969, {"sequence_number": sequence})
+
+    assert result["fu_status"].to_list() == [status]
+
+
+@pytest.mark.parametrize("sequence", [21, 50, 60, 70, 90, -1, None])
+def test_sequence_number_outside_the_ranges_fails(sequence):
+    assert failure(1969, {"sequence_number": sequence}) == (
+        "1969",
+        "status_code",
+        "ER30021",
+    )
+
+
+@pytest.mark.parametrize(
+    ("number", "status"),
+    [
+        (1, "in_fu"),
+        (19, "in_fu"),
+        (20, "institution"),
+        (26, "institution"),
+        (227, "moved_out"),
+        (228, "died"),
+    ],
+)
+def test_status_of_a_person_number_in_1968(number, status):
+    result = build(1968, {"ER30002": number, "relation_code": 3})
+
+    assert result["fu_status"].to_list() == [status]
+    assert result["sequence_number"].to_list() == [None]
+
+
+@pytest.mark.parametrize("number", [0, 27, 226, 229, None])
+def test_person_number_outside_the_groups_fails_in_1968(number):
+    assert failure(1968, {"ER30002": number, "relation_code": 3}) == (
+        "1968",
+        "status_code",
+        "ER30002",
+    )
+
+
+def test_relation_zero_gives_no_row_in_1968():
+    """The person number of such a person is not checked."""
+    result = build(
+        1968,
+        {"relation_code": 1},
+        {"ER30002": 170, "relation_code": 0},
+    )
+
+    assert result["ER30002"].to_list() == [1]
+
+
+def test_null_relation_fails_in_1968():
+    assert failure(1968, {"relation_code": None}) == ("1968", "status_code", "ER30003")
+
+
+def test_a_head_who_moved_out_has_no_role():
+    result = build(
+        1983,
+        {"relation_code": 10, "sequence_number": 71},
+        {"ER30002": 2, "relation_code": 10, "sequence_number": 1},
+    )
+
+    assert result["role"].to_list() == [None, "reference_person"]
+
+
+@pytest.mark.parametrize("code", [10, 20])
+def test_a_person_in_an_institution_has_no_role(code):
+    result = build(2017, {"relation_code": code, "sequence_number": 51})
+
+    assert result["role"].to_list() == [None]
+
+
+@pytest.mark.parametrize(
+    ("year", "code", "role"),
+    [
+        (1968, 1, "reference_person"),
+        (1968, 2, "spouse"),
+        (1968, 8, "other"),
+        (1968, 9, "other"),
+        (1969, 1, "reference_person"),
+        (1969, 9, "spouse"),
+        (1982, 1, "reference_person"),
+        (1982, 2, "spouse"),
+        (1982, 9, "spouse"),
+        (1982, 10, "other"),
+        (1982, 20, "other"),
+        (1983, 1, "other"),
+        (1983, 2, "other"),
+        (1983, 9, "other"),
+        (1983, 10, "reference_person"),
+        (1983, 20, "spouse"),
+        (1983, 22, "spouse"),
+        (1983, 88, "spouse"),
+        (1983, 90, "spouse"),
+        (1983, 92, "other"),
+        (2015, 92, "other"),
+        (2017, 88, "spouse"),
+        (2017, 90, "spouse"),
+        (2017, 92, "spouse"),
+        (2017, 98, "other"),
+    ],
+)
+def test_role_of_a_relation_code(year, code, role):
+    result = build(year, {"relation_code": code})
+
+    assert result["role"].to_list() == [role]
+
+
+def test_two_spouses_and_no_reference_person_pass():
+    result = build(
+        1983,
+        {"relation_code": 20},
+        {"ER30002": 2, "relation_code": 88},
+    )
+
+    assert result["role"].to_list() == ["spouse", "spouse"]
+
+
+def test_two_reference_persons_in_one_family_fail():
+    people = ({}, {"ER30002": 2, "sequence_number": 2})
+
+    assert failure(1983, *people) == ("1983", "one_reference_person", "ER30401")
+
+
+def test_reference_persons_of_two_families_pass():
+    result = build(1983, {}, {"ER30002": 2, "family_id": 501}, numbers=(500, 501))
+
+    assert result["role"].to_list() == ["reference_person", "reference_person"]
+
+
+@pytest.mark.parametrize(
+    ("first", "last", "sample"),
+    [
+        (1, 2930, "src"),
+        (3001, 3511, "immigrant_1997"),
+        (4001, 4851, "immigrant_2017"),
+        (5001, 6872, "seo"),
+        (7001, 9308, "latino"),
+    ],
+)
+def test_both_ends_of_a_sample(first, last, sample):
+    result = build(1983, {"ER30001": first}, {"ER30001": last, "relation_code": 30})
+
+    assert result["sample"].to_list() == [sample, sample]
+
+
+@pytest.mark.parametrize(
+    "number", [0, 2931, 3000, 3512, 4000, 4852, 5000, 6873, 7000, 9309, None]
+)
+def test_number_outside_the_samples_fails(number):
+    assert failure(1983, {"ER30001": number}) == ("1983", "sample_range", "ER30001")
+
+
+def test_a_row_that_is_dropped_needs_no_sample():
+    result = build(1983, {}, {"ER30001": 2931, "sequence_number": 0})
+
+    assert result.height == 1
+
+
+@pytest.mark.parametrize("numbers", [(500, None), (500, 500)])
+def test_null_or_repeated_family_number_fails(numbers):
+    assert failure(1983, {}, numbers=numbers) == ("1983", "family_key", "V8802")
+
+
+@pytest.mark.parametrize("family_id", [499, 0, None])
+def test_a_person_in_the_family_unit_needs_a_family(family_id):
+    # 0 fails even when the family file has a 0.
+    assert failure(1983, {"family_id": family_id}, numbers=(500, 0)) == (
+        "1983",
+        "family_match",
+        "ER30399",
+    )
+
+
+@pytest.mark.parametrize("family_id", [499, 0, None])
+def test_others_need_no_family(family_id):
+    result = build(1983, {"sequence_number": 71, "family_id": family_id})
+
+    assert result["family_id"].to_list() == [family_id]
+
+
+def test_a_repeated_person_fails():
+    people = ({"relation_code": 30}, {"relation_code": 30})
+
+    assert failure(1983, *people) == ("1983", "person_key", "person_id")
+
+
+@pytest.mark.parametrize(
+    ("year", "person", "column"),
+    [
+        (1983, {"relation_code": None}, "relation_code"),
+        (1983, {"weight_long": None}, "weight_long"),
+        (1983, {"weight_long": -1.0}, "weight_long"),
+        (1997, {"weight_cross": None}, "weight_cross"),
+        (1997, {"weight_cross": -1}, "weight_cross"),
+        (1983, {"ER30002": None}, "person_id"),
+    ],
+)
+def test_a_value_the_schema_refuses(year, person, column):
+    assert failure(year, person) == (str(year), "schema", column)
+
+
+def test_a_person_who_left_may_have_no_relation_code():
+    result = build(1983, {"sequence_number": 81, "relation_code": None})
+
+    assert result["role"].to_list() == [None]
+
+
+@pytest.mark.parametrize(
+    ("column", "value"),
+    [
+        ("role", None),
+        ("fu_status", "gone"),
+        ("sample", "other"),
+        ("weight_cross", 1.0),
+        ("sequence_number", None),
+    ],
+)
+def test_schema_refuses_a_column_that_does_not_fit(column, value):
+    frame = build(1983, {})
+    changed = frame.with_columns(pl.lit(value, frame.schema[column]).alias(column))
+
+    with pytest.raises(PsidCheckError) as error:
+        validate_psid_silver(changed, "1983")
+
+    assert (error.value.check, error.value.variable) == ("schema", column)
+
+
+REQUIRED = ["survey_year", "person_id", "weight_long", "weight_cross"]
+
+
+def schema_failure(frame: pl.DataFrame) -> tuple[str, str | None]:
+    with pytest.raises(PsidCheckError) as error:
+        validate_psid_silver(frame, "1983")
+    return error.value.check, error.value.variable
+
+
+@pytest.mark.parametrize("column", REQUIRED)
+def test_a_missing_required_column_fails(column):
+    assert schema_failure(build(1983, {}).drop(column)) == ("schema", column)
+
+
+def test_the_required_columns_alone_pass_in_any_order():
+    frame = build(1983, {}).select(reversed(REQUIRED))
+
+    assert validate_psid_silver(frame, "1983").columns == frame.columns
+
+
+def test_an_unknown_column_passes():
+    frame = build(1983, {}).with_columns(extra=pl.lit("x"))
+
+    assert validate_psid_silver(frame, "1983").columns == frame.columns
+
+
+@pytest.mark.parametrize(
+    ("column", "value"),
+    [("stratum", "x"), ("sample", "other"), ("ER30001", None)],
+)
+def test_a_present_optional_column_is_checked(column, value):
+    dtype = pl.String if isinstance(value, str) else pl.Int64
+    frame = build(1983, {}).select(*REQUIRED, column)
+
+    changed = frame.with_columns(pl.lit(value, dtype).alias(column))
+
+    assert schema_failure(changed) == ("schema", column)
+
+
+@pytest.mark.parametrize(
+    ("columns", "column", "value"),
+    [
+        (("fu_status", "relation_code"), "relation_code", None),
+        (("fu_status", "role"), "role", None),
+        (("sequence_number",), "sequence_number", None),
+    ],
+)
+def test_a_cross_column_check_needs_all_its_columns(columns, column, value):
+    frame = build(1983, {}).select(*REQUIRED, *columns)
+    changed = frame.with_columns(pl.lit(value, frame.schema[column]).alias(column))
+
+    assert schema_failure(changed) == ("schema", column)
+    for other in columns:
+        if other != column:
+            assert validate_psid_silver(changed.drop(other), "1983").height == 1
+
+
+def test_the_null_rule_of_the_cross_section_weight_needs_only_required_columns():
+    frame = build(1983, {}).select(REQUIRED)
+
+    changed = frame.with_columns(weight_cross=pl.lit(1.0))
+
+    assert schema_failure(changed) == ("schema", "weight_cross")
+
+
+@pytest.mark.parametrize("extra", ["Weight_long", "WEIGHT_LONG"])
+def test_names_equal_but_for_case_fail(extra):
+    frame = build(1983, {}).with_columns(pl.lit(PLANTED).alias(extra))
+
+    with pytest.raises(PsidCheckError) as error:
+        validate_psid_silver(frame, "1983")
+
+    # The first of the two names in sorted order.
+    assert (error.value.check, error.value.variable) == ("schema", extra)
+    assert str(PLANTED) not in str(error.value)
+
+
+def with_person(person: dict[str, str]):
+    return CONFIG.model_copy(update={"person": person})
+
+
+def test_a_panel_without_the_optional_person_variables():
+    config = with_person({"ER30001": "ER30001", "ER30002": "ER30002"})
+    individual = bronze(1983, {}).drop("ER32006", "ER31996", "ER31997")
+
+    result = build_wave(1983, individual, families(1983), config)
+
+    assert result.columns == [
+        "survey_year",
+        "income_year",
+        "person_id",
+        "family_id",
+        "fu_status",
+        "sequence_number",
+        "relation_code",
+        "role",
+        "sample",
+        "weight_long",
+        "weight_cross",
+        "ER30001",
+        "ER30002",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("dtype", "value"), [(pl.Int64, 4), (pl.Float64, 1.5), (pl.String, "a")]
+)
+def test_an_added_person_variable_passes_through(dtype, value):
+    config = with_person(dict(CONFIG.person) | {"sex": "ER32000"})
+    individual = bronze(1983, {}).with_columns(ER32000=pl.lit(value, dtype))
+
+    result = build_wave(1983, individual, families(1983), config)
+
+    assert result.columns[-1] == "sex"
+    assert result["sex"].to_list() == [value]
+    assert result.schema["sex"] == dtype
+
+
+@pytest.mark.parametrize("variable", ["ER30399", "ER30001", "ER31996"])
+def test_a_missing_individual_column_fails(variable):
+    individual = bronze(1983, {}).drop(variable)
+
+    with pytest.raises(PsidCheckError) as error:
+        build_wave(1983, individual, families(1983), CONFIG)
+
+    assert (error.value.check, error.value.variable) == ("bronze_columns", variable)
+
+
+def test_a_missing_family_column_fails():
+    family = families(1983).rename({"V8802": "V1"})
+
+    with pytest.raises(PsidCheckError) as error:
+        build_wave(1983, bronze(1983, {}), family, CONFIG)
+
+    assert (error.value.check, error.value.variable) == ("bronze_columns", "V8802")
+
+
+@pytest.mark.parametrize(
+    ("variable", "dtype"),
+    [
+        ("ER33401", pl.String),
+        ("ER30001", pl.Float64),
+        ("ER33430", pl.Int64),
+        # Cross-section weights have no decimals in bronze.
+        ("ER33438", pl.Float64),
+    ],
+)
+def test_an_unexpected_bronze_dtype_fails(variable, dtype):
+    individual = bronze(1997, {}).with_columns(pl.col(variable).cast(dtype))
+
+    with pytest.raises(PsidCheckError) as error:
+        build_wave(1997, individual, families(1997), CONFIG)
+
+    assert (error.value.check, error.value.variable) == ("schema", variable)
+
+
+def test_an_unexpected_family_dtype_fails():
+    family = families(1997).with_columns(pl.all().cast(pl.String))
+
+    with pytest.raises(PsidCheckError) as error:
+        build_wave(1997, bronze(1997, {}), family, CONFIG)
+
+    assert (error.value.check, error.value.variable) == ("schema", "ER10002")
+
+
+PLANTED = 987654
+PLANTED_ID = 2222  # a src number, so the row reaches the later checks
+
+
+@pytest.mark.parametrize(
+    ("person", "numbers", "check"),
+    [
+        ({"sequence_number": PLANTED}, (), "status_code"),
+        ({"ER30001": PLANTED}, (), "sample_range"),
+        ({"ER30001": PLANTED_ID}, (PLANTED, PLANTED), "family_key"),
+        ({"family_id": PLANTED}, (), "family_match"),
+        ({"weight_long": -float(PLANTED)}, (), "schema"),
+    ],
+)
+def test_no_message_holds_a_value(person, numbers, check):
+    with pytest.raises(PsidCheckError) as error:
+        build(1983, person, numbers=numbers)
+
+    assert error.value.check == check
+    shown = "".join(traceback.format_exception(error.value))
+    assert str(PLANTED) not in shown
+    assert str(PLANTED_ID) not in shown
+
+
+@pytest.mark.parametrize(
+    "people",
+    [
+        ({"ER30001": PLANTED_ID}, {"ER30001": PLANTED_ID}),
+        (
+            {"ER30001": PLANTED_ID},
+            {"ER30001": PLANTED_ID, "ER30002": 2},
+        ),
+    ],
+)
+def test_no_key_message_holds_a_value(people):
+    with pytest.raises(PsidCheckError) as error:
+        build(1983, *people)
+
+    assert str(PLANTED_ID) not in "".join(traceback.format_exception(error.value))

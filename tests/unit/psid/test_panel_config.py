@@ -1,0 +1,276 @@
+import re
+from pathlib import Path
+
+import pytest
+import yaml
+
+from src.config.psid_panel import load_psid_panel
+from src.config.psid_parsing import load_psid_variables
+from src.parsers.psid.setup_file import parse_setup
+
+ROOT = Path(__file__).resolve().parents[3]
+CONFIG = ROOT / "config" / "cleaning" / "psid" / "panel.yaml"
+BRONZE = ROOT / "config" / "parsing" / "psid" / "variables.yaml"
+SETUP_DIR = ROOT / "docs" / "psid" / "setup"
+YEARS = [*range(1968, 1998), *range(1999, 2024, 2)]
+INDIVIDUAL_NAMES = (
+    "family_id",
+    "sequence_number",
+    "relation_code",
+    "weight_long",
+    "weight_cross",
+)
+
+
+def test_waves_and_the_two_gaps():
+    waves = load_psid_panel(CONFIG).waves
+
+    assert len(YEARS) == 43
+    for name, by_year in waves:
+        gaps = {
+            "sequence_number": [1968],
+            "weight_cross": [y for y in YEARS if y < 1997],
+        }
+        assert sorted(by_year) == [y for y in YEARS if y not in gaps.get(name, [])]
+
+
+def test_first_and_last_wave():
+    waves = load_psid_panel(CONFIG).waves
+
+    assert {name: by_year[1968] for name, by_year in waves if 1968 in by_year} == {
+        "family_file": "FAM1968",
+        "family_number": "V3",
+        "family_id": "ER30001",
+        "relation_code": "ER30003",
+        "weight_long": "ER30019",
+    }
+    assert {name: by_year[2023] for name, by_year in waves} == {
+        "family_file": "FAM2023ER",
+        "family_number": "ER82002",
+        "family_id": "ER35101",
+        "sequence_number": "ER35102",
+        "relation_code": "ER35103",
+        "weight_long": "ER35264",
+        "weight_cross": "ER35265",
+    }
+    assert waves.sequence_number[1969] == "ER30021"
+    assert waves.weight_long[1996] == "ER33318"
+    assert waves.weight_long[1997] == "ER33430"
+    assert waves.weight_cross[1997] == "ER33438"
+
+
+def test_person_samples_and_roles():
+    config = load_psid_panel(CONFIG)
+
+    assert config.person == {
+        "ER30001": "ER30001",
+        "ER30002": "ER30002",
+        "ER32006": "ER32006",
+        "stratum": "ER31996",
+        "cluster": "ER31997",
+    }
+    assert config.samples == {
+        "src": (1, 2930),
+        "immigrant_1997": (3001, 3511),
+        "immigrant_2017": (4001, 4851),
+        "seo": (5001, 6872),
+        "latino": (7001, 9308),
+    }
+    bands = {
+        year: (band.reference_person, band.spouse)
+        for year in (1968, 1969, 1982, 1983, 2015, 2017, 2023)
+        for band in [config.role_band(year)]
+    }
+    assert bands == {
+        1968: ((1,), (2,)),
+        1969: ((1,), (2, 9)),
+        1982: ((1,), (2, 9)),
+        1983: ((10,), (20, 22, 88, 90)),
+        2015: ((10,), (20, 22, 88, 90)),
+        2017: ((10,), (20, 22, 88, 90, 92)),
+        2023: ((10,), (20, 22, 88, 90, 92)),
+    }
+
+
+def test_names_are_in_the_bronze_lists():
+    bronze = load_psid_variables(BRONZE)
+    config = load_psid_panel(CONFIG)
+
+    individual = set(bronze["IND2023ER"].variables)
+    assert set(config.person.values()) <= individual
+    for name in INDIVIDUAL_NAMES:
+        assert set(getattr(config.waves, name).values()) <= individual
+    for year, file in config.waves.family_file.items():
+        assert file == f"FAM{year}" + ("ER" if year >= 1994 else "")
+        assert config.waves.family_number[year] in bronze[file].variables
+    # `_select_people` expects Float64 for the longitudinal weight only.
+    decimals = set(bronze["IND2023ER"].decimals)
+    assert set(config.waves.weight_long.values()) <= decimals
+    assert not set(config.waves.weight_cross.values()) & decimals
+
+
+def weight_long_label(year):
+    if year <= 1989:
+        return "INDIVIDUAL WEIGHT"
+    if year <= 1992:
+        return "CORE IND WEIGHT"
+    if year <= 1996:
+        return "CORE INDIVIDUAL LONGITUDINAL WEIGHT"
+    return "CORE/IMM INDIVIDUAL LONGITUDINAL WT"
+
+
+def individual_label(name, year):
+    yy = f"{year % 100:02d}"
+    return {
+        "family_id": f"{year} INTERVIEW NUMBER",
+        "sequence_number": f"SEQUENCE NUMBER +{yy}",
+        "relation_code": f"RELATION(SHIP)? TO (HEAD|REFERENCE PERSON) +{yy}",
+        "weight_long": f"{weight_long_label(year)} +{yy}",
+        "weight_cross": f"CORE/IMM INDIVIDUAL CROSS-SECTION WT +{yy}",
+    }[name]
+
+
+def setup_labels(file):
+    text = (SETUP_DIR / f"{file}.do").read_text(encoding="cp1252")
+    return {v.name: v.label for v in parse_setup(text, file).variables}
+
+
+@pytest.mark.skipif(not SETUP_DIR.is_dir(), reason="no local PSID setup files")
+def test_individual_names_have_the_wave_and_concept_of_their_labels():
+    labels = setup_labels("IND2023ER")
+    waves = load_psid_panel(CONFIG).waves
+
+    for name in INDIVIDUAL_NAMES:
+        for year, variable in getattr(waves, name).items():
+            assert re.fullmatch(individual_label(name, year), labels[variable]), (
+                name,
+                year,
+            )
+
+
+@pytest.mark.skipif(not SETUP_DIR.is_dir(), reason="no local PSID setup files")
+def test_family_numbers_have_the_wave_and_concept_of_their_labels():
+    waves = load_psid_panel(CONFIG).waves
+
+    for year, file in waves.family_file.items():
+        label = setup_labels(file)[waves.family_number[year]]
+        if year == 1968:
+            assert label == "FAMILY NUMBER"
+        else:
+            yy = f"{year % 100:02d}"
+            expected = rf"({year}|{yy}) .*\b(INT|INTERVIEW|INTERVEW|ID)\b.*"
+            assert re.fullmatch(expected, label), year
+
+
+@pytest.mark.skipif(not SETUP_DIR.is_dir(), reason="no local PSID setup files")
+def test_person_names_have_the_concept_of_their_labels():
+    labels = setup_labels("IND2023ER")
+    person = load_psid_panel(CONFIG).person
+
+    assert labels[person["ER30001"]] == "1968 INTERVIEW NUMBER"
+    assert re.fullmatch("PERSON NUMBER +68", labels[person["ER30002"]])
+    assert labels[person["ER32006"]] == "WHETHER SAMPLE OR NONSAMPLE"
+    assert labels[person["stratum"]] == "SAMPLING ERROR STRATUM"
+    assert labels[person["cluster"]] == "SAMPLING ERROR CLUSTER"
+
+
+def rename_key(mapping, old, new):
+    mapping[new] = mapping.pop(old)
+
+
+BROKEN = {
+    "unknown top key": lambda c: c.update(sample={}),
+    "unknown name": lambda c: c["waves"].update(weight={1968: "ER30019"}),
+    "no ER30001": lambda c: c["person"].pop("ER30001"),
+    "no ER30002": lambda c: c["person"].pop("ER30002"),
+    "empty person variable": lambda c: c["person"].update(sex=""),
+    "person variable not a string": lambda c: c["person"].update(sex=1),
+    "name of a wave": lambda c: c["person"].update(family_number="X"),
+    "name the panel makes": lambda c: c["person"].update(role="X"),
+    "name in another case": lambda c: c["person"].update(Weight_Long="X"),
+    "unknown band key": lambda c: c["roles"][0].update(head=[1]),
+    "unknown sample": lambda c: rename_key(c["samples"], "seo", "seo_"),
+    "missing sample": lambda c: c["samples"].pop("latino"),
+    "missing wave": lambda c: c["waves"]["relation_code"].pop(1999),
+    "missing 1968": lambda c: c["waves"]["weight_long"].pop(1968),
+    "sequence in 1968": lambda c: c["waves"]["sequence_number"].update({1968: "X"}),
+    "cross in 1996": lambda c: c["waves"]["weight_cross"].update({1996: "X"}),
+    "no cross in 1997": lambda c: c["waves"]["weight_cross"].pop(1997),
+    "even year": lambda c: c["waves"]["family_id"].update({1998: "X"}),
+    "variable twice": lambda c: c["waves"]["family_id"].update({1969: "ER30043"}),
+    "person twice": lambda c: c["person"].update(cluster="ER31996"),
+    "code twice": lambda c: c["roles"][3].update(spouse=[20, 20]),
+    "both roles": lambda c: c["roles"][3].update(spouse=[10, 20]),
+    "no spouse code": lambda c: c["roles"][0].update(spouse=[]),
+    "samples overlap": lambda c: c["samples"].update(src=[1, 3001]),
+    "empty sample": lambda c: c["samples"].update(src=[2930, 1]),
+    "bands overlap": lambda c: c["roles"][1].update(last=1983),
+    "wave without band": lambda c: c["roles"][3].update(first=2019),
+    "reversed band": lambda c: c["roles"].append(
+        {"first": 1999, "last": 1998, "reference_person": [1], "spouse": [2]}
+    ),
+}
+
+
+@pytest.mark.parametrize("breaks", BROKEN.values(), ids=BROKEN)
+def test_malformed_config_is_a_value_error(tmp_path, breaks):
+    payload = yaml.safe_load(CONFIG.read_text(encoding="utf-8"))
+    breaks(payload)
+    path = tmp_path / "panel.yaml"
+    path.write_text(yaml.safe_dump(payload), encoding="utf-8")
+
+    with pytest.raises(ValueError):
+        load_psid_panel(path)
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "survey_year",
+        "income_year",
+        "person_id",
+        "fu_status",
+        "role",
+        "sample",
+        "family_file",
+        "family_number",
+        "family_id",
+        "sequence_number",
+        "relation_code",
+        "weight_long",
+        "weight_cross",
+        "SAMPLE",
+    ],
+)
+def test_a_reserved_person_name_is_a_value_error(tmp_path, name):
+    payload = yaml.safe_load(CONFIG.read_text(encoding="utf-8"))
+    payload["person"][name] = "X"
+    path = tmp_path / "panel.yaml"
+    path.write_text(yaml.safe_dump(payload), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="reserved names"):
+        load_psid_panel(path)
+
+
+def test_person_needs_only_the_two_numbers(tmp_path):
+    payload = yaml.safe_load(CONFIG.read_text(encoding="utf-8"))
+    payload["person"] = {"ER30001": "ER30001", "ER30002": "ER30002", "sex": "X"}
+    path = tmp_path / "panel.yaml"
+    path.write_text(yaml.safe_dump(payload), encoding="utf-8")
+
+    assert load_psid_panel(path).person == payload["person"]
+
+
+@pytest.mark.parametrize(
+    "line",
+    ["    1968: V3", "  src: [1, 2930]", "  stratum: ER31996"],
+)
+def test_a_key_written_twice_is_a_value_error(tmp_path, line):
+    text = CONFIG.read_text(encoding="utf-8")
+    start = text.index(line)
+    end = text.index("\n", start) + 1
+    path = tmp_path / "panel.yaml"
+    path.write_text(text[:end] + text[start:end] + text[end:], encoding="utf-8")
+
+    with pytest.raises(ValueError, match="duplicate keys"):
+        load_psid_panel(path)
