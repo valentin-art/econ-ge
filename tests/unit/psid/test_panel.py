@@ -7,6 +7,7 @@ import polars as pl
 import pytest
 
 from src.cleaning.psid_panel import build_wave
+from src.cleaning.psid_reports import count_demographics
 from src.config.psid_panel import load_psid_panel
 from src.parsers.psid.checks import PsidCheckError
 from src.schemas.silver.psid_silver import validate_psid_silver
@@ -496,6 +497,7 @@ def test_a_panel_without_the_optional_person_variables():
         "weight_cross",
         "ER30001",
         "ER30002",
+        "sex",
         "age",
         "_prov_age_missing",
         "_prov_sex_missing",
@@ -510,7 +512,10 @@ def test_a_panel_without_the_optional_person_variables():
         "_prov_marital_status_missing",
         "children_in_family",
     ]
+    assert result["sex"].to_list() == [None]
     assert result["_prov_sex_missing"].to_list() == [False]
+    sex = count_demographics(result).filter(pl.col("variable") == "sex")
+    assert sex.select("value", "persons", "share").rows() == [("missing", 1, 1.0)]
 
 
 @pytest.mark.parametrize(

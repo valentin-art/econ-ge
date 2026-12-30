@@ -1498,3 +1498,11 @@ separated. It is not repaired between waves, since filling can hide a divorce an
 the number of persons under 18 in the family unit other than the reference person and spouse, counted from the rows of
 silver. Rejected: a status for other members from the married pairs indicator, which never says who is single, widowed or
 divorced; own children, which need the Childbirth and Adoption History file.
+
+## D-153. PSID: no marital status for a first-year cohabitor
+
+2026-12-30 (EP-96, phase review). Relation code 88, the partner in the first year, has an empty `marital_status`; every other
+spouse keeps 1. The family variable counts only permanent cohabitation as marriage, so the reference person of such a couple
+stays single, widowed, divorced or separated, and the partner's own status is not recorded. `role` stays `spouse`. Rejected:
+1 for the partner, which contradicts the reference person of the same couple; 1 for both, which departs from the PSID variable
+and cannot be done before 1983, when such partners have no code of their own.

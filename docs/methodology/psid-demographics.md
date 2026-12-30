@@ -1,8 +1,14 @@
 # PSID: demographics
 
 The rules for age, race, education, marital status and children in the PSID panel. The panel itself is described in
-[psid-panel.md](psid-panel.md). The rules are decided and not built yet: EP-96 builds the values of each wave, the phase
-after it the repair between waves. This document gives no figures from the data (D-134).
+[psid-panel.md](psid-panel.md). Silver holds the values reported in each wave (EP-96). The repair between waves is not built
+yet: the birth year (D-148), one race a person (D-151) and the steps for education (D-150). This document gives no figures
+from the data (D-134).
+
+A code that gives no value becomes null, and `_prov_<name>_missing` is true there. The flag is false in a wave without the
+variable. For race and marital status it is true only for a person with a record of their own in the family file: the
+reference person, and for race also the spouse with code 2 (to 1982), 20 or 22. The other spouses, codes 9, 88, 90 and 92,
+have no such record, so their race is null.
 
 ## Age
 
@@ -21,6 +27,9 @@ reported age.
 `race3` is white, black or other (D-151).
 
 - **Source:** the first mention in the family file, for the reference person from 1968 and the spouse from 1985.
+- **Codes:** 1 is white, 2 black, 3–7 other; the rest is missing. Codes 3–7 change their meaning, but never include white or
+  black. To 2003 they include a Spanish American or Latino answer; from 2005 the list of races has none, so the same
+  person can change group there.
 - **One value a person:** the most frequent of their own records in all waves; a tie goes to the latest.
 - **Copies:** 1973–1984 repeat 1972, and a family that split off got the race of its main family. They count only
   if the person has no other record.
@@ -65,5 +74,14 @@ With one or two answers nothing is corrected. Some jumps will stay; the phase no
 
 - **`marital_status`** covers reference persons and spouses: married or cohabiting, never married, widowed, divorced,
   separated. It is the generated variable of the family file and is not repaired (D-152).
+- **1968** has a code 8, married with the spouse absent, which counts as separated.
+- **A spouse** is 1, whatever the reference person's record says. A partner in the first year (code 88) has no status, because
+  the variable counts only permanent cohabitation as marriage (D-153).
 - **`children_in_family`** is the number of persons under 18 in the family unit other than the reference person and spouse,
-  their own children or not. It is counted from the rows of silver.
+  their own children or not. It is counted from the rows of silver; a person of unknown age is not counted.
+
+## Report
+
+`demographics.csv` gives the share of each value by wave: unweighted, and with each of the two weights. It covers the persons
+in the family unit in the sample for analysis (D-139); education only at ages 25–64. Missing values are a line of their own
+and part of the total.

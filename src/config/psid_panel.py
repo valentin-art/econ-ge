@@ -24,7 +24,7 @@ PANEL_COLUMNS = (
     "weight_long",
     "weight_cross",
 )
-# Added after the `person` columns; `sex` is one of those.
+# Added after the `person` columns; `sex` is one of those, or follows them.
 DEMOGRAPHIC_COLUMNS = (
     "age",
     "_prov_age_missing",
@@ -142,6 +142,8 @@ class RoleBand(_Strict):
     spouse: tuple[int, ...] = Field(min_length=1)
     # The spouse codes that own the spouse's data in the family file (D-151).
     spouse_record: tuple[int, ...] = Field(min_length=1)
+    # The spouse codes that get no marital status (D-153).
+    spouse_first_year: tuple[int, ...] = ()
 
     @model_validator(mode="after")
     def check_band(self) -> "RoleBand":
@@ -150,6 +152,10 @@ class RoleBand(_Strict):
         _check_unique("codes", [*self.reference_person, *self.spouse])
         if not set(self.spouse_record) <= set(self.spouse):
             raise ValueError(f"spouse_record holds a code not in spouse: {self.first}")
+        if not set(self.spouse_first_year) <= set(self.spouse):
+            raise ValueError(
+                f"spouse_first_year holds a code not in spouse: {self.first}"
+            )
         return self
 
 

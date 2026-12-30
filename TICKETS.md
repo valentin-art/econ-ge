@@ -22,7 +22,7 @@ After the work: **Done (YYYY-MM-DD):** what was done, assumptions, the hand muta
 ## Phase EP-96 — PSID demographics
 
 Commit prefix: `EP-96`. Branch `EP-96-psid-demographics`. Decisions: D-148 (age), D-149 (education), D-150 (repair of
-education, only its variables here), D-151 (race), D-152 (marital status and children); D-139 to D-147 for the panel;
+education, only its variables here), D-151 (race), D-152 and D-153 (marital status and children); D-139 to D-147 for the panel;
 D-134, D-135 and D-138 for the data. The user makes every commit. Tests are written by the agents (`TESTS=agent`).
 
 Every ticket: no PSID data is opened; committed tests use synthetic records, and a test that reads `docs/psid/setup/`
@@ -118,3 +118,17 @@ a variable but its code gives no value.
       test: 18 counted as a child, reference person and spouse counted, persons outside the family unit counted, null for 0,
       the Latino sample let in, the immigrants let in before 1997, persons outside the family unit in the report, an age band
       and the age limit of education moved, missing left out of the denominator, the two weights swapped.
+
+- [x] **96.R** *(S)* Review fixes of phase EP-96.
+      Files: config/cleaning/psid/panel.yaml, src/config/psid_panel.py, src/cleaning/{psid_demographics,psid_panel}.py,
+      tests/unit/psid/{test_demographics,test_panel,test_panel_config}.py, documents
+      Rules:
+      - A first-year cohabitor (code 88) has no `marital_status` and no flag; `spouse_first_year` in `roles` lists the code
+        (D-153).
+      - Each broken configuration in `test_panel_config.py` must fail with the message of its own rule. Four old cases had
+        failed because of the newer `spouse_record`.
+      - `sex` is always a column of silver, also if `person` does not name it.
+      Methodology: updated: config/cleaning/psid/panel.yaml (D-153)
+      **Done (2026-12-30):** as planned, 35 lines. The second review of the fixes had no findings. Hand mutations, each
+      failed a test: 88 given 1 again, the check of `spouse_first_year` removed, a reversed band allowed, a code twice in a
+      role, a code in both roles, `sex` left out of the output.

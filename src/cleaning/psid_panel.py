@@ -204,12 +204,15 @@ def build_wave(
     family_sources = _family_sources(year, config)
     number = config.waves.family_number[year]
     rows = _join_family(rows, family, family_sources, number, wave)
-    spouse_record = config.role_band(year).spouse_record
-    rows = add_race(rows, spouse_record, "spouse_race3" in family_sources)
-    rows = add_marital_status(rows, year)
+    band = config.role_band(year)
+    rows = add_race(rows, band.spouse_record, "spouse_race3" in family_sources)
+    rows = add_marital_status(rows, year, band.spouse_first_year)
     rows = add_children(rows)
-    columns = (*PANEL_COLUMNS, *config.person, *DEMOGRAPHIC_COLUMNS)
-    rows = validate_psid_silver(rows.select(columns), wave)
+    # `sex` is optional in `person`, but the output always has it.
+    columns = dict.fromkeys(
+        (*PANEL_COLUMNS, *config.person, "sex", *DEMOGRAPHIC_COLUMNS)
+    )
+    rows = validate_psid_silver(rows.select(list(columns)), wave)
     _check_one_reference_person(rows, sources["relation_code"], wave)
     return rows
 

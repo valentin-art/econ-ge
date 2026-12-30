@@ -254,7 +254,7 @@ def test_race_of_a_code(role, code, race):
     + [(9, None), (None, None)],
 )
 def test_marital_status_of_a_code(year, code, status):
-    result = add_marital_status(family_codes("reference_person", code), year)
+    result = add_marital_status(family_codes("reference_person", code), year, (88,))
 
     assert result["marital_status"].to_list() == [status]
     assert result["_prov_marital_status_missing"].to_list() == [status is None]
@@ -320,12 +320,21 @@ def test_a_spouse_with_a_record_and_no_race_is_flagged(raw):
 
 
 @pytest.mark.parametrize(
-    ("year", "code"), [(1982, 9), (1985, 88), (2015, 90), (2017, 92), (2023, 88)]
+    ("year", "code"), [(1982, 9), (1983, 90), (2015, 90), (2017, 92)]
 )
 def test_a_spouse_without_a_record(year, code):
     result = couple(year, code, spouse_race3=9, reference_person_marital_status=9)
 
     assert of_person(result, 1) == (None, 1, False, False)
+
+
+@pytest.mark.parametrize("year", [1983, 1985, 2015, 2017, 2023])
+def test_a_first_year_cohabitor_has_no_marital_status(year):
+    result = couple(year, 88, spouse_race3=9, reference_person_marital_status=4)
+
+    assert of_person(result, 0) == (1, 4, False, False)
+    assert of_person(result, 1) == (None, None, False, False)
+    assert result["role"].to_list() == ["reference_person", "spouse"]
 
 
 @pytest.mark.parametrize(

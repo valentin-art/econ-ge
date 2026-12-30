@@ -441,7 +441,7 @@ analysis, the open questions and the tickets belong to the start of each phase.
   where they exist; missing codes become null plus a flag.
 - **Scope, framework:** variables whose names change by wave or that come from the family files. The bronze list also gets
   the variables that only the next phase reads, so that bronze is rebuilt once.
-- **Decisions:** D-148 (age), D-149 (education), D-151 (race), D-152 (marital status and children).
+- **Decisions:** D-148 (age), D-149 (education), D-151 (race), D-152 and D-153 (marital status and children).
 - **Done when:** the shares by sex, age and education are reported per wave, and the phase notebook shows the falls and jumps
   of reported education between waves.
 
@@ -453,7 +453,8 @@ analysis, the open questions and the tickets belong to the start of each phase.
   the most frequent race, the steps of education.
 - **Decisions:** D-146, D-148 to D-151.
 - **To check by tests:** the limits of three and four answers in D-150.
-- **To settle at the start:** whether the year of a school date counts as reached in the wave of that same year.
+- **To settle at the start:** whether the year of a school date counts as reached in the wave of that same year; how the most
+  frequent race treats the Latino answers, which are a code of their own to 2003 and not from 2005.
 - **Done when:** the filled and corrected values of each variable are reported per wave, the falls and jumps in education
   that stay are counted and shown in the notebook beside those before the repair, the zeros that stay are reported by birth year and sample, and the filled education is compared with the
   categories of 1969–1974.

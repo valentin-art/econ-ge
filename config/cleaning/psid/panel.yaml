@@ -516,8 +516,10 @@ roles:
     reference_person: [10]
     spouse: [20, 22, 88, 90]
     spouse_record: [20, 22]
+    spouse_first_year: [88]  # no marital status: only permanent cohabitation is marriage (D-153)
   - first: 2017
     last: 2023
     reference_person: [10]
     spouse: [20, 22, 88, 90, 92]
     spouse_record: [20, 22]
+    spouse_first_year: [88]  # as above (D-153)

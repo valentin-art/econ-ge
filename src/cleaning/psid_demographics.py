@@ -83,8 +83,11 @@ def add_race(
     )
 
 
-def add_marital_status(people: pl.DataFrame, year: int) -> pl.DataFrame:
-    """Codes 1-5 of the reference person; a spouse is 1, married or cohabiting (D-152)."""
+def add_marital_status(
+    people: pl.DataFrame, year: int, spouse_first_year: Sequence[int]
+) -> pl.DataFrame:
+    """Codes 1-5 of the reference person; a spouse is 1, married or cohabiting (D-152),
+    except a first-year cohabitor, who has none (D-153)."""
     head = (pl.col("role") == "reference_person").fill_null(False)
     code = pl.col("reference_person_marital_status")
     # 8, "married, spouse absent", is a code of 1968 only and counts as separated.
@@ -93,7 +96,10 @@ def add_marital_status(people: pl.DataFrame, year: int) -> pl.DataFrame:
     value = (
         pl.when(head & code.is_between(1, 5))
         .then(code)
-        .when(pl.col("role") == "spouse")
+        .when(
+            (pl.col("role") == "spouse")
+            & ~pl.col("relation_code").is_in(spouse_first_year)
+        )
         .then(1)
         .cast(pl.Int8)
     )
