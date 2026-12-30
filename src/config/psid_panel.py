@@ -24,6 +24,8 @@ PANEL_COLUMNS = (
     "weight_long",
     "weight_cross",
 )
+# Added after the `person` columns; `sex` is one of those.
+DEMOGRAPHIC_COLUMNS = ("age", "_prov_age_missing", "_prov_sex_missing")
 # The only gaps: 1968 has no sequence number and the cross-section weight starts in 1997.
 _FIRST_WAVE = {"sequence_number": 1969, "weight_cross": 1997}
 
@@ -62,6 +64,24 @@ class WaveVariables(_Strict):
         return self
 
 
+class IndividualByWave(_Strict):
+    """Per silver name, survey year -> individual file variable; a wave may lack one."""
+
+    age: dict[int, Annotated[str, Field(min_length=1)]]
+
+    @model_validator(mode="after")
+    def check_years(self) -> "IndividualByWave":
+        for name, by_year in self:
+            unknown = sorted(set(by_year) - set(SURVEY_YEARS))
+            if unknown:
+                raise ValueError(f"{name}: unknown waves {unknown}")
+        return self
+
+
+class ByWave(_Strict):
+    individual: IndividualByWave
+
+
 class RoleBand(_Strict):
     """The relation codes of the waves `first` to `last` (D-142)."""
 
@@ -85,6 +105,7 @@ class PsidPanelConfig(_Strict):
     """The whole table; `samples` holds the first and last `ER30001` of each (D-139)."""
 
     waves: WaveVariables
+    by_wave: ByWave
     # Silver name -> individual file variable that does not change between waves.
     person: dict[str, Annotated[str, Field(min_length=1)]]
     samples: dict[Sample, tuple[int, int]] = Field(min_length=5)
@@ -97,12 +118,24 @@ class PsidPanelConfig(_Strict):
         if missing:
             raise ValueError(f"person: missing {missing}")
         # Such a name would silently overwrite a column of the panel (D-145).
-        own = {*PANEL_COLUMNS, *WaveVariables.model_fields}
+        own = {*PANEL_COLUMNS, *WaveVariables.model_fields, *DEMOGRAPHIC_COLUMNS}
         reserved = sorted(name for name in person if name.lower() in own)
         if reserved:
             raise ValueError(f"person: reserved names {reserved}")
         _check_unique("names", list(person.values()))
         return person
+
+    @model_validator(mode="after")
+    def check_individual_variables(self) -> "PsidPanelConfig":
+        family = ("family_file", "family_number")
+        listed = {
+            v for n, years in self.waves if n not in family for v in years.values()
+        }
+        # A set: ER30001 is both a wave and a person variable.
+        listed |= set(self.person.values())
+        by_wave = [v for _, years in self.by_wave.individual for v in years.values()]
+        _check_unique("variables", [*listed, *by_wave])
+        return self
 
     @model_validator(mode="after")
     def check_ranges(self) -> "PsidPanelConfig":

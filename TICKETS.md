@@ -35,7 +35,7 @@ a variable but its code gives no value.
       docs/methodology/{psid-demographics,psid-panel,README,rule-index}.md
       Methodology: unchanged (the rules of D-148..D-152 are written, the code follows)
 
-- [ ] **96.1** *(M)* Bronze variables of this phase and the next; `age` and `sex`. About 240 lines, mostly YAML.
+- [x] **96.1** *(M)* Bronze variables of this phase and the next; `age` and `sex`. About 240 lines, mostly YAML.
       Files: config/parsing/psid/variables.yaml, config/cleaning/psid/panel.yaml, src/config/psid_panel.py,
       src/cleaning/psid_demographics.py (new), src/cleaning/psid_panel.py, src/schemas/silver/psid_silver.py,
       src/pipelines/psid_panel_pipeline.py, tests/unit/psid/
@@ -51,6 +51,13 @@ a variable but its code gives no value.
       Methodology: updated: config/cleaning/psid/panel.yaml (D-148), config/parsing/psid/variables.yaml (D-148..D-152),
       src/schemas/silver/psid_silver.py
       User after it: `parse_psid_bronze` once, then `build_psid_panel`.
+      **Done (2026-12-30):** as planned; the size check says OVER (479 of 400), nearly all of it YAML.
+      `psid_panel_pipeline.py` needed no change. Assumptions: a configured variable that bronze lacks fails the wave
+      (`bronze_columns`), as for every other source; an empty source value counts as missing; the `_prov_` columns are not
+      declared in the schema, as in the CPS silver; a `by_wave` variable may not repeat another individual or person
+      variable. No variable is listed as a decimal: the widths of the setup files show none. Hand mutations, each failed a
+      test: 126 accepted as an age, 9 accepted as a sex, the age flag inverted, the ages of 2013 and 2015 swapped, the
+      checks of repeated variables and of unknown years switched off.
 
 - [ ] **96.2** *(S)* Years and groups of education. About 80 lines.
       Files: config/cleaning/psid/panel.yaml, src/cleaning/psid_demographics.py, src/schemas/silver/psid_silver.py,

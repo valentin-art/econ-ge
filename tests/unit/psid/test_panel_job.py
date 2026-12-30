@@ -40,6 +40,8 @@ def individual_frame() -> pl.DataFrame:
             if variable is not None:
                 dtype = pl.Float64 if name == "weight_long" else pl.Int64
                 columns[variable] = pl.Series([value], dtype=dtype)
+    for variable in CONFIG.by_wave.individual.age.values():
+        columns[variable] = pl.Series([40], dtype=pl.Int64)
     # In 1968 `family_id` is ER30001 itself.
     columns["ER30001"] = pl.Series([17], dtype=pl.Int64)
     columns["ER30002"] = pl.Series([1], dtype=pl.Int64)

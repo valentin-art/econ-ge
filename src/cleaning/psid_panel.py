@@ -5,7 +5,8 @@ from typing import Any
 
 import polars as pl
 
-from src.config.psid_panel import PANEL_COLUMNS, PsidPanelConfig
+from src.cleaning.psid_demographics import add_age, add_sex
+from src.config.psid_panel import DEMOGRAPHIC_COLUMNS, PANEL_COLUMNS, PsidPanelConfig
 from src.parsers.psid.checks import PsidCheckError
 from src.schemas.silver.psid_silver import PsidSilverRow, validate_psid_silver
 
@@ -34,7 +35,7 @@ def _individual_sources(year: int, config: PsidPanelConfig) -> dict[str, str]:
         "relation_code": waves.relation_code,
         "weight_long": waves.weight_long,
         "weight_cross": waves.weight_cross,
-    }
+    } | dict(config.by_wave.individual)
     sources = {name: years[year] for name, years in by_wave.items() if year in years}
     return sources | config.person
 
@@ -61,7 +62,8 @@ def _select_people(
     people = individual.select(
         pl.col(variable).alias(name) for name, variable in sources.items()
     )
-    absent = [n for n in ("sequence_number", "weight_cross") if n not in sources]
+    optional = ("sequence_number", "weight_cross", "age", "sex")
+    absent = [n for n in optional if n not in sources]
     people = people.with_columns(pl.lit(None, pl.Int64).alias(n) for n in absent)
     return people.with_columns(pl.col("weight_cross").cast(pl.Float64))
 
@@ -159,7 +161,10 @@ def build_wave(
     if rows["sample"].null_count():
         raise PsidCheckError(wave, "sample_range", sources["ER30001"])
     _check_family_records(rows, family, year, config, wave)
-    rows = validate_psid_silver(rows.select(*PANEL_COLUMNS, *config.person), wave)
+    rows = add_age(rows, "age" in sources)
+    rows = add_sex(rows, "sex" in sources)
+    columns = (*PANEL_COLUMNS, *config.person, *DEMOGRAPHIC_COLUMNS)
+    rows = validate_psid_silver(rows.select(columns), wave)
     _check_one_reference_person(rows, sources["relation_code"], wave)
     return rows
 

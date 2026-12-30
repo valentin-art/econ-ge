@@ -284,10 +284,59 @@ waves:
     2021: ER35065
     2023: ER35265
 
+# Individual file variables a wave may lack; silver is null there.
+by_wave:
+  individual:
+    age:
+      1968: ER30004
+      1969: ER30023
+      1970: ER30046
+      1971: ER30070
+      1972: ER30094
+      1973: ER30120
+      1974: ER30141
+      1975: ER30163
+      1976: ER30191
+      1977: ER30220
+      1978: ER30249
+      1979: ER30286
+      1980: ER30316
+      1981: ER30346
+      1982: ER30376
+      1983: ER30402
+      1984: ER30432
+      1985: ER30466
+      1986: ER30501
+      1987: ER30538
+      1988: ER30573
+      1989: ER30609
+      1990: ER30645
+      1991: ER30692
+      1992: ER30736
+      1993: ER30809
+      1994: ER33104
+      1995: ER33204
+      1996: ER33304
+      1997: ER33404
+      1999: ER33504
+      2001: ER33604
+      2003: ER33704
+      2005: ER33804
+      2007: ER33904
+      2009: ER34004
+      2011: ER34104
+      2013: ER34204
+      2015: ER34305
+      2017: ER34504
+      2019: ER34704
+      2021: ER34904
+      2023: ER35104
+
 person:
   ER30001: ER30001  # 1968 interview number
   ER30002: ER30002  # person number
   ER32006: ER32006  # sample or nonsample
+  sex: ER32000
   stratum: ER31996
   cluster: ER31997
 

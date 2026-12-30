@@ -1,48 +1,293 @@
 # Bronze variables of each PSID file (D-136); `decimals` are read as Float64 (D-137).
 files:
-  FAM1968: {variables: [V2, V3]}
-  FAM1969: {variables: [V442]}
-  FAM1970: {variables: [V1102]}
-  FAM1971: {variables: [V1802]}
-  FAM1972: {variables: [V2402]}
-  FAM1973: {variables: [V3002]}
-  FAM1974: {variables: [V3402]}
-  FAM1975: {variables: [V3802]}
-  FAM1976: {variables: [V4302]}
-  FAM1977: {variables: [V5202]}
-  FAM1978: {variables: [V5702]}
-  FAM1979: {variables: [V6302]}
-  FAM1980: {variables: [V6902]}
-  FAM1981: {variables: [V7502]}
-  FAM1982: {variables: [V8202]}
-  FAM1983: {variables: [V8802]}
-  FAM1984: {variables: [V10002]}
-  FAM1985: {variables: [V11102]}
-  FAM1986: {variables: [V12502]}
-  FAM1987: {variables: [V13702]}
-  FAM1988: {variables: [V14802]}
-  FAM1989: {variables: [V16302]}
-  FAM1990: {variables: [V17702]}
-  FAM1991: {variables: [V19002]}
-  FAM1992: {variables: [V20302]}
-  FAM1993: {variables: [V21602]}
-  FAM1994ER: {variables: [ER2002]}
-  FAM1995ER: {variables: [ER5002]}
-  FAM1996ER: {variables: [ER7002]}
-  FAM1997ER: {variables: [ER10002]}
-  FAM1999ER: {variables: [ER13002]}
-  FAM2001ER: {variables: [ER17002]}
-  FAM2003ER: {variables: [ER21002]}
-  FAM2005ER: {variables: [ER25002]}
-  FAM2007ER: {variables: [ER36002]}
-  FAM2009ER: {variables: [ER42002]}
-  FAM2011ER: {variables: [ER47302]}
-  FAM2013ER: {variables: [ER53002]}
-  FAM2015ER: {variables: [ER60002]}
-  FAM2017ER: {variables: [ER66002]}
-  FAM2019ER: {variables: [ER72002]}
-  FAM2021ER: {variables: [ER78002]}
-  FAM2023ER: {variables: [ER82002]}
+  FAM1968: {variables: [V2, V3, V181, V239]}
+  FAM1969:
+    {
+      variables: [
+        V442, V801, V607,
+        # not read yet: for the repair between waves (D-146)
+        V794,
+      ],
+    }
+  FAM1970:
+    {
+      variables: [
+        V1102, V1490, V1365,
+        # not read yet: for the repair between waves (D-146)
+        V1485,
+      ],
+    }
+  FAM1971:
+    {
+      variables: [
+        V1802, V2202, V2072,
+        # not read yet: for the repair between waves (D-146)
+        V2197,
+      ],
+    }
+  FAM1972:
+    {
+      variables: [
+        V2402, V2828, V2670,
+        # not read yet: for the repair between waves (D-146)
+        V2791,
+      ],
+    }
+  FAM1973:
+    {
+      variables: [
+        V3002, V3300, V3181,
+        # not read yet: for the repair between waves (D-146)
+        V3241, V3216,
+      ],
+    }
+  FAM1974:
+    {
+      variables: [
+        V3402, V3720, V3598,
+        # not read yet: for the repair between waves (D-146)
+        V3663, V3638,
+      ],
+    }
+  FAM1975: {variables: [V3802, V4204, V4053]}
+  FAM1976:
+    {
+      variables: [
+        V4302, V5096, V4603,
+        # not read yet: for the repair between waves (D-146)
+        V4658, V4694, V4755,
+      ],
+    }
+  FAM1977:
+    {
+      variables: [
+        V5202, V5662, V5650,
+        # not read yet: for the repair between waves (D-146)
+        V5578, V5566,
+      ],
+    }
+  FAM1978:
+    {
+      variables: [
+        V5702, V6209, V6197,
+        # not read yet: for the repair between waves (D-146)
+        V6127, V6115,
+      ],
+    }
+  FAM1979:
+    {
+      variables: [
+        V6302, V6802, V6790,
+        # not read yet: for the repair between waves (D-146)
+        V6724, V6712,
+      ],
+    }
+  FAM1980:
+    {
+      variables: [
+        V6902, V7447, V7435,
+        # not read yet: for the repair between waves (D-146)
+        V7357, V7345,
+      ],
+    }
+  FAM1981:
+    {
+      variables: [
+        V7502, V8099, V8087,
+        # not read yet: for the repair between waves (D-146)
+        V8009, V7997,
+      ],
+    }
+  FAM1982:
+    {
+      variables: [
+        V8202, V8723, V8711,
+        # not read yet: for the repair between waves (D-146)
+        V8633, V8621,
+      ],
+    }
+  FAM1983:
+    {
+      variables: [
+        V8802, V9408, V9419,
+        # not read yet: for the repair between waves (D-146)
+        V9319, V9307,
+      ],
+    }
+  FAM1984:
+    {
+      variables: [
+        V10002, V11055, V11065,
+        # not read yet: for the repair between waves (D-146)
+        V10966, V10954,
+      ],
+    }
+  FAM1985:
+    {
+      variables: [
+        V11102, V11938, V12426, V12293,
+        # not read yet: for the repair between waves (D-146)
+        V11947, V11958, V11963, V12302, V12313, V12318,
+      ],
+    }
+  FAM1986:
+    {
+      variables: [
+        V12502, V13565, V13665, V13500,
+        # not read yet: for the repair between waves (D-146)
+        V13533, V13484,
+      ],
+    }
+  FAM1987:
+    {
+      variables: [
+        V13702, V14612, V14712, V14547,
+        # not read yet: for the repair between waves (D-146)
+        V14580, V14531,
+      ],
+    }
+  FAM1988:
+    {
+      variables: [
+        V14802, V16086, V16187, V16021,
+        # not read yet: for the repair between waves (D-146)
+        V16054, V16005,
+      ],
+    }
+  FAM1989:
+    {
+      variables: [
+        V16302, V17483, V17565, V17418,
+        # not read yet: for the repair between waves (D-146)
+        V17451, V17402,
+      ],
+    }
+  FAM1990:
+    {
+      variables: [
+        V17702, V18814, V18916, V18749,
+        # not read yet: for the repair between waves (D-146)
+        V18782, V18733,
+      ],
+    }
+  FAM1991:
+    {
+      variables: [
+        V19002, V20114, V20216, V20049,
+        # not read yet: for the repair between waves (D-146)
+        V20082, V20033,
+      ],
+    }
+  FAM1992:
+    {
+      variables: [
+        V20302, V21420, V21522, V21355,
+        # not read yet: for the repair between waves (D-146)
+        V21388, V21339,
+      ],
+    }
+  FAM1993:
+    {
+      variables: [
+        V21602, V23276, V23336, V23212,
+        # not read yet: for the repair between waves (D-146)
+        V23245, V23196,
+      ],
+    }
+  FAM1994ER:
+    {
+      variables: [
+        ER2002, ER3944, ER4159A, ER3883,
+        # not read yet: for the repair between waves (D-146)
+        ER3917, ER3863,
+      ],
+    }
+  FAM1995ER:
+    {
+      variables: [
+        ER5002, ER6814, ER6999A, ER6753,
+        # not read yet: for the repair between waves (D-146)
+        ER6787, ER6733,
+      ],
+    }
+  FAM1996ER:
+    {
+      variables: [
+        ER7002, ER9060, ER9250A, ER8999,
+        # not read yet: for the repair between waves (D-146)
+        ER9033, ER8979,
+      ],
+    }
+  FAM1997ER:
+    {
+      variables: [
+        ER10002, ER11848, ER12223A, ER11760,
+        # not read yet: for the repair between waves (D-146)
+        ER11812, ER11731,
+      ],
+    }
+  FAM1999ER:
+    {
+      variables: [
+        ER13002, ER15928, ER16423, ER15836,
+        # not read yet: for the repair between waves (D-146)
+        ER15890, ER15805,
+      ],
+    }
+  FAM2001ER:
+    {
+      variables: [
+        ER17002, ER19989, ER20369, ER19897,
+        # not read yet: for the repair between waves (D-146)
+        ER19951, ER19866,
+      ],
+    }
+  FAM2003ER:
+    {
+      variables: [
+        ER21002, ER23426, ER24150, ER23334,
+        # not read yet: for the repair between waves (D-146)
+        ER23388, ER23303,
+      ],
+    }
+  FAM2005ER:
+    {
+      variables: [
+        ER25002, ER27393, ER28049, ER27297,
+        # not read yet: for the repair between waves (D-146)
+        ER27352, ER27263,
+      ],
+    }
+  FAM2007ER:
+    {
+      variables: [
+        ER36002, ER40565, ER41039, ER40472,
+        # not read yet: for the repair between waves (D-146)
+        ER40527, ER40438,
+      ],
+    }
+  FAM2009ER:
+    {
+      variables: [
+        ER42002, ER46543, ER46983, ER46449,
+        # not read yet: for the repair between waves (D-146)
+        ER46554, ER46565, ER46570, ER46460, ER46471, ER46476,
+      ],
+    }
+  FAM2011ER:
+    {
+      variables: [
+        ER47302, ER51904, ER52407, ER51810,
+        # not read yet: for the repair between waves (D-146)
+        ER51865, ER51771,
+      ],
+    }
+  FAM2013ER: {variables: [ER53002, ER57659, ER58225, ER57549]}
+  FAM2015ER: {variables: [ER60002, ER64810, ER65461, ER64671]}
+  FAM2017ER: {variables: [ER66002, ER70882, ER71540, ER70744]}
+  FAM2019ER: {variables: [ER72002, ER76897, ER77601, ER76752]}
+  FAM2021ER: {variables: [ER78002, ER81144, ER81928, ER81017]}
+  FAM2023ER: {variables: [ER82002, ER85121, ER85782, ER84994]}
   IND2023ER:
     {
       variables: [
@@ -84,6 +329,26 @@ files:
         ER30688, ER30732, ER30805, ER30866, ER33121, ER33277,
         # sampling error stratum and cluster, sex, sample or nonsample
         ER31996, ER31997, ER32000, ER32006,
+        # age, 1968-2023
+        ER30004, ER30023, ER30046, ER30070, ER30094, ER30120, ER30141, ER30163,
+        ER30191, ER30220, ER30249, ER30286, ER30316, ER30346, ER30376, ER30402,
+        ER30432, ER30466, ER30501, ER30538, ER30573, ER30609, ER30645, ER30692,
+        ER30736, ER30809, ER33104, ER33204, ER33304, ER33404, ER33504, ER33604,
+        ER33704, ER33804, ER33904, ER34004, ER34104, ER34204, ER34305, ER34504,
+        ER34704, ER34904, ER35104,
+        # completed education, 1968-2023
+        ER30010, ER30110, ER30181, ER30197, ER30226, ER30255, ER30296, ER30326,
+        ER30356, ER30384, ER30413, ER30443, ER30478, ER30513, ER30549, ER30584,
+        ER30620, ER30657, ER30703, ER30748, ER30820, ER33115, ER33215, ER33315,
+        ER33415, ER33516, ER33616, ER33716, ER33817, ER33917, ER34020, ER34119,
+        ER34230, ER34349, ER34548, ER34752, ER34952, ER35152,
+        # not read yet: for the repair between waves (D-146): birth year, 1983-2023
+        ER30404, ER30434, ER30468, ER30503, ER30540, ER30575, ER30611, ER30647,
+        ER30694, ER30738, ER30811, ER33106, ER33206, ER33306, ER33406, ER33506,
+        ER33606, ER33706, ER33806, ER33906, ER34006, ER34106, ER34206, ER34307,
+        ER34506, ER34706, ER34906, ER35106,
+        # not read yet: for the repair between waves (D-146): 1995 module
+        ER33225, ER33227, ER33228,
       ],
       decimals: [
         ER30019, ER30042, ER30066, ER30090, ER30116, ER30137, ER30159, ER30187,

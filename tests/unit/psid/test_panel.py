@@ -25,6 +25,8 @@ PEOPLE_DEFAULTS = {
     "relation_code": 10,
     "weight_long": 1.5,
     "weight_cross": 2,
+    "age": 40,
+    "sex": 2,
 }
 
 
@@ -33,6 +35,7 @@ def variables(year: int) -> dict[str, str]:
     names = ["family_id", "sequence_number", "relation_code", "weight_long"]
     names.append("weight_cross")
     by_wave = {name: getattr(CONFIG.waves, name) for name in names}
+    by_wave |= dict(CONFIG.by_wave.individual)
     found = {name: years[year] for name, years in by_wave.items() if year in years}
     return found | dict(CONFIG.person)
 
@@ -92,6 +95,10 @@ def test_one_row_of_a_wave(year):
         "ER30001": 17,
         "ER30002": 1,
         "ER32006": 1,
+        "sex": 2,
+        "age": 40,
+        "_prov_age_missing": False,
+        "_prov_sex_missing": False,
     }
 
 
@@ -454,24 +461,29 @@ def test_a_panel_without_the_optional_person_variables():
         "weight_cross",
         "ER30001",
         "ER30002",
+        "age",
+        "_prov_age_missing",
+        "_prov_sex_missing",
     ]
+    assert result["_prov_sex_missing"].to_list() == [False]
 
 
 @pytest.mark.parametrize(
     ("dtype", "value"), [(pl.Int64, 4), (pl.Float64, 1.5), (pl.String, "a")]
 )
 def test_an_added_person_variable_passes_through(dtype, value):
-    config = with_person(dict(CONFIG.person) | {"sex": "ER32000"})
-    individual = bronze(1983, {}).with_columns(ER32000=pl.lit(value, dtype))
+    config = with_person(dict(CONFIG.person) | {"added": "ER32001"})
+    individual = bronze(1983, {}).with_columns(ER32001=pl.lit(value, dtype))
 
     result = build_wave(1983, individual, families(1983), config)
 
-    assert result.columns[-1] == "sex"
-    assert result["sex"].to_list() == [value]
-    assert result.schema["sex"] == dtype
+    assert result["added"].to_list() == [value]
+    assert result.schema["added"] == dtype
 
 
-@pytest.mark.parametrize("variable", ["ER30399", "ER30001", "ER31996"])
+@pytest.mark.parametrize(
+    "variable", ["ER30399", "ER30001", "ER31996", "ER30402", "ER32000"]
+)
 def test_a_missing_individual_column_fails(variable):
     individual = bronze(1983, {}).drop(variable)
 

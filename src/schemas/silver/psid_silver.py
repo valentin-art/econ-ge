@@ -50,6 +50,12 @@ class PsidSilverRow(pt.Model):
     ER30001: int = pt.Field(dtype=pl.Int64, description="1968 interview number")
     ER30002: int = pt.Field(dtype=pl.Int64, description="Person number")
     ER32006: int | None = pt.Field(dtype=pl.Int64, description="Sample or nonsample")
+    age: int | None = pt.Field(
+        dtype=pl.Int64, ge=1, le=125, description="Age as reported in the wave"
+    )
+    sex: int | None = pt.Field(
+        dtype=pl.Int8, ge=1, le=2, description="1 male, 2 female"
+    )
 
 
 REQUIRED_COLUMNS = ("survey_year", "person_id", "weight_long", "weight_cross")

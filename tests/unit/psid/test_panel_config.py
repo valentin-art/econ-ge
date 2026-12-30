@@ -68,6 +68,7 @@ def test_person_samples_and_roles():
         "ER32006": "ER32006",
         "stratum": "ER31996",
         "cluster": "ER31997",
+        "sex": "ER32000",
     }
     assert config.samples == {
         "src": (1, 2930),
@@ -100,6 +101,9 @@ def test_names_are_in_the_bronze_lists():
     assert set(config.person.values()) <= individual
     for name in INDIVIDUAL_NAMES:
         assert set(getattr(config.waves, name).values()) <= individual
+    for _, by_year in config.by_wave.individual:
+        assert set(by_year.values()) <= individual
+        assert not set(by_year.values()) & set(bronze["IND2023ER"].decimals)
     for year, file in config.waves.family_file.items():
         assert file == f"FAM{year}" + ("ER" if year >= 1994 else "")
         assert config.waves.family_number[year] in bronze[file].variables
@@ -172,10 +176,36 @@ def test_person_names_have_the_concept_of_their_labels():
     assert labels[person["ER32006"]] == "WHETHER SAMPLE OR NONSAMPLE"
     assert labels[person["stratum"]] == "SAMPLING ERROR STRATUM"
     assert labels[person["cluster"]] == "SAMPLING ERROR CLUSTER"
+    assert labels[person["sex"]] == "SEX OF INDIVIDUAL"
+
+
+def test_age_has_every_wave():
+    ages = load_psid_panel(CONFIG).by_wave.individual.age
+
+    assert sorted(ages) == YEARS
+    assert (ages[1968], ages[2013], ages[2015], ages[2023]) == (
+        "ER30004",
+        "ER34204",
+        "ER34305",
+        "ER35104",
+    )
+
+
+@pytest.mark.skipif(not SETUP_DIR.is_dir(), reason="no local PSID setup files")
+def test_age_names_have_the_wave_and_concept_of_their_labels():
+    labels = setup_labels("IND2023ER")
+
+    for year, variable in load_psid_panel(CONFIG).by_wave.individual.age.items():
+        expected = f"AGE OF INDIVIDUAL +{year % 100:02d}"
+        assert re.fullmatch(expected, labels[variable]), year
 
 
 def rename_key(mapping, old, new):
     mapping[new] = mapping.pop(old)
+
+
+def age_of(config):
+    return config["by_wave"]["individual"]["age"]
 
 
 BROKEN = {
@@ -209,6 +239,17 @@ BROKEN = {
     "reversed band": lambda c: c["roles"].append(
         {"first": 1999, "last": 1998, "reference_person": [1], "spouse": [2]}
     ),
+    "no by_wave": lambda c: c.pop("by_wave"),
+    "unknown group": lambda c: c["by_wave"].update(spouses={}),
+    "unknown name by wave": lambda c: c["by_wave"]["individual"].update(height={}),
+    "panel name by wave": lambda c: c["by_wave"]["individual"].update(role={}),
+    "unknown year by wave": lambda c: age_of(c).update({1998: "X"}),
+    "empty variable by wave": lambda c: age_of(c).update({1968: ""}),
+    "variable twice by wave": lambda c: age_of(c).update({1969: "ER30004"}),
+    "variable of a wave by wave": lambda c: age_of(c).update({1969: "ER30021"}),
+    "variable of a person by wave": lambda c: age_of(c).update({1969: "ER32000"}),
+    "name by wave as person": lambda c: c["person"].update(age="X"),
+    "flag as person": lambda c: c["person"].update(_prov_age_missing="X"),
 }
 
 
