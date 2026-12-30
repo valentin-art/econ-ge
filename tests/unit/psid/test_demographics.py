@@ -5,6 +5,7 @@ import pytest
 
 from src.cleaning.psid_demographics import (
     add_age,
+    add_children,
     add_educ,
     add_marital_status,
     add_race,
@@ -397,3 +398,48 @@ def test_the_schema_refuses_a_family_value_out_of_range(column, value):
         validate_psid_silver(changed, "1983")
 
     assert (error.value.check, error.value.variable) == ("schema", column)
+
+
+def test_children_of_each_family_unit():
+    head, spouse, child, grandchild, unrelated = 10, 20, 30, 60, 98
+    people = [
+        {"relation_code": head, "age": 17},  # not a child
+        {"relation_code": spouse, "age": 17},  # not a child
+        {"relation_code": child, "age": 17},  # counted
+        {"relation_code": child, "age": 18},
+        {"relation_code": grandchild, "age": 3},  # counted: whose it is does not matter
+        {"relation_code": unrelated, "age": 999},  # unknown age
+        {"relation_code": child, "age": 5, "sequence_number": 71},  # moved out
+        {"relation_code": child, "age": 4, "sequence_number": 51},  # institution
+        {"relation_code": head, "family_id": 502},  # a family without children
+        {"relation_code": spouse, "family_id": 502},
+    ]
+    people = [{"ER30002": n} | person for n, person in enumerate(people, 1)]
+
+    result = build(1985, *people, numbers=(500, 502))
+
+    assert result["ER30002"].to_list() == list(range(1, 11))
+    assert result["children_in_family"].to_list() == [2] * 6 + [None, None, 0, 0]
+    assert result.schema["children_in_family"] == pl.Int64
+
+
+def test_a_person_outside_the_family_unit_is_never_a_child():
+    frame = pl.DataFrame(
+        {
+            "family_id": [500, 500],
+            "fu_status": ["in_fu", "moved_out"],
+            "role": ["other", "other"],
+            "age": [40, 5],
+        }
+    )
+
+    assert add_children(frame)["children_in_family"].to_list() == [0, None]
+
+
+def test_the_schema_refuses_a_negative_number_of_children():
+    changed = build(1983, {}).with_columns(children_in_family=pl.lit(-1, pl.Int64))
+
+    with pytest.raises(PsidCheckError) as error:
+        validate_psid_silver(changed, "1983")
+
+    assert error.value.variable == "children_in_family"

@@ -1,4 +1,4 @@
-"""The report of persons, weights and families, on synthetic bronze (D-134, D-139, D-141)."""
+"""The reports of persons, weights, families and demographics, on synthetic bronze (D-134, D-139, D-141)."""
 
 from pathlib import Path
 
@@ -55,6 +55,21 @@ FAMILY_HEADER = (
 FAMILY_LINES = FAMILY_HEADER + "1996,4,1,1,1,2\n1997,4,1,1,1,2\n"
 
 
+# Everyone is 40 with 12 years; only the immigrant, the last person, has sex 1.
+# 1997, immigrant in: persons 1 of 6, long 1.25 of 8.75, cross 6 of 16.
+# Polars writes 5/6 one unit of the last digit below Python.
+DEMOGRAPHICS = (
+    "survey_year,variable,value,persons,share,share_long,share_cross\n"
+    "1996,sex,2,5,1.0,1.0,\n"
+    "1996,age_band,35-44,5,1.0,1.0,\n"
+    "1996,educ_group,2,5,1.0,1.0,\n"
+    "1997,sex,1,1,0.16666666666666666,0.14285714285714285,0.375\n"
+    "1997,sex,2,5,0.8333333333333333,0.8571428571428571,0.625\n"
+    "1997,age_band,35-44,6,1.0,1.0,1.0\n"
+    "1997,educ_group,2,6,1.0,1.0,1.0\n"
+)
+
+
 def individual_frame() -> pl.DataFrame:
     """The same people in both waves."""
     er30001, family_id, sequence, relation, long, cross = zip(*PEOPLE, strict=True)
@@ -64,6 +79,8 @@ def individual_frame() -> pl.DataFrame:
     }
     columns["ER30001"] = pl.Series(er30001, dtype=pl.Int64)
     columns["ER30002"] = pl.Series(range(1, len(PEOPLE) + 1), dtype=pl.Int64)
+    sex = [2] * (len(PEOPLE) - 1) + [1]
+    columns[CONFIG.person["sex"]] = pl.Series(sex, dtype=pl.Int64)
     for year in YEARS:
         values = {
             "family_id": family_id,
@@ -107,11 +124,13 @@ def test_report_of_persons_and_families(psid_root, bronze):
 
     reports = psid_root / "reports" / "psid"
     assert sorted(path.name for path in reports.iterdir()) == [
+        "demographics.csv",
         "panel.csv",
         "panel_families.csv",
     ]
     assert (reports / "panel.csv").read_text("utf-8") == PERSONS
     assert (reports / "panel_families.csv").read_text("utf-8") == FAMILY_LINES
+    assert (reports / "demographics.csv").read_text("utf-8") == DEMOGRAPHICS
 
 
 def test_person_of_the_family_unit_is_never_without_a_record():
@@ -133,12 +152,15 @@ def test_person_of_the_family_unit_is_never_without_a_record():
 def test_failed_wave_leaves_the_old_report(psid_root, bronze):
     reports = psid_root / "reports" / "psid"
     reports.mkdir(parents=True)
-    (reports / "panel.csv").write_text("old", encoding="utf-8")
+    for name in ("panel.csv", "demographics.csv"):
+        (reports / name).write_text("old", encoding="utf-8")
     (bronze / f"{CONFIG.waves.family_file[1997]}.parquet").unlink()
 
     assert invoke() == (1, "1996 pass\n1997 bronze_present fail\n", "")
-    assert [path.name for path in reports.iterdir()] == ["panel.csv"]
-    assert (reports / "panel.csv").read_text("utf-8") == "old"
+    assert {p.name: p.read_text("utf-8") for p in reports.iterdir()} == {
+        "panel.csv": "old",
+        "demographics.csv": "old",
+    }
 
 
 def test_failed_report_keeps_silver(psid_root, bronze, monkeypatch):

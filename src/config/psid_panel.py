@@ -38,6 +38,7 @@ DEMOGRAPHIC_COLUMNS = (
     "marital_status",
     "_prov_race3_missing",
     "_prov_marital_status_missing",
+    "children_in_family",
 )
 # The only gaps: 1968 has no sequence number and the cross-section weight starts in 1997.
 _FIRST_WAVE = {"sequence_number": 1969, "weight_cross": 1997}

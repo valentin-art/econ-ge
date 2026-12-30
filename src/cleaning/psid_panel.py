@@ -7,6 +7,7 @@ import polars as pl
 
 from src.cleaning.psid_demographics import (
     add_age,
+    add_children,
     add_educ,
     add_marital_status,
     add_race,
@@ -206,6 +207,7 @@ def build_wave(
     spouse_record = config.role_band(year).spouse_record
     rows = add_race(rows, spouse_record, "spouse_race3" in family_sources)
     rows = add_marital_status(rows, year)
+    rows = add_children(rows)
     columns = (*PANEL_COLUMNS, *config.person, *DEMOGRAPHIC_COLUMNS)
     rows = validate_psid_silver(rows.select(columns), wave)
     _check_one_reference_person(rows, sources["relation_code"], wave)

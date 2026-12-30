@@ -133,6 +133,7 @@ def test_one_row_of_a_wave(year):
         "marital_status": 1,
         "_prov_race3_missing": False,
         "_prov_marital_status_missing": False,
+        "children_in_family": 0,
     }
 
 
@@ -507,6 +508,7 @@ def test_a_panel_without_the_optional_person_variables():
         "marital_status",
         "_prov_race3_missing",
         "_prov_marital_status_missing",
+        "children_in_family",
     ]
     assert result["_prov_sex_missing"].to_list() == [False]
 

@@ -98,7 +98,7 @@ a variable but its code gives no value.
       family unit given values, the races of head and spouse swapped, the race flag inverted, the checks of `spouse_record`
       and of repeated family variables switched off.
 
-- [ ] **96.4** *(M)* Children in the family and the report of shares. About 150 lines.
+- [x] **96.4** *(M)* Children in the family and the report of shares. About 150 lines.
       Files: src/cleaning/psid_demographics.py, src/cleaning/psid_reports.py (new), src/schemas/silver/psid_silver.py,
       src/pipelines/psid_panel_pipeline.py, src/jobs/build_psid_panel.py, tests/unit/psid/
       Rules:
@@ -111,3 +111,10 @@ a variable but its code gives no value.
         of `educ_years` between a person's waves: a rise of more than one year for each calendar year.
       Tests: a family with children of a non-head; ages 17 and 18; shares by hand with both weights, a null weight included.
       Methodology: updated: src/schemas/silver/psid_silver.py (D-152)
+      **Done (2026-12-30):** as planned, 79 lines. `src/config/psid_panel.py` and `src/cleaning/psid_panel.py` changed for the
+      new column; `build_psid_panel.py` needed no change. Assumptions: the report covers persons in the family unit only; the
+      missing line is part of the denominator, so the shares of a variable add up to 1; a value nobody has gets no line; a
+      weighted share is empty if the wave has no such weight; a single null weight counts as 0. Hand mutations, each failed a
+      test: 18 counted as a child, reference person and spouse counted, persons outside the family unit counted, null for 0,
+      the Latino sample let in, the immigrants let in before 1997, persons outside the family unit in the report, an age band
+      and the age limit of education moved, missing left out of the denominator, the two weights swapped.

@@ -79,6 +79,11 @@ class PsidSilverRow(pt.Model):
         description="1 married or cohabiting, 2 never married, 3 widowed, "
         "4 divorced, 5 separated",
     )
+    children_in_family: int | None = pt.Field(
+        dtype=pl.Int64,
+        ge=0,
+        description="Members under 18 but reference person and spouse; null outside",
+    )
 
 
 REQUIRED_COLUMNS = ("survey_year", "person_id", "weight_long", "weight_cross")

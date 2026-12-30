@@ -101,3 +101,13 @@ def add_marital_status(people: pl.DataFrame, year: int) -> pl.DataFrame:
         marital_status=value,
         _prov_marital_status_missing=value.is_null() & head,
     )
+
+
+def add_children(people: pl.DataFrame) -> pl.DataFrame:
+    """Members under 18 who are neither reference person nor spouse (D-152)."""
+    in_fu = pl.col("fu_status") == "in_fu"
+    child = in_fu & (pl.col("role") == "other") & (pl.col("age") < 18)
+    count = child.sum().over("family_id")
+    return people.with_columns(
+        children_in_family=pl.when(in_fu).then(count).cast(pl.Int64)
+    )
