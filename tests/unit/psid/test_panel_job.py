@@ -17,6 +17,8 @@ from src.pipelines import psid_panel_pipeline
 PANEL = Path(__file__).resolve().parents[3] / "config" / "cleaning" / "psid"
 CONFIG = load_psid_panel(PANEL / "panel.yaml")
 ALL_PASS = "".join(f"{year} pass\n" for year in SURVEY_YEARS)
+# A run that passes also writes the report.
+DONE = ALL_PASS + "report written\n"
 MARKER = "QZJXK"
 
 
@@ -88,7 +90,7 @@ def test_every_wave_is_written_with_a_manifest(
     monkeypatch.setenv("DATA_ROOT", str(tmp_path / "data"))
     monkeypatch.setattr(settings, "paths", DataPaths())
 
-    assert invoke() == (0, ALL_PASS, "")
+    assert invoke() == (0, DONE, "")
 
     silver = psid_root / "silver" / "psid"
     outputs = [f"{year}.parquet" for year in SURVEY_YEARS]
@@ -113,7 +115,7 @@ def test_two_runs_give_equal_files(psid_root, bronze):
     invoke()
     first = silver_bytes(psid_root)
 
-    assert invoke() == (0, ALL_PASS, "")
+    assert invoke() == (0, DONE, "")
     assert silver_bytes(psid_root) == first
 
 

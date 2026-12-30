@@ -16,7 +16,7 @@ from src.pipelines.psid_panel_pipeline import build_psid_panel
 
 @click.command()
 def main() -> None:
-    """Build the silver Parquet of every PSID wave and their manifest."""
+    """Build the silver Parquet of every PSID wave, their manifest and the report."""
     try:
         passed = _run()
     except PsidRootError as error:
@@ -33,7 +33,7 @@ def _run() -> bool:
     config = settings.cleaning_config_root / "psid" / "panel.yaml"
     paths = settings.psid
     passed = True
-    for line, ok in build_psid_panel(paths.bronze, paths.silver, config):
+    for line, ok in build_psid_panel(paths.bronze, paths.silver, paths.reports, config):
         click.echo(line)
         passed = passed and ok
     return passed

@@ -130,7 +130,7 @@ skips when the folder is absent. No check or error prints a value or a count.
       the first failed wave, the old manifest kept, no check of the bronze folder, exit code 0 on a failure, the
       message of an unexpected error printed.
 
-- [ ] **95.4** *(S)* Report of persons and weights per wave and sample. About 60 src lines.
+- [x] **95.4** *(S)* Report of persons and weights per wave and sample. About 60 src lines.
       Files: src/cleaning/psid_panel.py, src/pipelines/psid_panel_pipeline.py, src/jobs/build_psid_panel.py,
       tests/unit/psid/test_panel_report.py
       Rules:
@@ -144,3 +144,11 @@ skips when the folder is absent. No check or error prints a value or a count.
       counts once; `weight_cross` is empty before 1997, not 0; stdout holds no count.
       Methodology: unchanged
       Done when: both files are written under a temporary `PSID_ROOT`; the user reads the real ones.
+      **Done (2026-12-30):** `count_persons` and `count_families` in `src/cleaning/psid_panel.py`; the pipeline keeps
+      only the family counts of each wave, not the family files. Assumptions: `families_without_reference_person` counts
+      only families with persons in the family unit, so it does not overlap `families_without_persons`; a person without
+      a family number counts in `persons_without_family_record`; groups without persons have no row; a weight that is null
+      for the whole group stays empty. A failed report gives a line with the subject `report` and exit code 1, and silver
+      stays; each CSV is replaced on its own, so one of the two can then be old. Six hand mutations each failed a test:
+      an empty weight written as 0, spouses counted instead of families, persons of the family unit counted as without a
+      record, a report after a failed wave, a count on stdout, a failed report with exit code 0.

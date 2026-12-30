@@ -164,3 +164,52 @@ def build_wave(
     rows = validate_psid_silver(rows.select(*PANEL_COLUMNS, *config.person), wave)
     _check_one_reference_person(rows, sources["relation_code"], wave)
     return rows
+
+
+def count_persons(rows: pl.DataFrame) -> pl.DataFrame:
+    """Persons and weights per wave, sample and status, for the report."""
+    aggregates = [
+        pl.len().alias("persons"),
+        (pl.col("role") == "reference_person").sum().alias("reference_persons"),
+        (pl.col("role") == "spouse").sum().alias("spouses"),
+    ]
+    for name in ("weight_long", "weight_cross"):
+        weight = pl.col(name)
+        # Polars sums nulls to 0; a weight the wave lacks must stay empty.
+        held = weight.count() > 0
+        aggregates += [
+            pl.when(held).then((weight > 0).sum()).alias(f"{name}_positive"),
+            pl.when(held).then(weight.sum()).alias(f"{name}_sum"),
+        ]
+    keys = ["survey_year", "sample", "fu_status"]
+    return rows.group_by(keys).agg(aggregates).sort(keys)
+
+
+def count_families(
+    rows: pl.DataFrame, family: pl.DataFrame, year: int, config: PsidPanelConfig
+) -> pl.DataFrame:
+    """One report line on the records of the wave's family file."""
+    numbers = family[config.waves.family_number[year]]
+    in_fu = pl.col("fu_status") == "in_fu"
+    members = (
+        rows.filter(in_fu)
+        .group_by("family_id")
+        .agg(
+            heads=(pl.col("role") == "reference_person").sum(),
+            spouses=(pl.col("role") == "spouse").sum(),
+        )
+    )
+    others = rows.filter(~in_fu)["family_id"]
+    with_record = others.is_in(numbers.implode()).fill_null(False)
+    empty = ~numbers.is_in(members["family_id"].implode())
+    # A family without persons is not counted again as one without a reference person.
+    return pl.DataFrame(
+        {
+            "survey_year": [year],
+            "families": [numbers.len()],
+            "families_without_persons": [empty.sum()],
+            "families_without_reference_person": [(members["heads"] == 0).sum()],
+            "families_with_two_spouses": [(members["spouses"] >= 2).sum()],
+            "persons_without_family_record": [(~with_record).sum()],
+        }
+    )

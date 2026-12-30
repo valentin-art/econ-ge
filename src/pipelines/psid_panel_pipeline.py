@@ -3,13 +3,13 @@
 Nothing here logs or prints: the lines it yields are all a run may show (D-134, D-138).
 """
 
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from pathlib import Path
 
 import polars as pl
 import yaml
 
-from src.cleaning.psid_panel import build_wave
+from src.cleaning.psid_panel import build_wave, count_families, count_persons
 from src.config.psid_panel import SURVEY_YEARS, PsidPanelConfig, load_psid_panel
 from src.config.settings import PsidRootError
 from src.parsers.psid.checks import PsidCheckError
@@ -24,9 +24,9 @@ _INDIVIDUAL_FILE = "IND2023ER"
 
 
 def build_psid_panel(
-    bronze_dir: Path, silver_dir: Path, config_path: Path
+    bronze_dir: Path, silver_dir: Path, reports_dir: Path, config_path: Path
 ) -> Iterator[tuple[str, bool]]:
-    """Check every wave, then write all of them or none; yield each output line.
+    """Check every wave, then write all of them or none, then the report; yield each line.
 
     Raises:
         PsidRootError: `bronze_dir` is not there; nothing has been made.
@@ -45,9 +45,11 @@ def build_psid_panel(
         return
 
     waves = {}
+    families = []
     for year in SURVEY_YEARS:
         try:
-            waves[year] = _build(year, individual, bronze_dir, config, hashes)
+            waves[year], counts = _build(year, individual, bronze_dir, config, hashes)
+            families.append(counts)
             line = f"{year} pass"
         except BaseException as error:
             line = _failure_line(str(year), error)
@@ -77,6 +79,14 @@ def build_psid_panel(
         temporary.replace(manifest_path)
     except BaseException as error:
         yield _failure_line(subject, error), False
+        return
+
+    try:
+        _write_report(reports_dir, waves.values(), families)
+        line, ok = "report written", True
+    except BaseException as error:
+        line, ok = _failure_line("report", error), False
+    yield line, ok
 
 
 def _build(
@@ -85,10 +95,29 @@ def _build(
     bronze_dir: Path,
     config: PsidPanelConfig,
     hashes: dict[str, str],
-) -> pl.DataFrame:
+) -> tuple[pl.DataFrame, pl.DataFrame]:
+    """The silver rows of a wave and its line on families."""
     name = config.waves.family_file[year]
     family = _read_bronze(bronze_dir, name, str(year), hashes)
-    return build_wave(year, individual, family, config)
+    rows = build_wave(year, individual, family, config)
+    return rows, count_families(rows, family, year, config)
+
+
+def _write_report(
+    reports_dir: Path, waves: Iterable[pl.DataFrame], families: list[pl.DataFrame]
+) -> None:
+    reports_dir.mkdir(parents=True, exist_ok=True)
+    tables = {
+        "panel.csv": pl.concat(count_persons(rows) for rows in waves),
+        "panel_families.csv": pl.concat(families),
+    }
+    for name, table in tables.items():
+        temporary = reports_dir / f"{name}.tmp"
+        try:
+            table.write_csv(temporary)
+            temporary.replace(reports_dir / name)
+        finally:
+            temporary.unlink(missing_ok=True)
 
 
 def _read_bronze(
