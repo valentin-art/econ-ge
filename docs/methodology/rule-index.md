@@ -151,5 +151,5 @@ Step names are those of `config/cleaning/cps/pipeline.yaml` and `config/cleaning
 | Years and groups of education; the code 0 is missing, 0 years not built yet | [Education](psid-demographics.md#education) | D-149 | `src/cleaning/psid_demographics.py` |
 | Repair of education in steps | [Education](psid-demographics.md#education) | D-150 | not built yet |
 | `marital_status`, `children_in_family` | [Marital status and children](psid-demographics.md#marital-status-and-children) | D-152, D-153, D-154 | `src/cleaning/psid_demographics.py`, `config/cleaning/psid/panel.yaml` |
-| Shares of the demographic variables | [Report](psid-demographics.md#report) | D-139, D-140 | `src/cleaning/psid_reports.py` |
+| Shares of the demographic variables, and of the repaired values | [Report](psid-demographics.md#report) | D-139, D-140, D-146 | `src/cleaning/psid_reports.py` |
 | Checks before silver is written | [Checks](psid-panel.md#checks) | D-141, D-142, D-143, D-145 | `src/cleaning/psid_panel.py`, `src/pipelines/psid_panel_pipeline.py` |

@@ -1,4 +1,4 @@
-"""The reports of persons, weights, families and demographics, on synthetic bronze (D-134, D-139, D-141)."""
+"""The reports of persons, weights, families, demographics and repairs, on synthetic bronze (D-134, D-139, D-141, D-146)."""
 
 from pathlib import Path
 
@@ -69,6 +69,17 @@ DEMOGRAPHICS = (
     "1997,age_band,35-44,6,1.0,1.0,1.0\n"
     "1997,educ_group,2,6,1.0,1.0,1.0\n"
 )
+# Birth year 1956 for all, so no age is corrected. Race is of reference persons and
+# spouses only: two of them in 1996, and the immigrant too from 1997.
+REPAIRS = (
+    "survey_year,variable,status,persons,share\n"
+    "1996,age,reported,5,1.0\n"
+    "1996,race3,reported,2,0.4\n"
+    "1996,race3,missing,3,0.6000000000000001\n"  # 3/5, as Polars writes it
+    "1997,age,reported,6,1.0\n"
+    "1997,race3,reported,3,0.5\n"
+    "1997,race3,missing,3,0.5\n"
+)
 
 
 def individual_frame() -> pl.DataFrame:
@@ -130,10 +141,12 @@ def test_report_of_persons_and_families(psid_root, bronze):
         "demographics.csv",
         "panel.csv",
         "panel_families.csv",
+        "repairs.csv",
     ]
     assert (reports / "panel.csv").read_text("utf-8") == PERSONS
     assert (reports / "panel_families.csv").read_text("utf-8") == FAMILY_LINES
     assert (reports / "demographics.csv").read_text("utf-8") == DEMOGRAPHICS
+    assert (reports / "repairs.csv").read_text("utf-8") == REPAIRS
 
 
 def test_person_of_the_family_unit_is_never_without_a_record():

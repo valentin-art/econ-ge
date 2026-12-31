@@ -82,7 +82,7 @@ rebuilt; after each ticket the user runs `build_psid_panel`. Every row of silver
       `latino_race`; overlapping waves are refused. Rows outside the family unit get the race of the person too. Six hand
       mutations each fail a test: the four above, copies ranked before Latino answers, and code 5 taken as Latino from 2005.
 
-- [ ] **97.3** *(S)* Report of repaired values. About 45 lines.
+- [x] **97.3** *(S)* Report of repaired values. About 45 lines.
       Files: src/cleaning/psid_reports.py, src/pipelines/psid_panel_pipeline.py, tests/unit/psid/
       Rules:
       - `reports/psid/repairs.csv`: `survey_year`, `variable`, `status` (`reported`, `filled`, `corrected`, `missing`), `persons`,
@@ -92,3 +92,7 @@ rebuilt; after each ticket the user runs `build_psid_panel`. Every row of silver
       Mutations: missing left out of the denominator; persons outside the family unit let in.
       Methodology: unchanged
       Not in git: `notebooks/psid/ep97_repair.ipynb`, with the count of impossible ages the user asked for.
+      **Done (2026-12-31):** as above, 44 lines in `src/`. The population of `demographics.csv` is now the shared helper `_analysed`.
+      A status that nobody has in a wave has no line; `missing` comes last. No test shows that `demographics.csv` uses the
+      repaired age: it reads only `age`, which is the repaired one. Four hand mutations each fail a test: the two above, the
+      Latino sample let in, and the two variables swapped.

@@ -89,3 +89,7 @@ With one or two answers nothing is corrected. Some jumps will stay; the phase no
 `demographics.csv` gives the share of each value by wave: unweighted, and with each of the two weights. It covers the persons
 in the family unit in the sample for analysis (D-139); education only at ages 25–64. Missing values are a line of their own
 and part of the total.
+
+`repairs.csv` gives, for `age` and `race3`, the persons and the unweighted share of each status by wave: `reported`, `filled`,
+`corrected` or `missing`. It covers the same persons, and missing values are part of the total (D-146). A status that nobody has
+in a wave has no line.
