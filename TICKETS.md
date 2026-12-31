@@ -91,7 +91,7 @@ for FAM1985 to FAM1990; after each of 98.1–98.3 the user runs `build_psid_pane
       series; a date a year off; age 24 or 26 instead of 25; the reported age; ends filled below 25; the date variables reversed; the date
       of a changed answer used; the date of 1995 without the module.
 
-- [ ] **98.3** *(S)* Set zero years and report the repair of education. About 80 lines.
+- [x] **98.3** *(S)* Set zero years and report the repair of education. About 80 lines.
       Files: src/cleaning/{psid_repair,psid_reports}.py, src/pipelines/psid_panel_pipeline.py, tests/unit/psid/
       Rules:
       - Zero years for a person with no `educ_answer` in any wave and the code 0 after 1968 as head or wife: rows where it was given
@@ -100,3 +100,8 @@ for FAM1985 to FAM1990; after each of 98.1–98.3 the user runs `build_psid_pane
       Tests: 1979 other member at 20 with 0, 1983 head at 24 with 0, 1985 head at 26 with 99, 1990 moved out at 31 give null, 0, 0, 0; 0 only in 1968 or only as
       another member gives null; 0 in 1976 and 8 in 1985 gives no zero; report rows counted by hand.
       Methodology: unchanged (D-149, D-158)
+      **Done (2026-12-31):** `set_zero_years` runs after the repair of education; `count_education_zeros` writes the new report. 75 changed lines
+      of code. The phase notebook checks the zeros a second time.
+      Assumption: `education_zeros.csv` covers the persons of the other reports: in the family unit, in the sample for analysis.
+      Hand mutations, each caught: 0 of 1968 or of another member counted; no check for answers; given zeros only from 25; other rows
+      below 25; status `reported`; zeros counted per row; `repairs.csv` without the age limit.

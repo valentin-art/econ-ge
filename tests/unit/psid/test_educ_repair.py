@@ -222,7 +222,7 @@ def test_the_statuses():
     rows = repaired(
         row(1969, 0, 1960),
         row(1975, 12, 1960),
-        row(1976, 0, 1945, person=2, **NEW),
+        row(1976, 99, 1945, person=2, **NEW),
         row(1976, 12, 1960, **COPY),
     )
 
@@ -346,3 +346,64 @@ def test_persons_apart_and_rows_in_any_order():
     ]
 
     assert years(*rows) == [14, 10, 13, 10, 12]
+
+
+def test_zero_years_at_any_age_where_given_and_from_25_elsewhere():
+    rows = repaired(
+        row(1979, 0, 1959, who="other"),  # 20
+        row(1983, 0, 1959),  # 24, given as reference person
+        row(1985, 99, 1959),  # 26
+        row(1990, 99, 1959, sequence=71),  # 31, moved out
+    )
+
+    assert rows["educ_years"].to_list() == [None, 0, 0, 0]
+    assert rows["educ_group"].to_list() == [None, 1, 1, 1]
+    assert rows["_prov_educ_years"].to_list() == [None, "filled", "filled", "filled"]
+    assert rows["educ_answer"].to_list() == [None] * 4
+    assert rows["educ_years_reported"].to_list() == [None] * 4
+
+
+@pytest.mark.parametrize(("age", "expected"), [(24, None), (25, 0)])
+def test_zero_years_of_another_row_from_25(age, expected):
+    born = 1979 - age
+
+    assert years(row(1979, 99, born), row(1983, 0, born)) == [expected, 0]
+
+
+def test_the_row_of_1968_is_filled_but_gives_no_zero():
+    assert years(row(1968, 0), row(1975, 99)) == [None, None]
+    assert years(row(1968, 0), row(1975, 0)) == [0, 0]
+
+
+@pytest.mark.parametrize(
+    ("who", "year", "expected"),
+    [
+        ("wife", 1975, 0),
+        ("wife", 1985, 0),
+        ("other", 1985, None),
+        # A first-year cohabitor has no record of their own in the family file.
+        ("partner", 1985, None),
+    ],
+)
+def test_who_can_give_zero_years(who, year, expected):
+    assert years(row(year, 0, who=who)) == [expected]
+
+
+@pytest.mark.parametrize("who", ["head", "other"])
+def test_an_answer_in_any_wave_rules_zero_years_out(who):
+    rows = repaired(row(1976, 0, **NEW), row(1985, 8, who=who))
+
+    # The row of 1976 takes the answer, from age 25.
+    assert rows["educ_years"].to_list() == [8, 8]
+
+
+def test_zero_years_without_an_age():
+    result = years(row(1975, 99, age=999), row(1985, 0, age=999))
+
+    assert result == [None, 0]
+
+
+def test_zero_years_of_one_person_only():
+    result = years(row(1975, 0), row(1975, 99, person=2))
+
+    assert result == [0, None]

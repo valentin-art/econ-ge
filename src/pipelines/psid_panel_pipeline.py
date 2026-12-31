@@ -12,7 +12,11 @@ import yaml
 from src.cleaning.psid_demographics import unknown_checkpoints
 from src.cleaning.psid_panel import build_wave, count_families, count_persons
 from src.cleaning.psid_repair import repair_panel
-from src.cleaning.psid_reports import count_demographics, count_repairs
+from src.cleaning.psid_reports import (
+    count_demographics,
+    count_education_zeros,
+    count_repairs,
+)
 from src.config.psid_panel import SURVEY_YEARS, PsidPanelConfig, load_psid_panel
 from src.config.settings import PsidRootError
 from src.parsers.psid.checks import PsidCheckError
@@ -149,6 +153,7 @@ def _write_report(
         "panel_families.csv": pl.concat(families),
         "demographics.csv": pl.concat(count_demographics(rows) for rows in waves),
         "repairs.csv": pl.concat(count_repairs(rows) for rows in waves),
+        "education_zeros.csv": count_education_zeros(pl.concat(waves)),
     }
     for name, table in tables.items():
         temporary = reports_dir / f"{name}.tmp"

@@ -2,7 +2,7 @@
 
 The rules for age, race, education, marital status and children in the PSID panel. The panel itself is described in
 [psid-panel.md](psid-panel.md). Silver holds the values reported in each wave (EP-96). The age (D-148) and
-the race (D-151) are also repaired between waves; so is education (D-150, D-156, D-157), except the zero years (D-158), which are not built yet. This document gives no figures
+the race (D-151) are also repaired between waves; so is education (D-150, D-156 to D-158). This document gives no figures
 from the data (D-134).
 
 A code that gives no value becomes null, and `_prov_<name>_missing` is true there. The flag is false in a wave without the
@@ -117,6 +117,9 @@ in the family files of 1969–1974 only check the result.
 in the family unit in the sample for analysis (D-139); education only at ages 25–64. Missing values are a line of their own
 and part of the total.
 
-`repairs.csv` gives, for `age` and `race3`, the persons and the unweighted share of each status by wave: `reported`, `filled`,
+`repairs.csv` gives, for `age`, `race3` and, at ages 25–64, `educ_years`, the persons and the unweighted share of each status by wave: `reported`, `filled`,
 `corrected` or `missing`. It covers the same persons, and missing values are part of the total (D-146). A status that nobody has
 in a wave has no line.
+
+`education_zeros.csv` gives the persons with zero years (D-149, D-158) by birth decade and sample. It covers the same persons at any age, and
+each is counted once over all waves; `missing` is an unknown birth year. The age limits hold for the reports only: silver has the education at every age.

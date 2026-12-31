@@ -4,7 +4,11 @@ from collections import Counter
 
 import polars as pl
 
-from src.cleaning.psid_demographics import add_children, group_of_years
+from src.cleaning.psid_demographics import (
+    add_children,
+    group_of_years,
+    is_spouse_with_record,
+)
 from src.config.psid_panel import PsidPanelConfig, RepairRules
 
 
@@ -12,6 +16,7 @@ def repair_panel(panel: pl.DataFrame, config: PsidPanelConfig) -> pl.DataFrame:
     """All waves together, with the repaired columns and what follows from them."""
     panel = repair_race(repair_age(panel, config.repair), config.repair)
     panel = repair_educ(mark_educ_answers(panel), config.repair)
+    panel = set_zero_years(panel, config)
     # Children are counted by the repaired age (D-154).
     return add_children(panel)
 
@@ -195,6 +200,36 @@ def repair_educ(panel: pl.DataFrame, rules: RepairRules) -> pl.DataFrame:
             "_date",
         )
     )
+
+
+def set_zero_years(panel: pl.DataFrame, config: PsidPanelConfig) -> pl.DataFrame:
+    """0 years for a person who has no answer and gave the code 0 (D-149, D-158).
+
+    Needs `repair_educ`; `_prov_educ_years` is `filled` in these rows.
+    """
+    year = pl.col("survey_year")
+    spouse = pl.any_horizontal(
+        year.is_between(band.first, band.last)
+        & is_spouse_with_record(band.spouse_record)
+        for band in config.roles
+    )
+    head = (pl.col("role") == "reference_person").fill_null(False)
+    # In 1968 the code also means still in school.
+    given = ((pl.col("educ_code") == 0) & (year > 1968) & (head | spouse)).fill_null(
+        False
+    )
+    no_answer = pl.col("educ_answer").is_null().all().over("person_id")
+    zero = (
+        no_answer
+        & given.any().over("person_id")
+        & (given | (pl.col("age") >= config.repair.educ_growth_age))
+    )
+    return panel.with_columns(
+        educ_years=pl.when(zero).then(0.0).otherwise("educ_years"),
+        _prov_educ_years=pl.when(zero)
+        .then(pl.lit("filled"))
+        .otherwise("_prov_educ_years"),
+    ).with_columns(educ_group=group_of_years(pl.col("educ_years")))
 
 
 def repair_race(panel: pl.DataFrame, rules: RepairRules) -> pl.DataFrame:
