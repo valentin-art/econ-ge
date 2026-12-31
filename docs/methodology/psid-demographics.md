@@ -1,8 +1,8 @@
 # PSID: demographics
 
 The rules for age, race, education, marital status and children in the PSID panel. The panel itself is described in
-[psid-panel.md](psid-panel.md). Silver holds the values reported in each wave (EP-96). The age is also
-repaired between waves (D-148); one race a person (D-151) and the steps for education (D-150) are not built yet. This document gives no figures
+[psid-panel.md](psid-panel.md). Silver holds the values reported in each wave (EP-96). The age (D-148) and
+the race (D-151) are also repaired between waves; the steps for education (D-150) are not built yet. This document gives no figures
 from the data (D-134).
 
 A code that gives no value becomes null, and `_prov_<name>_missing` is true there. The flag is false in a wave without the
@@ -24,7 +24,8 @@ have no such record, so their race is null.
 
 ## Race
 
-`race3` is white, black or other (D-151).
+`race3` is white, black or other, one value a person (D-151). The value of the wave is `race3_reported`, and `_prov_race3`
+says `reported`, `filled` (no own value in the wave) or `corrected`.
 
 - **Source:** the first mention in the family file, for the reference person from 1968 and the spouse from 1985.
 - **Codes:** 1 is white, 2 black, 3–7 other; the rest is missing. Codes 3–7 change their meaning, but never include white or

@@ -533,6 +533,13 @@ person:
 repair:
   max_age: 125
   corrected_from: 2
+  # The first and last wave whose race repeats 1972; a copy counts last (D-151).
+  race_copy_years: [1973, 1984]
+  # The race codes of a Latino answer, by first and last wave, the same for reference person
+  # and spouse; in other waves 3 and 5 name other groups (D-155).
+  latino_race:
+    - {first: 1968, last: 1984, code: 3}
+    - {first: 1990, last: 2003, code: 5}
 
 # First and last ER30001 of each sample (D-139).
 samples:

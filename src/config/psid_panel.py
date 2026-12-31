@@ -35,13 +35,22 @@ DEMOGRAPHIC_COLUMNS = (
     "educ_group",
     "educ_scheme",
     "_prov_educ_years_missing",
-    "race3",
+    "race3_reported",
+    # Not in silver: the repair drops it.
+    "_latino_answer",
     "marital_status",
     "_prov_race3_missing",
     "_prov_marital_status_missing",
 )
 # Added by the repair over all waves (D-146).
-REPAIRED_COLUMNS = ("birth_year", "age", "_prov_age", "children_in_family")
+REPAIRED_COLUMNS = (
+    "birth_year",
+    "age",
+    "_prov_age",
+    "race3",
+    "_prov_race3",
+    "children_in_family",
+)
 # The only gaps: 1968 has no sequence number and the cross-section weight starts in 1997.
 _FIRST_WAVE = {"sequence_number": 1969, "weight_cross": 1997}
 
@@ -165,11 +174,40 @@ class RoleBand(_Strict):
 Sample = Literal["src", "seo", "immigrant_1997", "immigrant_2017", "latino"]
 
 
+class LatinoRace(_Strict):
+    """The race code of a Latino answer in the waves `first` to `last` (D-155)."""
+
+    first: int
+    last: int
+    # The codes that give `race3` 3; 1 and 2 are white and black.
+    code: int = Field(ge=3, le=7)
+
+
 class RepairRules(_Strict):
-    """The limits of the repair between waves (D-148, D-154)."""
+    """The rules of the repair between waves (D-148, D-151, D-154, D-155)."""
 
     max_age: int
     corrected_from: int
+    race_copy_years: tuple[int, int]
+    latino_race: tuple[LatinoRace, ...]
+
+    @model_validator(mode="after")
+    def check_race_years(self) -> "RepairRules":
+        previous = 0
+        bands = sorted((band.first, band.last) for band in self.latino_race)
+        for first, last in bands:
+            if not previous < first <= last:
+                raise ValueError(f"latino_race: empty or overlapping waves at {first}")
+            previous = last
+        first, last = self.race_copy_years
+        if first > last:
+            raise ValueError(f"race_copy_years: ends before it starts: {first}")
+        return self
+
+    def latino_code(self, year: int) -> int | None:
+        """None where the list of races of the wave has no Latino answer."""
+        codes = (b.code for b in self.latino_race if b.first <= year <= b.last)
+        return next(codes, None)
 
 
 class PsidPanelConfig(_Strict):

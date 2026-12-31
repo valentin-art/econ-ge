@@ -66,9 +66,15 @@ def add_educ(people: pl.DataFrame, in_wave: bool) -> pl.DataFrame:
 
 
 def add_race(
-    people: pl.DataFrame, spouse_record: Sequence[int], spouse_in_wave: bool
+    people: pl.DataFrame,
+    spouse_record: Sequence[int],
+    spouse_in_wave: bool,
+    latino_code: int | None,
 ) -> pl.DataFrame:
-    """1 white, 2 black, 3 other (codes 3-7), of who owns a record (D-151)."""
+    """`race3_reported`: 1 white, 2 black, 3 other (codes 3-7), of who owns a record.
+
+    `_latino_answer` marks the code that the repair ranks lower (D-151, D-155).
+    """
     head = (pl.col("role") == "reference_person").fill_null(False)
     spouse = (
         (pl.col("role") == "spouse")
@@ -87,8 +93,11 @@ def add_race(
         .then(3)
         .cast(pl.Int8)
     )
+    latino = code == pl.lit(latino_code, pl.Int64)
     return people.with_columns(
-        race3=value, _prov_race3_missing=value.is_null() & (head | spouse)
+        race3_reported=value,
+        _latino_answer=latino.fill_null(False),
+        _prov_race3_missing=value.is_null() & (head | spouse),
     )
 
 

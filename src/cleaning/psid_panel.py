@@ -213,7 +213,9 @@ def build_wave(
     number = config.waves.family_number[year]
     rows = _join_family(rows, family, family_sources, number, wave)
     band = config.role_band(year)
-    rows = add_race(rows, band.spouse_record, "spouse_race3" in family_sources)
+    spouse_in_wave = "spouse_race3" in family_sources
+    latino_code = config.repair.latino_code(year)
+    rows = add_race(rows, band.spouse_record, spouse_in_wave, latino_code)
     rows = add_marital_status(rows, year, band.spouse_first_year)
     # `sex` is optional in `person`, but the output always has it.
     columns = dict.fromkeys(

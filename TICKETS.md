@@ -62,7 +62,7 @@ rebuilt; after each ticket the user runs `build_psid_panel`. Every row of silver
       mutations fail a test; the one on the reported age of children survived at first, and its test was rewritten.
       On a million synthetic rows the step takes about a second and the process about 1.1 GB.
 
-- [ ] **97.2** *(S)* One race a person. About 80 lines.
+- [x] **97.2** *(S)* One race a person. About 80 lines.
       Files: config/cleaning/psid/panel.yaml, src/config/psid_panel.py, src/cleaning/{psid_repair,psid_demographics,psid_panel}.py,
       src/schemas/silver/psid_silver.py, tests/unit/psid/
       Rules:
@@ -77,6 +77,10 @@ rebuilt; after each ticket the user runs `build_psid_panel`. Every row of silver
       1970, 1971 and black 1975–1979 → 1. Only copies, black → 2. Black 1990, white 1991 → 1. A child's row → `filled`. No record → null.
       Mutations: copies counted; Latino counted; tie to the earliest; race taken from the head.
       Methodology: updated: config/cleaning/psid/panel.yaml, src/schemas/silver/psid_silver.py (D-151, D-155)
+      **Done (2026-12-31):** as above, 113 lines in `src/` and `config/`. `build_wave` marks a Latino answer in the helper column
+      `_latino_answer`, and the repair drops it, so it is not in silver. `repair:` in `panel.yaml` holds `race_copy_years` and
+      `latino_race`; overlapping waves are refused. Rows outside the family unit get the race of the person too. Six hand
+      mutations each fail a test: the four above, copies ranked before Latino answers, and code 5 taken as Latino from 2005.
 
 - [ ] **97.3** *(S)* Report of repaired values. About 45 lines.
       Files: src/cleaning/psid_reports.py, src/pipelines/psid_panel_pipeline.py, tests/unit/psid/

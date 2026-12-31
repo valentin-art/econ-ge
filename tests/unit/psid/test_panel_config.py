@@ -594,6 +594,26 @@ BROKEN = {
         lambda c: c["person"].update(_prov_marital_status_missing="X"),
         reserved("_prov_marital_status_missing"),
     ),
+    "reported race as person": (
+        lambda c: c["person"].update(race3_reported="X"),
+        reserved("race3_reported"),
+    ),
+    "latino mark as person": (
+        lambda c: c["person"].update(_latino_answer="X"),
+        reserved("_latino_answer"),
+    ),
+    "latino waves overlap": (
+        lambda c: c["repair"]["latino_race"][1].update(first=1984),
+        "latino_race: empty or overlapping waves at 1984",
+    ),
+    "latino code of white": (
+        lambda c: c["repair"]["latino_race"][0].update(code=1),
+        "repair.latino_race.0.code",
+    ),
+    "copy years reversed": (
+        lambda c: c["repair"].update(race_copy_years=[1984, 1973]),
+        "race_copy_years: ends before it starts: 1984",
+    ),
 }
 
 

@@ -252,11 +252,11 @@ def family_codes(role: str, code: int | None) -> pl.DataFrame:
 @pytest.mark.parametrize("role", ["reference_person", "spouse"])
 @pytest.mark.parametrize(("code", "race"), RACE + NO_RACE)
 def test_race_of_a_code(role, code, race):
-    result = add_race(family_codes(role, code), (20, 22), True)
+    result = add_race(family_codes(role, code), (20, 22), True, None)
 
-    assert result["race3"].to_list() == [race]
+    assert result["race3_reported"].to_list() == [race]
     assert result["_prov_race3_missing"].to_list() == [race is None]
-    assert result.schema["race3"] == pl.Int8
+    assert result.schema["race3_reported"] == pl.Int8
 
 
 @pytest.mark.parametrize("year", [1968, 1969, 2023])
@@ -298,7 +298,7 @@ def couple(year: int, spouse_code: int, **codes) -> pl.DataFrame:
 
 def of_person(frame: pl.DataFrame, index: int) -> tuple:
     names = (
-        "race3",
+        "race3_reported",
         "marital_status",
         "_prov_race3_missing",
         "_prov_marital_status_missing",
@@ -381,7 +381,7 @@ def test_each_person_gets_the_codes_of_the_own_family():
     )
 
     assert result["ER30002"].to_list() == [1, 2, 3, 4]
-    assert result["race3"].to_list() == [3, 1, 2, 2]
+    assert result["race3_reported"].to_list() == [3, 1, 2, 2]
     assert result["marital_status"].to_list() == [1, 3, 4, 1]
 
 
@@ -409,10 +409,17 @@ def test_a_family_variable_of_another_dtype_fails(name):
 
 @pytest.mark.parametrize(
     ("column", "value"),
-    [("race3", 0), ("race3", 4), ("marital_status", 0), ("marital_status", 6)],
+    [
+        ("race3_reported", 0),
+        ("race3_reported", 4),
+        ("race3", 0),
+        ("race3", 4),
+        ("marital_status", 0),
+        ("marital_status", 6),
+    ],
 )
 def test_the_schema_refuses_a_family_value_out_of_range(column, value):
-    frame = build(1983, {})
+    frame = repair_panel(build(1983, {}), CONFIG)
     changed = frame.with_columns(pl.lit(value, frame.schema[column]).alias(column))
 
     with pytest.raises(PsidCheckError) as error:
