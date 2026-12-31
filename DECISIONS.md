@@ -1506,3 +1506,20 @@ spouse keeps 1. The family variable counts only permanent cohabitation as marria
 stays single, widowed, divorced or separated, and the partner's own status is not recorded. `role` stays `spouse`. Rejected:
 1 for the partner, which contradicts the reference person of the same couple; 1 for both, which departs from the PSID variable
 and cannot be done before 1983, when such partners have no code of their own.
+
+## D-154. PSID age: rounding, impossible values, and the children count
+
+2026-12-31 (EP-97). Three gaps of D-148. A median birth year that ends in .5 is rounded down, because before a birthday the
+survey year minus the age is one too high, never too low. Where the survey year minus the birth year is outside 0–125, `age`
+is null and the reported age stays beside it; the phase notebook counts such rows. Children under 18 (D-152) are counted by the
+repaired age, so that every use has one age. Rejected: the reported age where the computed one is impossible, which mixes two
+definitions in one column; children by the reported age, which leaves out those whose age is missing or wrong.
+
+## D-155. PSID race: a Latino answer counts only without another
+
+2026-12-31 (EP-97). Refines D-151. Latino or Spanish American was an answer to the race question in 1968–1984 (code 3) and
+1990–2003 (code 5), not in 1985–1989 or from 2005. It is an origin, not one of the three groups, so it counts for the most
+frequent race only if the person has no other independent answer; with Latino answers only, `race3` is other. Example: Latino in
+1997 to 2003 and white in 2005 and 2007 gives white. The copies of 1973–1984 still come last, as in D-151. Rejected: a Latino answer
+as an ordinary "other", where the group depends on the years a person was interviewed; answers from 2005 above all, which
+ignores 1985–1989.

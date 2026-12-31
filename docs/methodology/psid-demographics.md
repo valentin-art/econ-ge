@@ -16,7 +16,8 @@ have no such record, so their race is null.
 reported age.
 
 - **Birth year:** the most frequent of the person's reports, asked from 1983; a tie goes to the latest. Without one, the
-  median of `survey_year` minus the reported age.
+  median of `survey_year` minus the reported age, rounded down (D-154).
+- **Impossible age:** where the result is outside 0–125, `age` is null; the reported age stays (D-154).
 - The reported age stays beside it. Up to one year of difference is normal, because the month of the interview moves; two
   years or more are marked as an error of the report.
 - In the reported age 1 means a child up to the second birthday, 999 is missing, and 0 means that the person is not in the
@@ -28,9 +29,11 @@ reported age.
 
 - **Source:** the first mention in the family file, for the reference person from 1968 and the spouse from 1985.
 - **Codes:** 1 is white, 2 black, 3–7 other; the rest is missing. Codes 3–7 change their meaning, but never include white or
-  black. To 2003 they include a Spanish American or Latino answer; from 2005 the list of races has none, so the same
-  person can change group there.
+  black. They include a Spanish American or Latino answer in 1968–1984 (code 3) and 1990–2003 (code 5); the list of races
+  has none in 1985–1989 and from 2005, so the same person can change group there.
 - **One value a person:** the most frequent of their own records in all waves; a tie goes to the latest.
+- **Latino answers** count only if the person has no other independent answer (D-155). With only such answers the race is other.
+  Example: Latino in 1997–2003 and white in 2005 and 2007 gives white.
 - **Copies:** 1973–1984 repeat 1972, and a family that split off got the race of its main family. They count only
   if the person has no other record.
 - **No record of their own:** null. Nothing is taken from parents, the head or the husband. A wife who left before 1985 and
@@ -79,6 +82,7 @@ With one or two answers nothing is corrected. Some jumps will stay; the phase no
   the variable counts only permanent cohabitation as marriage (D-153).
 - **`children_in_family`** is the number of persons under 18 in the family unit other than the reference person and spouse,
   their own children or not. It is counted from the rows of silver; a person of unknown age is not counted.
+  Once the repair is built, the age is the repaired one (D-154).
 
 ## Report
 
