@@ -50,10 +50,13 @@ fi
 
 # tests/integration needs the live warehouse, which agents never touch. Tests
 # that fail on purpose (KNOWN_FAILING in run-phase.env) are deselected.
+# 4 processes, not `-n auto`: about 8 GB of RAM. 2 Polars threads, not 1: tests that
+# compare two runs must still see an unstable row order.
 deselect=()
 known="$(sed -n 's/^KNOWN_FAILING=\([^#]*\).*/\1/p' .claude/run-phase.env)"
 for id in $known; do deselect+=(--deselect "$id"); done
-check "pytest (unit)" uv run pytest tests/unit -q "${deselect[@]}"
+check "pytest (unit)" env POLARS_MAX_THREADS=2 \
+  uv run pytest tests/unit -q -n 4 --dist worksteal "${deselect[@]}"
 
 if [ -n "$(git status --porcelain -- dbt)" ]; then
   if [ -n "${DATA_ROOT:-}" ] && [ -x dbt/.venv/bin/dbt ]; then

@@ -361,7 +361,8 @@ until the model-specification phase decides the capital concepts.
 ## Testing
 
 - `tests/unit/<package>/` mirrors `src/`; synthetic DataFrames, no network, no warehouse,
-  no real data under `data/`. `gate.sh` runs `tests/unit`.
+  no real data under `data/`. `gate.sh` runs `tests/unit`
+  in 4 processes (`pytest-xdist`), so a test must not depend on another one or on a shared path.
 - A test pins the written rule (methodology, a paper, the legacy `aa_clean/` code), with
   expected values worked out by hand — never copied from the code's output.
 - `tests/unit/psid/` holds the PSID parser and job tests: its fixture points `PSID_ROOT` to a temporary folder.

@@ -62,6 +62,7 @@ run the other two from their own directories via their `.venv/bin/`.
 ```bash
 # Tests (root env)
 uv run pytest                                   # full suite
+POLARS_MAX_THREADS=2 uv run pytest tests/unit -q -n 4 --dist worksteal   # unit tests in 4 processes, as in gate.sh
 uv run pytest tests/unit/<module> -q            # one module
 uv run pytest path/to/test.py::test_name        # single test
 
