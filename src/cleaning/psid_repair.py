@@ -7,6 +7,7 @@ import polars as pl
 from src.cleaning.psid_demographics import (
     add_children,
     group_of_years,
+    is_head,
     is_spouse_with_record,
 )
 from src.config.psid_panel import PsidPanelConfig, RepairRules
@@ -110,7 +111,11 @@ def _fitted_answers(panel: pl.DataFrame, min_answers: int) -> pl.DataFrame:
         .filter((pl.len().over("person_id") >= min_answers) & fall)
     )
     series = falling.group_by("person_id", maintain_order=True).agg("educ_answer")
-    fitted = [z for answers in series["educ_answer"] for z in _nearest_series(answers)]
+    fitted = [
+        z
+        for answers in series["educ_answer"].to_list()
+        for z in _nearest_series(answers)
+    ]
     return falling.select(
         "person_id", "survey_year", _fitted=pl.Series(fitted, dtype=pl.Float64)
     )
@@ -213,7 +218,7 @@ def set_zero_years(panel: pl.DataFrame, config: PsidPanelConfig) -> pl.DataFrame
         & is_spouse_with_record(band.spouse_record)
         for band in config.roles
     )
-    head = (pl.col("role") == "reference_person").fill_null(False)
+    head = is_head()
     # In 1968 the code also means still in school.
     given = ((pl.col("educ_code") == 0) & (year > 1968) & (head | spouse)).fill_null(
         False

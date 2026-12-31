@@ -105,7 +105,7 @@ def test_copies_do_not_enter_the_series():
         (1940, 85, [13, 13, 13, 13, 14, 15, 16]),
         # Just after the earlier answer.
         (1940, 80, [13, 16, 16, 16, 16, 16, 16]),
-        # Not later than the earlier answer, or after the new one: no date.
+        # Not later than the earlier answer: no date.
         (1940, 79, [13, 13, 13, 13, 13, 13, 16]),
         (1940, 78, [13, 13, 13, 13, 13, 13, 16]),
         (1959, 78, [13, 14, 15, 16, 16, 16, 16]),
@@ -143,6 +143,28 @@ def test_a_rise_without_a_date_grows_below_25(age, expected):
         row(1972, 12, born), row(1973, 0, born), row(1974, 0, born), row(1975, 14, born)
     )
     assert result == expected
+
+
+def test_growth_counts_calendar_years_between_biennial_waves():
+    # From 12 at age 20 in 1997: 14 in 1999, then 16 in 2001 and 2003.
+    result = years(
+        row(1997, 12, 1977, **NEW),
+        *(row(year, 12, 1977, **COPY) for year in (1999, 2001, 2003)),
+        row(2005, 16, 1977, **NEW),
+    )
+
+    assert result == [12, 14, 16, 16, 16]
+
+
+def test_a_row_outside_the_family_unit_takes_the_answers_around_it():
+    rows = repaired(
+        row(1975, 12),
+        row(1976, 14, sequence=71),
+        row(1977, 12, **NEW),
+    )
+
+    assert rows["educ_answer"].to_list() == [12, None, 12]
+    assert rows["educ_years"].to_list() == [12, 12, 12]
 
 
 def test_the_repaired_age_counts_not_the_reported_one():

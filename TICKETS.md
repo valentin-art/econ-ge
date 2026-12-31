@@ -105,3 +105,13 @@ for FAM1985 to FAM1990; after each of 98.1–98.3 the user runs `build_psid_pane
       Assumption: `education_zeros.csv` covers the persons of the other reports: in the family unit, in the sample for analysis.
       Hand mutations, each caught: 0 of 1968 or of another member counted; no check for answers; given zeros only from 25; other rows
       below 25; status `reported`; zeros counted per row; `repairs.csv` without the age limit.
+
+- [x] **98.R** *(S)* Review fixes of phase EP-98.
+      Files: src/cleaning/{psid_demographics,psid_repair}.py, config/parsing/psid/variables.yaml (comments),
+      tests/unit/psid/test_educ_repair.py, docs/methodology/{psid-demographics,psid-sources,rule-index}.md
+      Methodology: unchanged; the texts on GED, unknown checkpoint codes and the flag of education now say what the code does (D-159, D-160).
+      **Done (2026-12-31):** round 1 (B+, 5 must-fix: 4 in documents, 1 in tests). New tests: growth by calendar years between biennial waves; a
+      row outside the family unit between two answers. The code gives the same results.
+      Not taken: dropping the condition that a school date is not later than the answer; it is the rule of the methodology and must not
+      depend on the config.
+      Deferred: an unknown checkpoint code in 1996 makes an old copy an answer beside the module of 1995; the job warns.

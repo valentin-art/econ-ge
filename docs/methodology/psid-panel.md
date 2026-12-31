@@ -126,5 +126,6 @@ written, and the education of these persons follows the rule for such codes ([Ed
 Nothing has to be done; the line names the wave and the variable to look up in the codebook.
 
 The report for the user has the persons and weights by wave, sample and status, the families by wave, the shares by sex, age
-and education ([report](psid-demographics.md#report)), and the statuses of the repaired values. It stays under `PSID_ROOT`;
+and education ([report](psid-demographics.md#report)), the statuses of the repaired values, and the persons with zero years of
+education. It stays under `PSID_ROOT`;
 the job prints only that it was written.

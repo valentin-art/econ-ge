@@ -40,7 +40,7 @@ from the individual file. A later phase adds the variables that it needs, and br
 | New reference person or spouse, to find own answers on education (D-156) | family | 1976–2011, by variable |
 | GED status of the reference person and the spouse (D-156, D-159) | family | 1985–1990 |
 | Education module: grade, GED (D-156) | individual | 1995 |
-| School dates for the repair of education, not read yet (D-157) | both | 1985, 1995, 2009; marked in the list |
+| School dates for the repair of education (D-157) | both | 1985, 1995, 2009 |
 
 The individual variables are chosen by their labels, and a test compares the list with the labels. The weight at birth
 (`ER32014`) is not a sample weight and is left out.

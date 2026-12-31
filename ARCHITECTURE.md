@@ -77,12 +77,14 @@ panic may write its own text to stderr. Agents never run it on the data. Rules:
 `PSID_ROOT/reports/psid/`; `_MANIFEST.yaml` beside silver holds the sha256 of its inputs and outputs.
 It has its own small pipeline, schema and settings
 (`config/cleaning/psid/panel.yaml`), shares no code path with the CPS, and writes nothing unless every
-wave passes. Repair of a person's values between waves belongs here, on all waves together before the
-write, not in gold (D-146): so far age and race, in `src/cleaning/psid_repair.py`. Rules:
+wave passes; an unknown checkpoint code on education only adds a `warning` line (D-160). Repair of a
+person's values between waves belongs here, on all waves together before the write, not in gold
+(D-146): so far age, race and years of education, in `src/cleaning/psid_repair.py`. Rules:
 `docs/methodology/psid-panel.md`. Silver also holds sex, education, marital status and children of each
-wave, and age and race both as reported and repaired (D-148..D-155,
+wave, and age, race and years of education both as reported and repaired (D-148..D-160,
 `docs/methodology/psid-demographics.md`). The report has the shares by sex, age and
-education in `demographics.csv` and the repair statuses in `repairs.csv`.
+education in `demographics.csv`, the repair statuses in `repairs.csv` and the zero years of education
+in `education_zeros.csv`.
 
 **One config per research (D-92, D-96, D-97).** `config/cleaning/<name>/` holds the extraction
 request (`extract.yaml`), the steps (`pipeline.yaml`), `source_profile.yaml` and the tables the

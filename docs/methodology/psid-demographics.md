@@ -8,8 +8,8 @@ from the data (D-134).
 A code that gives no value becomes null, and `_prov_<name>_missing` is true there. The flag is false in a wave without the
 variable. For race and marital status it is true only for a person with a record of their own in the family file: the
 reference person, and for race also the spouse with code 2 (to 1982), 20 or 22. The other spouses, codes 9, 88, 90 and 92,
-have no such record, so their race of the wave is null. The flags of age and race describe the values of the wave,
-`age_reported` and `race3_reported`, not the repaired ones.
+have no such record, so their race of the wave is null. The flags of age, race and education describe the values of the wave,
+`age_reported`, `race3_reported` and `educ_years_reported`, not the repaired ones.
 
 ## Age
 
@@ -61,16 +61,20 @@ where they gave it get 0 at any age, their other rows from age 25 (D-158).
 | Spouse | from 2013 | if it differs from the person's previous valid record |
 | Spouse | 1976 | with an interview of her own, or if new in the role |
 | Reference person and spouse | 1995 | with a grade in the education module, or if new in the role |
-| Reference person and spouse | the other waves | if the checkpoint says "new"; with an unknown or empty code, if it differs from the person's previous valid record (D-160) |
+| Reference person and spouse | the other waves | if the checkpoint says "new" |
 | Other members of the family unit | every wave | always |
 | Persons outside the family unit | every wave | never |
+
+In every wave with a checkpoint, also 1976 and 1995, an unknown or empty code makes the record an answer if it differs from the person's
+previous valid record (D-160).
 
 A spouse is here a person with a record of their own in the family file; other spouse codes count as other members.
 
 **The module of 1995 (D-156).** Its grade replaces the copy in the answer, not in `educ_years_reported`; a grade below 12 with a GED is 12.
 
-**GED (D-159).** A reference person or spouse with a GED has at least 12 years in every wave. The codebook describes 1985–1990 differently, so there
+**GED (D-159).** The individual file gives a reference person or spouse with a GED at least 12 years. The codebook describes 1985–1990 differently, so there
 a grade below 12, also 0, with a GED status in the family file becomes 12 in the answer. In the current file no value needs it.
+A GED sets no floor for a repaired copy: it takes the value of the answers around it.
 
 **Repair, in this order (D-150, D-157):**
 

@@ -5,7 +5,7 @@ files:
     {
       variables: [
         V442, V801, V607,
-        # not read yet: for the repair between waves (D-146)
+        # education category: only checks the repair (D-150)
         V794,
       ],
     }
@@ -13,7 +13,7 @@ files:
     {
       variables: [
         V1102, V1490, V1365,
-        # not read yet: for the repair between waves (D-146)
+        # education category: only checks the repair (D-150)
         V1485,
       ],
     }
@@ -21,7 +21,7 @@ files:
     {
       variables: [
         V1802, V2202, V2072,
-        # not read yet: for the repair between waves (D-146)
+        # education category: only checks the repair (D-150)
         V2197,
       ],
     }
@@ -29,7 +29,7 @@ files:
     {
       variables: [
         V2402, V2828, V2670,
-        # not read yet: for the repair between waves (D-146)
+        # education category: only checks the repair (D-150)
         V2791,
       ],
     }
@@ -37,7 +37,7 @@ files:
     {
       variables: [
         V3002, V3300, V3181,
-        # not read yet: for the repair between waves (D-146)
+        # education category: only checks the repair (D-150)
         V3241, V3216,
       ],
     }
@@ -45,7 +45,7 @@ files:
     {
       variables: [
         V3402, V3720, V3598,
-        # not read yet: for the repair between waves (D-146)
+        # education category: only checks the repair (D-150)
         V3663, V3638,
       ],
     }

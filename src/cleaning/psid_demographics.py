@@ -72,7 +72,7 @@ def add_educ(people: pl.DataFrame, in_wave: bool) -> pl.DataFrame:
 _CHECKPOINT_CODES = {"reference_person": (1, 5), "spouse": (0, 1, 5)}
 
 
-def _is_head() -> pl.Expr:
+def is_head() -> pl.Expr:
     return (pl.col("role") == "reference_person").fill_null(False)
 
 
@@ -105,9 +105,9 @@ def _school_year(
             .then(college)
         )
 
-    head = pl.when(_is_head()).then(of_role("reference_person"))
+    head = pl.when(is_head()).then(of_role("reference_person"))
     family = head.otherwise(of_role("spouse"))
-    # The family columns are null for other members' waves and in 1995.
+    # The family columns are null in 1995; the caller leaves out other members.
     return pl.when(module).then(date("_module_school_year")).otherwise(family)
 
 
@@ -123,7 +123,7 @@ def add_educ_record(
     `_educ_asked` is null where only a first or changed value is an answer, also with
     an unknown checkpoint code (D-160).
     """
-    head, spouse = _is_head(), is_spouse_with_record(spouse_record)
+    head, spouse = is_head(), is_spouse_with_record(spouse_record)
     code, grade = pl.col("educ_code"), pl.col("_module_grade")
     module = (head | spouse) & grade.is_between(1, 17)
     ged = (head & (pl.col("reference_person_ged") == 2)) | (
@@ -179,7 +179,7 @@ def unknown_checkpoints(
     checkpoint = config.education.checkpoint
     record = config.role_band(year).spouse_record
     holders = (
-        ("reference_person", checkpoint.reference_person, _is_head()),
+        ("reference_person", checkpoint.reference_person, is_head()),
         ("spouse", checkpoint.spouse, is_spouse_with_record(record)),
     )
     number = config.waves.family_number[year]
@@ -204,7 +204,7 @@ def add_race(
 
     `_latino_answer` marks the code that the repair ranks lower (D-151, D-155).
     """
-    head = _is_head()
+    head = is_head()
     spouse = is_spouse_with_record(spouse_record) & pl.lit(spouse_in_wave)
     code = (
         pl.when(head).then("reference_person_race3").when(spouse).then("spouse_race3")
@@ -231,7 +231,7 @@ def add_marital_status(
 ) -> pl.DataFrame:
     """Codes 1-5 of the reference person; a spouse is 1, married or cohabiting (D-152),
     except a first-year cohabitor, who has none (D-153)."""
-    head = (pl.col("role") == "reference_person").fill_null(False)
+    head = is_head()
     code = pl.col("reference_person_marital_status")
     # 8, "married, spouse absent", is a code of 1968 only and counts as separated.
     if year == 1968:
