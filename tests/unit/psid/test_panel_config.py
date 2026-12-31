@@ -216,6 +216,27 @@ def test_age_names_have_the_wave_and_concept_of_their_labels():
         assert re.fullmatch(expected, labels[variable]), year
 
 
+def test_birth_year_has_every_wave_from_1983():
+    born = load_psid_panel(CONFIG).by_wave.individual.birth_year
+
+    assert sorted(born) == [year for year in YEARS if year >= 1983]
+    assert (born[1983], born[1993], born[1994], born[2023]) == (
+        "ER30404",
+        "ER30811",
+        "ER33106",
+        "ER35106",
+    )
+
+
+@pytest.mark.skipif(not SETUP_DIR.is_dir(), reason="no local PSID setup files")
+def test_birth_year_names_have_the_wave_and_concept_of_their_labels():
+    labels = setup_labels("IND2023ER")
+
+    for year, variable in load_psid_panel(CONFIG).by_wave.individual.birth_year.items():
+        expected = f"YEAR (IND|INDIVIDUAL) BORN +{year % 100:02d}"
+        assert re.fullmatch(expected, labels[variable]), year
+
+
 EDUC_LABEL = (
     "YRS SCHL COMPL|COMPLETED EDUCATION|HIGHEST GRADE FINISH|K49 EDUCATION|"
     "EDUCATION ATTAINED|COMPLETED EDUC|COMPLETED EDUC-IND|"

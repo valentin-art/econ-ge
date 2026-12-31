@@ -26,7 +26,8 @@ PANEL_COLUMNS = (
 )
 # Added after the `person` columns; `sex` is one of those, or follows them.
 DEMOGRAPHIC_COLUMNS = (
-    "age",
+    "age_reported",
+    "birth_year_reported",
     "_prov_age_missing",
     "_prov_sex_missing",
     "educ_code",
@@ -38,8 +39,9 @@ DEMOGRAPHIC_COLUMNS = (
     "marital_status",
     "_prov_race3_missing",
     "_prov_marital_status_missing",
-    "children_in_family",
 )
+# Added by the repair over all waves (D-146).
+REPAIRED_COLUMNS = ("birth_year", "age", "_prov_age", "children_in_family")
 # The only gaps: 1968 has no sequence number and the cross-section weight starts in 1997.
 _FIRST_WAVE = {"sequence_number": 1969, "weight_cross": 1997}
 
@@ -103,6 +105,7 @@ class IndividualByWave(_ListsByWave):
     """Variables of the individual file."""
 
     age: VariableByYear
+    birth_year: VariableByYear
     educ_code: VariableByYear
 
 
@@ -162,6 +165,13 @@ class RoleBand(_Strict):
 Sample = Literal["src", "seo", "immigrant_1997", "immigrant_2017", "latino"]
 
 
+class RepairRules(_Strict):
+    """The limits of the repair between waves (D-148, D-154)."""
+
+    max_age: int
+    corrected_from: int
+
+
 class PsidPanelConfig(_Strict):
     """The whole table; `samples` holds the first and last `ER30001` of each (D-139)."""
 
@@ -169,6 +179,7 @@ class PsidPanelConfig(_Strict):
     by_wave: ByWave
     # Silver name -> individual file variable that does not change between waves.
     person: dict[str, Annotated[str, Field(min_length=1)]]
+    repair: RepairRules
     samples: dict[Sample, tuple[int, int]] = Field(min_length=5)
     roles: tuple[RoleBand, ...]
 
@@ -179,7 +190,8 @@ class PsidPanelConfig(_Strict):
         if missing:
             raise ValueError(f"person: missing {missing}")
         # Such a name would silently overwrite a column of the panel (D-145).
-        own = {*PANEL_COLUMNS, *WaveVariables.model_fields, *DEMOGRAPHIC_COLUMNS}
+        own = {*PANEL_COLUMNS, *WaveVariables.model_fields}
+        own |= {*DEMOGRAPHIC_COLUMNS, *REPAIRED_COLUMNS}
         reserved = sorted(name for name in person if name.lower() in own)
         if reserved:
             raise ValueError(f"person: reserved names {reserved}")

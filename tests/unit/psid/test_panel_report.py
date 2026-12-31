@@ -55,7 +55,8 @@ FAMILY_HEADER = (
 FAMILY_LINES = FAMILY_HEADER + "1996,4,1,1,1,2\n1997,4,1,1,1,2\n"
 
 
-# Everyone is 40 with 12 years; only the immigrant, the last person, has sex 1.
+# Everyone reports 40 and 12 years, so the repaired age is 40 in 1996 and 41 in 1997;
+# only the immigrant, the last person, has sex 1.
 # 1997, immigrant in: persons 1 of 6, long 1.25 of 8.75, cross 6 of 16.
 # Polars writes 5/6 one unit of the last digit below Python.
 DEMOGRAPHICS = (
@@ -96,6 +97,8 @@ def individual_frame() -> pl.DataFrame:
                 columns[variable] = pl.Series(value, dtype=dtype)
     for variable in CONFIG.by_wave.individual.age.values():
         columns[variable] = pl.Series([40] * len(PEOPLE), dtype=pl.Int64)
+    for variable in CONFIG.by_wave.individual.birth_year.values():
+        columns[variable] = pl.Series([0] * len(PEOPLE), dtype=pl.Int64)
     for variable in CONFIG.by_wave.individual.educ_code.values():
         columns[variable] = pl.Series([12] * len(PEOPLE), dtype=pl.Int64)
     return pl.DataFrame(columns)

@@ -1,8 +1,8 @@
 # PSID: demographics
 
 The rules for age, race, education, marital status and children in the PSID panel. The panel itself is described in
-[psid-panel.md](psid-panel.md). Silver holds the values reported in each wave (EP-96). The repair between waves is not built
-yet: the birth year (D-148), one race a person (D-151) and the steps for education (D-150). This document gives no figures
+[psid-panel.md](psid-panel.md). Silver holds the values reported in each wave (EP-96). The age is also
+repaired between waves (D-148); one race a person (D-151) and the steps for education (D-150) are not built yet. This document gives no figures
 from the data (D-134).
 
 A code that gives no value becomes null, and `_prov_<name>_missing` is true there. The flag is false in a wave without the
@@ -12,14 +12,13 @@ have no such record, so their race is null.
 
 ## Age
 
-`age` = `survey_year` − birth year, so it grows by one a calendar year (D-148). Until the repair phase is built, `age` is the
-reported age.
+`age` = `survey_year` − birth year, so it grows by one a calendar year (D-148). The reported age is `age_reported`.
 
 - **Birth year:** the most frequent of the person's reports, asked from 1983; a tie goes to the latest. Without one, the
   median of `survey_year` minus the reported age, rounded down (D-154).
 - **Impossible age:** where the result is outside 0–125, `age` is null; the reported age stays (D-154).
-- The reported age stays beside it. Up to one year of difference is normal, because the month of the interview moves; two
-  years or more are marked as an error of the report.
+- `_prov_age` says `reported`, `filled` (no reported age) or `corrected`. Up to one year of difference is normal, because the month of the interview moves; two
+  years or more are marked `corrected`, an error of the report.
 - In the reported age 1 means a child up to the second birthday, 999 is missing, and 0 means that the person is not in the
   wave.
 
@@ -81,8 +80,8 @@ With one or two answers nothing is corrected. Some jumps will stay; the phase no
 - **A spouse** is 1, whatever the reference person's record says. A partner in the first year (code 88) has no status, because
   the variable counts only permanent cohabitation as marriage (D-153).
 - **`children_in_family`** is the number of persons under 18 in the family unit other than the reference person and spouse,
-  their own children or not. It is counted from the rows of silver; a person of unknown age is not counted.
-  Once the repair is built, the age is the repaired one (D-154).
+  their own children or not. It is counted from the rows of silver; a person of unknown age is not counted. The age is the repaired
+  one (D-154).
 
 ## Report
 

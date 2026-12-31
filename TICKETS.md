@@ -32,7 +32,7 @@ rebuilt; after each ticket the user runs `build_psid_panel`. Every row of silver
       Files: DECISIONS.md, implementation-plan.md, TICKETS.md, docs/methodology/{psid-demographics,rule-index}.md
       Methodology: unchanged (the rules of D-154 and D-155 are written, the code follows)
 
-- [ ] **97.1** *(M)* Age from one birth year, in a repair step over all waves. About 210 lines, 45 of them YAML.
+- [x] **97.1** *(M)* Age from one birth year, in a repair step over all waves. About 210 lines, 45 of them YAML.
       Files: config/cleaning/psid/panel.yaml, src/config/psid_panel.py, src/cleaning/psid_repair.py (new),
       src/cleaning/psid_panel.py, src/cleaning/psid_demographics.py, src/schemas/silver/psid_silver.py,
       src/pipelines/psid_panel_pipeline.py, tests/unit/psid/
@@ -53,7 +53,14 @@ rebuilt; after each ticket the user runs `build_psid_panel`. Every row of silver
       - The same `family_id` in two waves: children not mixed; repaired 17 counted, 18 not. An error in the repair keeps the old
         silver.
       Mutations: tie to the earliest; median rounded up; limit 2 → 1; children by the reported age; children without `survey_year`.
-      Methodology: updated: config/cleaning/psid/panel.yaml, src/schemas/silver/psid_silver.py (D-146, D-148, D-152, D-154)
+      Methodology: updated: config/cleaning/psid/panel.yaml, config/parsing/psid/variables.yaml (a comment),
+      src/schemas/silver/psid_silver.py (D-146, D-148, D-152, D-154)
+      **Done (2026-12-31):** as above, 171 lines in `src/` and `config/`. `repair:` in `panel.yaml` holds `max_age` and
+      `corrected_from`. A tie goes to the latest report by wave, not to the larger birth year. `age_reported` keeps the limits
+      1–125; `age` starts at 0. `_prov_age` cannot be a schema field (the name starts with an underscore), so tests pin its
+      values. A schema failure after the repair reads `repair schema <column> fail`; success prints no line. All five hand
+      mutations fail a test; the one on the reported age of children survived at first, and its test was rewritten.
+      On a million synthetic rows the step takes about a second and the process about 1.1 GB.
 
 - [ ] **97.2** *(S)* One race a person. About 80 lines.
       Files: config/cleaning/psid/panel.yaml, src/config/psid_panel.py, src/cleaning/{psid_repair,psid_demographics,psid_panel}.py,

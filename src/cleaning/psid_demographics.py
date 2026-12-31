@@ -12,12 +12,21 @@ import polars as pl
 
 
 def add_age(people: pl.DataFrame, in_wave: bool) -> pl.DataFrame:
-    """The reported age, 1-125; the birth-year age (D-148) comes in the repair phase."""
+    """The reported age, 1-125, as `age_reported`."""
     age = pl.col("age")
     value = pl.when(age.is_between(1, 125)).then(age).cast(pl.Int64)
     return people.with_columns(
-        age=value, _prov_age_missing=value.is_null() & pl.lit(in_wave)
-    )
+        age_reported=value, _prov_age_missing=value.is_null() & pl.lit(in_wave)
+    ).drop("age")
+
+
+def add_birth_year_report(people: pl.DataFrame, max_age: int) -> pl.DataFrame:
+    """The reported birth year, if it gives an age of 0 to `max_age` in the wave."""
+    born = pl.col("birth_year")
+    valid = (pl.col("survey_year") - born).is_between(0, max_age)
+    return people.with_columns(
+        birth_year_reported=pl.when(valid).then(born).cast(pl.Int64)
+    ).drop("birth_year")
 
 
 def add_sex(people: pl.DataFrame, in_wave: bool) -> pl.DataFrame:
@@ -113,7 +122,8 @@ def add_children(people: pl.DataFrame) -> pl.DataFrame:
     """Members under 18 who are neither reference person nor spouse (D-152)."""
     in_fu = pl.col("fu_status") == "in_fu"
     child = in_fu & (pl.col("role") == "other") & (pl.col("age") < 18)
-    count = child.sum().over("family_id")
+    # An interview number names a family within one wave only.
+    count = child.sum().over("survey_year", "family_id")
     return people.with_columns(
         children_in_family=pl.when(in_fu).then(count).cast(pl.Int64)
     )

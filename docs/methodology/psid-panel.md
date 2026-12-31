@@ -95,8 +95,9 @@ Two weights are kept as delivered (D-140). There is no `weight` column: each fin
 
 ## Repair between waves
 
-Not built yet: it has a phase of its own. The principle is fixed (D-146), and the rules of age, education and race are in
-[psid-demographics.md](psid-demographics.md).
+The step runs on all waves before silver is written (D-146). The rules of age, education and race are in
+[psid-demographics.md](psid-demographics.md); so far only the age is built. The repaired waves are validated again, and a
+failure is one line that starts with `repair`.
 
 - The codes of each wave are cleaned first. Then all waves are taken together and a value is repaired from the same person's
   other waves, never from a mean of a sample.
