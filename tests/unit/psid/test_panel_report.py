@@ -7,6 +7,7 @@ import pytest
 from click.testing import CliRunner
 
 from src.cleaning.psid_panel import count_families
+from src.cleaning.psid_reports import count_education_zeros, count_repairs
 from src.config.psid_panel import load_psid_panel
 from src.jobs.build_psid_panel import main
 from src.pipelines import psid_panel_pipeline
@@ -76,9 +77,11 @@ REPAIRS = (
     "1996,age,reported,5,1.0\n"
     "1996,race3,reported,2,0.4\n"
     "1996,race3,missing,3,0.6000000000000001\n"  # 3/5, as Polars writes it
+    "1996,educ_years,reported,5,1.0\n"
     "1997,age,reported,6,1.0\n"
     "1997,race3,reported,3,0.5\n"
     "1997,race3,missing,3,0.5\n"
+    "1997,educ_years,reported,6,1.0\n"
 )
 
 
@@ -139,10 +142,13 @@ def test_report_of_persons_and_families(psid_root, bronze):
     reports = psid_root / "reports" / "psid"
     assert sorted(path.name for path in reports.iterdir()) == [
         "demographics.csv",
+        "education_zeros.csv",
         "panel.csv",
         "panel_families.csv",
         "repairs.csv",
     ]
+    zeros = (reports / "education_zeros.csv").read_text("utf-8")
+    assert zeros == "birth_decade,sample,persons\n"
     assert (reports / "panel.csv").read_text("utf-8") == PERSONS
     assert (reports / "panel_families.csv").read_text("utf-8") == FAMILY_LINES
     assert (reports / "demographics.csv").read_text("utf-8") == DEMOGRAPHICS
@@ -198,3 +204,47 @@ def test_failed_report_keeps_silver(psid_root, bronze, monkeypatch):
         "_MANIFEST.yaml",
     ]
     assert list((psid_root / "reports" / "psid").iterdir()) == []
+
+
+def test_repairs_of_education_are_of_ages_25_to_64():
+    rows = pl.DataFrame(
+        {
+            "age": [24, 25, 64, 65, None],
+            "_prov_educ_years": ["corrected", "filled", None, "corrected", "reported"],
+        }
+    ).with_columns(
+        survey_year=pl.lit(1985),
+        fu_status=pl.lit("in_fu"),
+        sample=pl.lit("src"),
+        _prov_age=pl.lit("reported"),
+        _prov_race3=pl.lit("reported"),
+    )
+
+    result = count_repairs(rows).filter(pl.col("variable") == "educ_years")
+
+    # Ages 25 and 64 of the five persons.
+    assert result.select("status", "persons", "share").rows() == [
+        ("filled", 1, 0.5),
+        ("missing", 1, 0.5),
+    ]
+
+
+def test_each_person_with_zero_years_is_counted_once():
+    # person_id, wave, fu_status, sample, birth_year, educ_years
+    records = [
+        (1, 1975, "in_fu", "src", 1940, 0.0),
+        (1, 1985, "in_fu", "src", 1940, 0.0),
+        (2, 1985, "in_fu", "src", 1949, 0.0),
+        (3, 1985, "in_fu", "seo", None, 0.0),
+        (4, 1985, "in_fu", "src", 1952, 12.0),
+        (5, 1997, "in_fu", "immigrant_1997", 1905, 0.0),
+        (6, 1985, "moved_out", "src", 1940, 0.0),
+    ]
+    names = ["person_id", "survey_year", "fu_status", "sample", "birth_year"]
+    rows = pl.DataFrame(records, schema=[*names, "educ_years"], orient="row")
+
+    assert count_education_zeros(rows).rows() == [
+        ("1900", "immigrant_1997", 1),
+        ("1940", "src", 2),
+        ("missing", "seo", 1),
+    ]

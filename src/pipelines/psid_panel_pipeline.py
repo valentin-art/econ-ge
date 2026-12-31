@@ -9,9 +9,14 @@ from pathlib import Path
 import polars as pl
 import yaml
 
+from src.cleaning.psid_demographics import unknown_checkpoints
 from src.cleaning.psid_panel import build_wave, count_families, count_persons
 from src.cleaning.psid_repair import repair_panel
-from src.cleaning.psid_reports import count_demographics, count_repairs
+from src.cleaning.psid_reports import (
+    count_demographics,
+    count_education_zeros,
+    count_repairs,
+)
 from src.config.psid_panel import SURVEY_YEARS, PsidPanelConfig, load_psid_panel
 from src.config.settings import PsidRootError
 from src.parsers.psid.checks import PsidCheckError
@@ -52,13 +57,17 @@ def build_psid_panel(
     waves = {}
     families = []
     for year in SURVEY_YEARS:
+        warnings: list[tuple[str, bool]] = []
         try:
-            waves[year], counts = _build(year, individual, bronze_dir, config, hashes)
+            waves[year], counts, warnings = _build(
+                year, individual, bronze_dir, config, hashes
+            )
             families.append(counts)
             line = f"{year} pass"
         except BaseException as error:
             line = _failure_line(str(year), error)
         yield line, year in waves
+        yield from warnings
     if len(waves) < len(SURVEY_YEARS):
         return
 
@@ -106,12 +115,20 @@ def _build(
     bronze_dir: Path,
     config: PsidPanelConfig,
     hashes: dict[str, str],
-) -> tuple[pl.DataFrame, pl.DataFrame]:
-    """The silver rows of a wave and its line on families."""
+) -> tuple[pl.DataFrame, pl.DataFrame, list[tuple[str, bool]]]:
+    """The silver rows of a wave, its line on families and its warning lines."""
     name = config.waves.family_file[year]
     family = _read_bronze(bronze_dir, name, str(year), hashes)
     rows = build_wave(year, individual, family, config)
-    return rows, count_families(rows, family, year, config)
+    warnings = [
+        (
+            f"{year} warning {variable}: a code outside the codebook; the education of "
+            "these persons counts as an answer only if it is the first or has changed",
+            True,
+        )
+        for variable in unknown_checkpoints(rows, family, year, config)
+    ]
+    return rows, count_families(rows, family, year, config), warnings
 
 
 def _repair(
@@ -136,6 +153,7 @@ def _write_report(
         "panel_families.csv": pl.concat(families),
         "demographics.csv": pl.concat(count_demographics(rows) for rows in waves),
         "repairs.csv": pl.concat(count_repairs(rows) for rows in waves),
+        "education_zeros.csv": count_education_zeros(pl.concat(waves)),
     }
     for name, table in tables.items():
         temporary = reports_dir / f"{name}.tmp"

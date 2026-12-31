@@ -5,7 +5,7 @@ files:
     {
       variables: [
         V442, V801, V607,
-        # not read yet: for the repair between waves (D-146)
+        # education category: only checks the repair (D-150)
         V794,
       ],
     }
@@ -13,7 +13,7 @@ files:
     {
       variables: [
         V1102, V1490, V1365,
-        # not read yet: for the repair between waves (D-146)
+        # education category: only checks the repair (D-150)
         V1485,
       ],
     }
@@ -21,7 +21,7 @@ files:
     {
       variables: [
         V1802, V2202, V2072,
-        # not read yet: for the repair between waves (D-146)
+        # education category: only checks the repair (D-150)
         V2197,
       ],
     }
@@ -29,7 +29,7 @@ files:
     {
       variables: [
         V2402, V2828, V2670,
-        # not read yet: for the repair between waves (D-146)
+        # education category: only checks the repair (D-150)
         V2791,
       ],
     }
@@ -37,7 +37,7 @@ files:
     {
       variables: [
         V3002, V3300, V3181,
-        # not read yet: for the repair between waves (D-146)
+        # education category: only checks the repair (D-150)
         V3241, V3216,
       ],
     }
@@ -45,7 +45,7 @@ files:
     {
       variables: [
         V3402, V3720, V3598,
-        # not read yet: for the repair between waves (D-146)
+        # education category: only checks the repair (D-150)
         V3663, V3638,
       ],
     }
@@ -54,7 +54,6 @@ files:
     {
       variables: [
         V4302, V5096, V4603,
-        # not read yet: for the repair between waves (D-146)
         V4658, V4694, V4755,
       ],
     }
@@ -62,7 +61,6 @@ files:
     {
       variables: [
         V5202, V5662, V5650,
-        # not read yet: for the repair between waves (D-146)
         V5578, V5566,
       ],
     }
@@ -70,7 +68,6 @@ files:
     {
       variables: [
         V5702, V6209, V6197,
-        # not read yet: for the repair between waves (D-146)
         V6127, V6115,
       ],
     }
@@ -78,7 +75,6 @@ files:
     {
       variables: [
         V6302, V6802, V6790,
-        # not read yet: for the repair between waves (D-146)
         V6724, V6712,
       ],
     }
@@ -86,7 +82,6 @@ files:
     {
       variables: [
         V6902, V7447, V7435,
-        # not read yet: for the repair between waves (D-146)
         V7357, V7345,
       ],
     }
@@ -94,7 +89,6 @@ files:
     {
       variables: [
         V7502, V8099, V8087,
-        # not read yet: for the repair between waves (D-146)
         V8009, V7997,
       ],
     }
@@ -102,7 +96,6 @@ files:
     {
       variables: [
         V8202, V8723, V8711,
-        # not read yet: for the repair between waves (D-146)
         V8633, V8621,
       ],
     }
@@ -110,7 +103,6 @@ files:
     {
       variables: [
         V8802, V9408, V9419,
-        # not read yet: for the repair between waves (D-146)
         V9319, V9307,
       ],
     }
@@ -118,15 +110,14 @@ files:
     {
       variables: [
         V10002, V11055, V11065,
-        # not read yet: for the repair between waves (D-146)
         V10966, V10954,
       ],
     }
   FAM1985:
     {
       variables: [
-        V11102, V11938, V12426, V12293,
-        # not read yet: for the repair between waves (D-146)
+        V11102, V11938, V12426, V12293, V11945, V12300,
+        # school dates of the education repair
         V11947, V11958, V11963, V12302, V12313, V12318,
       ],
     }
@@ -134,47 +125,41 @@ files:
     {
       variables: [
         V12502, V13565, V13665, V13500,
-        # not read yet: for the repair between waves (D-146)
-        V13533, V13484,
+        V13533, V13484, V13568, V13503,
       ],
     }
   FAM1987:
     {
       variables: [
         V13702, V14612, V14712, V14547,
-        # not read yet: for the repair between waves (D-146)
-        V14580, V14531,
+        V14580, V14531, V14615, V14550,
       ],
     }
   FAM1988:
     {
       variables: [
         V14802, V16086, V16187, V16021,
-        # not read yet: for the repair between waves (D-146)
-        V16054, V16005,
+        V16054, V16005, V16089, V16024,
       ],
     }
   FAM1989:
     {
       variables: [
         V16302, V17483, V17565, V17418,
-        # not read yet: for the repair between waves (D-146)
-        V17451, V17402,
+        V17451, V17402, V17486, V17421,
       ],
     }
   FAM1990:
     {
       variables: [
         V17702, V18814, V18916, V18749,
-        # not read yet: for the repair between waves (D-146)
-        V18782, V18733,
+        V18782, V18733, V18817, V18752,
       ],
     }
   FAM1991:
     {
       variables: [
         V19002, V20114, V20216, V20049,
-        # not read yet: for the repair between waves (D-146)
         V20082, V20033,
       ],
     }
@@ -182,7 +167,6 @@ files:
     {
       variables: [
         V20302, V21420, V21522, V21355,
-        # not read yet: for the repair between waves (D-146)
         V21388, V21339,
       ],
     }
@@ -190,7 +174,6 @@ files:
     {
       variables: [
         V21602, V23276, V23336, V23212,
-        # not read yet: for the repair between waves (D-146)
         V23245, V23196,
       ],
     }
@@ -198,7 +181,6 @@ files:
     {
       variables: [
         ER2002, ER3944, ER4159A, ER3883,
-        # not read yet: for the repair between waves (D-146)
         ER3917, ER3863,
       ],
     }
@@ -206,7 +188,6 @@ files:
     {
       variables: [
         ER5002, ER6814, ER6999A, ER6753,
-        # not read yet: for the repair between waves (D-146)
         ER6787, ER6733,
       ],
     }
@@ -214,7 +195,6 @@ files:
     {
       variables: [
         ER7002, ER9060, ER9250A, ER8999,
-        # not read yet: for the repair between waves (D-146)
         ER9033, ER8979,
       ],
     }
@@ -222,7 +202,6 @@ files:
     {
       variables: [
         ER10002, ER11848, ER12223A, ER11760,
-        # not read yet: for the repair between waves (D-146)
         ER11812, ER11731,
       ],
     }
@@ -230,7 +209,6 @@ files:
     {
       variables: [
         ER13002, ER15928, ER16423, ER15836,
-        # not read yet: for the repair between waves (D-146)
         ER15890, ER15805,
       ],
     }
@@ -238,7 +216,6 @@ files:
     {
       variables: [
         ER17002, ER19989, ER20369, ER19897,
-        # not read yet: for the repair between waves (D-146)
         ER19951, ER19866,
       ],
     }
@@ -246,7 +223,6 @@ files:
     {
       variables: [
         ER21002, ER23426, ER24150, ER23334,
-        # not read yet: for the repair between waves (D-146)
         ER23388, ER23303,
       ],
     }
@@ -254,7 +230,6 @@ files:
     {
       variables: [
         ER25002, ER27393, ER28049, ER27297,
-        # not read yet: for the repair between waves (D-146)
         ER27352, ER27263,
       ],
     }
@@ -262,7 +237,6 @@ files:
     {
       variables: [
         ER36002, ER40565, ER41039, ER40472,
-        # not read yet: for the repair between waves (D-146)
         ER40527, ER40438,
       ],
     }
@@ -270,7 +244,7 @@ files:
     {
       variables: [
         ER42002, ER46543, ER46983, ER46449,
-        # not read yet: for the repair between waves (D-146)
+        # school dates of the education repair
         ER46554, ER46565, ER46570, ER46460, ER46471, ER46476,
       ],
     }
@@ -278,7 +252,6 @@ files:
     {
       variables: [
         ER47302, ER51904, ER52407, ER51810,
-        # not read yet: for the repair between waves (D-146)
         ER51865, ER51771,
       ],
     }
@@ -347,8 +320,10 @@ files:
         ER30694, ER30738, ER30811, ER33106, ER33206, ER33306, ER33406, ER33506,
         ER33606, ER33706, ER33806, ER33906, ER34006, ER34106, ER34206, ER34307,
         ER34506, ER34706, ER34906, ER35106,
-        # not read yet: for the repair between waves (D-146): 1995 module
-        ER33225, ER33227, ER33228,
+        # 1995 module: grade and GED
+        ER33227, ER33228,
+        # 1995 module: last year in school
+        ER33225,
       ],
       decimals: [
         ER30019, ER30042, ER30066, ER30090, ER30116, ER30137, ER30159, ER30187,

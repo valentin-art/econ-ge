@@ -46,6 +46,10 @@ def individual_frame() -> pl.DataFrame:
         columns[variable] = pl.Series([0], dtype=pl.Int64)
     for variable in CONFIG.by_wave.individual.educ_code.values():
         columns[variable] = pl.Series([12], dtype=pl.Int64)
+    education = CONFIG.education
+    module = education.module
+    for variable in (module.grade, module.ged, education.school_dates.module):
+        columns[variable] = pl.Series([0], dtype=pl.Int64)
     # In 1968 `family_id` is ER30001 itself.
     columns["ER30001"] = pl.Series([17], dtype=pl.Int64)
     columns["ER30002"] = pl.Series([1], dtype=pl.Int64)
@@ -55,7 +59,26 @@ def individual_frame() -> pl.DataFrame:
 def family_frame(number: pl.Series) -> pl.DataFrame:
     """The family numbers and every family variable any wave uses, all coded 1."""
     head, spouse = CONFIG.by_wave.reference_person, CONFIG.by_wave.spouse
-    lists = (head.race3, head.marital_status, spouse.race3)
+    education = CONFIG.education
+    lists = (
+        head.race3,
+        head.marital_status,
+        spouse.race3,
+        education.checkpoint.reference_person,
+        education.checkpoint.spouse,
+        education.ged.reference_person,
+        education.ged.spouse,
+        education.wife_interview,
+        *(
+            getattr(by_role, role)
+            for by_role in (
+                education.school_dates.high_school,
+                education.school_dates.last_college,
+                education.school_dates.degree,
+            )
+            for role in ("reference_person", "spouse")
+        ),
+    )
     one = pl.lit(1, pl.Int64)
     return number.to_frame().with_columns(
         one.alias(variable) for years in lists for variable in years.values()
@@ -125,6 +148,22 @@ def test_every_wave_is_written_with_a_manifest(
         "output_sha256": {name: sha256(silver / name) for name in outputs},
     }
     assert not (tmp_path / "data").exists()
+
+
+def test_an_unknown_checkpoint_code_warns_and_writes(psid_root, bronze):
+    path = family_path(bronze, 1999)
+    variable = CONFIG.education.checkpoint.reference_person[1999]
+    family = pl.read_parquet(path)
+    family.with_columns(pl.lit(7777, pl.Int64).alias(variable)).write_parquet(path)
+
+    warning = (
+        f"1999 warning {variable}: a code outside the codebook; the education of these "
+        "persons counts as an answer only if it is the first or has changed\n"
+    )
+    expected = DONE.replace("1999 pass\n", "1999 pass\n" + warning)
+
+    assert invoke() == (0, expected, "")
+    assert (psid_root / "silver" / "psid" / "1999.parquet").is_file()
 
 
 def test_two_runs_give_equal_files(psid_root, bronze):

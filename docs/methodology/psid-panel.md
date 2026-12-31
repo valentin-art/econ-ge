@@ -96,7 +96,7 @@ Two weights are kept as delivered (D-140). There is no `weight` column: each fin
 ## Repair between waves
 
 The step runs on all waves before silver is written (D-146). The rules of age, education and race are in
-[psid-demographics.md](psid-demographics.md); so far age and race are built. The repaired waves are validated again, and a
+[psid-demographics.md](psid-demographics.md); age, race and education are built. The repaired waves are validated again, and a
 failure is one line that starts with `repair`.
 
 - The codes of each wave are cleaned first. Then all waves are taken together and a value is repaired from the same person's
@@ -120,6 +120,12 @@ Silver is written only if every wave passes; otherwise the earlier version stays
 | `person_key`, `schema` | a person is repeated in a wave; a key or weight column is missing; two names differ only in case; a column has another type than expected, or a weight or the relation of a person in the family unit is missing or a weight is below 0 |
 | `written_file` | a file read back from the disk differs from what was written; the files can then be mixed, and no manifest is left |
 
+A check stops the job only if the data would be wrong and no rule covers the case (D-160). A line with `warning` does not stop it:
+the question "new reference person" or "new spouse" has an empty code or one other than 1, 5 or, for a spouse, 0. The silver is
+written, and the education of these persons follows the rule for such codes ([Education](psid-demographics.md#education)).
+Nothing has to be done; the line names the wave and the variable to look up in the codebook.
+
 The report for the user has the persons and weights by wave, sample and status, the families by wave, the shares by sex, age
-and education ([report](psid-demographics.md#report)), and the statuses of the repaired values. It stays under `PSID_ROOT`;
+and education ([report](psid-demographics.md#report)), the statuses of the repaired values, and the persons with zero years of
+education. It stays under `PSID_ROOT`;
 the job prints only that it was written.

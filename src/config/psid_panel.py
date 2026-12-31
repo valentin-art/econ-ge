@@ -31,8 +31,7 @@ DEMOGRAPHIC_COLUMNS = (
     "_prov_age_missing",
     "_prov_sex_missing",
     "educ_code",
-    "educ_years",
-    "educ_group",
+    "educ_years_reported",
     "educ_scheme",
     "_prov_educ_years_missing",
     "race3_reported",
@@ -41,6 +40,10 @@ DEMOGRAPHIC_COLUMNS = (
     "marital_status",
     "_prov_race3_missing",
     "_prov_marital_status_missing",
+    # Not in silver either: the repair turns them into the education columns.
+    "_educ_value",
+    "_educ_asked",
+    "_educ_school_year",
 )
 # Added by the repair over all waves (D-146).
 REPAIRED_COLUMNS = (
@@ -49,6 +52,11 @@ REPAIRED_COLUMNS = (
     "_prov_age",
     "race3",
     "_prov_race3",
+    "educ_answer",
+    "educ_school_year",
+    "educ_years",
+    "educ_group",
+    "_prov_educ_years",
     "children_in_family",
 )
 # The only gaps: 1968 has no sequence number and the cross-section weight starts in 1997.
@@ -145,6 +153,80 @@ class ByWave(_Strict):
         return self
 
 
+class RoleVariables(_Strict):
+    """Per role of the family file, survey year -> variable."""
+
+    reference_person: VariableByYear
+    spouse: VariableByYear
+
+
+class RoleWaves(_Strict):
+    reference_person: tuple[int, ...]
+    spouse: tuple[int, ...]
+
+
+class EducationModule(_Strict):
+    """The education module of one wave, in the individual file."""
+
+    year: int
+    grade: str = Field(min_length=1)
+    ged: str = Field(min_length=1)
+
+
+class SchoolDateCodes(_Strict):
+    """The codes `first` to `last` give the year `code + add`."""
+
+    first: int
+    last: int
+    add: int = 0
+
+    @model_validator(mode="after")
+    def check_codes(self) -> "SchoolDateCodes":
+        if self.first > self.last:
+            raise ValueError(f"school date codes end before they start: {self.first}")
+        return self
+
+
+class SchoolDates(_Strict):
+    """When school ended: per role in the family file, `module` in the individual one."""
+
+    high_school: RoleVariables
+    last_college: RoleVariables
+    degree: RoleVariables
+    module: str = Field(min_length=1)
+    codes: dict[int, SchoolDateCodes]
+
+
+class EducationRules(_Strict):
+    """Which education records are own answers, and who has a GED (D-156)."""
+
+    checkpoint: RoleVariables
+    asked_all: RoleWaves
+    first_or_changed: RoleWaves
+    ged: RoleVariables
+    wife_interview: VariableByYear
+    module: EducationModule
+    school_dates: SchoolDates
+
+    @model_validator(mode="after")
+    def check_school_dates(self) -> "EducationRules":
+        dates = self.school_dates
+        lists = (dates.high_school, dates.last_college, dates.degree)
+        for role in RoleVariables.model_fields:
+            high_school, college, degree = (set(getattr(v, role)) for v in lists)
+            if not high_school == college == degree:
+                raise ValueError(
+                    f"school_dates {role}: the three lists differ in waves"
+                )
+        variables = [v for by_role in lists for _, y in by_role for v in y.values()]
+        _check_unique("variables", [*variables, dates.module])
+        dated = {y for by_role in lists for _, years in by_role for y in years}
+        odd = sorted(set(dates.codes) ^ (dated | {self.module.year}))
+        if odd:
+            raise ValueError(f"school_dates codes: missing or extra waves {odd}")
+        return self
+
+
 class RoleBand(_Strict):
     """The relation codes of the waves `first` to `last` (D-142)."""
 
@@ -184,10 +266,12 @@ class LatinoRace(_Strict):
 
 
 class RepairRules(_Strict):
-    """The rules of the repair between waves (D-148, D-151, D-154, D-155)."""
+    """The rules of the repair between waves (D-148, D-151, D-154, D-155, D-157)."""
 
     max_age: int
     corrected_from: int
+    educ_min_answers: int
+    educ_growth_age: int
     race_copy_years: tuple[int, int]
     latino_race: tuple[LatinoRace, ...]
 
@@ -217,6 +301,7 @@ class PsidPanelConfig(_Strict):
     by_wave: ByWave
     # Silver name -> individual file variable that does not change between waves.
     person: dict[str, Annotated[str, Field(min_length=1)]]
+    education: EducationRules
     repair: RepairRules
     samples: dict[Sample, tuple[int, int]] = Field(min_length=5)
     roles: tuple[RoleBand, ...]
@@ -246,6 +331,22 @@ class PsidPanelConfig(_Strict):
         listed |= set(self.person.values())
         by_wave = [v for _, years in self.by_wave.individual for v in years.values()]
         _check_unique("variables", [*listed, *by_wave])
+        return self
+
+    @model_validator(mode="after")
+    def check_education_waves(self) -> "PsidPanelConfig":
+        rules = self.education
+        waves = sorted(self.by_wave.individual.educ_code)
+        for role in RoleWaves.model_fields:
+            listed = [
+                *getattr(rules.checkpoint, role),
+                *getattr(rules.asked_all, role),
+                *getattr(rules.first_or_changed, role),
+            ]
+            if sorted(listed) != waves:
+                odd = sorted(set(listed) ^ set(waves))
+                odd += sorted(y for y, count in Counter(listed).items() if count > 1)
+                raise ValueError(f"education {role}: not in exactly one list: {odd}")
         return self
 
     @model_validator(mode="after")

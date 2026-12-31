@@ -166,6 +166,9 @@ REPAIR_SCHEMA = {
     "sample": pl.String,
     "_prov_age": pl.String,
     "_prov_race3": pl.String,
+    # Null unless a test sets them, so no person is in the ages of education.
+    "age": pl.Int64,
+    "_prov_educ_years": pl.String,
 }
 
 

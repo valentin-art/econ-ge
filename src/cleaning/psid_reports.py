@@ -5,13 +5,15 @@ import polars as pl
 # Right-closed: each edge is the last age of its band.
 _AGE_EDGES = (15, 24, 34, 44, 54, 64)
 _AGE_BANDS = ("0-15", "16-24", "25-34", "35-44", "45-54", "55-64", "65+")
+# The reports cover education at these ages only; silver has it at every age.
+_EDUC_AGES = (25, 64)
 
 
 def count_demographics(rows: pl.DataFrame) -> pl.DataFrame:
     """Persons and shares by sex, age band and education group, of one wave."""
     persons = _analysed(rows)
     age_band = pl.col("age").cut(_AGE_EDGES, labels=_AGE_BANDS)
-    adults = persons.filter(pl.col("age").is_between(25, 64))
+    adults = persons.filter(pl.col("age").is_between(*_EDUC_AGES))
     return pl.concat(
         [
             _shares(persons, "sex", pl.col("sex")),
@@ -22,9 +24,31 @@ def count_demographics(rows: pl.DataFrame) -> pl.DataFrame:
 
 
 def count_repairs(rows: pl.DataFrame) -> pl.DataFrame:
-    """Persons and unweighted shares by repair status of age and race, of one wave."""
+    """Persons and unweighted shares by repair status of age, race and education, of
+    one wave; education at the ages of `demographics.csv`."""
     persons = _analysed(rows)
-    return pl.concat([_statuses(persons, "age"), _statuses(persons, "race3")])
+    adults = persons.filter(pl.col("age").is_between(*_EDUC_AGES))
+    return pl.concat(
+        [
+            _statuses(persons, "age"),
+            _statuses(persons, "race3"),
+            _statuses(adults, "educ_years"),
+        ]
+    )
+
+
+def count_education_zeros(rows: pl.DataFrame) -> pl.DataFrame:
+    """Persons with zero years by birth decade and sample, each once; all waves."""
+    decade = (pl.col("birth_year") // 10 * 10).cast(pl.String).fill_null("missing")
+    return (
+        _analysed(rows)
+        # Only the rule for the code 0 gives 0 years.
+        .filter(pl.col("educ_years") == 0)
+        .unique("person_id")
+        .group_by(birth_decade=decade, sample="sample")
+        .agg(persons=pl.len())
+        .sort("birth_decade", "sample")
+    )
 
 
 def _analysed(rows: pl.DataFrame) -> pl.DataFrame:

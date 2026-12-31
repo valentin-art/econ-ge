@@ -69,15 +69,30 @@ class PsidSilverRow(pt.Model):
     educ_code: int | None = pt.Field(
         dtype=pl.Int64, description="Education code of the wave, as delivered"
     )
+    educ_years_reported: float | None = pt.Field(
+        dtype=pl.Float64, ge=1, le=17, description="Years of school as delivered"
+    )
     # From 0: the repair phase gives 0 years to some persons (D-149).
     educ_years: float | None = pt.Field(
-        dtype=pl.Float64, ge=0, le=17, description="Years of school completed"
+        dtype=pl.Float64, ge=0, le=17, description="Years of school, repaired (D-157)"
     )
     educ_group: int | None = pt.Field(
         dtype=pl.Int8, ge=1, le=4, description="Below 12, 12, 13-15, 16 and more"
     )
     educ_scheme: Literal["psid_years_educ4"] = pt.Field(
         dtype=pl.String, description="Coding behind educ_years and educ_group"
+    )
+    educ_answer: float | None = pt.Field(
+        dtype=pl.Float64,
+        ge=1,
+        le=17,
+        description="The person's own answer in the wave; null for a copy (D-156)",
+    )
+    educ_school_year: int | None = pt.Field(
+        dtype=pl.Int64,
+        ge=1901,
+        le=2009,
+        description="When school ended, with the answer of the wave (D-157)",
     )
     race3_reported: int | None = pt.Field(
         dtype=pl.Int8, ge=1, le=3, description="1 white, 2 black, 3 other, of the wave"

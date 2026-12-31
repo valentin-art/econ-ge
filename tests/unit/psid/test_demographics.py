@@ -144,14 +144,15 @@ def test_education_of_a_code(code, years, group, missing):
     assert result.to_dicts() == [
         {
             "educ_code": code,
-            "educ_years": years,
-            "educ_group": group,
+            "educ_years_reported": years,
             "educ_scheme": "psid_years_educ4",
             "_prov_educ_years_missing": missing,
         }
     ]
-    assert result.schema["educ_years"] == pl.Float64
-    assert result.schema["educ_group"] == pl.Int8
+    assert result.schema["educ_years_reported"] == pl.Float64
+    grouped = result.select(group=group_of_years(pl.col("educ_years_reported")))
+    assert grouped["group"].to_list() == [group]
+    assert grouped.schema["group"] == pl.Int8
 
 
 @pytest.mark.parametrize(
@@ -182,10 +183,12 @@ def test_a_wave_without_an_education_variable(year):
     assert result.select("^.*educ.*$").to_dicts() == [
         {
             "educ_code": None,
-            "educ_years": None,
-            "educ_group": None,
+            "educ_years_reported": None,
             "educ_scheme": "psid_years_educ4",
             "_prov_educ_years_missing": False,
+            "_educ_value": None,
+            "_educ_asked": False,
+            "_educ_school_year": None,
         }
     ]
     assert result.schema == build(1983, {}).schema
@@ -197,7 +200,7 @@ def test_the_wave_keeps_the_code_behind_missing_years():
     result = build(1983, *people)
 
     assert result["educ_code"].to_list() == [99, 14]
-    assert result["educ_years"].to_list() == [None, 14.0]
+    assert result["educ_years_reported"].to_list() == [None, 14.0]
     assert result["_prov_educ_years_missing"].to_list() == [True, False]
 
 
@@ -209,10 +212,12 @@ def test_the_wave_keeps_the_code_behind_missing_years():
         ("educ_group", 0),
         ("educ_group", 5),
         ("educ_scheme", None),
+        ("educ_years_reported", 0.0),
+        ("educ_school_year", 1900),
     ],
 )
 def test_the_schema_refuses_bad_education(column, value):
-    frame = build(1983, {})
+    frame = repair_panel(build(1983, {}), CONFIG)
     changed = frame.with_columns(pl.lit(value, frame.schema[column]).alias(column))
 
     with pytest.raises(PsidCheckError) as error:

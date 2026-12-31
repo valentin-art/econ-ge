@@ -2,14 +2,14 @@
 
 The rules for age, race, education, marital status and children in the PSID panel. The panel itself is described in
 [psid-panel.md](psid-panel.md). Silver holds the values reported in each wave (EP-96). The age (D-148) and
-the race (D-151) are also repaired between waves; the steps for education (D-150) are not built yet. This document gives no figures
+the race (D-151) are also repaired between waves; so is education (D-150, D-156 to D-158). This document gives no figures
 from the data (D-134).
 
 A code that gives no value becomes null, and `_prov_<name>_missing` is true there. The flag is false in a wave without the
 variable. For race and marital status it is true only for a person with a record of their own in the family file: the
 reference person, and for race also the spouse with code 2 (to 1982), 20 or 22. The other spouses, codes 9, 88, 90 and 92,
-have no such record, so their race of the wave is null. The flags of age and race describe the values of the wave,
-`age_reported` and `race3_reported`, not the repaired ones.
+have no such record, so their race of the wave is null. The flags of age, race and education describe the values of the wave,
+`age_reported`, `race3_reported` and `educ_years_reported`, not the repaired ones.
 
 ## Age
 
@@ -47,32 +47,62 @@ says `reported`, `filled` (no own value in the wave) or `corrected`.
 17 means some postgraduate work; in 1976–1982 it was recoded to 16 for heads and wives.
 
 **The code 0** means no schooling, not applicable, or, in 1968, still in school. It is missing at first and becomes 0 years
-only for a person who gave it as a reference person or spouse after 1968 and has no other answer in any wave.
+only for a person who gave it as a reference person or spouse after 1968 and has no other answer in any wave (D-149). The rows
+where they gave it get 0 at any age, their other rows from age 25 (D-158).
 
-**Real answers and copies.** Reference persons and spouses were asked when they were new in that role; the checkpoint "new
-head / new wife" of each wave shows it. Everyone was asked again in 1975, 1985 and 2009, all wives in 1972, wives with a
-questionnaire of their own in 1976, and persons aged 5–49 in 1995; from 2013 there is an update in every wave. Other answers
-are copies. The school dates come from 1985, 1995 and 2009.
+**Answers and copies (D-156).** Most records of reference persons and spouses repeat an older answer. Only answers enter the repair:
 
-**Repair, in this order (D-150):**
+| Who | Waves | The record is an answer |
+|---|---|---|
+| Anyone | first valid record | always |
+| Reference person | 1968, 1975, 1985, 2009 | always |
+| Reference person | 1972, from 2013 | if it differs from the person's previous valid record |
+| Spouse | 1968, 1972, 1975, 1985, 2009 | always |
+| Spouse | from 2013 | if it differs from the person's previous valid record |
+| Spouse | 1976 | with an interview of her own, or if new in the role |
+| Reference person and spouse | 1995 | with a grade in the education module, or if new in the role |
+| Reference person and spouse | the other waves | if the checkpoint says "new" |
+| Other members of the family unit | every wave | always |
+| Persons outside the family unit | every wave | never |
+
+In every wave with a checkpoint, also 1976 and 1995, an unknown or empty code makes the record an answer if it differs from the person's
+previous valid record (D-160).
+
+A spouse is here a person with a record of their own in the family file; other spouse codes count as other members.
+
+**The module of 1995 (D-156).** Its grade replaces the copy in the answer, not in `educ_years_reported`; a grade below 12 with a GED is 12.
+
+**GED (D-159).** The individual file gives a reference person or spouse with a GED at least 12 years. The codebook describes 1985–1990 differently, so there
+a grade below 12, also 0, with a GED status in the family file becomes 12 in the answer. In the current file no value needs it.
+A GED sets no floor for a repaired copy: it takes the value of the answers around it.
+
+**Repair, in this order (D-150, D-157):**
 
 1. Special codes and 0 become missing.
-2. From three answers: the non-decreasing series nearest to the answers. 12, 12, 10, 12 becomes 12, 12, 12, 12; 10, 12, 14,
-   16 does not change.
-3. From four answers and at 25 or over: a single odd first or last answer takes its neighbour's value.
-4. Late growth: a rise after copied answers moves to the years when it happened. Real answers do not change.
-   - **With a school date.** E is the year that belongs to the new answer: high school graduation for 12, the degree for 16,
-     the last year in college for 13–15 and 17, the last year in school in 1995. Copies from E on take the new answer.
-     Earlier copies take the larger of the old answer and the new one less one year for each year before E. This works at
-     any age. Example: 13 in 1979, copied to 1984, 16 in 1985 with a degree in 1984 becomes 13, 13, 13, 14, 15, 16, 16.
-   - **Without one** (no date, a date not later than the last real answer, still in school). If the last real answer was
-     given before 25, the copies grow by one year a calendar year up to the next answer: with 13 at age 20 the same case
-     becomes 13, 14, 15, 16, 16, 16, 16. From 25 the rise stays where it was reported.
-5. Missing years between equal answers are filled; between different answers of one group only the group is filled. At 25 or
-   over the nearest earlier answer is used, or the nearest later one.
-6. The group follows from the years.
+2. From three answers: the non-decreasing series nearest to the answers, made of values the person gave. 12, 12, 10, 12 becomes 12, 12, 12, 12;
+   10, 12, 14, 16 does not change. Between equally near series the one with the values given more often wins (12, 10, 12
+   becomes 12, 12, 12), then the one that keeps the later answers (12, 10, 14 becomes 10, 10, 14).
+3. Copies and waves without a value between two answers:
+   - Equal answers: the same value.
+   - A rise with a school date E, later than the wave of the earlier answer and not later than the wave of the new one: from
+     E on the new answer; before E the larger of the old answer and the new one less one year for each year before E. This works
+     at any age. Example: 13 in 1979, copied to 1984, 16 in 1985 with a degree in 1984 becomes 13, 13, 13, 14, 15, 16, 16.
+   - A rise without such a date, the earlier answer given before 25: one year more each calendar year, up to the new answer. With 13
+     at age 20 the same case becomes 13, 14, 15, 16, 16, 16, 16.
+   - Otherwise, also when the answers fall or the age is unknown: the earlier answer until the next one.
+4. After the last answer a copy keeps it, and a wave without a value takes it from age 25. Before the first answer waves are
+   filled with it from age 25.
+5. The group follows from the years.
 
-With one or two answers nothing is corrected. Some jumps will stay; the phase notebooks show them. The categories in the family files of 1969–1974 only check the result.
+**School dates** come from 1985, 1995 and 2009, for reference persons and spouses. For 12 it is the year of high school
+graduation; for 16 the year of the degree, else the last year in college; for 13–15 and 17 the last year in college; in 1995
+the last year in school. The date of an answer that step 2 changed is not used.
+
+`_prov_educ_years` says `reported`, `filled` (no reported value) or `corrected`. `educ_answer` holds the person's own
+answer before step 2 and is null for a copy; `educ_school_year` holds its school date.
+
+With one or two answers nothing is corrected. A single odd first or last answer stays (D-157); the phase notebook marks it. The categories
+in the family files of 1969–1974 only check the result.
 
 ## Marital status and children
 
@@ -91,6 +121,9 @@ With one or two answers nothing is corrected. Some jumps will stay; the phase no
 in the family unit in the sample for analysis (D-139); education only at ages 25–64. Missing values are a line of their own
 and part of the total.
 
-`repairs.csv` gives, for `age` and `race3`, the persons and the unweighted share of each status by wave: `reported`, `filled`,
+`repairs.csv` gives, for `age`, `race3` and, at ages 25–64, `educ_years`, the persons and the unweighted share of each status by wave: `reported`, `filled`,
 `corrected` or `missing`. It covers the same persons, and missing values are part of the total (D-146). A status that nobody has
 in a wave has no line.
+
+`education_zeros.csv` gives the persons with zero years (D-149, D-158) by birth decade and sample. It covers the same persons at any age, and
+each is counted once over all waves; `missing` is an unknown birth year. The age limits hold for the reports only: silver has the education at every age.
