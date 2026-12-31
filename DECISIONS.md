@@ -1523,3 +1523,33 @@ frequent race only if the person has no other independent answer; with Latino an
 1997 to 2003 and white in 2005 and 2007 gives white. The copies of 1973–1984 still come last, as in D-151. Rejected: a Latino answer
 as an ordinary "other", where the group depends on the years a person was interviewed; answers from 2005 above all, which
 ignores 1985–1989.
+
+## D-156. PSID education: which records are answers, and GED holders
+
+2026-12-31 (EP-98). Refines D-150. The nearest series and the limit of three answers use only a person's own answers, not the
+copies between them. Heads and wives answer when the checkpoint of the wave says they are new, and in the waves that asked
+everyone. From 2013, and for heads in 1972, their record is an answer only if it differs from the previous one. Other
+members of the family were asked every wave, so each of their records is an answer. A person's first valid record always is
+one; otherwise a record outside the family unit is not. In 1995 the answer of a head or wife is the grade of the
+education module, because the individual file holds a copy. In 1985–1990 the individual file gives a head or wife with a GED the completed
+grade, while the waves before and after give 12: with a GED status in the family file, a grade below 12, also 0, becomes 12. This
+needs twelve new variables in bronze (FAM1985–FAM1990). `educ_years_reported` keeps the delivered value. Rejected: every record as an
+answer, where the longest copied value wins; a GED correction for 1985 only, which leaves those who became heads or wives in
+1986–1990 one group too low.
+
+## D-157. PSID education: nearest series, one filling rule, no step for the ends
+
+2026-12-31 (EP-98). Amends D-150. Step 2 stays; between equally near series the one with the values given more often wins, then the
+one that keeps the later answers: 12, 10, 12 becomes 12, 12, 12 and 12, 10, 14 becomes 10, 10, 14. Step 3 is dropped: after step 2 a single odd first or last
+answer can only be a rise, and the step would erase real degrees; the phase notebook marks such answers and says if a school
+date confirms them. Steps 4 and 5 become one rule for copies and for waves without a value: equal answers fill the gap; a rise is placed
+by the school date, or grows by a year a calendar year if the earlier answer was given before 25; otherwise the earlier answer holds until
+the next. After the last answer a copy keeps it, and a row without a value takes it only from 25; before the first answer
+rows are filled only from 25. A school date counts in the wave of its own year. Rejected: D-150 step 3 with five conditions, much
+rule for few cases; empty years between answers of different groups.
+
+## D-158. PSID education: the rows that get zero years
+
+2026-12-31 (EP-98). Refines D-149, whose condition does not change. Such a person gets 0 years in each row where they gave 0 as
+reference person or spouse, at any age, and in every other row from age 25. The zeros are marked as filled. Rejected: 0 in every row, also in childhood;
+0 only where it was given, which leaves gaps.

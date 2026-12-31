@@ -455,35 +455,16 @@ analysis, the open questions and the tickets belong to the start of each phase.
 - **Done when:** a person's `age` grows by exactly the years between waves, a person has at most one `race3`, and the filled and
   corrected values of both are reported per wave. The phase notebook counts the rows whose computed age is impossible.
 
-## Phase draft: PSID repair of education
+## Phase EP-98. PSID repair of education
 
 - **Layer:** silver.
 - **Goal:** one consistent history of education for each person.
-- **Scope:** the steps of D-150 in the repair step of EP-97, the code 0 of D-149, the reports. About 380 lines in three tickets:
-  real answers and the nearest non-decreasing series; school dates (steps 3 and 4); zeros, filling, groups and reports.
-- **Decisions:** D-146, D-149, D-150.
-- **Variables:** all are in bronze if the recommendations below are taken. Silver still needs the 27 checkpoints "new head" and
-  "new wife" (1976–1984, 1986–2007, 2011), `V4755` (1976), the school dates of 1985 (two-digit years) and 2009, and the 1995 module
-  (`ER33225`, `ER33227`, `ER33228`).
-- **To settle at the start** (found by the architect of EP-97; the recommendation comes first):
-  1. What counts as an answer in the limits of three and four and in the nearest series: only real answers, not every
-     record. By records, a wife with 12 in 1977 (copied to 1984), 10 in 1985 (copied to 2007) and 12 from 2009 becomes 10
-     to 2007; by answers she has 12 throughout.
-  2. Records from 2013 on, and records of persons who are not head or wife: a new answer only if the value changed. The
-     alternative "year education last updated" needs new bronze variables.
-  3. The 1995 answer: the module's own grade `ER33227` where it is 1–17 (a GED counts as 12), else `ER33215`.
-  4. Ties of the nearest series (12, 10, 12 can become 12, 12, 12 or 10, 10, 12): the value given more often, then the latest.
-  5. When a first or last answer is odd (step 3): at least four answers, its two nearest answers equal, both it and its neighbour
-     given at 25 or over, no school date that confirms the change, and a last answer not from 2013 on. As written, step 3 erases a
-     degree that step 4 should place.
-  6. The code 0 of 1976–1978 includes persons who did not stop school, so it should not count for 0 years (changes D-149).
-  7. The year of a school date counts as reached in the wave of that year, as in the example of the methodology.
-- **To check in the codebooks:** code 1 means "new" in every checkpoint; the codes of `V4755`; whether `ER33215` already includes
-  the module; the code 0 of `ER30197`, `ER30226`, `ER30255`; the codes of the 1969–1974 categories.
-- **To check by tests:** the limits of three and four answers in D-150.
+- **Scope:** the person's own answers and the corrections of 1985–1990 and 1995; the nearest non-decreasing series; one filling rule with
+  school dates; zero years; the reports. Bronze gets twelve GED variables of 1985–1990.
+- **Decisions:** D-146, D-149, D-150, D-156, D-157, D-158.
 - **Done when:** the falls and jumps in education that stay are counted and shown in the notebook beside those before the
-  repair, the zeros that stay are reported by birth year and sample, the repaired values are reported per wave, and the filled
-  education is compared with the categories of 1969–1974.
+  repair, a single odd first or last answer is marked there, the zeros that stay are reported by birth decade and sample, the repaired values are
+  reported per wave, and the filled education is compared with the categories of 1969–1974.
 
 ## Phase draft: PSID labour supply
 
