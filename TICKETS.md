@@ -96,3 +96,12 @@ rebuilt; after each ticket the user runs `build_psid_panel`. Every row of silver
       A status that nobody has in a wave has no line; `missing` comes last. No test shows that `demographics.csv` uses the
       repaired age: it reads only `age`, which is the repaired one. Four hand mutations each fail a test: the two above, the
       Latino sample let in, and the two variables swapped.
+
+- [x] **97.R** *(S)* Review fixes of phase EP-97.
+      Files: src/cleaning/{psid_repair,psid_demographics}.py, src/pipelines/psid_panel_pipeline.py, tests/unit/psid/test_repair.py,
+      ARCHITECTURE.md, docs/methodology/psid-{demographics,panel,sources}.md
+      Methodology: unchanged; the order of copies with and without a Latino answer (97.2) is now also in the methodology.
+      **Done (2026-12-31):** tests pin the last copy year (1984) and the repair of a row outside the family unit. Updated test:
+      `test_one_race_of_a_person`, the case 1984, 1985 replaced by 1972, 1984. A needless cast of `age` is gone, and stale text
+      in two docstrings and four documents is corrected. Five hand mutations each fail a test: the last copy year 1983 and 1985,
+      the first 1974, and age or race repaired only inside the family unit.

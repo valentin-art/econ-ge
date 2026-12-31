@@ -78,10 +78,11 @@ panic may write its own text to stderr. Agents never run it on the data. Rules:
 It has its own small pipeline, schema and settings
 (`config/cleaning/psid/panel.yaml`), shares no code path with the CPS, and writes nothing unless every
 wave passes. Repair of a person's values between waves belongs here, on all waves together before the
-write, not in gold (D-146; not built yet). Rules: `docs/methodology/psid-panel.md`.
-Silver also holds age, sex, education, race, marital status and children as each wave reports them
-(D-148..D-153, `docs/methodology/psid-demographics.md`), and the report has their shares in
-`demographics.csv`.
+write, not in gold (D-146): so far age and race, in `src/cleaning/psid_repair.py`. Rules:
+`docs/methodology/psid-panel.md`. Silver also holds sex, education, marital status and children of each
+wave, and age and race both as reported and repaired (D-148..D-155,
+`docs/methodology/psid-demographics.md`). The report has the shares by sex, age and
+education in `demographics.csv` and the repair statuses in `repairs.csv`.
 
 **One config per research (D-92, D-96, D-97).** `config/cleaning/<name>/` holds the extraction
 request (`extract.yaml`), the steps (`pipeline.yaml`), `source_profile.yaml` and the tables the
@@ -142,7 +143,7 @@ parsing — `docs/ipums_cps_parsing.md`, `docs/ipums_bronze_cli.md`; BEA silver 
 | `src/extractors/` | download and cache raw data; `base.py`, `manifest.py`, one subpackage per source |
 | `src/parsers/` | raw → bronze per source; `cps/dictionary_lookup.py` resolves code meanings from saved dictionaries |
 | `src/schemas/` | bronze and silver column contracts |
-| `src/cleaning/` | CPS cleaning layer: `base.py` (`Step`, `Pipeline`, reports), `context.py` (`CleaningContext`), `steps/`, `custom_functions.py`, `functions/` (a research's own functions, D-95), `pre1976.py` (donor-based bridges), `wages.py` (annual wage from components, wage rates, rate topcode and bottom-code flags); `psid_panel.py`, `psid_demographics.py` and `psid_reports.py` are outside that layer: PSID person × wave rows from bronze, their demographics and report shares |
+| `src/cleaning/` | CPS cleaning layer: `base.py` (`Step`, `Pipeline`, reports), `context.py` (`CleaningContext`), `steps/`, `custom_functions.py`, `functions/` (a research's own functions, D-95), `pre1976.py` (donor-based bridges), `wages.py` (annual wage from components, wage rates, rate topcode and bottom-code flags); `psid_panel.py`, `psid_demographics.py`, `psid_repair.py` and `psid_reports.py` are outside that layer: PSID person × wave rows from bronze, their demographics, the repair between waves and report shares |
 | `src/harmonization/` | `cps_tables.py` only: transcribed constants, the transcription source for `config/cleaning/cps/*.yaml` (not `deflators/gdp_pce.yaml`, D-65); no cleaning logic (D-17) |
 | `src/transforms/bea/` | BEA capital services, rental prices, deflators, diagnostics |
 | `src/transforms/occupations/` | occupation code tables, Technical Paper 59 extraction, silver diagnostics, task, entry-requirement and distance measures with their checks |

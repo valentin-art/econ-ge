@@ -8,7 +8,8 @@ from the data (D-134).
 A code that gives no value becomes null, and `_prov_<name>_missing` is true there. The flag is false in a wave without the
 variable. For race and marital status it is true only for a person with a record of their own in the family file: the
 reference person, and for race also the spouse with code 2 (to 1982), 20 or 22. The other spouses, codes 9, 88, 90 and 92,
-have no such record, so their race is null.
+have no such record, so their race of the wave is null. The flags of age and race describe the values of the wave,
+`age_reported` and `race3_reported`, not the repaired ones.
 
 ## Age
 
@@ -35,7 +36,7 @@ says `reported`, `filled` (no own value in the wave) or `corrected`.
 - **Latino answers** count only if the person has no other independent answer (D-155). With only such answers the race is other.
   Example: Latino in 1997–2003 and white in 2005 and 2007 gives white.
 - **Copies:** 1973–1984 repeat 1972, and a family that split off got the race of its main family. They count only
-  if the person has no other record.
+  if the person has no other record; among copies too, a Latino one counts only without another.
 - **No record of their own:** null. Nothing is taken from parents, the head or the husband. A wife who left before 1985 and
   never was a reference person has no race.
 

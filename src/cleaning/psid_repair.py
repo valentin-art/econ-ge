@@ -27,7 +27,7 @@ def repair_age(panel: pl.DataFrame, rules: RepairRules) -> pl.DataFrame:
     # Rounded down: before a birthday survey year minus age is one too high (D-154).
     median = (pl.col("survey_year") - pl.col("age_reported")).median().floor()
     age = pl.col("survey_year") - pl.col("birth_year")
-    age = pl.when(age.is_between(0, rules.max_age)).then(age).cast(pl.Int64)
+    age = pl.when(age.is_between(0, rules.max_age)).then(age)
     difference = (pl.col("age") - pl.col("age_reported")).abs()
     prov = (
         pl.when(pl.col("age").is_null())

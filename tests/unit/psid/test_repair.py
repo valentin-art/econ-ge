@@ -215,7 +215,7 @@ def records(years, races, latino=(), person_id=17001) -> pl.DataFrame:
         ([1975, 1976, 1977], [2, 3, 3], (1976, 1977), 2),
         # The first and the last copy year.
         ([1972, 1973], [1, 2], (), 1),
-        ([1984, 1985], [2, 1], (), 1),
+        ([1972, 1984], [1, 2], (), 1),  # 1984 as an answer would win the tie
         ([1973, 1984, 1985], [2, 2, 1], (), 1),
     ],
 )
@@ -299,6 +299,19 @@ def test_code_5_is_latino_only_to_2003(years, race):
     result = repair_panel(pl.concat(frames), CONFIG)
 
     assert result["race3"].to_list() == [race] * 3
+
+
+def test_a_row_outside_the_family_unit_is_repaired_too():
+    first = build(1990, {"relation_code": 10}, reference_person_race3=2)
+    second = build(1991, {"relation_code": 10, "sequence_number": 71})  # moved out
+
+    result = repair_panel(pl.concat([first, second]), CONFIG)
+
+    # Age 40 in both: 1950 and 1951, the median rounded down is 1950.
+    assert result["fu_status"].to_list() == ["in_fu", "moved_out"]
+    assert result["age"].to_list() == [40, 41]
+    assert result["race3"].to_list() == [2, 2]
+    assert result["_prov_race3"].to_list() == ["reported", "filled"]
 
 
 def test_a_child_takes_the_race_of_no_one_else():

@@ -1,4 +1,6 @@
-"""Demographics of one PSID wave, from the source codes under their silver names.
+"""PSID demographics from the source codes under their silver names.
+
+Each wave apart, except `add_children`, which runs on all waves after the repair.
 
 `_prov_<name>_missing` is true where the wave has a source variable and its code gives
 no value; false where the wave has no variable.

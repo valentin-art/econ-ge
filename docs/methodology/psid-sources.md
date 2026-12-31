@@ -33,10 +33,11 @@ from the individual file. A later phase adds the variables that it needs, and br
 | Latino sample weight, combined sample weight | individual | 1990–1995 |
 | Sampling error stratum and cluster, sex, sample or nonsample | individual | one value per person |
 | Age | individual | 1968–2023 |
+| Birth year, for the repair between waves (D-148) | individual | 1983–2023 |
 | Years of school | individual | 1968, 1972, 1975–2023 |
 | Race and marital status of the reference person | family | 1968–2023 |
 | Race of the spouse | family | 1985–2023 |
-| For the repair between waves, not read yet (D-146) | both | by variable; marked in the list |
+| For the repair of education, not read yet (D-146, D-150) | both | by variable; marked in the list |
 
 The individual variables are chosen by their labels, and a test compares the list with the labels. The weight at birth
 (`ER32014`) is not a sample weight and is left out.

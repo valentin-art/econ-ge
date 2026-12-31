@@ -29,7 +29,9 @@ _INDIVIDUAL_FILE = "IND2023ER"
 def build_psid_panel(
     bronze_dir: Path, silver_dir: Path, reports_dir: Path, config_path: Path
 ) -> Iterator[tuple[str, bool]]:
-    """Check every wave, then write all of them or none, then the report; yield each line.
+    """Check every wave, repair them together, then write all or none, then the report.
+
+    Yields each line.
 
     Raises:
         PsidRootError: `bronze_dir` is not there; nothing has been made.
