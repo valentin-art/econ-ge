@@ -7,6 +7,7 @@ import polars as pl
 import pytest
 
 from src.cleaning.psid_panel import build_wave
+from src.cleaning.psid_repair import repair_panel
 from src.cleaning.psid_reports import count_demographics
 from src.config.psid_panel import load_psid_panel
 from src.parsers.psid.checks import PsidCheckError
@@ -27,6 +28,7 @@ PEOPLE_DEFAULTS = {
     "weight_long": 1.5,
     "weight_cross": 2,
     "age": 40,
+    "birth_year": 0,
     "sex": 2,
     "educ_code": 14,
 }
@@ -121,7 +123,8 @@ def test_one_row_of_a_wave(year):
         "ER30002": 1,
         "ER32006": 1,
         "sex": 2,
-        "age": 40,
+        "age_reported": 40,
+        "birth_year_reported": None,
         "_prov_age_missing": False,
         "_prov_sex_missing": False,
         # Every wave of this test but 1969 has an education variable.
@@ -130,11 +133,11 @@ def test_one_row_of_a_wave(year):
         "educ_group": None if year == 1969 else 3,
         "educ_scheme": "psid_years_educ4",
         "_prov_educ_years_missing": False,
-        "race3": 1,
+        "race3_reported": 1,
+        "_latino_answer": False,
         "marital_status": 1,
         "_prov_race3_missing": False,
         "_prov_marital_status_missing": False,
-        "children_in_family": 0,
     }
 
 
@@ -498,7 +501,8 @@ def test_a_panel_without_the_optional_person_variables():
         "ER30001",
         "ER30002",
         "sex",
-        "age",
+        "age_reported",
+        "birth_year_reported",
         "_prov_age_missing",
         "_prov_sex_missing",
         "educ_code",
@@ -506,15 +510,16 @@ def test_a_panel_without_the_optional_person_variables():
         "educ_group",
         "educ_scheme",
         "_prov_educ_years_missing",
-        "race3",
+        "race3_reported",
+        "_latino_answer",
         "marital_status",
         "_prov_race3_missing",
         "_prov_marital_status_missing",
-        "children_in_family",
     ]
     assert result["sex"].to_list() == [None]
     assert result["_prov_sex_missing"].to_list() == [False]
-    sex = count_demographics(result).filter(pl.col("variable") == "sex")
+    repaired = repair_panel(result, config)
+    sex = count_demographics(repaired).filter(pl.col("variable") == "sex")
     assert sex.select("value", "persons", "share").rows() == [("missing", 1, 1.0)]
 
 

@@ -42,6 +42,8 @@ def individual_frame() -> pl.DataFrame:
                 columns[variable] = pl.Series([value], dtype=dtype)
     for variable in CONFIG.by_wave.individual.age.values():
         columns[variable] = pl.Series([40], dtype=pl.Int64)
+    for variable in CONFIG.by_wave.individual.birth_year.values():
+        columns[variable] = pl.Series([0], dtype=pl.Int64)
     for variable in CONFIG.by_wave.individual.educ_code.values():
         columns[variable] = pl.Series([12], dtype=pl.Int64)
     # In 1968 `family_id` is ER30001 itself.
@@ -150,6 +152,60 @@ def test_bad_waves_are_all_named_and_old_silver_stays(psid_root, bronze):
         f"2023 bronze_columns {CONFIG.waves.family_number[2023]} fail",
     )
     assert (code, out, err) == (1, expected, "")
+    assert silver_bytes(psid_root) == old
+
+
+def test_the_ages_are_repaired_over_all_waves(psid_root, bronze):
+    # One report, of 1983, gives the age of every wave (D-146, D-148).
+    variable = CONFIG.by_wave.individual.birth_year[1983]
+    individual_frame().with_columns(
+        pl.lit(1950, pl.Int64).alias(variable)
+    ).write_parquet(bronze / "IND2023ER.parquet")
+
+    assert invoke() == (0, DONE, "")
+
+    for year, age in ((1968, 18), (2023, 73)):
+        silver = pl.read_parquet(psid_root / "silver" / "psid" / f"{year}.parquet")
+        assert silver.select("age", "age_reported", "_prov_age").row(0) == (
+            age,
+            40,
+            "corrected",
+        )
+        assert silver.height == 1
+
+
+def bad_ages(panel, config):
+    return panel.with_columns(age=pl.lit(-1, pl.Int64))
+
+
+def explode_repair(panel, config):
+    raise ValueError(MARKER)
+
+
+@pytest.mark.parametrize(
+    ("repair", "line"),
+    [
+        (explode_repair, "repair unexpected_ValueError src.pipelines."),
+        (bad_ages, "repair schema age fail"),
+    ],
+)
+def test_a_failed_repair_keeps_the_old_silver(
+    psid_root, bronze, monkeypatch, repair, line
+):
+    invoke()
+    old = silver_bytes(psid_root)
+    # A write would now differ from the old silver.
+    individual_frame().with_columns(
+        pl.col(CONFIG.waves.weight_long[1968]) + 1
+    ).write_parquet(bronze / "IND2023ER.parquet")
+    monkeypatch.setattr(psid_panel_pipeline, "repair_panel", repair)
+
+    code, out, err = invoke()
+
+    assert (code, err) == (1, "")
+    assert out.startswith(ALL_PASS + line)
+    assert len(out.splitlines()) == len(SURVEY_YEARS) + 1
+    assert MARKER not in out
     assert silver_bytes(psid_root) == old
 
 

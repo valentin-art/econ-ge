@@ -26,7 +26,8 @@ PANEL_COLUMNS = (
 )
 # Added after the `person` columns; `sex` is one of those, or follows them.
 DEMOGRAPHIC_COLUMNS = (
-    "age",
+    "age_reported",
+    "birth_year_reported",
     "_prov_age_missing",
     "_prov_sex_missing",
     "educ_code",
@@ -34,10 +35,20 @@ DEMOGRAPHIC_COLUMNS = (
     "educ_group",
     "educ_scheme",
     "_prov_educ_years_missing",
-    "race3",
+    "race3_reported",
+    # Not in silver: the repair drops it.
+    "_latino_answer",
     "marital_status",
     "_prov_race3_missing",
     "_prov_marital_status_missing",
+)
+# Added by the repair over all waves (D-146).
+REPAIRED_COLUMNS = (
+    "birth_year",
+    "age",
+    "_prov_age",
+    "race3",
+    "_prov_race3",
     "children_in_family",
 )
 # The only gaps: 1968 has no sequence number and the cross-section weight starts in 1997.
@@ -103,6 +114,7 @@ class IndividualByWave(_ListsByWave):
     """Variables of the individual file."""
 
     age: VariableByYear
+    birth_year: VariableByYear
     educ_code: VariableByYear
 
 
@@ -162,6 +174,42 @@ class RoleBand(_Strict):
 Sample = Literal["src", "seo", "immigrant_1997", "immigrant_2017", "latino"]
 
 
+class LatinoRace(_Strict):
+    """The race code of a Latino answer in the waves `first` to `last` (D-155)."""
+
+    first: int
+    last: int
+    # The codes that give `race3` 3; 1 and 2 are white and black.
+    code: int = Field(ge=3, le=7)
+
+
+class RepairRules(_Strict):
+    """The rules of the repair between waves (D-148, D-151, D-154, D-155)."""
+
+    max_age: int
+    corrected_from: int
+    race_copy_years: tuple[int, int]
+    latino_race: tuple[LatinoRace, ...]
+
+    @model_validator(mode="after")
+    def check_race_years(self) -> "RepairRules":
+        previous = 0
+        bands = sorted((band.first, band.last) for band in self.latino_race)
+        for first, last in bands:
+            if not previous < first <= last:
+                raise ValueError(f"latino_race: empty or overlapping waves at {first}")
+            previous = last
+        first, last = self.race_copy_years
+        if first > last:
+            raise ValueError(f"race_copy_years: ends before it starts: {first}")
+        return self
+
+    def latino_code(self, year: int) -> int | None:
+        """None where the list of races of the wave has no Latino answer."""
+        codes = (b.code for b in self.latino_race if b.first <= year <= b.last)
+        return next(codes, None)
+
+
 class PsidPanelConfig(_Strict):
     """The whole table; `samples` holds the first and last `ER30001` of each (D-139)."""
 
@@ -169,6 +217,7 @@ class PsidPanelConfig(_Strict):
     by_wave: ByWave
     # Silver name -> individual file variable that does not change between waves.
     person: dict[str, Annotated[str, Field(min_length=1)]]
+    repair: RepairRules
     samples: dict[Sample, tuple[int, int]] = Field(min_length=5)
     roles: tuple[RoleBand, ...]
 
@@ -179,7 +228,8 @@ class PsidPanelConfig(_Strict):
         if missing:
             raise ValueError(f"person: missing {missing}")
         # Such a name would silently overwrite a column of the panel (D-145).
-        own = {*PANEL_COLUMNS, *WaveVariables.model_fields, *DEMOGRAPHIC_COLUMNS}
+        own = {*PANEL_COLUMNS, *WaveVariables.model_fields}
+        own |= {*DEMOGRAPHIC_COLUMNS, *REPAIRED_COLUMNS}
         reserved = sorted(name for name in person if name.lower() in own)
         if reserved:
             raise ValueError(f"person: reserved names {reserved}")

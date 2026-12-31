@@ -10,7 +10,8 @@ import polars as pl
 import yaml
 
 from src.cleaning.psid_panel import build_wave, count_families, count_persons
-from src.cleaning.psid_reports import count_demographics
+from src.cleaning.psid_repair import repair_panel
+from src.cleaning.psid_reports import count_demographics, count_repairs
 from src.config.psid_panel import SURVEY_YEARS, PsidPanelConfig, load_psid_panel
 from src.config.settings import PsidRootError
 from src.parsers.psid.checks import PsidCheckError
@@ -20,6 +21,7 @@ from src.pipelines.psid_bronze_pipeline import (
     unexpected_line,
     write_checked,
 )
+from src.schemas.silver.psid_silver import validate_psid_silver
 
 _INDIVIDUAL_FILE = "IND2023ER"
 
@@ -27,7 +29,9 @@ _INDIVIDUAL_FILE = "IND2023ER"
 def build_psid_panel(
     bronze_dir: Path, silver_dir: Path, reports_dir: Path, config_path: Path
 ) -> Iterator[tuple[str, bool]]:
-    """Check every wave, then write all of them or none, then the report; yield each line.
+    """Check every wave, repair them together, then write all or none, then the report.
+
+    Yields each line.
 
     Raises:
         PsidRootError: `bronze_dir` is not there; nothing has been made.
@@ -56,6 +60,12 @@ def build_psid_panel(
             line = _failure_line(str(year), error)
         yield line, year in waves
     if len(waves) < len(SURVEY_YEARS):
+        return
+
+    try:
+        waves = _repair(waves, config)
+    except BaseException as error:
+        yield _failure_line("repair", error), False
         return
 
     subject = "psid"
@@ -104,6 +114,19 @@ def _build(
     return rows, count_families(rows, family, year, config)
 
 
+def _repair(
+    waves: dict[int, pl.DataFrame], config: PsidPanelConfig
+) -> dict[int, pl.DataFrame]:
+    """Repair all waves together, then split and validate them again."""
+    panel = repair_panel(pl.concat(waves.values()), config)
+    return {
+        year: validate_psid_silver(
+            panel.filter(pl.col("survey_year") == year), "repair"
+        )
+        for year in waves
+    }
+
+
 def _write_report(
     reports_dir: Path, waves: Collection[pl.DataFrame], families: list[pl.DataFrame]
 ) -> None:
@@ -112,6 +135,7 @@ def _write_report(
         "panel.csv": pl.concat(count_persons(rows) for rows in waves),
         "panel_families.csv": pl.concat(families),
         "demographics.csv": pl.concat(count_demographics(rows) for rows in waves),
+        "repairs.csv": pl.concat(count_repairs(rows) for rows in waves),
     }
     for name, table in tables.items():
         temporary = reports_dir / f"{name}.tmp"

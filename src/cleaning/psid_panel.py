@@ -7,7 +7,7 @@ import polars as pl
 
 from src.cleaning.psid_demographics import (
     add_age,
-    add_children,
+    add_birth_year_report,
     add_educ,
     add_marital_status,
     add_race,
@@ -69,7 +69,14 @@ def _select_people(
     people = individual.select(
         pl.col(variable).alias(name) for name, variable in sources.items()
     )
-    optional = ("sequence_number", "weight_cross", "age", "sex", "educ_code")
+    optional = (
+        "sequence_number",
+        "weight_cross",
+        "age",
+        "birth_year",
+        "sex",
+        "educ_code",
+    )
     absent = [n for n in optional if n not in sources]
     people = people.with_columns(pl.lit(None, pl.Int64).alias(n) for n in absent)
     return people.with_columns(pl.col("weight_cross").cast(pl.Float64))
@@ -179,7 +186,7 @@ def build_wave(
     family: pl.DataFrame,
     config: PsidPanelConfig,
 ) -> pl.DataFrame:
-    """The silver rows of one wave, from the bronze individual and family files.
+    """The rows of one wave before the repair, from the bronze files of the wave.
 
     Raises:
         PsidCheckError: the wave fails a check; the error holds no value (D-134).
@@ -199,15 +206,17 @@ def build_wave(
         raise PsidCheckError(wave, "sample_range", sources["ER30001"])
     _check_family_records(rows, family, year, config, wave)
     rows = add_age(rows, "age" in sources)
+    rows = add_birth_year_report(rows, config.repair.max_age)
     rows = add_sex(rows, "sex" in sources)
     rows = add_educ(rows, "educ_code" in sources)
     family_sources = _family_sources(year, config)
     number = config.waves.family_number[year]
     rows = _join_family(rows, family, family_sources, number, wave)
     band = config.role_band(year)
-    rows = add_race(rows, band.spouse_record, "spouse_race3" in family_sources)
+    spouse_in_wave = "spouse_race3" in family_sources
+    latino_code = config.repair.latino_code(year)
+    rows = add_race(rows, band.spouse_record, spouse_in_wave, latino_code)
     rows = add_marital_status(rows, year, band.spouse_first_year)
-    rows = add_children(rows)
     # `sex` is optional in `person`, but the output always has it.
     columns = dict.fromkeys(
         (*PANEL_COLUMNS, *config.person, "sex", *DEMOGRAPHIC_COLUMNS)

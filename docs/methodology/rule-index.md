@@ -145,11 +145,11 @@ Step names are those of `config/cleaning/cps/pipeline.yaml` and `config/cleaning
 | `role` | [Reference person and spouse](psid-panel.md#reference-person-and-spouse) | D-142, D-147 | `config/cleaning/psid/panel.yaml`, `src/cleaning/psid_panel.py` |
 | `sample` | [Samples](psid-panel.md#samples) | D-139 | `config/cleaning/psid/panel.yaml` |
 | `weight_long`, `weight_cross` | [Weights](psid-panel.md#weights) | D-140 | `config/cleaning/psid/panel.yaml` |
-| Repair between waves | [Repair between waves](psid-panel.md#repair-between-waves) | D-146 | not built yet |
-| Age of the PSID: reported; from one birth year not built yet | [Age](psid-demographics.md#age) | D-148 | `src/cleaning/psid_demographics.py` |
-| `race3` of the PSID: value of the wave; one value a person not built yet | [Race](psid-demographics.md#race) | D-151 | `src/cleaning/psid_demographics.py`, `config/cleaning/psid/panel.yaml` |
+| Repair between waves | [Repair between waves](psid-panel.md#repair-between-waves) | D-146 | `src/cleaning/psid_repair.py`, `src/pipelines/psid_panel_pipeline.py` |
+| Age of the PSID from one birth year | [Age](psid-demographics.md#age) | D-148, D-154 | `src/cleaning/psid_repair.py`, `config/cleaning/psid/panel.yaml` |
+| `race3` of the PSID: value of the wave, and one a person | [Race](psid-demographics.md#race) | D-151, D-155 | `src/cleaning/psid_demographics.py`, `src/cleaning/psid_repair.py`, `config/cleaning/psid/panel.yaml` |
 | Years and groups of education; the code 0 is missing, 0 years not built yet | [Education](psid-demographics.md#education) | D-149 | `src/cleaning/psid_demographics.py` |
 | Repair of education in steps | [Education](psid-demographics.md#education) | D-150 | not built yet |
-| `marital_status`, `children_in_family` | [Marital status and children](psid-demographics.md#marital-status-and-children) | D-152, D-153 | `src/cleaning/psid_demographics.py`, `config/cleaning/psid/panel.yaml` |
-| Shares of the demographic variables | [Report](psid-demographics.md#report) | D-139, D-140 | `src/cleaning/psid_reports.py` |
+| `marital_status`, `children_in_family` | [Marital status and children](psid-demographics.md#marital-status-and-children) | D-152, D-153, D-154 | `src/cleaning/psid_demographics.py`, `config/cleaning/psid/panel.yaml` |
+| Shares of the demographic variables, and of the repaired values | [Report](psid-demographics.md#report) | D-139, D-140, D-146 | `src/cleaning/psid_reports.py` |
 | Checks before silver is written | [Checks](psid-panel.md#checks) | D-141, D-142, D-143, D-145 | `src/cleaning/psid_panel.py`, `src/pipelines/psid_panel_pipeline.py` |

@@ -1,4 +1,6 @@
-"""Demographics of one PSID wave, from the source codes under their silver names.
+"""PSID demographics from the source codes under their silver names.
+
+Each wave apart, except `add_children`, which runs on all waves after the repair.
 
 `_prov_<name>_missing` is true where the wave has a source variable and its code gives
 no value; false where the wave has no variable.
@@ -12,12 +14,21 @@ import polars as pl
 
 
 def add_age(people: pl.DataFrame, in_wave: bool) -> pl.DataFrame:
-    """The reported age, 1-125; the birth-year age (D-148) comes in the repair phase."""
+    """The reported age, 1-125, as `age_reported`."""
     age = pl.col("age")
     value = pl.when(age.is_between(1, 125)).then(age).cast(pl.Int64)
     return people.with_columns(
-        age=value, _prov_age_missing=value.is_null() & pl.lit(in_wave)
-    )
+        age_reported=value, _prov_age_missing=value.is_null() & pl.lit(in_wave)
+    ).drop("age")
+
+
+def add_birth_year_report(people: pl.DataFrame, max_age: int) -> pl.DataFrame:
+    """The reported birth year, if it gives an age of 0 to `max_age` in the wave."""
+    born = pl.col("birth_year")
+    valid = (pl.col("survey_year") - born).is_between(0, max_age)
+    return people.with_columns(
+        birth_year_reported=pl.when(valid).then(born).cast(pl.Int64)
+    ).drop("birth_year")
 
 
 def add_sex(people: pl.DataFrame, in_wave: bool) -> pl.DataFrame:
@@ -57,9 +68,15 @@ def add_educ(people: pl.DataFrame, in_wave: bool) -> pl.DataFrame:
 
 
 def add_race(
-    people: pl.DataFrame, spouse_record: Sequence[int], spouse_in_wave: bool
+    people: pl.DataFrame,
+    spouse_record: Sequence[int],
+    spouse_in_wave: bool,
+    latino_code: int | None,
 ) -> pl.DataFrame:
-    """1 white, 2 black, 3 other (codes 3-7), of who owns a record (D-151)."""
+    """`race3_reported`: 1 white, 2 black, 3 other (codes 3-7), of who owns a record.
+
+    `_latino_answer` marks the code that the repair ranks lower (D-151, D-155).
+    """
     head = (pl.col("role") == "reference_person").fill_null(False)
     spouse = (
         (pl.col("role") == "spouse")
@@ -78,8 +95,11 @@ def add_race(
         .then(3)
         .cast(pl.Int8)
     )
+    latino = code == pl.lit(latino_code, pl.Int64)
     return people.with_columns(
-        race3=value, _prov_race3_missing=value.is_null() & (head | spouse)
+        race3_reported=value,
+        _latino_answer=latino.fill_null(False),
+        _prov_race3_missing=value.is_null() & (head | spouse),
     )
 
 
@@ -113,7 +133,8 @@ def add_children(people: pl.DataFrame) -> pl.DataFrame:
     """Members under 18 who are neither reference person nor spouse (D-152)."""
     in_fu = pl.col("fu_status") == "in_fu"
     child = in_fu & (pl.col("role") == "other") & (pl.col("age") < 18)
-    count = child.sum().over("family_id")
+    # An interview number names a family within one wave only.
+    count = child.sum().over("survey_year", "family_id")
     return people.with_columns(
         children_in_family=pl.when(in_fu).then(count).cast(pl.Int64)
     )

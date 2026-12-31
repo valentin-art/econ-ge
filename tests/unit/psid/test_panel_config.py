@@ -216,6 +216,27 @@ def test_age_names_have_the_wave_and_concept_of_their_labels():
         assert re.fullmatch(expected, labels[variable]), year
 
 
+def test_birth_year_has_every_wave_from_1983():
+    born = load_psid_panel(CONFIG).by_wave.individual.birth_year
+
+    assert sorted(born) == [year for year in YEARS if year >= 1983]
+    assert (born[1983], born[1993], born[1994], born[2023]) == (
+        "ER30404",
+        "ER30811",
+        "ER33106",
+        "ER35106",
+    )
+
+
+@pytest.mark.skipif(not SETUP_DIR.is_dir(), reason="no local PSID setup files")
+def test_birth_year_names_have_the_wave_and_concept_of_their_labels():
+    labels = setup_labels("IND2023ER")
+
+    for year, variable in load_psid_panel(CONFIG).by_wave.individual.birth_year.items():
+        expected = f"YEAR (IND|INDIVIDUAL) BORN +{year % 100:02d}"
+        assert re.fullmatch(expected, labels[variable]), year
+
+
 EDUC_LABEL = (
     "YRS SCHL COMPL|COMPLETED EDUCATION|HIGHEST GRADE FINISH|K49 EDUCATION|"
     "EDUCATION ATTAINED|COMPLETED EDUC|COMPLETED EDUC-IND|"
@@ -572,6 +593,26 @@ BROKEN = {
     "marital flag as person": (
         lambda c: c["person"].update(_prov_marital_status_missing="X"),
         reserved("_prov_marital_status_missing"),
+    ),
+    "reported race as person": (
+        lambda c: c["person"].update(race3_reported="X"),
+        reserved("race3_reported"),
+    ),
+    "latino mark as person": (
+        lambda c: c["person"].update(_latino_answer="X"),
+        reserved("_latino_answer"),
+    ),
+    "latino waves overlap": (
+        lambda c: c["repair"]["latino_race"][1].update(first=1984),
+        "latino_race: empty or overlapping waves at 1984",
+    ),
+    "latino code of white": (
+        lambda c: c["repair"]["latino_race"][0].update(code=1),
+        "repair.latino_race.0.code",
+    ),
+    "copy years reversed": (
+        lambda c: c["repair"].update(race_copy_years=[1984, 1973]),
+        "race_copy_years: ends before it starts: 1984",
     ),
 }
 

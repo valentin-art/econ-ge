@@ -331,6 +331,36 @@ by_wave:
       2019: ER34704
       2021: ER34904
       2023: ER35104
+    # Birth year as reported in the wave, from 1983 (D-148).
+    birth_year:
+      1983: ER30404
+      1984: ER30434
+      1985: ER30468
+      1986: ER30503
+      1987: ER30540
+      1988: ER30575
+      1989: ER30611
+      1990: ER30647
+      1991: ER30694
+      1992: ER30738
+      1993: ER30811
+      1994: ER33106
+      1995: ER33206
+      1996: ER33306
+      1997: ER33406
+      1999: ER33506
+      2001: ER33606
+      2003: ER33706
+      2005: ER33806
+      2007: ER33906
+      2009: ER34006
+      2011: ER34106
+      2013: ER34206
+      2015: ER34307
+      2017: ER34506
+      2019: ER34706
+      2021: ER34906
+      2023: ER35106
     # Years of school completed; no variable in 1969-1971, 1973 and 1974 (D-149).
     educ_code:
       1968: ER30010
@@ -497,6 +527,19 @@ person:
   sex: ER32000
   stratum: ER31996
   cluster: ER31997
+
+# The repair between waves (D-146). A birth year counts, and gives an age, from 0 to max_age
+# years; a reported age corrected_from years or more away from it is marked (D-148, D-154).
+repair:
+  max_age: 125
+  corrected_from: 2
+  # The first and last wave whose race repeats 1972; a copy counts last (D-151).
+  race_copy_years: [1973, 1984]
+  # The race codes of a Latino answer, by first and last wave, the same for reference person
+  # and spouse; in other waves 3 and 5 name other groups (D-155).
+  latino_race:
+    - {first: 1968, last: 1984, code: 3}
+    - {first: 1990, last: 2003, code: 5}
 
 # First and last ER30001 of each sample (D-139).
 samples:

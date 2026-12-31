@@ -1,4 +1,4 @@
-"""The reports of persons, weights, families and demographics, on synthetic bronze (D-134, D-139, D-141)."""
+"""The reports of persons, weights, families, demographics and repairs, on synthetic bronze (D-134, D-139, D-141, D-146)."""
 
 from pathlib import Path
 
@@ -55,7 +55,8 @@ FAMILY_HEADER = (
 FAMILY_LINES = FAMILY_HEADER + "1996,4,1,1,1,2\n1997,4,1,1,1,2\n"
 
 
-# Everyone is 40 with 12 years; only the immigrant, the last person, has sex 1.
+# Everyone reports 40 and 12 years, so the repaired age is 40 in 1996 and 41 in 1997;
+# only the immigrant, the last person, has sex 1.
 # 1997, immigrant in: persons 1 of 6, long 1.25 of 8.75, cross 6 of 16.
 # Polars writes 5/6 one unit of the last digit below Python.
 DEMOGRAPHICS = (
@@ -67,6 +68,17 @@ DEMOGRAPHICS = (
     "1997,sex,2,5,0.8333333333333333,0.8571428571428571,0.625\n"
     "1997,age_band,35-44,6,1.0,1.0,1.0\n"
     "1997,educ_group,2,6,1.0,1.0,1.0\n"
+)
+# Birth year 1956 for all, so no age is corrected. Race is of reference persons and
+# spouses only: two of them in 1996, and the immigrant too from 1997.
+REPAIRS = (
+    "survey_year,variable,status,persons,share\n"
+    "1996,age,reported,5,1.0\n"
+    "1996,race3,reported,2,0.4\n"
+    "1996,race3,missing,3,0.6000000000000001\n"  # 3/5, as Polars writes it
+    "1997,age,reported,6,1.0\n"
+    "1997,race3,reported,3,0.5\n"
+    "1997,race3,missing,3,0.5\n"
 )
 
 
@@ -96,6 +108,8 @@ def individual_frame() -> pl.DataFrame:
                 columns[variable] = pl.Series(value, dtype=dtype)
     for variable in CONFIG.by_wave.individual.age.values():
         columns[variable] = pl.Series([40] * len(PEOPLE), dtype=pl.Int64)
+    for variable in CONFIG.by_wave.individual.birth_year.values():
+        columns[variable] = pl.Series([0] * len(PEOPLE), dtype=pl.Int64)
     for variable in CONFIG.by_wave.individual.educ_code.values():
         columns[variable] = pl.Series([12] * len(PEOPLE), dtype=pl.Int64)
     return pl.DataFrame(columns)
@@ -127,10 +141,12 @@ def test_report_of_persons_and_families(psid_root, bronze):
         "demographics.csv",
         "panel.csv",
         "panel_families.csv",
+        "repairs.csv",
     ]
     assert (reports / "panel.csv").read_text("utf-8") == PERSONS
     assert (reports / "panel_families.csv").read_text("utf-8") == FAMILY_LINES
     assert (reports / "demographics.csv").read_text("utf-8") == DEMOGRAPHICS
+    assert (reports / "repairs.csv").read_text("utf-8") == REPAIRS
 
 
 def test_person_of_the_family_unit_is_never_without_a_record():

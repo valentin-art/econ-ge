@@ -50,8 +50,18 @@ class PsidSilverRow(pt.Model):
     ER30001: int = pt.Field(dtype=pl.Int64, description="1968 interview number")
     ER30002: int = pt.Field(dtype=pl.Int64, description="Person number")
     ER32006: int | None = pt.Field(dtype=pl.Int64, description="Sample or nonsample")
-    age: int | None = pt.Field(
+    age_reported: int | None = pt.Field(
         dtype=pl.Int64, ge=1, le=125, description="Age as reported in the wave"
+    )
+    birth_year_reported: int | None = pt.Field(
+        dtype=pl.Int64, description="Birth year as reported in the wave, from 1983"
+    )
+    birth_year: int | None = pt.Field(
+        dtype=pl.Int64, description="One birth year of the person (D-148)"
+    )
+    # From 0: born in the survey year.
+    age: int | None = pt.Field(
+        dtype=pl.Int64, ge=0, le=125, description="survey_year - birth_year"
     )
     sex: int | None = pt.Field(
         dtype=pl.Int8, ge=1, le=2, description="1 male, 2 female"
@@ -69,8 +79,11 @@ class PsidSilverRow(pt.Model):
     educ_scheme: Literal["psid_years_educ4"] = pt.Field(
         dtype=pl.String, description="Coding behind educ_years and educ_group"
     )
+    race3_reported: int | None = pt.Field(
+        dtype=pl.Int8, ge=1, le=3, description="1 white, 2 black, 3 other, of the wave"
+    )
     race3: int | None = pt.Field(
-        dtype=pl.Int8, ge=1, le=3, description="1 white, 2 black, 3 other"
+        dtype=pl.Int8, ge=1, le=3, description="One race of the person (D-151)"
     )
     marital_status: int | None = pt.Field(
         dtype=pl.Int8,

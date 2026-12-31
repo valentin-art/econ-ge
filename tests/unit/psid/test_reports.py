@@ -1,9 +1,9 @@
-"""Shares of the analysis sample in the demographics report (D-134, D-139, D-140)."""
+"""Shares of the analysis sample in the demographics and repairs reports (D-134, D-139, D-146)."""
 
 import polars as pl
 import pytest
 
-from src.cleaning.psid_reports import count_demographics
+from src.cleaning.psid_reports import count_demographics, count_repairs
 
 SCHEMA = {
     "survey_year": pl.Int16,
@@ -158,6 +158,49 @@ def test_education_is_of_ages_25_to_64():
     rows = report(*(person(age=age, educ_group=group) for age, group in people))
 
     assert [row[:2] for row in lines(rows, "educ_group")] == [("2", 1), ("3", 1)]
+
+
+REPAIR_SCHEMA = {
+    "survey_year": pl.Int16,
+    "fu_status": pl.String,
+    "sample": pl.String,
+    "_prov_age": pl.String,
+    "_prov_race3": pl.String,
+}
+
+
+def status(age: str | None, race3: str | None, **values) -> dict:
+    default = {"survey_year": 1997, "fu_status": "in_fu", "sample": "src"}
+    return default | {"_prov_age": age, "_prov_race3": race3} | values
+
+
+def test_shares_of_repaired_values():
+    result = count_repairs(
+        pl.DataFrame(
+            [
+                status("reported", "reported"),
+                status("filled", "reported"),
+                status("corrected", "reported"),
+                status(None, None),
+                status("filled", "filled", sample="latino"),
+                status("filled", "filled", fu_status="moved_out"),
+                status("filled", "filled", fu_status="institution"),
+                status("filled", "filled", fu_status="died"),
+            ],
+            schema=REPAIR_SCHEMA,
+        )
+    )
+
+    assert result.columns == ["survey_year", "variable", "status", "persons", "share"]
+    # Four persons of the analysis sample; no line for a status nobody has.
+    assert result.rows() == [
+        (1997, "age", "corrected", 1, 0.25),
+        (1997, "age", "filled", 1, 0.25),
+        (1997, "age", "reported", 1, 0.25),
+        (1997, "age", "missing", 1, 0.25),
+        (1997, "race3", "reported", 3, 0.75),
+        (1997, "race3", "missing", 1, 0.25),
+    ]
 
 
 def test_lines_are_sorted_by_variable_and_value():
