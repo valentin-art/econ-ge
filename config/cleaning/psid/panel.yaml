@@ -528,6 +528,96 @@ person:
   stratum: ER31996
   cluster: ER31997
 
+# Which education records are the person's own answers (D-156); `spouse` is a spouse with a
+# record of their own. `checkpoint` asks "new in the role?": 1 new, 5 not, 0 no wife.
+education:
+  checkpoint:
+    reference_person:
+      1976: V4658
+      1977: V5578
+      1978: V6127
+      1979: V6724
+      1980: V7357
+      1981: V8009
+      1982: V8633
+      1983: V9319
+      1984: V10966
+      1986: V13533
+      1987: V14580
+      1988: V16054
+      1989: V17451
+      1990: V18782
+      1991: V20082
+      1992: V21388
+      1993: V23245
+      1994: ER3917
+      1995: ER6787
+      1996: ER9033
+      1997: ER11812
+      1999: ER15890
+      2001: ER19951
+      2003: ER23388
+      2005: ER27352
+      2007: ER40527
+      2011: ER51865
+    spouse:
+      1976: V4694
+      1977: V5566
+      1978: V6115
+      1979: V6712
+      1980: V7345
+      1981: V7997
+      1982: V8621
+      1983: V9307
+      1984: V10954
+      1986: V13484
+      1987: V14531
+      1988: V16005
+      1989: V17402
+      1990: V18733
+      1991: V20033
+      1992: V21339
+      1993: V23196
+      1994: ER3863
+      1995: ER6733
+      1996: ER8979
+      1997: ER11731
+      1999: ER15805
+      2001: ER19866
+      2003: ER23303
+      2005: ER27263
+      2007: ER40438
+      2011: ER51771
+  # Waves that asked the education of everyone in the role.
+  asked_all:
+    reference_person: [1968, 1975, 1985, 2009]
+    spouse: [1968, 1972, 1975, 1985, 2009]
+  # A record is an answer only if it differs from the person's previous one.
+  first_or_changed:
+    reference_person: [1972, 2013, 2015, 2017, 2019, 2021, 2023]
+    spouse: [2013, 2015, 2017, 2019, 2021, 2023]
+  # GED status in the family file; 2 is a GED, and such a grade below 12 counts as 12.
+  # A safeguard: the current individual file already gives 12 (D-159).
+  ged:
+    reference_person:
+      1985: V11945
+      1986: V13568
+      1987: V14615
+      1988: V16089
+      1989: V17486
+      1990: V18817
+    spouse:
+      1985: V12300
+      1986: V13503
+      1987: V14550
+      1988: V16024
+      1989: V17421
+      1990: V18752
+  # A wife with an education of her own interview, 1-17, answered too.
+  wife_interview: {1976: V4755}
+  # The 1995 education module of the individual file; its grade replaces the copy.
+  module: {year: 1995, grade: ER33227, ged: ER33228}
+
 # The repair between waves (D-146). A birth year counts, and gives an age, from 0 to max_age
 # years; a reported age corrected_from years or more away from it is marked (D-148, D-154).
 repair:

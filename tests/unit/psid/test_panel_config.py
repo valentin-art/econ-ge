@@ -327,6 +327,58 @@ def test_family_variables_have_the_concept_of_their_labels():
             assert re.fullmatch(expected, labels[year][variable]), (name, year)
 
 
+def education_variables(config):
+    """Name -> wave -> variable of the family file for the education of each role."""
+    education = config.education
+    return {
+        "head_checkpoint": education.checkpoint.reference_person,
+        "wife_checkpoint": education.checkpoint.spouse,
+        "head_ged": education.ged.reference_person,
+        "wife_ged": education.ged.spouse,
+        "wife_interview": education.wife_interview,
+    }
+
+
+def test_education_variables_are_in_the_bronze_lists():
+    bronze = load_psid_variables(BRONZE)
+    config = load_psid_panel(CONFIG)
+
+    for by_year in education_variables(config).values():
+        for year, variable in by_year.items():
+            assert variable in bronze[config.waves.family_file[year]].variables
+    module = config.education.module
+    assert {module.grade, module.ged} <= set(bronze["IND2023ER"].variables)
+
+
+def test_the_waves_of_a_ged():
+    config = load_psid_panel(CONFIG)
+
+    assert sorted(config.education.ged.reference_person) == [*range(1985, 1991)]
+    assert sorted(config.education.ged.spouse) == [*range(1985, 1991)]
+
+
+@pytest.mark.skipif(not SETUP_DIR.is_dir(), reason="no local PSID setup files")
+def test_education_variables_have_the_concept_of_their_labels():
+    config = load_psid_panel(CONFIG)
+    concepts = {
+        "head_checkpoint": r".*(NEW HEAD|NEW HD).*",
+        "wife_checkpoint": r".*(NEW WIFE|WTR WIFE|NEW W/'W'|NEW WF).*",
+        "head_ged": r"(G36|L34|M34) WTR GRADUATED HS( HD)?",
+        "wife_ged": r"(N36|K21|L21) WTR GRADUATED HS( WF)?",
+        "wife_interview": r"EDUCATION-WF A13",
+    }
+
+    for name, by_year in education_variables(config).items():
+        for year, variable in by_year.items():
+            label = setup_labels(config.waves.family_file[year])[variable]
+            label = " ".join(label.split())
+            assert re.fullmatch(concepts[name], label), (name, year)
+    labels = setup_labels("IND2023ER")
+    module = config.education.module
+    assert labels[module.grade].startswith("M10 HIGHEST GRADE")
+    assert labels[module.ged].startswith("M11A RECEIVED GED")
+
+
 def family_of(config, who="reference_person", name="race3"):
     return config["by_wave"][who][name]
 
@@ -613,6 +665,18 @@ BROKEN = {
     "copy years reversed": (
         lambda c: c["repair"].update(race_copy_years=[1984, 1973]),
         "race_copy_years: ends before it starts: 1984",
+    ),
+    "education wave in no list": (
+        lambda c: c["education"]["checkpoint"]["spouse"].pop(1977),
+        "education spouse: not in exactly one list: [1977]",
+    ),
+    "education wave in two lists": (
+        lambda c: c["education"]["asked_all"]["reference_person"].append(1977),
+        "education reference_person: not in exactly one list: [1977]",
+    ),
+    "education wave without a variable": (
+        lambda c: c["education"]["first_or_changed"]["spouse"].append(1969),
+        "education spouse: not in exactly one list: [1969]",
     ),
 }
 

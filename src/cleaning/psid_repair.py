@@ -9,6 +9,7 @@ from src.config.psid_panel import PsidPanelConfig, RepairRules
 def repair_panel(panel: pl.DataFrame, config: PsidPanelConfig) -> pl.DataFrame:
     """All waves together, with the repaired columns and what follows from them."""
     panel = repair_race(repair_age(panel, config.repair), config.repair)
+    panel = mark_educ_answers(panel)
     # Children are counted by the repaired age (D-154).
     return add_children(panel)
 
@@ -48,6 +49,18 @@ def repair_age(panel: pl.DataFrame, rules: RepairRules) -> pl.DataFrame:
         .with_columns(age=age)
         .with_columns(_prov_age=prov)
     )
+
+
+def mark_educ_answers(panel: pl.DataFrame) -> pl.DataFrame:
+    """`educ_answer`: the value of a record that is the person's own answer (D-156).
+
+    The first valid record always is one. Drops `_educ_value` and `_educ_asked`.
+    """
+    value = pl.col("_educ_value")
+    previous = value.forward_fill().shift(1).over("person_id", order_by="survey_year")
+    asked = pl.col("_educ_asked").fill_null(value != previous)
+    answer = pl.when(previous.is_null() | asked).then(value)
+    return panel.with_columns(educ_answer=answer).drop("_educ_value", "_educ_asked")
 
 
 def repair_race(panel: pl.DataFrame, rules: RepairRules) -> pl.DataFrame:

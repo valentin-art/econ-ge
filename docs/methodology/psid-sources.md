@@ -18,7 +18,7 @@ The archives and everything built from them stay under `PSID_ROOT`, outside the 
 
 ## Variables
 
-Bronze keeps only the variables listed in `config/parsing/psid/variables.yaml` (D-136): 231 from the family files and 314
+Bronze keeps only the variables listed in `config/parsing/psid/variables.yaml` (D-136): 243 from the family files and 314
 from the individual file. A later phase adds the variables that it needs, and bronze is built again.
 
 | Group | File | Waves |
@@ -37,7 +37,10 @@ from the individual file. A later phase adds the variables that it needs, and br
 | Years of school | individual | 1968, 1972, 1975–2023 |
 | Race and marital status of the reference person | family | 1968–2023 |
 | Race of the spouse | family | 1985–2023 |
-| For the repair of education, not read yet (D-146, D-150) | both | by variable; marked in the list |
+| New reference person or spouse, to find own answers on education (D-156) | family | 1976–2011, by variable |
+| GED status of the reference person and the spouse (D-156, D-159) | family | 1985–1990 |
+| Education module: grade, GED (D-156) | individual | 1995 |
+| School dates for the repair of education, not read yet (D-157) | both | 1985, 1995, 2009; marked in the list |
 
 The individual variables are chosen by their labels, and a test compares the list with the labels. The weight at birth
 (`ER32014`) is not a sample weight and is left out.

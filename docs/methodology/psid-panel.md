@@ -116,6 +116,7 @@ Silver is written only if every wave passes; otherwise the earlier version stays
 | `status_code` | a sequence number, or a person number of 1968, is in no range of the table above |
 | `family_key`, `family_match` | the family number is null or repeated; a person in the family unit has no family record |
 | `one_reference_person` | a family has two reference persons |
+| `checkpoint_code` | the question "new reference person" or "new spouse" has a code other than 1, 5 or, for a spouse, 0 (D-156) |
 | `sample_range` | `ER30001` is in no sample |
 | `person_key`, `schema` | a person is repeated in a wave; a key or weight column is missing; two names differ only in case; a column has another type than expected, or a weight or the relation of a person in the family unit is missing or a weight is below 0 |
 | `written_file` | a file read back from the disk differs from what was written; the files can then be mixed, and no manifest is left |

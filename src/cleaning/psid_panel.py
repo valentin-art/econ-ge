@@ -1,6 +1,6 @@
 """One row per person and PSID wave from the bronze frames (D-139 to D-143, D-145)."""
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 import polars as pl
@@ -9,9 +9,11 @@ from src.cleaning.psid_demographics import (
     add_age,
     add_birth_year_report,
     add_educ,
+    add_educ_record,
     add_marital_status,
     add_race,
     add_sex,
+    is_spouse_with_record,
 )
 from src.config.psid_panel import DEMOGRAPHIC_COLUMNS, PANEL_COLUMNS, PsidPanelConfig
 from src.parsers.psid.checks import PsidCheckError
@@ -44,6 +46,9 @@ def _individual_sources(year: int, config: PsidPanelConfig) -> dict[str, str]:
         "weight_cross": waves.weight_cross,
     } | dict(config.by_wave.individual)
     sources = {name: years[year] for name, years in by_wave.items() if year in years}
+    module = config.education.module
+    if year == module.year:
+        sources |= {"_module_grade": module.grade, "_module_ged": module.ged}
     return sources | config.person
 
 
@@ -64,7 +69,7 @@ def _select_people(
         # The longitudinal weight is the only decimal one in bronze (D-137).
         dtype = pl.Float64 if name == "weight_long" else pl.Int64
         # A variable the schema does not know keeps its bronze dtype (D-145).
-        known = name in PsidSilverRow.columns
+        known = name in PsidSilverRow.columns or name.startswith("_")
         _check_input(individual, variable, dtype if known else None, wave)
     people = individual.select(
         pl.col(variable).alias(name) for name, variable in sources.items()
@@ -76,6 +81,8 @@ def _select_people(
         "birth_year",
         "sex",
         "educ_code",
+        "_module_grade",
+        "_module_ged",
     )
     absent = [n for n in optional if n not in sources]
     people = people.with_columns(pl.lit(None, pl.Int64).alias(n) for n in absent)
@@ -147,10 +154,16 @@ def _check_family_records(
 def _family_sources(year: int, config: PsidPanelConfig) -> dict[str, str]:
     """Name -> variable of the family file, for the names the wave has."""
     head, spouse = config.by_wave.reference_person, config.by_wave.spouse
+    education = config.education
     by_wave = {
         "reference_person_race3": head.race3,
         "reference_person_marital_status": head.marital_status,
         "spouse_race3": spouse.race3,
+        "reference_person_checkpoint": education.checkpoint.reference_person,
+        "spouse_checkpoint": education.checkpoint.spouse,
+        "reference_person_ged": education.ged.reference_person,
+        "spouse_ged": education.ged.spouse,
+        "wife_interview": education.wife_interview,
     }
     return {name: years[year] for name, years in by_wave.items() if year in years}
 
@@ -169,8 +182,16 @@ def _join_family(
         pl.col(number).alias("family_id"),
         *(pl.col(variable).alias(name) for name, variable in sources.items()),
     )
-    if "spouse_race3" not in sources:
-        codes = codes.with_columns(spouse_race3=pl.lit(None, pl.Int64))
+    optional = (
+        "spouse_race3",
+        "reference_person_checkpoint",
+        "spouse_checkpoint",
+        "reference_person_ged",
+        "spouse_ged",
+        "wife_interview",
+    )
+    absent = [n for n in optional if n not in sources]
+    codes = codes.with_columns(pl.lit(None, pl.Int64).alias(n) for n in absent)
     return rows.join(codes, on="family_id", how="left", maintain_order="left")
 
 
@@ -178,6 +199,26 @@ def _check_one_reference_person(rows: pl.DataFrame, variable: str, wave: str) ->
     heads = rows.filter(pl.col("role") == "reference_person")
     if heads["family_id"].is_duplicated().any():
         raise PsidCheckError(wave, "one_reference_person", variable)
+
+
+def _check_checkpoint_codes(
+    rows: pl.DataFrame,
+    sources: dict[str, str],
+    spouse_record: Sequence[int],
+    wave: str,
+) -> None:
+    """1 new and 5 not new; a spouse with a record may also have 0, no wife (D-156)."""
+    holders = (
+        ("reference_person", pl.col("role") == "reference_person", [1, 5]),
+        ("spouse", is_spouse_with_record(spouse_record), [0, 1, 5]),
+    )
+    for role, holds, codes in holders:
+        name = f"{role}_checkpoint"
+        if name not in sources:
+            continue
+        known = pl.col(name).is_in(codes).fill_null(False)
+        if rows.filter(holds & ~known).height:
+            raise PsidCheckError(wave, "checkpoint_code", sources[name])
 
 
 def build_wave(
@@ -213,6 +254,8 @@ def build_wave(
     number = config.waves.family_number[year]
     rows = _join_family(rows, family, family_sources, number, wave)
     band = config.role_band(year)
+    _check_checkpoint_codes(rows, family_sources, band.spouse_record, wave)
+    rows = add_educ_record(rows, year, config.education, band.spouse_record)
     spouse_in_wave = "spouse_race3" in family_sources
     latino_code = config.repair.latino_code(year)
     rows = add_race(rows, band.spouse_record, spouse_in_wave, latino_code)

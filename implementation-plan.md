@@ -459,9 +459,9 @@ analysis, the open questions and the tickets belong to the start of each phase.
 
 - **Layer:** silver.
 - **Goal:** one consistent history of education for each person.
-- **Scope:** the person's own answers and the corrections of 1985–1990 and 1995; the nearest non-decreasing series; one filling rule with
+- **Scope:** the person's own answers, with the module of 1995 and GED holders of 1985–1990; the nearest non-decreasing series; one filling rule with
   school dates; zero years; the reports. Bronze gets twelve GED variables of 1985–1990.
-- **Decisions:** D-146, D-149, D-150, D-156, D-157, D-158.
+- **Decisions:** D-146, D-149, D-150, D-156 to D-159.
 - **Done when:** the falls and jumps in education that stay are counted and shown in the notebook beside those before the
   repair, a single odd first or last answer is marked there, the zeros that stay are reported by birth decade and sample, the repaired values are
   reported per wave, and the filled education is compared with the categories of 1969–1974.

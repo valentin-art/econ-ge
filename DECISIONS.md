@@ -1553,3 +1553,10 @@ rule for few cases; empty years between answers of different groups.
 2026-12-31 (EP-98). Refines D-149, whose condition does not change. Such a person gets 0 years in each row where they gave 0 as
 reference person or spouse, at any age, and in every other row from age 25. The zeros are marked as filled. Rejected: 0 in every row, also in childhood;
 0 only where it was given, which leaves gaps.
+
+## D-159. PSID education: the GED correction of 1985–1990 stays as a safeguard
+
+2026-12-31 (EP-98). Adds to D-156. The codebook says that the individual file of 1985–1990 gives a head or wife with a GED the
+completed grade. The user's run showed that the file already holds at least 12 for them, so today the correction changes nothing. It
+stays: if another release holds the completed grade, the answer is repaired without a new decision. The phase notebook shows by wave whether it
+acted. Rejected: removing it, which leaves the question open; a check that stops the wave, because the right value is already known.

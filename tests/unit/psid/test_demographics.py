@@ -186,6 +186,8 @@ def test_a_wave_without_an_education_variable(year):
             "educ_group": None,
             "educ_scheme": "psid_years_educ4",
             "_prov_educ_years_missing": False,
+            "_educ_value": None,
+            "_educ_asked": False,
         }
     ]
     assert result.schema == build(1983, {}).schema

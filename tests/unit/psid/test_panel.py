@@ -31,6 +31,8 @@ PEOPLE_DEFAULTS = {
     "birth_year": 0,
     "sex": 2,
     "educ_code": 14,
+    "_module_grade": 0,
+    "_module_ged": 0,
 }
 
 
@@ -41,6 +43,9 @@ def variables(year: int) -> dict[str, str]:
     by_wave = {name: getattr(CONFIG.waves, name) for name in names}
     by_wave |= dict(CONFIG.by_wave.individual)
     found = {name: years[year] for name, years in by_wave.items() if year in years}
+    module = CONFIG.education.module
+    if year == module.year:
+        found |= {"_module_grade": module.grade, "_module_ged": module.ged}
     return found | dict(CONFIG.person)
 
 
@@ -61,6 +66,11 @@ FAMILY_DEFAULTS = {
     "reference_person_race3": 1,
     "reference_person_marital_status": 1,
     "spouse_race3": 2,
+    "reference_person_checkpoint": 5,
+    "spouse_checkpoint": 5,
+    "reference_person_ged": 1,
+    "spouse_ged": 1,
+    "wife_interview": 0,
 }
 
 
@@ -68,6 +78,14 @@ def family_variables(year: int) -> dict[str, str]:
     """Name -> family file variable of the wave; no spouse race before 1985."""
     head, spouse = CONFIG.by_wave.reference_person, CONFIG.by_wave.spouse
     lists = [head.race3, head.marital_status, spouse.race3]
+    education = CONFIG.education
+    lists += [
+        education.checkpoint.reference_person,
+        education.checkpoint.spouse,
+        education.ged.reference_person,
+        education.ged.spouse,
+        education.wife_interview,
+    ]
     return {
         name: years[year]
         for name, years in zip(FAMILY_DEFAULTS, lists, strict=True)
@@ -133,6 +151,9 @@ def test_one_row_of_a_wave(year):
         "educ_group": None if year == 1969 else 3,
         "educ_scheme": "psid_years_educ4",
         "_prov_educ_years_missing": False,
+        "_educ_value": None if year == 1969 else 14.0,
+        # A head of checkpoint 5: all asked in 1968, only a change from 2013.
+        "_educ_asked": True if year == 1968 else None if year >= 2013 else False,
         "race3_reported": 1,
         "_latino_answer": False,
         "marital_status": 1,
@@ -515,6 +536,8 @@ def test_a_panel_without_the_optional_person_variables():
         "marital_status",
         "_prov_race3_missing",
         "_prov_marital_status_missing",
+        "_educ_value",
+        "_educ_asked",
     ]
     assert result["sex"].to_list() == [None]
     assert result["_prov_sex_missing"].to_list() == [False]

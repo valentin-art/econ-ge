@@ -79,6 +79,12 @@ class PsidSilverRow(pt.Model):
     educ_scheme: Literal["psid_years_educ4"] = pt.Field(
         dtype=pl.String, description="Coding behind educ_years and educ_group"
     )
+    educ_answer: float | None = pt.Field(
+        dtype=pl.Float64,
+        ge=1,
+        le=17,
+        description="The person's own answer in the wave; null for a copy (D-156)",
+    )
     race3_reported: int | None = pt.Field(
         dtype=pl.Int8, ge=1, le=3, description="1 white, 2 black, 3 other, of the wave"
     )

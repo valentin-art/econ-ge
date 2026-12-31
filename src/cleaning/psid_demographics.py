@@ -12,6 +12,8 @@ from collections.abc import Sequence
 
 import polars as pl
 
+from src.config.psid_panel import EducationRules
+
 
 def add_age(people: pl.DataFrame, in_wave: bool) -> pl.DataFrame:
     """The reported age, 1-125, as `age_reported`."""
@@ -67,6 +69,66 @@ def add_educ(people: pl.DataFrame, in_wave: bool) -> pl.DataFrame:
     )
 
 
+def _is_head() -> pl.Expr:
+    return (pl.col("role") == "reference_person").fill_null(False)
+
+
+def is_spouse_with_record(spouse_record: Sequence[int]) -> pl.Expr:
+    """A spouse with a record of their own in the family file."""
+    spouse = pl.col("role") == "spouse"
+    return (spouse & pl.col("relation_code").is_in(spouse_record)).fill_null(False)
+
+
+def add_educ_record(
+    people: pl.DataFrame,
+    year: int,
+    rules: EducationRules,
+    spouse_record: Sequence[int],
+) -> pl.DataFrame:
+    """`_educ_value`, the corrected years of the record, and `_educ_asked` (D-156).
+
+    `_educ_asked` is null where only a first or changed value is an answer.
+    """
+    head, spouse = _is_head(), is_spouse_with_record(spouse_record)
+    code, grade = pl.col("educ_code"), pl.col("_module_grade")
+    module = (head | spouse) & grade.is_between(1, 17)
+    ged = (head & (pl.col("reference_person_ged") == 2)) | (
+        spouse & (pl.col("spouse_ged") == 2)
+    )
+    value = (
+        pl.when(module & (grade < 12) & (pl.col("_module_ged") == 1))
+        .then(12)
+        .when(module)
+        .then(grade)
+        .when(ged & code.is_between(0, 11))
+        .then(12)
+        .when(code.is_between(1, 17))
+        .then(code)
+        .cast(pl.Float64)
+    )
+    asked = {}
+    for role in ("reference_person", "spouse"):
+        if year in getattr(rules.first_or_changed, role):
+            asked[role] = pl.lit(None, pl.Boolean)
+        elif year in getattr(rules.asked_all, role):
+            asked[role] = pl.lit(True)
+        else:
+            new = pl.col(f"{role}_checkpoint") == 1
+            own = grade.is_between(1, 17)
+            if role == "spouse":
+                own = own | pl.col("wife_interview").is_between(1, 17)
+            asked[role] = new.fill_null(False) | own.fill_null(False)
+    # Other members answered in every wave; outside the family unit nobody did.
+    return people.with_columns(
+        _educ_value=value,
+        _educ_asked=pl.when(head)
+        .then(asked["reference_person"])
+        .when(spouse)
+        .then(asked["spouse"])
+        .otherwise(pl.col("role").is_not_null()),
+    )
+
+
 def add_race(
     people: pl.DataFrame,
     spouse_record: Sequence[int],
@@ -77,12 +139,8 @@ def add_race(
 
     `_latino_answer` marks the code that the repair ranks lower (D-151, D-155).
     """
-    head = (pl.col("role") == "reference_person").fill_null(False)
-    spouse = (
-        (pl.col("role") == "spouse")
-        & pl.col("relation_code").is_in(spouse_record)
-        & pl.lit(spouse_in_wave)
-    ).fill_null(False)
+    head = _is_head()
+    spouse = is_spouse_with_record(spouse_record) & pl.lit(spouse_in_wave)
     code = (
         pl.when(head).then("reference_person_race3").when(spouse).then("spouse_race3")
     )

@@ -2,7 +2,7 @@
 
 The rules for age, race, education, marital status and children in the PSID panel. The panel itself is described in
 [psid-panel.md](psid-panel.md). Silver holds the values reported in each wave (EP-96). The age (D-148) and
-the race (D-151) are also repaired between waves; the rules for education (D-150, D-156 to D-158) are not built yet. This document gives no figures
+the race (D-151) are also repaired between waves; for education the own answers are marked (D-156), but the repair (D-150, D-157, D-158) is not built yet. This document gives no figures
 from the data (D-134).
 
 A code that gives no value becomes null, and `_prov_<name>_missing` is true there. The flag is false in a wave without the
@@ -67,11 +67,10 @@ where they gave it get 0 at any age, their other rows from age 25 (D-158).
 
 A spouse is here a person with a record of their own in the family file; other spouse codes count as other members.
 
-**Corrected answers (D-156).** They change the answer, not `educ_years_reported`:
+**The module of 1995 (D-156).** Its grade replaces the copy in the answer, not in `educ_years_reported`; a grade below 12 with a GED is 12.
 
-- 1995: the grade of the module replaces the copy; a grade below 12 with a GED is 12.
-- 1985–1990: a reference person or spouse with a GED has the completed grade in the individual file, but 12 in the waves
-  before and after. A grade below 12, also 0, becomes 12.
+**GED (D-159).** A reference person or spouse with a GED has at least 12 years in every wave. The codebook describes 1985–1990 differently, so there
+a grade below 12, also 0, with a GED status in the family file becomes 12 in the answer. In the current file no value needs it.
 
 **Repair, in this order (D-150, D-157):**
 

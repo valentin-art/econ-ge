@@ -41,6 +41,9 @@ DEMOGRAPHIC_COLUMNS = (
     "marital_status",
     "_prov_race3_missing",
     "_prov_marital_status_missing",
+    # Not in silver either: the repair turns them into `educ_answer`.
+    "_educ_value",
+    "_educ_asked",
 )
 # Added by the repair over all waves (D-146).
 REPAIRED_COLUMNS = (
@@ -49,6 +52,7 @@ REPAIRED_COLUMNS = (
     "_prov_age",
     "race3",
     "_prov_race3",
+    "educ_answer",
     "children_in_family",
 )
 # The only gaps: 1968 has no sequence number and the cross-section weight starts in 1997.
@@ -145,6 +149,37 @@ class ByWave(_Strict):
         return self
 
 
+class RoleVariables(_Strict):
+    """Per role of the family file, survey year -> variable."""
+
+    reference_person: VariableByYear
+    spouse: VariableByYear
+
+
+class RoleWaves(_Strict):
+    reference_person: tuple[int, ...]
+    spouse: tuple[int, ...]
+
+
+class EducationModule(_Strict):
+    """The education module of one wave, in the individual file."""
+
+    year: int
+    grade: str = Field(min_length=1)
+    ged: str = Field(min_length=1)
+
+
+class EducationRules(_Strict):
+    """Which education records are own answers, and who has a GED (D-156)."""
+
+    checkpoint: RoleVariables
+    asked_all: RoleWaves
+    first_or_changed: RoleWaves
+    ged: RoleVariables
+    wife_interview: VariableByYear
+    module: EducationModule
+
+
 class RoleBand(_Strict):
     """The relation codes of the waves `first` to `last` (D-142)."""
 
@@ -217,6 +252,7 @@ class PsidPanelConfig(_Strict):
     by_wave: ByWave
     # Silver name -> individual file variable that does not change between waves.
     person: dict[str, Annotated[str, Field(min_length=1)]]
+    education: EducationRules
     repair: RepairRules
     samples: dict[Sample, tuple[int, int]] = Field(min_length=5)
     roles: tuple[RoleBand, ...]
@@ -246,6 +282,22 @@ class PsidPanelConfig(_Strict):
         listed |= set(self.person.values())
         by_wave = [v for _, years in self.by_wave.individual for v in years.values()]
         _check_unique("variables", [*listed, *by_wave])
+        return self
+
+    @model_validator(mode="after")
+    def check_education_waves(self) -> "PsidPanelConfig":
+        rules = self.education
+        waves = sorted(self.by_wave.individual.educ_code)
+        for role in RoleWaves.model_fields:
+            listed = [
+                *getattr(rules.checkpoint, role),
+                *getattr(rules.asked_all, role),
+                *getattr(rules.first_or_changed, role),
+            ]
+            if sorted(listed) != waves:
+                odd = sorted(set(listed) ^ set(waves))
+                odd += sorted(y for y, count in Counter(listed).items() if count > 1)
+                raise ValueError(f"education {role}: not in exactly one list: {odd}")
         return self
 
     @model_validator(mode="after")
