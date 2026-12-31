@@ -46,8 +46,9 @@ def individual_frame() -> pl.DataFrame:
         columns[variable] = pl.Series([0], dtype=pl.Int64)
     for variable in CONFIG.by_wave.individual.educ_code.values():
         columns[variable] = pl.Series([12], dtype=pl.Int64)
-    module = CONFIG.education.module
-    for variable in (module.grade, module.ged):
+    education = CONFIG.education
+    module = education.module
+    for variable in (module.grade, module.ged, education.school_dates.module):
         columns[variable] = pl.Series([0], dtype=pl.Int64)
     # In 1968 `family_id` is ER30001 itself.
     columns["ER30001"] = pl.Series([17], dtype=pl.Int64)
@@ -68,6 +69,15 @@ def family_frame(number: pl.Series) -> pl.DataFrame:
         education.ged.reference_person,
         education.ged.spouse,
         education.wife_interview,
+        *(
+            getattr(by_role, role)
+            for by_role in (
+                education.school_dates.high_school,
+                education.school_dates.last_college,
+                education.school_dates.degree,
+            )
+            for role in ("reference_person", "spouse")
+        ),
     )
     one = pl.lit(1, pl.Int64)
     return number.to_frame().with_columns(

@@ -58,12 +58,11 @@ def group_of_years(years: pl.Expr) -> pl.Expr:
 
 
 def add_educ(people: pl.DataFrame, in_wave: bool) -> pl.DataFrame:
-    """Years of school, codes 1-17, and their group; 0 is missing here (D-149)."""
+    """The delivered years of school, codes 1-17; 0 is missing here (D-149)."""
     code = pl.col("educ_code")
     years = pl.when(code.is_between(1, 17)).then(code).cast(pl.Float64)
     return people.with_columns(
-        educ_years=years,
-        educ_group=group_of_years(years),
+        educ_years_reported=years,
         educ_scheme=pl.lit("psid_years_educ4"),
         _prov_educ_years_missing=years.is_null() & pl.lit(in_wave),
     )
@@ -83,13 +82,43 @@ def is_spouse_with_record(spouse_record: Sequence[int]) -> pl.Expr:
     return (spouse & pl.col("relation_code").is_in(spouse_record)).fill_null(False)
 
 
+def _school_year(
+    year: int, rules: EducationRules, value: pl.Expr, module: pl.Expr
+) -> pl.Expr:
+    """The school date that belongs to the value of the record; null without one."""
+    codes = rules.school_dates.codes.get(year)
+    if codes is None:
+        return pl.lit(None, pl.Int64)
+
+    def date(name: str) -> pl.Expr:
+        code = pl.col(name)
+        return pl.when(code.is_between(codes.first, codes.last)).then(code + codes.add)
+
+    def of_role(role: str) -> pl.Expr:
+        college = date(f"{role}_last_college")
+        return (
+            pl.when(value == 12)
+            .then(date(f"{role}_high_school"))
+            .when(value == 16)
+            .then(pl.coalesce(date(f"{role}_degree"), college))
+            .when(value.is_between(13, 17))
+            .then(college)
+        )
+
+    head = pl.when(_is_head()).then(of_role("reference_person"))
+    family = head.otherwise(of_role("spouse"))
+    # The family columns are null for other members' waves and in 1995.
+    return pl.when(module).then(date("_module_school_year")).otherwise(family)
+
+
 def add_educ_record(
     people: pl.DataFrame,
     year: int,
     rules: EducationRules,
     spouse_record: Sequence[int],
 ) -> pl.DataFrame:
-    """`_educ_value`, the corrected years of the record, and `_educ_asked` (D-156).
+    """`_educ_value`, the corrected years of the record, `_educ_asked` (D-156) and
+    `_educ_school_year` (D-157).
 
     `_educ_asked` is null where only a first or changed value is an answer, also with
     an unknown checkpoint code (D-160).
@@ -131,6 +160,9 @@ def add_educ_record(
     # Other members answered in every wave; outside the family unit nobody did.
     return people.with_columns(
         _educ_value=value,
+        _educ_school_year=pl.when(head | spouse)
+        .then(_school_year(year, rules, value, module.fill_null(False)))
+        .cast(pl.Int64),
         _educ_asked=pl.when(head)
         .then(asked["reference_person"])
         .when(spouse)

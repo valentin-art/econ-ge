@@ -117,7 +117,7 @@ files:
     {
       variables: [
         V11102, V11938, V12426, V12293, V11945, V12300,
-        # not read yet: for the repair between waves (D-146)
+        # school dates of the education repair
         V11947, V11958, V11963, V12302, V12313, V12318,
       ],
     }
@@ -244,7 +244,7 @@ files:
     {
       variables: [
         ER42002, ER46543, ER46983, ER46449,
-        # not read yet: for the repair between waves (D-146)
+        # school dates of the education repair
         ER46554, ER46565, ER46570, ER46460, ER46471, ER46476,
       ],
     }
@@ -322,7 +322,7 @@ files:
         ER34506, ER34706, ER34906, ER35106,
         # 1995 module: grade and GED
         ER33227, ER33228,
-        # not read yet: for the repair between waves (D-146): 1995 module
+        # 1995 module: last year in school
         ER33225,
       ],
       decimals: [

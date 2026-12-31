@@ -618,12 +618,36 @@ education:
   wife_interview: {1976: V4755}
   # The 1995 education module of the individual file; its grade replaces the copy.
   module: {year: 1995, grade: ER33227, ged: ER33228}
+  # The school dates that place a rise of the years (D-157): high school for 12, the degree,
+  # else the last college year, for 16, the last college year for 13-15 and 17.
+  school_dates:
+    high_school:
+      reference_person: {1985: V11947, 2009: ER46554}
+      spouse: {1985: V12302, 2009: ER46460}
+    last_college:
+      reference_person: {1985: V11958, 2009: ER46565}
+      spouse: {1985: V12313, 2009: ER46471}
+    degree:
+      reference_person: {1985: V11963, 2009: ER46570}
+      spouse: {1985: V12318, 2009: ER46476}
+    # Last year in school, for an answer of the module.
+    module: ER33225
+    # The codes that are a year; 1985 has two digits. Any other code is no date.
+    codes:
+      1985: {first: 1, last: 85, add: 1900}
+      1995: {first: 1950, last: 1995}
+      2009: {first: 1901, last: 2009}
 
 # The repair between waves (D-146). A birth year counts, and gives an age, from 0 to max_age
 # years; a reported age corrected_from years or more away from it is marked (D-148, D-154).
 repair:
   max_age: 125
   corrected_from: 2
+  # From this many own answers the years become the nearest non-decreasing series (D-150).
+  educ_min_answers: 3
+  # A rise without a school date grows from an answer below this age; rows before the first
+  # answer and empty rows after the last one are filled from it (D-157).
+  educ_growth_age: 25
   # The first and last wave whose race repeats 1972; a copy counts last (D-151).
   race_copy_years: [1973, 1984]
   # The race codes of a Latino answer, by first and last wave, the same for reference person

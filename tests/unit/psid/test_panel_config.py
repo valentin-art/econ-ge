@@ -336,6 +336,12 @@ def education_variables(config):
         "head_ged": education.ged.reference_person,
         "wife_ged": education.ged.spouse,
         "wife_interview": education.wife_interview,
+        "head_high_school": education.school_dates.high_school.reference_person,
+        "wife_high_school": education.school_dates.high_school.spouse,
+        "head_last_college": education.school_dates.last_college.reference_person,
+        "wife_last_college": education.school_dates.last_college.spouse,
+        "head_degree": education.school_dates.degree.reference_person,
+        "wife_degree": education.school_dates.degree.spouse,
     }
 
 
@@ -347,7 +353,8 @@ def test_education_variables_are_in_the_bronze_lists():
         for year, variable in by_year.items():
             assert variable in bronze[config.waves.family_file[year]].variables
     module = config.education.module
-    assert {module.grade, module.ged} <= set(bronze["IND2023ER"].variables)
+    individual = {module.grade, module.ged, config.education.school_dates.module}
+    assert individual <= set(bronze["IND2023ER"].variables)
 
 
 def test_the_waves_of_a_ged():
@@ -366,6 +373,12 @@ def test_education_variables_have_the_concept_of_their_labels():
         "head_ged": r"(G36|L34|M34) WTR GRADUATED HS( HD)?",
         "wife_ged": r"(N36|K21|L21) WTR GRADUATED HS( WF)?",
         "wife_interview": r"EDUCATION-WF A13",
+        "head_high_school": r"(G37|L45) YR GRADUATED HS(-HD)?",
+        "wife_high_school": r"(N37|K45) YR GRADUATED HS(-WF)?",
+        "head_last_college": r"(G44|L52) YR LAST ATTEND(ED)? COLL(EGE)?(-HD)?",
+        "wife_last_college": r"(N44|K52) YR LAST ATTEND(ED)? COLL(EGE)?(-WF)?",
+        "head_degree": r"(G50|L58) YR RECD COLL(EGE)? DEG(REE)?(-HD)?",
+        "wife_degree": r"(N50|K58) YR RECD COLL(EGE)? DEG(REE)?(-WF)?",
     }
 
     for name, by_year in education_variables(config).items():
@@ -377,6 +390,8 @@ def test_education_variables_have_the_concept_of_their_labels():
     module = config.education.module
     assert labels[module.grade].startswith("M10 HIGHEST GRADE")
     assert labels[module.ged].startswith("M11A RECEIVED GED")
+    school = labels[config.education.school_dates.module]
+    assert school.startswith("M7 YEAR LAST ATTENDED SCHOOL")
 
 
 def family_of(config, who="reference_person", name="race3"):
@@ -673,6 +688,22 @@ BROKEN = {
     "education wave in two lists": (
         lambda c: c["education"]["asked_all"]["reference_person"].append(1977),
         "education reference_person: not in exactly one list: [1977]",
+    ),
+    "school dates of one list only": (
+        lambda c: c["education"]["school_dates"]["degree"]["spouse"].pop(1985),
+        "school_dates spouse: the three lists differ in waves",
+    ),
+    "school date variable twice": (
+        lambda c: c["education"]["school_dates"].update(module="V11947"),
+        "duplicate variables: ['V11947']",
+    ),
+    "school date codes of a wave missing": (
+        lambda c: c["education"]["school_dates"]["codes"].pop(1995),
+        "school_dates codes: missing or extra waves [1995]",
+    ),
+    "school date codes reversed": (
+        lambda c: c["education"]["school_dates"]["codes"][2009].update(first=2010),
+        "school date codes end before they start: 2010",
     ),
     "education wave without a variable": (
         lambda c: c["education"]["first_or_changed"]["spouse"].append(1969),

@@ -8,8 +8,11 @@ from src.cleaning.psid_repair import repair_panel
 from tests.unit.psid.test_panel import CONFIG, build, families
 
 
-def record(year, code, who="head", person=1, sequence=1, module=(0, 0), **family):
-    """One person's record of one wave; `module` is the 1995 grade and GED."""
+def record(
+    year, code, who="head", person=1, sequence=1, module=(0, 0), school=0, **family
+):
+    """One person's record of one wave; `module` is the 1995 grade and GED, `school`
+    the last year in school of that module."""
     relation = {"head": (1, 10), "wife": (2, 20), "other": (3, 30), "partner": (9, 88)}
     values = {
         "ER30002": person,
@@ -18,6 +21,7 @@ def record(year, code, who="head", person=1, sequence=1, module=(0, 0), **family
         "educ_code": code,
         "_module_grade": module[0],
         "_module_ged": module[1],
+        "_module_school_year": school,
     }
     return build(year, values, **family)
 
@@ -128,7 +132,7 @@ def test_a_ged_of_1985(code, status, answer):
 
     assert answers(rows) == [answer]
     # The delivered value stays.
-    assert rows["educ_years"].to_list() == [code if 1 <= code <= 17 else None]
+    assert rows["educ_years_reported"].to_list() == [code if 1 <= code <= 17 else None]
 
 
 def test_a_ged_of_a_wife_of_1990():
@@ -227,7 +231,8 @@ def test_rows_in_any_order_and_persons_apart():
 def test_the_helpers_are_dropped():
     result = repair_panel(record(1977, 12), CONFIG)
 
-    assert not {"_educ_value", "_educ_asked"} & set(result.columns)
+    helpers = {"_educ_value", "_educ_asked", "_educ_school_year"}
+    assert not helpers & set(result.columns)
     assert result.schema["educ_answer"] == pl.Float64
 
 

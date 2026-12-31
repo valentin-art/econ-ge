@@ -2,7 +2,7 @@
 
 The rules for age, race, education, marital status and children in the PSID panel. The panel itself is described in
 [psid-panel.md](psid-panel.md). Silver holds the values reported in each wave (EP-96). The age (D-148) and
-the race (D-151) are also repaired between waves; for education the own answers are marked (D-156), but the repair (D-150, D-157, D-158) is not built yet. This document gives no figures
+the race (D-151) are also repaired between waves; so is education (D-150, D-156, D-157), except the zero years (D-158), which are not built yet. This document gives no figures
 from the data (D-134).
 
 A code that gives no value becomes null, and `_prov_<name>_missing` is true there. The flag is false in a wave without the

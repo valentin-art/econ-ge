@@ -62,7 +62,7 @@ for FAM1985 to FAM1990; after each of 98.1–98.3 the user runs `build_psid_pane
       99 into 12; no 1995 module; rows outside the family unit counted; an unknown code
       taken as a copy, as asked, or over the interview and the module; no warning.
 
-- [ ] **98.2** *(M)* Repair the years of education from the answers. About 210 lines.
+- [x] **98.2** *(M)* Repair the years of education from the answers. About 210 lines.
       Files: config/cleaning/psid/panel.yaml, config/parsing/psid/variables.yaml (comments), src/config/psid_panel.py,
       src/cleaning/{psid_demographics,psid_panel,psid_repair}.py, src/schemas/silver/psid_silver.py, tests/unit/psid/
       Rules:
@@ -80,6 +80,16 @@ for FAM1985 to FAM1990; after each of 98.1–98.3 the user runs `build_psid_pane
       2004 gives 13, 15, 16, 16 in 2001–2007; 12 in 1972 at 19, 14 in 1975 gives 13, 14, at 25 or without an age 12, 12; special date codes;
       the ends at 24 and 25; persons apart; any row order.
       Methodology: updated: config/cleaning/psid/panel.yaml, config/parsing/psid/variables.yaml, src/schemas/silver/psid_silver.py (D-150, D-157)
+      **Done (2026-12-31):** `repair_educ` finds the nearest series by dynamic programming over the last value and fills the other rows by one
+      rule. 290 changed lines of code and config. A test compares the series with every possible one; the phase notebook computes the
+      series, the dates and the filling a second time.
+      Assumptions: the dates are codes 1–85 in 1985, 1950–1995 in 1995 and 1901–2009 in 2009; `educ_school_year` is kept on an answer that
+      step 2 changed, but not used; a GED sets no floor on a repaired copy (confirmed by the user after
+      the run).
+      The last level of the key (the values) never decides: two series equally far at every position would leave a nearer one between them.
+      Hand mutations, each caught: each other level of the key dropped or reversed; 2 or 4 answers instead of 3; copies in the
+      series; a date a year off; age 24 or 26 instead of 25; the reported age; ends filled below 25; the date variables reversed; the date
+      of a changed answer used; the date of 1995 without the module.
 
 - [ ] **98.3** *(S)* Set zero years and report the repair of education. About 80 lines.
       Files: src/cleaning/{psid_repair,psid_reports}.py, src/pipelines/psid_panel_pipeline.py, tests/unit/psid/

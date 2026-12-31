@@ -18,6 +18,9 @@ from src.config.psid_panel import DEMOGRAPHIC_COLUMNS, PANEL_COLUMNS, PsidPanelC
 from src.parsers.psid.checks import PsidCheckError
 from src.schemas.silver.psid_silver import PsidSilverRow, validate_psid_silver
 
+_ROLES = ("reference_person", "spouse")
+_SCHOOL_DATES = ("high_school", "last_college", "degree")
+
 # First and last code of each status (D-141).
 _STATUS_BY_SEQUENCE_NUMBER = {
     "in_fu": (1, 20),
@@ -48,6 +51,7 @@ def _individual_sources(year: int, config: PsidPanelConfig) -> dict[str, str]:
     module = config.education.module
     if year == module.year:
         sources |= {"_module_grade": module.grade, "_module_ged": module.ged}
+        sources["_module_school_year"] = config.education.school_dates.module
     return sources | config.person
 
 
@@ -82,6 +86,7 @@ def _select_people(
         "educ_code",
         "_module_grade",
         "_module_ged",
+        "_module_school_year",
     )
     absent = [n for n in optional if n not in sources]
     people = people.with_columns(pl.lit(None, pl.Int64).alias(n) for n in absent)
@@ -164,6 +169,10 @@ def _family_sources(year: int, config: PsidPanelConfig) -> dict[str, str]:
         "spouse_ged": education.ged.spouse,
         "wife_interview": education.wife_interview,
     }
+    for kind in _SCHOOL_DATES:
+        by_role = getattr(education.school_dates, kind)
+        by_wave[f"reference_person_{kind}"] = by_role.reference_person
+        by_wave[f"spouse_{kind}"] = by_role.spouse
     return {name: years[year] for name, years in by_wave.items() if year in years}
 
 
@@ -188,6 +197,7 @@ def _join_family(
         "reference_person_ged",
         "spouse_ged",
         "wife_interview",
+        *(f"{role}_{kind}" for role in _ROLES for kind in _SCHOOL_DATES),
     )
     absent = [n for n in optional if n not in sources]
     codes = codes.with_columns(pl.lit(None, pl.Int64).alias(n) for n in absent)
