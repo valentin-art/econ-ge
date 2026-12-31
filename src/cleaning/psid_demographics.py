@@ -12,7 +12,7 @@ from collections.abc import Sequence
 
 import polars as pl
 
-from src.config.psid_panel import EducationRules
+from src.config.psid_panel import EducationRules, PsidPanelConfig
 
 
 def add_age(people: pl.DataFrame, in_wave: bool) -> pl.DataFrame:
@@ -69,6 +69,10 @@ def add_educ(people: pl.DataFrame, in_wave: bool) -> pl.DataFrame:
     )
 
 
+# 1 new in the role, 5 not; a spouse may also have 0, no wife (D-156).
+_CHECKPOINT_CODES = {"reference_person": (1, 5), "spouse": (0, 1, 5)}
+
+
 def _is_head() -> pl.Expr:
     return (pl.col("role") == "reference_person").fill_null(False)
 
@@ -87,7 +91,8 @@ def add_educ_record(
 ) -> pl.DataFrame:
     """`_educ_value`, the corrected years of the record, and `_educ_asked` (D-156).
 
-    `_educ_asked` is null where only a first or changed value is an answer.
+    `_educ_asked` is null where only a first or changed value is an answer, also with
+    an unknown checkpoint code (D-160).
     """
     head, spouse = _is_head(), is_spouse_with_record(spouse_record)
     code, grade = pl.col("educ_code"), pl.col("_module_grade")
@@ -112,12 +117,17 @@ def add_educ_record(
             asked[role] = pl.lit(None, pl.Boolean)
         elif year in getattr(rules.asked_all, role):
             asked[role] = pl.lit(True)
-        else:
-            new = pl.col(f"{role}_checkpoint") == 1
+        elif year in getattr(rules.checkpoint, role):
+            checkpoint = pl.col(f"{role}_checkpoint")
+            new = checkpoint == 1
             own = grade.is_between(1, 17)
             if role == "spouse":
                 own = own | pl.col("wife_interview").is_between(1, 17)
-            asked[role] = new.fill_null(False) | own.fill_null(False)
+            known = checkpoint.is_in(_CHECKPOINT_CODES[role])
+            # An own answer counts whatever the checkpoint says (D-156).
+            asked[role] = pl.when(own.fill_null(False)).then(True).when(known).then(new)
+        else:  # no education variable in the wave
+            asked[role] = pl.lit(False)
     # Other members answered in every wave; outside the family unit nobody did.
     return people.with_columns(
         _educ_value=value,
@@ -127,6 +137,29 @@ def add_educ_record(
         .then(asked["spouse"])
         .otherwise(pl.col("role").is_not_null()),
     )
+
+
+def unknown_checkpoints(
+    rows: pl.DataFrame, family: pl.DataFrame, year: int, config: PsidPanelConfig
+) -> list[str]:
+    """The checkpoint variables of the wave with a code outside the codebook on the
+    family record of a person in that role."""
+    checkpoint = config.education.checkpoint
+    record = config.role_band(year).spouse_record
+    holders = (
+        ("reference_person", checkpoint.reference_person, _is_head()),
+        ("spouse", checkpoint.spouse, is_spouse_with_record(record)),
+    )
+    number = config.waves.family_number[year]
+    found = []
+    for role, by_year, holds in holders:
+        if year not in by_year:
+            continue
+        families = rows.filter(holds)["family_id"]
+        codes = family.filter(pl.col(number).is_in(families.implode()))[by_year[year]]
+        if not codes.is_in(_CHECKPOINT_CODES[role]).fill_null(False).all():
+            found.append(by_year[year])
+    return found
 
 
 def add_race(

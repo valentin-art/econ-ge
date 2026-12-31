@@ -461,10 +461,25 @@ analysis, the open questions and the tickets belong to the start of each phase.
 - **Goal:** one consistent history of education for each person.
 - **Scope:** the person's own answers, with the module of 1995 and GED holders of 1985–1990; the nearest non-decreasing series; one filling rule with
   school dates; zero years; the reports. Bronze gets twelve GED variables of 1985–1990.
-- **Decisions:** D-146, D-149, D-150, D-156 to D-159.
+- **Decisions:** D-146, D-149, D-150, D-156 to D-160.
 - **Done when:** the falls and jumps in education that stay are counted and shown in the notebook beside those before the
   repair, a single odd first or last answer is marked there, the zeros that stay are reported by birth decade and sample, the repaired values are
   reported per wave, and the filled education is compared with the categories of 1969–1974.
+
+## Phase draft: PSID job messages and user choices
+
+- **Goal:** a user who knows the commands but not the code can act on every line of the PSID jobs, and can make
+  the methodological choices that are theirs in the PSID settings file.
+- **Scope:**
+  - `parse_psid_bronze` and `build_psid_panel`: under each failed check, what happened and what to do, for example the
+    command to run or the file to download again; never a value or a count (D-134);
+  - each check is held against D-160: it stops the job only if the data would be wrong and no rule covers the case;
+  - the table of checks in `docs/methodology/psid-panel.md` gets a column "what to do";
+  - user choices: many PSID decisions, also of earlier phases, were fixed as if ours were the only right option. To check at the
+    start (`architect`): which of them should become options in the PSID settings file. Not analysed yet.
+- **Decisions:** D-134, D-138, D-160; which checks become warnings and which decisions become options, asked at the start.
+- **Done when:** every check of both jobs has a message with a next step, and a test fails if a new check has none; every PSID
+  decision has been checked for an option, and the ones the user chose are in the settings file.
 
 ## Phase draft: PSID labour supply
 

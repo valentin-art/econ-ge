@@ -530,6 +530,7 @@ person:
 
 # Which education records are the person's own answers (D-156); `spouse` is a spouse with a
 # record of their own. `checkpoint` asks "new in the role?": 1 new, 5 not, 0 no wife.
+# Any other code: the record counts only as first or changed, and the job warns (D-160).
 education:
   checkpoint:
     reference_person:

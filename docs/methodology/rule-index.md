@@ -149,7 +149,7 @@ Step names are those of `config/cleaning/cps/pipeline.yaml` and `config/cleaning
 | Age of the PSID from one birth year | [Age](psid-demographics.md#age) | D-148, D-154 | `src/cleaning/psid_repair.py`, `config/cleaning/psid/panel.yaml` |
 | `race3` of the PSID: value of the wave, and one a person | [Race](psid-demographics.md#race) | D-151, D-155 | `src/cleaning/psid_demographics.py`, `src/cleaning/psid_repair.py`, `config/cleaning/psid/panel.yaml` |
 | Years and groups of education; the code 0 is missing, 0 years not built yet | [Education](psid-demographics.md#education) | D-149, D-158 | `src/cleaning/psid_demographics.py` |
-| Answers and copies of education; GED holders; the module of 1995 | [Education](psid-demographics.md#education) | D-156, D-159 | `src/cleaning/psid_demographics.py`, `src/cleaning/psid_repair.py`, `config/cleaning/psid/panel.yaml` |
+| Answers and copies of education; GED holders; the module of 1995; unknown checkpoint codes | [Education](psid-demographics.md#education) | D-156, D-159, D-160 | `src/cleaning/psid_demographics.py`, `src/cleaning/psid_repair.py`, `config/cleaning/psid/panel.yaml` |
 | Repair of education: nearest series, filling, school dates | [Education](psid-demographics.md#education) | D-150, D-157 | not built yet |
 | `marital_status`, `children_in_family` | [Marital status and children](psid-demographics.md#marital-status-and-children) | D-152, D-153, D-154 | `src/cleaning/psid_demographics.py`, `config/cleaning/psid/panel.yaml` |
 | Shares of the demographic variables, and of the repaired values | [Report](psid-demographics.md#report) | D-139, D-140, D-146 | `src/cleaning/psid_reports.py` |

@@ -1560,3 +1560,11 @@ reference person or spouse, at any age, and in every other row from age 25. The 
 completed grade. The user's run showed that the file already holds at least 12 for them, so today the correction changes nothing. It
 stays: if another release holds the completed grade, the answer is repaired without a new decision. The phase notebook shows by wave whether it
 acted. Rejected: removing it, which leaves the question open; a check that stops the wave, because the right value is already known.
+
+## D-160. PSID checks: stop only where the data would be wrong and no rule can decide
+
+2026-12-31 (EP-98). A failed check of one wave leaves the user without any silver, and one short line does not tell a user who does not
+know the code what to do. A check therefore stops the job only if the result would be wrong and no rule covers the case.
+An unknown or empty checkpoint code has such a rule: the record is an answer if it is the person's first or differs from the previous one, as
+from 2013. The job writes the data and prints a warning with the wave and the variable. The checks that still stop
+will also say what happened and what to do, in a phase of its own. Rejected: stopping the wave; a copy without a comparison, which loses a real answer.

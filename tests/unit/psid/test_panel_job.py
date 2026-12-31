@@ -140,6 +140,22 @@ def test_every_wave_is_written_with_a_manifest(
     assert not (tmp_path / "data").exists()
 
 
+def test_an_unknown_checkpoint_code_warns_and_writes(psid_root, bronze):
+    path = family_path(bronze, 1999)
+    variable = CONFIG.education.checkpoint.reference_person[1999]
+    family = pl.read_parquet(path)
+    family.with_columns(pl.lit(7777, pl.Int64).alias(variable)).write_parquet(path)
+
+    warning = (
+        f"1999 warning {variable}: a code outside the codebook; the education of these "
+        "persons counts as an answer only if it is the first or has changed\n"
+    )
+    expected = DONE.replace("1999 pass\n", "1999 pass\n" + warning)
+
+    assert invoke() == (0, expected, "")
+    assert (psid_root / "silver" / "psid" / "1999.parquet").is_file()
+
+
 def test_two_runs_give_equal_files(psid_root, bronze):
     invoke()
     first = silver_bytes(psid_root)

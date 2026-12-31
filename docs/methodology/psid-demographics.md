@@ -61,7 +61,7 @@ where they gave it get 0 at any age, their other rows from age 25 (D-158).
 | Spouse | from 2013 | if it differs from the person's previous valid record |
 | Spouse | 1976 | with an interview of her own, or if new in the role |
 | Reference person and spouse | 1995 | with a grade in the education module, or if new in the role |
-| Reference person and spouse | the other waves | if the checkpoint says "new" |
+| Reference person and spouse | the other waves | if the checkpoint says "new"; with an unknown or empty code, if it differs from the person's previous valid record (D-160) |
 | Other members of the family unit | every wave | always |
 | Persons outside the family unit | every wave | never |
 

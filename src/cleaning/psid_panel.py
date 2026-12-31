@@ -1,6 +1,6 @@
 """One row per person and PSID wave from the bronze frames (D-139 to D-143, D-145)."""
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from typing import Any
 
 import polars as pl
@@ -13,7 +13,6 @@ from src.cleaning.psid_demographics import (
     add_marital_status,
     add_race,
     add_sex,
-    is_spouse_with_record,
 )
 from src.config.psid_panel import DEMOGRAPHIC_COLUMNS, PANEL_COLUMNS, PsidPanelConfig
 from src.parsers.psid.checks import PsidCheckError
@@ -201,26 +200,6 @@ def _check_one_reference_person(rows: pl.DataFrame, variable: str, wave: str) ->
         raise PsidCheckError(wave, "one_reference_person", variable)
 
 
-def _check_checkpoint_codes(
-    rows: pl.DataFrame,
-    sources: dict[str, str],
-    spouse_record: Sequence[int],
-    wave: str,
-) -> None:
-    """1 new and 5 not new; a spouse with a record may also have 0, no wife (D-156)."""
-    holders = (
-        ("reference_person", pl.col("role") == "reference_person", [1, 5]),
-        ("spouse", is_spouse_with_record(spouse_record), [0, 1, 5]),
-    )
-    for role, holds, codes in holders:
-        name = f"{role}_checkpoint"
-        if name not in sources:
-            continue
-        known = pl.col(name).is_in(codes).fill_null(False)
-        if rows.filter(holds & ~known).height:
-            raise PsidCheckError(wave, "checkpoint_code", sources[name])
-
-
 def build_wave(
     year: int,
     individual: pl.DataFrame,
@@ -254,7 +233,6 @@ def build_wave(
     number = config.waves.family_number[year]
     rows = _join_family(rows, family, family_sources, number, wave)
     band = config.role_band(year)
-    _check_checkpoint_codes(rows, family_sources, band.spouse_record, wave)
     rows = add_educ_record(rows, year, config.education, band.spouse_record)
     spouse_in_wave = "spouse_race3" in family_sources
     latino_code = config.repair.latino_code(year)

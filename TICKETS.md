@@ -21,8 +21,8 @@ After the work: **Done (YYYY-MM-DD):** what was done, assumptions, the hand muta
 
 ## Phase EP-98 — PSID repair of education
 
-Commit prefix: `EP-98`. Branch `EP-98-psid-education-repair`. Decisions: D-146 (the repair step), D-149 and D-158 (zero), D-150, D-156, D-157
-and D-159 (education); D-134, D-135 and D-138 for the data. The user makes every commit. Tests are written by the agents (`TESTS=agent`).
+Commit prefix: `EP-98`. Branch `EP-98-psid-education-repair`. Decisions: D-146 (the repair step), D-149 and D-158 (zero), D-150, D-156, D-157,
+D-159 and D-160 (education); D-134, D-135 and D-138 for the data. The user makes every commit. Tests are written by the agents (`TESTS=agent`).
 
 Every ticket: no PSID data is opened; tests use synthetic records only. No check or error prints a value or a count. The rules are in
 `docs/methodology/psid-demographics.md`, section Education. Before the first run of 98.1 the user reruns `parse_psid_bronze`
@@ -43,20 +43,24 @@ for FAM1985 to FAM1990; after each of 98.1–98.3 the user runs `build_psid_pane
         New silver column `educ_answer` (1–17). `educ_years` and `educ_group` do not change yet.
       - YAML block `education`: `checkpoint`, `asked_all`, `first_or_changed`, `ged` by role; `wife_interview`; `module`. For each
         role, every wave with an education variable is in exactly one of the first three, else a `ValueError`.
-      - Check `checkpoint_code`: a head code other than 1 or 5, or a wife code other than 0, 1 or 5, fails the wave.
+      - A head code other than 1 or 5, or a wife code other than 0, 1 or 5, also an empty one: an answer if first or changed, and a warning with
+        the wave and the variable; the job goes on (D-160).
       Tests: head 12 in 1977 with checkpoint 1 and 12 in 1978 with 5 give 12, null; head 1968 and 1972: 12, 12 gives a null second,
       10, 12 gives 12; head 14 in 2011 (first), 14, 16 in 2013 and 2015 give 14, null, 16; wife of 1976 with V4755 = 12 or 0; GED in 1985: 10 and 0 to 12,
       13 stays, 99 null, status 3 stays; wife of 1990 with 9 to 12; 1995: copy 12 with module 14 gives 14, module 10 with a GED 12,
       module 95 with checkpoint 5 a copy; another member keeps ER33215; a son with 12 in three waves has three answers; a moved-out
-      row is no answer unless it is the first; a wife's checkpoint 0 passes; a head's code 3 fails without printing it.
-      Methodology: updated: config/cleaning/psid/panel.yaml, config/parsing/psid/variables.yaml, src/schemas/silver/psid_silver.py (D-156, D-159)
+      row is no answer unless it is the first; a wife's checkpoint 0 gives no warning; a head's code 3 or null: 12, 12, 14 gives 12, null, 14 and a warning without the code.
+      Methodology: updated: config/cleaning/psid/panel.yaml, config/parsing/psid/variables.yaml, src/schemas/silver/psid_silver.py (D-156, D-159, D-160)
       **Done (2026-12-31):** `add_educ_record` gives the corrected value of each record and whether the wave asked for it;
       `mark_educ_answers` turns both into `educ_answer` over all waves. 325 changed lines of code and config. The phase notebook
       computes the answers a second time from bronze; its `changed` column shows whether the GED safeguard acted.
-      Assumptions: a missing checkpoint code of a reference person or a spouse with a record also fails; "differs from the previous
-      record" compares the corrected values.
+      In a second commit an unknown or empty checkpoint code no longer stops the wave (D-160): `unknown_checkpoints` names the
+      variable and the job prints a warning. An interview of the wife in 1976 and a grade in the module of 1995 stay answers.
+      Confirmed by the user: "differs from the previous record" compares the corrected values.
+      Assumption: only the family records of persons in the role are looked at for the warning.
       Hand mutations, each caught: codes 1 and 5 swapped; a copy counted; the next record instead of the previous; no GED rule; a GED turning
-      99 into 12; no 1995 module; rows outside the family unit counted; no checkpoint check.
+      99 into 12; no 1995 module; rows outside the family unit counted; an unknown code
+      taken as a copy, as asked, or over the interview and the module; no warning.
 
 - [ ] **98.2** *(M)* Repair the years of education from the answers. About 210 lines.
       Files: config/cleaning/psid/panel.yaml, config/parsing/psid/variables.yaml (comments), src/config/psid_panel.py,

@@ -1,13 +1,11 @@
 """Own education answers (psid-demographics.md, Education; D-156). Synthetic records."""
 
-import traceback
-
 import polars as pl
 import pytest
 
+from src.cleaning.psid_demographics import unknown_checkpoints
 from src.cleaning.psid_repair import repair_panel
-from src.parsers.psid.checks import PsidCheckError
-from tests.unit.psid.test_panel import CONFIG, build
+from tests.unit.psid.test_panel import CONFIG, build, families
 
 
 def record(year, code, who="head", person=1, sequence=1, module=(0, 0), **family):
@@ -233,38 +231,75 @@ def test_the_helpers_are_dropped():
     assert result.schema["educ_answer"] == pl.Float64
 
 
+def unknown(rows, year=1977, **codes) -> list[str]:
+    """The warning of a wave; `codes` are those the rows were built with."""
+    return unknown_checkpoints(rows, families(year, **codes), year, CONFIG)
+
+
 @pytest.mark.parametrize(
-    ("who", "code"), [("head", 1), ("head", 5), ("wife", 0), ("wife", 1), ("wife", 5)]
+    ("who", "code"),
+    [("head", 3), ("head", None), ("head", 0), ("wife", 3), ("wife", None)],
 )
-def test_checkpoint_codes_that_pass(who, code):
+def test_an_unknown_checkpoint_code_counts_the_first_or_changed(who, code):
     role = "reference_person" if who == "head" else "spouse"
+    codes = {f"{role}_checkpoint": code}
 
-    rows = record(1977, 12, who, **{f"{role}_checkpoint": code})
+    result = answers(
+        record(1977, 12, who, **codes),
+        record(1978, 12, who, **codes),
+        record(1979, 14, who, **codes),
+    )
 
-    assert rows.height == 1
+    assert result == [12, None, 14]
 
 
 @pytest.mark.parametrize(
-    ("who", "code", "variable"),
+    ("who", "code", "variables"),
     [
-        ("head", 0, "V5578"),
-        ("head", 7777, "V5578"),
-        ("head", None, "V5578"),
-        ("wife", 7777, "V5566"),
+        ("head", 3, ["V5578"]),
+        ("head", None, ["V5578"]),
+        ("head", 0, ["V5578"]),
+        ("head", 1, []),
+        ("head", 5, []),
+        ("wife", 3, ["V5566"]),
+        ("wife", None, ["V5566"]),
+        ("wife", 0, []),
+        ("wife", 1, []),
+        ("wife", 5, []),
     ],
 )
-def test_checkpoint_code_fails_without_the_value(who, code, variable):
+def test_the_variables_of_unknown_checkpoint_codes(who, code, variables):
     role = "reference_person" if who == "head" else "spouse"
 
-    with pytest.raises(PsidCheckError) as error:
-        record(1977, 12, who, **{f"{role}_checkpoint": code})
+    codes = {f"{role}_checkpoint": code}
 
-    assert str(error.value) == f"1977 checkpoint_code {variable} fail"
-    assert "7777" not in "".join(traceback.format_exception(error.value))
+    assert unknown(record(1977, 12, who, **codes), **codes) == variables
 
 
 @pytest.mark.parametrize(("who", "sequence"), [("other", 1), ("head", 71)])
-def test_checkpoint_code_of_no_role_is_not_checked(who, sequence):
-    rows = record(1977, 12, who, sequence=sequence, reference_person_checkpoint=7777)
+def test_a_checkpoint_code_of_no_role_is_no_warning(who, sequence):
+    rows = record(1977, 12, who, sequence=sequence, reference_person_checkpoint=3)
 
-    assert rows.height == 1
+    assert unknown(rows, reference_person_checkpoint=3) == []
+
+
+@pytest.mark.parametrize("code", [3, None])
+def test_a_wife_of_1976_with_an_interview_answers_with_an_unknown_code(code):
+    codes = {"spouse_checkpoint": code, "wife_interview": 12}
+    rows = record(1976, 10, "wife", **codes)
+
+    assert answers(record(1975, 10, "wife"), rows) == [10, 10]
+    assert unknown(rows, 1976, **codes) == ["V4694"]
+
+
+@pytest.mark.parametrize("who", ["head", "wife"])
+@pytest.mark.parametrize("code", [3, None])
+def test_a_module_grade_answers_with_an_unknown_code(who, code):
+    role, variable = (
+        ("reference_person", "ER6787") if who == "head" else ("spouse", "ER6733")
+    )
+    codes = {f"{role}_checkpoint": code}
+    rows = record(1995, 12, who, module=(12, 0), **codes)
+
+    assert answers(record(1994, 12, who), rows) == [12, 12]
+    assert unknown(rows, 1995, **codes) == [variable]
