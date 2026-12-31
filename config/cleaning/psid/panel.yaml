@@ -284,10 +284,217 @@ waves:
     2021: ER35065
     2023: ER35265
 
+# Individual file variables a wave may lack; silver is null there.
+by_wave:
+  individual:
+    age:
+      1968: ER30004
+      1969: ER30023
+      1970: ER30046
+      1971: ER30070
+      1972: ER30094
+      1973: ER30120
+      1974: ER30141
+      1975: ER30163
+      1976: ER30191
+      1977: ER30220
+      1978: ER30249
+      1979: ER30286
+      1980: ER30316
+      1981: ER30346
+      1982: ER30376
+      1983: ER30402
+      1984: ER30432
+      1985: ER30466
+      1986: ER30501
+      1987: ER30538
+      1988: ER30573
+      1989: ER30609
+      1990: ER30645
+      1991: ER30692
+      1992: ER30736
+      1993: ER30809
+      1994: ER33104
+      1995: ER33204
+      1996: ER33304
+      1997: ER33404
+      1999: ER33504
+      2001: ER33604
+      2003: ER33704
+      2005: ER33804
+      2007: ER33904
+      2009: ER34004
+      2011: ER34104
+      2013: ER34204
+      2015: ER34305
+      2017: ER34504
+      2019: ER34704
+      2021: ER34904
+      2023: ER35104
+    # Years of school completed; no variable in 1969-1971, 1973 and 1974 (D-149).
+    educ_code:
+      1968: ER30010
+      1972: ER30110
+      1975: ER30181
+      1976: ER30197
+      1977: ER30226
+      1978: ER30255
+      1979: ER30296
+      1980: ER30326
+      1981: ER30356
+      1982: ER30384
+      1983: ER30413
+      1984: ER30443
+      1985: ER30478
+      1986: ER30513
+      1987: ER30549
+      1988: ER30584
+      1989: ER30620
+      1990: ER30657
+      1991: ER30703
+      1992: ER30748
+      1993: ER30820
+      1994: ER33115
+      1995: ER33215
+      1996: ER33315
+      1997: ER33415
+      1999: ER33516
+      2001: ER33616
+      2003: ER33716
+      2005: ER33817
+      2007: ER33917
+      2009: ER34020
+      2011: ER34119
+      2013: ER34230
+      2015: ER34349
+      2017: ER34548
+      2019: ER34752
+      2021: ER34952
+      2023: ER35152
+  # Family file variables, as reported in the wave (D-151, D-152).
+  reference_person:
+    race3:
+      1968: V181
+      1969: V801
+      1970: V1490
+      1971: V2202
+      1972: V2828
+      1973: V3300
+      1974: V3720
+      1975: V4204
+      1976: V5096
+      1977: V5662
+      1978: V6209
+      1979: V6802
+      1980: V7447
+      1981: V8099
+      1982: V8723
+      1983: V9408
+      1984: V11055
+      1985: V11938
+      1986: V13565
+      1987: V14612
+      1988: V16086
+      1989: V17483
+      1990: V18814
+      1991: V20114
+      1992: V21420
+      1993: V23276
+      1994: ER3944
+      1995: ER6814
+      1996: ER9060
+      1997: ER11848
+      1999: ER15928
+      2001: ER19989
+      2003: ER23426
+      2005: ER27393
+      2007: ER40565
+      2009: ER46543
+      2011: ER51904
+      2013: ER57659
+      2015: ER64810
+      2017: ER70882
+      2019: ER76897
+      2021: ER81144
+      2023: ER85121
+    marital_status:
+      1968: V239
+      1969: V607
+      1970: V1365
+      1971: V2072
+      1972: V2670
+      1973: V3181
+      1974: V3598
+      1975: V4053
+      1976: V4603
+      1977: V5650
+      1978: V6197
+      1979: V6790
+      1980: V7435
+      1981: V8087
+      1982: V8711
+      1983: V9419
+      1984: V11065
+      1985: V12426
+      1986: V13665
+      1987: V14712
+      1988: V16187
+      1989: V17565
+      1990: V18916
+      1991: V20216
+      1992: V21522
+      1993: V23336
+      1994: ER4159A
+      1995: ER6999A
+      1996: ER9250A
+      1997: ER12223A
+      1999: ER16423
+      2001: ER20369
+      2003: ER24150
+      2005: ER28049
+      2007: ER41039
+      2009: ER46983
+      2011: ER52407
+      2013: ER58225
+      2015: ER65461
+      2017: ER71540
+      2019: ER77601
+      2021: ER81928
+      2023: ER85782
+  spouse:
+    race3:
+      1985: V12293
+      1986: V13500
+      1987: V14547
+      1988: V16021
+      1989: V17418
+      1990: V18749
+      1991: V20049
+      1992: V21355
+      1993: V23212
+      1994: ER3883
+      1995: ER6753
+      1996: ER8999
+      1997: ER11760
+      1999: ER15836
+      2001: ER19897
+      2003: ER23334
+      2005: ER27297
+      2007: ER40472
+      2009: ER46449
+      2011: ER51810
+      2013: ER57549
+      2015: ER64671
+      2017: ER70744
+      2019: ER76752
+      2021: ER81017
+      2023: ER84994
+
 person:
   ER30001: ER30001  # 1968 interview number
   ER30002: ER30002  # person number
   ER32006: ER32006  # sample or nonsample
+  sex: ER32000
   stratum: ER31996
   cluster: ER31997
 
@@ -299,9 +506,20 @@ samples:
   seo: [5001, 6872]
   latino: [7001, 9308]
 
-# Relation codes by first and last wave (D-142).
+# Relation codes by first and last wave (D-142). `spouse_record`: the spouse codes
+# that own the spouse's data in the family file (D-151).
 roles:
-  - {first: 1968, last: 1968, reference_person: [1], spouse: [2]}
-  - {first: 1969, last: 1982, reference_person: [1], spouse: [2, 9]}
-  - {first: 1983, last: 2015, reference_person: [10], spouse: [20, 22, 88, 90]}
-  - {first: 2017, last: 2023, reference_person: [10], spouse: [20, 22, 88, 90, 92]}
+  - {first: 1968, last: 1968, reference_person: [1], spouse: [2], spouse_record: [2]}
+  - {first: 1969, last: 1982, reference_person: [1], spouse: [2, 9], spouse_record: [2]}
+  - first: 1983
+    last: 2015
+    reference_person: [10]
+    spouse: [20, 22, 88, 90]
+    spouse_record: [20, 22]
+    spouse_first_year: [88]  # no marital status: only permanent cohabitation is marriage (D-153)
+  - first: 2017
+    last: 2023
+    reference_person: [10]
+    spouse: [20, 22, 88, 90, 92]
+    spouse_record: [20, 22]
+    spouse_first_year: [88]  # as above (D-153)

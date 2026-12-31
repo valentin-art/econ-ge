@@ -40,10 +40,24 @@ def individual_frame() -> pl.DataFrame:
             if variable is not None:
                 dtype = pl.Float64 if name == "weight_long" else pl.Int64
                 columns[variable] = pl.Series([value], dtype=dtype)
+    for variable in CONFIG.by_wave.individual.age.values():
+        columns[variable] = pl.Series([40], dtype=pl.Int64)
+    for variable in CONFIG.by_wave.individual.educ_code.values():
+        columns[variable] = pl.Series([12], dtype=pl.Int64)
     # In 1968 `family_id` is ER30001 itself.
     columns["ER30001"] = pl.Series([17], dtype=pl.Int64)
     columns["ER30002"] = pl.Series([1], dtype=pl.Int64)
     return pl.DataFrame(columns)
+
+
+def family_frame(number: pl.Series) -> pl.DataFrame:
+    """The family numbers and every family variable any wave uses, all coded 1."""
+    head, spouse = CONFIG.by_wave.reference_person, CONFIG.by_wave.spouse
+    lists = (head.race3, head.marital_status, spouse.race3)
+    one = pl.lit(1, pl.Int64)
+    return number.to_frame().with_columns(
+        one.alias(variable) for years in lists for variable in years.values()
+    )
 
 
 @pytest.fixture(scope="module")
@@ -57,7 +71,7 @@ def synthetic_bronze(tmp_path_factory):
             dtype=pl.Int64,
         )
         name = CONFIG.waves.family_file[year]
-        number.to_frame().write_parquet(folder / f"{name}.parquet")
+        family_frame(number).write_parquet(folder / f"{name}.parquet")
     return folder
 
 

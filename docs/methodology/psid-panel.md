@@ -58,7 +58,8 @@ code as delivered; its meaning changes between waves, so never filter all waves 
 - **Partners of the same sex** are in code 98 with other nonrelatives in 1983–2015 and cannot be told apart; they are
   `other`.
 
-The family files may have no spouse data for the codes 9, 88, 90 and 92. The phases that read those data check it.
+Only the codes 2 (to 1982), 20 and 22 are taken to own the spouse's data in the family file; the codes 9, 88, 90 and 92 are
+not. `spouse_record` in `panel.yaml` lists them.
 
 ## Samples
 
@@ -94,8 +95,8 @@ Two weights are kept as delivered (D-140). There is no `weight` column: each fin
 
 ## Repair between waves
 
-Not built yet: the panel has no variable to repair. The principle is fixed (D-146), and each variable gets its rule in the
-phase that adds it.
+Not built yet: it has a phase of its own. The principle is fixed (D-146), and the rules of age, education and race are in
+[psid-demographics.md](psid-demographics.md).
 
 - The codes of each wave are cleaned first. Then all waves are taken together and a value is repaired from the same person's
   other waves, never from a mean of a sample.
@@ -118,5 +119,6 @@ Silver is written only if every wave passes; otherwise the earlier version stays
 | `person_key`, `schema` | a person is repeated in a wave; a key or weight column is missing; two names differ only in case; a column has another type than expected, or a weight or the relation of a person in the family unit is missing or a weight is below 0 |
 | `written_file` | a file read back from the disk differs from what was written; the files can then be mixed, and no manifest is left |
 
-The report for the user has the persons and weights by wave, sample and status, and the families by wave. It stays under
+The report for the user has the persons and weights by wave, sample and status, the families by wave, and the shares of the
+[demographic variables](psid-demographics.md#report). It stays under
 `PSID_ROOT`; the job prints only that it was written.

@@ -1,0 +1,119 @@
+"""Demographics of one PSID wave, from the source codes under their silver names.
+
+`_prov_<name>_missing` is true where the wave has a source variable and its code gives
+no value; false where the wave has no variable.
+For race and marital status it is true only for a person with an own record in the
+family file, and `role` says whose record it is.
+"""
+
+from collections.abc import Sequence
+
+import polars as pl
+
+
+def add_age(people: pl.DataFrame, in_wave: bool) -> pl.DataFrame:
+    """The reported age, 1-125; the birth-year age (D-148) comes in the repair phase."""
+    age = pl.col("age")
+    value = pl.when(age.is_between(1, 125)).then(age).cast(pl.Int64)
+    return people.with_columns(
+        age=value, _prov_age_missing=value.is_null() & pl.lit(in_wave)
+    )
+
+
+def add_sex(people: pl.DataFrame, in_wave: bool) -> pl.DataFrame:
+    """Sex, codes 1 and 2."""
+    sex = pl.col("sex")
+    value = pl.when(sex.is_in([1, 2])).then(sex).cast(pl.Int8)
+    return people.with_columns(
+        sex=value, _prov_sex_missing=value.is_null() & pl.lit(in_wave)
+    )
+
+
+def group_of_years(years: pl.Expr) -> pl.Expr:
+    """Below 12, 12, 13-15, 16 and more years as 1-4 (D-149); fractions are allowed."""
+    group = (
+        pl.when(years < 12)
+        .then(1)
+        .when(years < 13)
+        .then(2)
+        .when(years < 16)
+        .then(3)
+        .when(years.is_not_null())
+        .then(4)
+    )
+    return group.cast(pl.Int8)
+
+
+def add_educ(people: pl.DataFrame, in_wave: bool) -> pl.DataFrame:
+    """Years of school, codes 1-17, and their group; 0 is missing here (D-149)."""
+    code = pl.col("educ_code")
+    years = pl.when(code.is_between(1, 17)).then(code).cast(pl.Float64)
+    return people.with_columns(
+        educ_years=years,
+        educ_group=group_of_years(years),
+        educ_scheme=pl.lit("psid_years_educ4"),
+        _prov_educ_years_missing=years.is_null() & pl.lit(in_wave),
+    )
+
+
+def add_race(
+    people: pl.DataFrame, spouse_record: Sequence[int], spouse_in_wave: bool
+) -> pl.DataFrame:
+    """1 white, 2 black, 3 other (codes 3-7), of who owns a record (D-151)."""
+    head = (pl.col("role") == "reference_person").fill_null(False)
+    spouse = (
+        (pl.col("role") == "spouse")
+        & pl.col("relation_code").is_in(spouse_record)
+        & pl.lit(spouse_in_wave)
+    ).fill_null(False)
+    code = (
+        pl.when(head).then("reference_person_race3").when(spouse).then("spouse_race3")
+    )
+    value = (
+        pl.when(code == 1)
+        .then(1)
+        .when(code == 2)
+        .then(2)
+        .when(code.is_between(3, 7))
+        .then(3)
+        .cast(pl.Int8)
+    )
+    return people.with_columns(
+        race3=value, _prov_race3_missing=value.is_null() & (head | spouse)
+    )
+
+
+def add_marital_status(
+    people: pl.DataFrame, year: int, spouse_first_year: Sequence[int]
+) -> pl.DataFrame:
+    """Codes 1-5 of the reference person; a spouse is 1, married or cohabiting (D-152),
+    except a first-year cohabitor, who has none (D-153)."""
+    head = (pl.col("role") == "reference_person").fill_null(False)
+    code = pl.col("reference_person_marital_status")
+    # 8, "married, spouse absent", is a code of 1968 only and counts as separated.
+    if year == 1968:
+        code = pl.when(code == 8).then(5).otherwise(code)
+    value = (
+        pl.when(head & code.is_between(1, 5))
+        .then(code)
+        .when(
+            (pl.col("role") == "spouse")
+            & ~pl.col("relation_code").is_in(spouse_first_year)
+        )
+        .then(1)
+        .cast(pl.Int8)
+    )
+    return people.with_columns(
+        marital_status=value,
+        _prov_marital_status_missing=value.is_null() & head,
+    )
+
+
+def add_children(people: pl.DataFrame) -> pl.DataFrame:
+    """Members under 18 who are neither reference person nor spouse (D-152)."""
+    in_fu = pl.col("fu_status") == "in_fu"
+    child = in_fu & (pl.col("role") == "other") & (pl.col("age") < 18)
+    count = child.sum().over("family_id")
+    return people.with_columns(
+        children_in_family=pl.when(in_fu).then(count).cast(pl.Int64)
+    )

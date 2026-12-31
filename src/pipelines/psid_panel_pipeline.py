@@ -3,13 +3,14 @@
 Nothing here logs or prints: the lines it yields are all a run may show (D-134, D-138).
 """
 
-from collections.abc import Iterable, Iterator
+from collections.abc import Collection, Iterator
 from pathlib import Path
 
 import polars as pl
 import yaml
 
 from src.cleaning.psid_panel import build_wave, count_families, count_persons
+from src.cleaning.psid_reports import count_demographics
 from src.config.psid_panel import SURVEY_YEARS, PsidPanelConfig, load_psid_panel
 from src.config.settings import PsidRootError
 from src.parsers.psid.checks import PsidCheckError
@@ -104,12 +105,13 @@ def _build(
 
 
 def _write_report(
-    reports_dir: Path, waves: Iterable[pl.DataFrame], families: list[pl.DataFrame]
+    reports_dir: Path, waves: Collection[pl.DataFrame], families: list[pl.DataFrame]
 ) -> None:
     reports_dir.mkdir(parents=True, exist_ok=True)
     tables = {
         "panel.csv": pl.concat(count_persons(rows) for rows in waves),
         "panel_families.csv": pl.concat(families),
+        "demographics.csv": pl.concat(count_demographics(rows) for rows in waves),
     }
     for name, table in tables.items():
         temporary = reports_dir / f"{name}.tmp"

@@ -18,6 +18,11 @@ LISTED = re.compile(
     r"|^RELATION(SHIP)? TO (HEAD|REFERENCE PERSON)"
     r"|\bIND(IVIDUAL)?\b.*\b(WEIGHT|WT)\b"
     r"|^SAMPLING ERROR|^SEX OF INDIVIDUAL|^WHETHER SAMPLE OR NONSAMPLE"
+    # EP-96: age, completed education, birth year, the 1995 module
+    r"|^AGE OF INDIVIDUAL|^YEAR IND(IVIDUAL)? BORN"
+    r"|COMPLETED EDUC|^YRS SCHL COMPL|^HIGHEST GRADE FINISH"
+    r"|^K49 EDUCATION|^EDUCATION ATTAINED"
+    r"|^M7 YEAR LAST ATTENDED|^M10 HIGHEST GRADE|^M11A RECEIVED GED"
 )
 
 
@@ -25,8 +30,8 @@ def test_files_and_counts():
     files = load_psid_variables(CONFIG)
 
     assert list(files) == [*FAMILY_FILES, "IND2023ER"]
-    assert sum(len(files[name].variables) for name in FAMILY_FILES) == 44
-    assert len(files["IND2023ER"].variables) == 202
+    assert sum(len(files[name].variables) for name in FAMILY_FILES) == 231
+    assert len(files["IND2023ER"].variables) == 314
 
 
 def test_weight_with_a_point_is_a_decimal():

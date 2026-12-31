@@ -18,6 +18,7 @@ method of Katz and Murphy (1992); knowledge of the code is not needed. How the s
 | [occupations.md](occupations.md) | occupation codes over time, five categories, routineness, distances, entry requirements |
 | [psid-sources.md](psid-sources.md) | PSID files, the variables kept, types and checks of bronze |
 | [psid-panel.md](psid-panel.md) | PSID persons by wave: rows, reference person and spouse, samples, weights |
+| [psid-demographics.md](psid-demographics.md) | PSID age, race, education, marital status, children; their repair between waves |
 | [bea-capital.md](bea-capital.md) | IT and non-IT capital, user cost, output |
 | [departures-from-aa-clean.md](departures-from-aa-clean.md) | where the CPS cleaning differs from the Stata code it is based on |
 | [rule-index.md](rule-index.md) | every rule, with its section, decision and place in the code |

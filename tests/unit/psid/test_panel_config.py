@@ -68,6 +68,7 @@ def test_person_samples_and_roles():
         "ER32006": "ER32006",
         "stratum": "ER31996",
         "cluster": "ER31997",
+        "sex": "ER32000",
     }
     assert config.samples == {
         "src": (1, 2930),
@@ -90,6 +91,22 @@ def test_person_samples_and_roles():
         2017: ((10,), (20, 22, 88, 90, 92)),
         2023: ((10,), (20, 22, 88, 90, 92)),
     }
+    records = {year: config.role_band(year).spouse_record for year in bands}
+    assert records == {
+        1968: (2,),
+        1969: (2,),
+        1982: (2,),
+        1983: (20, 22),
+        2015: (20, 22),
+        2017: (20, 22),
+        2023: (20, 22),
+    }
+
+
+def test_first_year_cohabitors_are_listed_where_the_band_has_their_code():
+    for band in load_psid_panel(CONFIG).roles:
+        expected = (88,) if 88 in band.spouse else ()
+        assert band.spouse_first_year == expected, band.first
 
 
 def test_names_are_in_the_bronze_lists():
@@ -100,6 +117,9 @@ def test_names_are_in_the_bronze_lists():
     assert set(config.person.values()) <= individual
     for name in INDIVIDUAL_NAMES:
         assert set(getattr(config.waves, name).values()) <= individual
+    for _, by_year in config.by_wave.individual:
+        assert set(by_year.values()) <= individual
+        assert not set(by_year.values()) & set(bronze["IND2023ER"].decimals)
     for year, file in config.waves.family_file.items():
         assert file == f"FAM{year}" + ("ER" if year >= 1994 else "")
         assert config.waves.family_number[year] in bronze[file].variables
@@ -172,54 +192,398 @@ def test_person_names_have_the_concept_of_their_labels():
     assert labels[person["ER32006"]] == "WHETHER SAMPLE OR NONSAMPLE"
     assert labels[person["stratum"]] == "SAMPLING ERROR STRATUM"
     assert labels[person["cluster"]] == "SAMPLING ERROR CLUSTER"
+    assert labels[person["sex"]] == "SEX OF INDIVIDUAL"
+
+
+def test_age_has_every_wave():
+    ages = load_psid_panel(CONFIG).by_wave.individual.age
+
+    assert sorted(ages) == YEARS
+    assert (ages[1968], ages[2013], ages[2015], ages[2023]) == (
+        "ER30004",
+        "ER34204",
+        "ER34305",
+        "ER35104",
+    )
+
+
+@pytest.mark.skipif(not SETUP_DIR.is_dir(), reason="no local PSID setup files")
+def test_age_names_have_the_wave_and_concept_of_their_labels():
+    labels = setup_labels("IND2023ER")
+
+    for year, variable in load_psid_panel(CONFIG).by_wave.individual.age.items():
+        expected = f"AGE OF INDIVIDUAL +{year % 100:02d}"
+        assert re.fullmatch(expected, labels[variable]), year
+
+
+EDUC_LABEL = (
+    "YRS SCHL COMPL|COMPLETED EDUCATION|HIGHEST GRADE FINISH|K49 EDUCATION|"
+    "EDUCATION ATTAINED|COMPLETED EDUC|COMPLETED EDUC-IND|"
+    "YRS COMPLETED EDUC|YRS COMPLETED EDUCATION|YEARS COMPLETED EDUCATION"
+)
+
+
+def test_education_waves_and_variables():
+    educ = load_psid_panel(CONFIG).by_wave.individual.educ_code
+
+    assert sorted(educ) == [y for y in YEARS if y not in (1969, 1970, 1971, 1973, 1974)]
+    assert (educ[1968], educ[1976], educ[1993], educ[1994], educ[2023]) == (
+        "ER30010",
+        "ER30197",
+        "ER30820",
+        "ER33115",
+        "ER35152",
+    )
+
+
+@pytest.mark.skipif(not SETUP_DIR.is_dir(), reason="no local PSID setup files")
+def test_education_names_have_the_wave_and_concept_of_their_labels():
+    labels = setup_labels("IND2023ER")
+
+    for year, variable in load_psid_panel(CONFIG).by_wave.individual.educ_code.items():
+        expected = f"({EDUC_LABEL}) +{year % 100:02d}"
+        assert re.fullmatch(expected, labels[variable]), year
+
+
+def family_lists(config):
+    """(name of the list, its first wave, variables by year) of every family list."""
+    head, spouse = config.by_wave.reference_person, config.by_wave.spouse
+    return (
+        ("head_race", 1968, head.race3),
+        ("marital", 1968, head.marital_status),
+        ("wife_race", 1985, spouse.race3),
+    )
+
+
+def test_family_variables_waves_and_ends():
+    lists = family_lists(load_psid_panel(CONFIG))
+
+    for name, first, by_year in lists:
+        assert sorted(by_year) == [y for y in YEARS if y >= first], name
+    assert [(by_year[first], by_year[2023]) for _, first, by_year in lists] == [
+        ("V181", "ER85121"),
+        ("V239", "ER85782"),
+        ("V12293", "ER84994"),
+    ]
+
+
+def test_family_variables_are_in_the_bronze_lists():
+    bronze = load_psid_variables(BRONZE)
+    config = load_psid_panel(CONFIG)
+
+    for _, _, by_year in family_lists(config):
+        for year, variable in by_year.items():
+            file = bronze[config.waves.family_file[year]]
+            assert variable in file.variables, year
+            assert variable not in file.decimals, year
+
+
+# The first mention of race, where the label says which.
+MENTION = r"( \(1 MEN\)| 1|-1ST MENTION|-MENTION 1)"
+
+
+def family_label(name, year):
+    if name == "marital":
+        # A year in the label must be the wave.
+        return rf"({year} )?MAR(ITAL)? STATUS(-HD|-GENERATED| +G1| {year})?"
+    if name == "wife_race":
+        return rf"[A-Z0-9/]+ RACE OF (WIFE|WF|SPOUSE).*{MENTION}"
+    if year < 1985:
+        return r"RACE( \(FROM 1972( INT| DATA)?\))?"
+    return rf"[A-Z0-9/]+ RACE OF (HEAD|HD|REFERENCE PERSON).*{MENTION}"
+
+
+@pytest.mark.skipif(not SETUP_DIR.is_dir(), reason="no local PSID setup files")
+def test_family_variables_have_the_concept_of_their_labels():
+    config = load_psid_panel(CONFIG)
+    labels = {
+        year: setup_labels(file) for year, file in config.waves.family_file.items()
+    }
+
+    for name, _, by_year in family_lists(config):
+        for year, variable in by_year.items():
+            expected = family_label(name, year)
+            assert re.fullmatch(expected, labels[year][variable]), (name, year)
+
+
+def family_of(config, who="reference_person", name="race3"):
+    return config["by_wave"][who][name]
 
 
 def rename_key(mapping, old, new):
     mapping[new] = mapping.pop(old)
 
 
+def age_of(config):
+    return config["by_wave"]["individual"]["age"]
+
+
+EXTRA = "Extra inputs are not permitted"
+REQUIRED_FIELD = "Field required"
+EMPTY_NAME = "String should have at least 1 character"
+NO_ITEM = "Tuple should have at least 1 item"
+
+
+def reserved(name):
+    return f"person: reserved names ['{name}']"
+
+
+# The change and a part of the message of the one rule it breaks.
 BROKEN = {
-    "unknown top key": lambda c: c.update(sample={}),
-    "unknown name": lambda c: c["waves"].update(weight={1968: "ER30019"}),
-    "no ER30001": lambda c: c["person"].pop("ER30001"),
-    "no ER30002": lambda c: c["person"].pop("ER30002"),
-    "empty person variable": lambda c: c["person"].update(sex=""),
-    "person variable not a string": lambda c: c["person"].update(sex=1),
-    "name of a wave": lambda c: c["person"].update(family_number="X"),
-    "name the panel makes": lambda c: c["person"].update(role="X"),
-    "name in another case": lambda c: c["person"].update(Weight_Long="X"),
-    "unknown band key": lambda c: c["roles"][0].update(head=[1]),
-    "unknown sample": lambda c: rename_key(c["samples"], "seo", "seo_"),
-    "missing sample": lambda c: c["samples"].pop("latino"),
-    "missing wave": lambda c: c["waves"]["relation_code"].pop(1999),
-    "missing 1968": lambda c: c["waves"]["weight_long"].pop(1968),
-    "sequence in 1968": lambda c: c["waves"]["sequence_number"].update({1968: "X"}),
-    "cross in 1996": lambda c: c["waves"]["weight_cross"].update({1996: "X"}),
-    "no cross in 1997": lambda c: c["waves"]["weight_cross"].pop(1997),
-    "even year": lambda c: c["waves"]["family_id"].update({1998: "X"}),
-    "variable twice": lambda c: c["waves"]["family_id"].update({1969: "ER30043"}),
-    "person twice": lambda c: c["person"].update(cluster="ER31996"),
-    "code twice": lambda c: c["roles"][3].update(spouse=[20, 20]),
-    "both roles": lambda c: c["roles"][3].update(spouse=[10, 20]),
-    "no spouse code": lambda c: c["roles"][0].update(spouse=[]),
-    "samples overlap": lambda c: c["samples"].update(src=[1, 3001]),
-    "empty sample": lambda c: c["samples"].update(src=[2930, 1]),
-    "bands overlap": lambda c: c["roles"][1].update(last=1983),
-    "wave without band": lambda c: c["roles"][3].update(first=2019),
-    "reversed band": lambda c: c["roles"].append(
-        {"first": 1999, "last": 1998, "reference_person": [1], "spouse": [2]}
+    "unknown top key": (lambda c: c.update(sample={}), f"sample\n  {EXTRA}"),
+    "unknown name": (
+        lambda c: c["waves"].update(weight={1968: "ER30019"}),
+        f"waves.weight\n  {EXTRA}",
+    ),
+    "no ER30001": (
+        lambda c: c["person"].pop("ER30001"),
+        "person: missing ['ER30001']",
+    ),
+    "no ER30002": (
+        lambda c: c["person"].pop("ER30002"),
+        "person: missing ['ER30002']",
+    ),
+    "empty person variable": (
+        lambda c: c["person"].update(sex=""),
+        f"person.sex\n  {EMPTY_NAME}",
+    ),
+    "person variable not a string": (
+        lambda c: c["person"].update(sex=1),
+        "person.sex\n  Input should be a valid string",
+    ),
+    "name of a wave": (
+        lambda c: c["person"].update(family_number="X"),
+        reserved("family_number"),
+    ),
+    "name the panel makes": (
+        lambda c: c["person"].update(role="X"),
+        reserved("role"),
+    ),
+    "name in another case": (
+        lambda c: c["person"].update(Weight_Long="X"),
+        reserved("Weight_Long"),
+    ),
+    "unknown band key": (
+        lambda c: c["roles"][0].update(head=[1]),
+        f"roles.0.head\n  {EXTRA}",
+    ),
+    "unknown sample": (
+        lambda c: rename_key(c["samples"], "seo", "seo_"),
+        "samples.seo_.[key]\n  Input should be",
+    ),
+    "missing sample": (
+        lambda c: c["samples"].pop("latino"),
+        "Dictionary should have at least 5 items",
+    ),
+    "missing wave": (
+        lambda c: c["waves"]["relation_code"].pop(1999),
+        "relation_code: missing waves [1999], extra []",
+    ),
+    "missing 1968": (
+        lambda c: c["waves"]["weight_long"].pop(1968),
+        "weight_long: missing waves [1968], extra []",
+    ),
+    "sequence in 1968": (
+        lambda c: c["waves"]["sequence_number"].update({1968: "X"}),
+        "sequence_number: missing waves [], extra [1968]",
+    ),
+    "cross in 1996": (
+        lambda c: c["waves"]["weight_cross"].update({1996: "X"}),
+        "weight_cross: missing waves [], extra [1996]",
+    ),
+    "no cross in 1997": (
+        lambda c: c["waves"]["weight_cross"].pop(1997),
+        "weight_cross: missing waves [1997], extra []",
+    ),
+    "even year": (
+        lambda c: c["waves"]["family_id"].update({1998: "X"}),
+        "family_id: missing waves [], extra [1998]",
+    ),
+    "variable twice": (
+        lambda c: c["waves"]["family_id"].update({1969: "ER30043"}),
+        "duplicate names: ['ER30043']",
+    ),
+    "person twice": (
+        lambda c: c["person"].update(cluster="ER31996"),
+        "duplicate names: ['ER31996']",
+    ),
+    "code twice": (
+        lambda c: c["roles"][3]["spouse"].append(20),
+        "duplicate codes: [20]",
+    ),
+    "both roles": (
+        lambda c: c["roles"][3]["spouse"].append(10),
+        "duplicate codes: [10]",
+    ),
+    # An empty `spouse` breaks the subset rule too; the field rule comes first.
+    "no spouse code": (
+        lambda c: c["roles"][0].update(spouse=[]),
+        f"roles.0.spouse\n  {NO_ITEM}",
+    ),
+    "samples overlap": (
+        lambda c: c["samples"].update(src=[1, 3001]),
+        "empty or overlapping sample range at 3001",
+    ),
+    "empty sample": (
+        lambda c: c["samples"].update(src=[2930, 1]),
+        "empty or overlapping sample range at 2930",
+    ),
+    "bands overlap": (
+        lambda c: c["roles"][1].update(last=1983),
+        "wave 1983 has 2 role bands",
+    ),
+    "wave without band": (
+        lambda c: c["roles"][3].update(first=2019),
+        "wave 2017 has 0 role bands",
+    ),
+    "reversed band": (
+        lambda c: c["roles"].append(
+            {
+                "first": 1999,
+                "last": 1998,
+                "reference_person": [1],
+                "spouse": [2],
+                "spouse_record": [2],
+            }
+        ),
+        "band ends before it starts: 1999",
+    ),
+    "no by_wave": (lambda c: c.pop("by_wave"), f"by_wave\n  {REQUIRED_FIELD}"),
+    "unknown group": (
+        lambda c: c["by_wave"].update(spouses={}),
+        f"by_wave.spouses\n  {EXTRA}",
+    ),
+    "unknown name by wave": (
+        lambda c: c["by_wave"]["individual"].update(height={}),
+        f"by_wave.individual.height\n  {EXTRA}",
+    ),
+    "panel name by wave": (
+        lambda c: c["by_wave"]["individual"].update(role={}),
+        f"by_wave.individual.role\n  {EXTRA}",
+    ),
+    "unknown year by wave": (
+        lambda c: age_of(c).update({1998: "X"}),
+        "age: unknown waves [1998]",
+    ),
+    "empty variable by wave": (
+        lambda c: age_of(c).update({1968: ""}),
+        f"by_wave.individual.age.1968\n  {EMPTY_NAME}",
+    ),
+    "variable twice by wave": (
+        lambda c: age_of(c).update({1969: "ER30004"}),
+        "duplicate variables: ['ER30004']",
+    ),
+    "variable of a wave by wave": (
+        lambda c: age_of(c).update({1969: "ER30021"}),
+        "duplicate variables: ['ER30021']",
+    ),
+    "variable of a person by wave": (
+        lambda c: age_of(c).update({1969: "ER32000"}),
+        "duplicate variables: ['ER32000']",
+    ),
+    "name by wave as person": (
+        lambda c: c["person"].update(age="X"),
+        reserved("age"),
+    ),
+    "flag as person": (
+        lambda c: c["person"].update(_prov_age_missing="X"),
+        reserved("_prov_age_missing"),
+    ),
+    "education as person": (
+        lambda c: c["person"].update(educ_years="X"),
+        reserved("educ_years"),
+    ),
+    "no reference_person": (
+        lambda c: c["by_wave"].pop("reference_person"),
+        f"by_wave.reference_person\n  {REQUIRED_FIELD}",
+    ),
+    "no spouse": (
+        lambda c: c["by_wave"].pop("spouse"),
+        f"by_wave.spouse\n  {REQUIRED_FIELD}",
+    ),
+    "no marital list": (
+        lambda c: c["by_wave"]["reference_person"].pop("marital_status"),
+        f"by_wave.reference_person.marital_status\n  {REQUIRED_FIELD}",
+    ),
+    "unknown family name": (
+        lambda c: c["by_wave"]["spouse"].update(marital_status={}),
+        f"by_wave.spouse.marital_status\n  {EXTRA}",
+    ),
+    "unknown family year": (
+        lambda c: family_of(c).update({1998: "X"}),
+        "race3: unknown waves [1998]",
+    ),
+    "empty family variable": (
+        lambda c: family_of(c).update({1968: ""}),
+        f"by_wave.reference_person.race3.1968\n  {EMPTY_NAME}",
+    ),
+    "head race lacks a wave": (
+        lambda c: family_of(c).pop(1999),
+        "race3: missing waves [1999]",
+    ),
+    "marital lacks 1968": (
+        lambda c: family_of(c, name="marital_status").pop(1968),
+        "marital_status: missing waves [1968]",
+    ),
+    "wife race lacks 1985": (
+        lambda c: family_of(c, "spouse").pop(1985),
+        "race3: missing waves [1985]",
+    ),
+    "wife race lacks 2023": (
+        lambda c: family_of(c, "spouse").pop(2023),
+        "race3: missing waves [2023]",
+    ),
+    "family variable twice in a list": (
+        lambda c: family_of(c).update({1969: "V181"}),
+        "duplicate variables: ['V181']",
+    ),
+    "family variable in two lists": (
+        lambda c: family_of(c, "spouse").update({1985: "V11938"}),
+        "duplicate variables: ['V11938']",
+    ),
+    "no spouse_record": (
+        lambda c: c["roles"][0].pop("spouse_record"),
+        f"roles.0.spouse_record\n  {REQUIRED_FIELD}",
+    ),
+    "empty spouse_record": (
+        lambda c: c["roles"][0].update(spouse_record=[]),
+        f"roles.0.spouse_record\n  {NO_ITEM}",
+    ),
+    "record code not a spouse": (
+        lambda c: c["roles"][2].update(spouse_record=[20, 9]),
+        "spouse_record holds a code not in spouse: 1983",
+    ),
+    "first-year code not a spouse": (
+        lambda c: c["roles"][2].update(spouse_first_year=[88, 9]),
+        "spouse_first_year holds a code not in spouse: 1983",
+    ),
+    "race as person": (
+        lambda c: c["person"].update(race3="X"),
+        reserved("race3"),
+    ),
+    "marital as person": (
+        lambda c: c["person"].update(marital_status="X"),
+        reserved("marital_status"),
+    ),
+    "race flag as person": (
+        lambda c: c["person"].update(_prov_race3_missing="X"),
+        reserved("_prov_race3_missing"),
+    ),
+    "marital flag as person": (
+        lambda c: c["person"].update(_prov_marital_status_missing="X"),
+        reserved("_prov_marital_status_missing"),
     ),
 }
 
 
-@pytest.mark.parametrize("breaks", BROKEN.values(), ids=BROKEN)
-def test_malformed_config_is_a_value_error(tmp_path, breaks):
+@pytest.mark.parametrize(("breaks", "message"), BROKEN.values(), ids=BROKEN)
+def test_malformed_config_is_a_value_error(tmp_path, breaks, message):
     payload = yaml.safe_load(CONFIG.read_text(encoding="utf-8"))
     breaks(payload)
     path = tmp_path / "panel.yaml"
     path.write_text(yaml.safe_dump(payload), encoding="utf-8")
 
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=re.escape(message)):
         load_psid_panel(path)
 
 

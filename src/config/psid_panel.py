@@ -2,7 +2,7 @@
 
 from collections import Counter
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import Annotated, ClassVar, Literal
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -23,6 +23,22 @@ PANEL_COLUMNS = (
     "sample",
     "weight_long",
     "weight_cross",
+)
+# Added after the `person` columns; `sex` is one of those, or follows them.
+DEMOGRAPHIC_COLUMNS = (
+    "age",
+    "_prov_age_missing",
+    "_prov_sex_missing",
+    "educ_code",
+    "educ_years",
+    "educ_group",
+    "educ_scheme",
+    "_prov_educ_years_missing",
+    "race3",
+    "marital_status",
+    "_prov_race3_missing",
+    "_prov_marital_status_missing",
+    "children_in_family",
 )
 # The only gaps: 1968 has no sequence number and the cross-section weight starts in 1997.
 _FIRST_WAVE = {"sequence_number": 1969, "weight_cross": 1997}
@@ -62,6 +78,61 @@ class WaveVariables(_Strict):
         return self
 
 
+VariableByYear = dict[int, Annotated[str, Field(min_length=1)]]
+
+
+class _ListsByWave(_Strict):
+    """Per silver name, survey year -> variable; every wave from `first` on is needed."""
+
+    first: ClassVar[int | None] = None  # None: a wave may lack one
+
+    @model_validator(mode="after")
+    def check_years(self) -> "_ListsByWave":
+        for name, by_year in self:
+            unknown = sorted(set(by_year) - set(SURVEY_YEARS))
+            if unknown:
+                raise ValueError(f"{name}: unknown waves {unknown}")
+            needed = {y for y in SURVEY_YEARS if self.first and y >= self.first}
+            missing = sorted(needed - set(by_year))
+            if missing:
+                raise ValueError(f"{name}: missing waves {missing}")
+        return self
+
+
+class IndividualByWave(_ListsByWave):
+    """Variables of the individual file."""
+
+    age: VariableByYear
+    educ_code: VariableByYear
+
+
+class ReferencePersonByWave(_ListsByWave):
+    """Variables of the family file about the reference person."""
+
+    first = SURVEY_YEARS[0]
+    race3: VariableByYear
+    marital_status: VariableByYear
+
+
+class SpouseByWave(_ListsByWave):
+    """Variables of the family file about the spouse."""
+
+    first = 1985
+    race3: VariableByYear
+
+
+class ByWave(_Strict):
+    individual: IndividualByWave
+    reference_person: ReferencePersonByWave
+    spouse: SpouseByWave
+
+    @model_validator(mode="after")
+    def check_family_variables(self) -> "ByWave":
+        lists = [*self.reference_person, *self.spouse]
+        _check_unique("variables", [v for _, years in lists for v in years.values()])
+        return self
+
+
 class RoleBand(_Strict):
     """The relation codes of the waves `first` to `last` (D-142)."""
 
@@ -69,12 +140,22 @@ class RoleBand(_Strict):
     last: int
     reference_person: tuple[int, ...] = Field(min_length=1)
     spouse: tuple[int, ...] = Field(min_length=1)
+    # The spouse codes that own the spouse's data in the family file (D-151).
+    spouse_record: tuple[int, ...] = Field(min_length=1)
+    # The spouse codes that get no marital status (D-153).
+    spouse_first_year: tuple[int, ...] = ()
 
     @model_validator(mode="after")
     def check_band(self) -> "RoleBand":
         if self.first > self.last:
             raise ValueError(f"band ends before it starts: {self.first}")
         _check_unique("codes", [*self.reference_person, *self.spouse])
+        if not set(self.spouse_record) <= set(self.spouse):
+            raise ValueError(f"spouse_record holds a code not in spouse: {self.first}")
+        if not set(self.spouse_first_year) <= set(self.spouse):
+            raise ValueError(
+                f"spouse_first_year holds a code not in spouse: {self.first}"
+            )
         return self
 
 
@@ -85,6 +166,7 @@ class PsidPanelConfig(_Strict):
     """The whole table; `samples` holds the first and last `ER30001` of each (D-139)."""
 
     waves: WaveVariables
+    by_wave: ByWave
     # Silver name -> individual file variable that does not change between waves.
     person: dict[str, Annotated[str, Field(min_length=1)]]
     samples: dict[Sample, tuple[int, int]] = Field(min_length=5)
@@ -97,12 +179,24 @@ class PsidPanelConfig(_Strict):
         if missing:
             raise ValueError(f"person: missing {missing}")
         # Such a name would silently overwrite a column of the panel (D-145).
-        own = {*PANEL_COLUMNS, *WaveVariables.model_fields}
+        own = {*PANEL_COLUMNS, *WaveVariables.model_fields, *DEMOGRAPHIC_COLUMNS}
         reserved = sorted(name for name in person if name.lower() in own)
         if reserved:
             raise ValueError(f"person: reserved names {reserved}")
         _check_unique("names", list(person.values()))
         return person
+
+    @model_validator(mode="after")
+    def check_individual_variables(self) -> "PsidPanelConfig":
+        family = ("family_file", "family_number")
+        listed = {
+            v for n, years in self.waves if n not in family for v in years.values()
+        }
+        # A set: ER30001 is both a wave and a person variable.
+        listed |= set(self.person.values())
+        by_wave = [v for _, years in self.by_wave.individual for v in years.values()]
+        _check_unique("variables", [*listed, *by_wave])
+        return self
 
     @model_validator(mode="after")
     def check_ranges(self) -> "PsidPanelConfig":

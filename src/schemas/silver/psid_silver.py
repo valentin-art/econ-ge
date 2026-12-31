@@ -50,6 +50,40 @@ class PsidSilverRow(pt.Model):
     ER30001: int = pt.Field(dtype=pl.Int64, description="1968 interview number")
     ER30002: int = pt.Field(dtype=pl.Int64, description="Person number")
     ER32006: int | None = pt.Field(dtype=pl.Int64, description="Sample or nonsample")
+    age: int | None = pt.Field(
+        dtype=pl.Int64, ge=1, le=125, description="Age as reported in the wave"
+    )
+    sex: int | None = pt.Field(
+        dtype=pl.Int8, ge=1, le=2, description="1 male, 2 female"
+    )
+    educ_code: int | None = pt.Field(
+        dtype=pl.Int64, description="Education code of the wave, as delivered"
+    )
+    # From 0: the repair phase gives 0 years to some persons (D-149).
+    educ_years: float | None = pt.Field(
+        dtype=pl.Float64, ge=0, le=17, description="Years of school completed"
+    )
+    educ_group: int | None = pt.Field(
+        dtype=pl.Int8, ge=1, le=4, description="Below 12, 12, 13-15, 16 and more"
+    )
+    educ_scheme: Literal["psid_years_educ4"] = pt.Field(
+        dtype=pl.String, description="Coding behind educ_years and educ_group"
+    )
+    race3: int | None = pt.Field(
+        dtype=pl.Int8, ge=1, le=3, description="1 white, 2 black, 3 other"
+    )
+    marital_status: int | None = pt.Field(
+        dtype=pl.Int8,
+        ge=1,
+        le=5,
+        description="1 married or cohabiting, 2 never married, 3 widowed, "
+        "4 divorced, 5 separated",
+    )
+    children_in_family: int | None = pt.Field(
+        dtype=pl.Int64,
+        ge=0,
+        description="Members under 18 but reference person and spouse; null outside",
+    )
 
 
 REQUIRED_COLUMNS = ("survey_year", "person_id", "weight_long", "weight_cross")
