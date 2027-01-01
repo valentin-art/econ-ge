@@ -319,6 +319,56 @@ def test_annual_hours_are_in_the_bronze_lists():
             assert variable not in file.decimals, year
 
 
+def test_accuracy_variables_and_codes():
+    labor = load_psid_panel(CONFIG).labor
+
+    for role, by_year in labor.accuracy:
+        counts = {year: len(names) for year, names in by_year.items()}
+        # The total to 1984, then its parts; nothing on the total 1993-2007.
+        assert counts == {
+            **dict.fromkeys(range(1968, 1985), 1),
+            **dict.fromkeys(range(1985, 1993), 3),
+            **dict.fromkeys(range(2009, 2024, 2), 3),
+        }, role
+    head, spouse = labor.accuracy.reference_person, labor.accuracy.spouse
+    assert (head[1968], spouse[1976]) == (("V48",), ("V4345",))
+    assert head[1985] == ("V11141", "V11143", "V11145")
+    assert spouse[2021] == ("ER81598", "ER81600", "ER81602")
+    codes = {y: labor.assigned_codes(y) for y in (1968, 1969, 1992, 1993, 2007, 2009)}
+    assert codes == {
+        1968: (1, 2, 5),
+        1969: (1, 2),
+        1992: (1, 2),
+        1993: (),
+        2007: (),
+        2009: (1, 2, 3, 4, 5),
+    }
+
+
+def test_accuracy_variables_are_in_the_bronze_lists():
+    bronze = load_psid_variables(BRONZE)
+    config = load_psid_panel(CONFIG)
+
+    for _, by_year in config.labor.accuracy:
+        for year, variables in by_year.items():
+            file = bronze[config.waves.family_file[year]]
+            assert set(variables) <= set(file.variables), year
+
+
+@pytest.mark.skipif(not SETUP_DIR.is_dir(), reason="no local PSID setup files")
+def test_accuracy_variables_have_accuracy_labels():
+    config = load_psid_panel(CONFIG)
+
+    for role, by_year in config.labor.accuracy:
+        for year, variables in by_year.items():
+            labels = setup_labels(config.waves.family_file[year])
+            for variable in variables:
+                label = labels[variable]
+                assert re.match(r"ACC", label), (year, variable)
+                of_spouse = bool(re.search(r"WIFE|\bWF\b|SPOUSE|\bSP\b", label))
+                assert of_spouse == (role == "spouse"), (year, variable)
+
+
 @pytest.mark.skipif(not SETUP_DIR.is_dir(), reason="no local PSID setup files")
 def test_annual_hours_have_the_concept_of_their_labels():
     config = load_psid_panel(CONFIG)
@@ -778,6 +828,22 @@ BROKEN = {
     "hours flag as person": (
         lambda c: c["person"].update(_prov_annual_hours_missing="X"),
         reserved("_prov_annual_hours_missing"),
+    ),
+    "a person variable named as the status of the hours": (
+        lambda c: c["person"].update(_prov_annual_hours="X"),
+        reserved("_prov_annual_hours"),
+    ),
+    "an accuracy wave is missing": (
+        lambda c: c["labor"]["accuracy"]["spouse"].pop(1985),
+        "accuracy spouse: missing or extra waves [1985]",
+    ),
+    "accuracy variables in a wave without codes": (
+        lambda c: c["labor"]["accuracy"]["reference_person"].update({1993: ["X"]}),
+        "accuracy reference_person: missing or extra waves [1993]",
+    ),
+    "one variable as hours and as accuracy": (
+        lambda c: c["labor"]["accuracy"]["spouse"].update({1968: ["V47"]}),
+        "duplicate variables: ['V47']",
     ),
     "education wave without a variable": (
         lambda c: c["education"]["first_or_changed"]["spouse"].append(1969),

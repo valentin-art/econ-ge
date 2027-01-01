@@ -78,6 +78,14 @@ def family_frame(number: pl.Series) -> pl.DataFrame:
         CONFIG.labor.annual_hours.reference_person,
         CONFIG.labor.annual_hours.spouse,
         *(
+            {
+                (year, i): v
+                for year, parts in by_year.items()
+                for i, v in enumerate(parts)
+            }
+            for _, by_year in CONFIG.labor.accuracy
+        ),
+        *(
             getattr(by_role, role)
             for by_role in (
                 education.school_dates.high_school,
@@ -203,6 +211,23 @@ def test_a_second_warning_is_not_explained_again(psid_root, bronze):
     expected = DONE.replace("1999 pass\n", f"1999 pass\n{first}\n")
     expected = expected.replace("2001 pass\n", f"2001 pass\n{lines[2001]}\n")
     assert invoke() == (0, expected, "")
+
+
+def test_an_unknown_accuracy_code_warns_and_writes(psid_root, bronze):
+    path = family_path(bronze, 2009)
+    variable = CONFIG.labor.accuracy.reference_person[2009][1]
+    family = pl.read_parquet(path)
+    family.with_columns(pl.lit(7777, pl.Int64).alias(variable)).write_parquet(path)
+
+    warning = with_advice(
+        f"2009 unknown_labor_code {variable} warning", "unknown_labor_code"
+    )
+    expected = DONE.replace("2009 pass\n", f"2009 pass\n{warning}\n")
+
+    assert invoke() == (0, expected, "")
+    silver = pl.read_parquet(psid_root / "silver" / "psid" / "2009.parquet")
+    # The other two parts are coded 1, assigned, which decides.
+    assert silver["_prov_annual_hours"].to_list() == ["assigned"]
 
 
 def test_two_runs_give_equal_files(psid_root, bronze):

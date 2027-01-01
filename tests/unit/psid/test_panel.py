@@ -103,11 +103,15 @@ def family_variables(year: int) -> dict[str, str]:
             lists.append(getattr(by_role, role))
     hours = CONFIG.labor.annual_hours
     lists += [hours.reference_person, hours.spouse]
-    return {
+    variables = {
         name: years[year]
         for name, years in zip(FAMILY_DEFAULTS, lists, strict=True)
         if year in years
     }
+    for role, by_year in CONFIG.labor.accuracy:
+        for i, variable in enumerate(by_year.get(year, ())):
+            variables[f"{role}_accuracy_{i}"] = variable
+    return variables
 
 
 def families(year: int, *numbers, **codes) -> pl.DataFrame:
@@ -117,7 +121,8 @@ def families(year: int, *numbers, **codes) -> pl.DataFrame:
     number = CONFIG.waves.family_number[year]
     columns = {number: pl.Series(values, dtype=pl.Int64)}
     for name, variable in family_variables(year).items():
-        code = codes.get(name, FAMILY_DEFAULTS[name])
+        # The accuracy variables default to 0, not assigned.
+        code = codes.get(name, FAMILY_DEFAULTS.get(name, 0))
         per_family = code if isinstance(code, list) else [code] * len(values)
         columns[variable] = pl.Series(per_family, dtype=pl.Int64)
     return pl.DataFrame(columns)
@@ -180,6 +185,8 @@ def test_one_row_of_a_wave(year):
         "_prov_marital_status_missing": False,
         "annual_hours": 2000,
         "_prov_annual_hours_missing": False,
+        # The accuracy codes are 0; no wave of 1993-2007 has them.
+        "_prov_annual_hours": "unknown" if year == 1997 else "reported",
     }
 
 
@@ -561,6 +568,7 @@ def test_a_panel_without_the_optional_person_variables():
         "_educ_school_year",
         "annual_hours",
         "_prov_annual_hours_missing",
+        "_prov_annual_hours",
     ]
     assert result["sex"].to_list() == [None]
     assert result["_prov_sex_missing"].to_list() == [False]

@@ -46,7 +46,7 @@ Order: 100.1 first, 100.4 after 100.2, 100.5 after 100.3, 100.6 last.
       Assumptions: the accuracy of overtime and extra jobs in 1993 is not in bronze, because the accuracy of the total is `unknown` there. Codes of self-employment and of the main-job indicator are checked in 100.4. 16 files instead of 15: three existing test files needed the new columns and option.
       Mutations (each made a test fail): the wild code ignored; the limit fixed at 8,760; every spouse counted, with a record or not; the flag set without a source; the check of all waves removed.
 
-- [ ] **100.2** *(M, ~70 lines)* Hours assigned by the PSID.
+- [x] **100.2** *(M, ~70 lines)* Hours assigned by the PSID.
       Files: `panel.yaml`, `src/config/psid_panel.py`, `src/cleaning/psid_labor.py`, `src/cleaning/psid_panel.py`, `psid_silver.py`, `src/pipelines/psid_panel_pipeline.py`, `src/parsers/psid/messages.py`, `test_labor.py`, `test_panel_config.py`, `test_pipeline.py`.
       Rules:
       - `labor.accuracy.{role}`: wave → list of variables: one in 1968–1984, three in 1985–1992 and 2009–2023, none in 1993–2007. `labor.accuracy_codes`: bands `first`, `last`, `assigned`: 1968 [1, 2, 5]; 1969–1992 [1, 2]; 2009–2023 [1, 2, 3, 4, 5].
@@ -55,6 +55,9 @@ Order: 100.1 first, 100.4 after 100.2, 100.5 after 100.3, 100.6 last.
 
       Tests: each code per band; one assigned component among three; 5 in 1968 and in 1969; the borders 1984/85, 1992/93, 2007/09; 0 hours stays `reported`; the job still writes silver after the warning.
       Methodology: updated: `panel.yaml`, `psid_silver.py` (D-166)
+      **Done (2027-01-01):** `_prov_annual_hours`, the sections `labor.accuracy` and `labor.accuracy_codes` of `panel.yaml`, the warning `unknown_labor_code`. The code lists of every wave were compared with the codebooks.
+      Assumptions: the bands hold for both roles, though the 1968 codebook lists code 5 only for the reference person (V48), so a 5 on V54 would be `assigned` without a warning. The warning also covers a family record without hours. A patito field cannot start with `_`, so `psid_silver.py` checks the column among its cross-column rules. `test_messages.py`, `test_panel.py` and `test_panel_job.py` changed too.
+      Mutations (each made a test fail): `assigned` only if all parts are; `reported` if any part is 0; 5 left out of 1968; the status kept without hours; the warning not printed.
 
 - [ ] **100.3** *(M, ~85 lines)* Weeks, usual hours and full-time flags.
       Files: `panel.yaml`, `config/cleaning/psid/pipeline.yaml`, `src/config/psid_panel.py`, `src/config/psid_options.py`, `src/cleaning/psid_labor.py`, `src/cleaning/psid_panel.py`, `psid_silver.py`, `test_labor.py`, `test_options.py`, `default_options.py`.

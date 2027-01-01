@@ -10,6 +10,7 @@ import polars as pl
 import yaml
 
 from src.cleaning.psid_demographics import unknown_checkpoints
+from src.cleaning.psid_labor import unknown_labor_codes
 from src.cleaning.psid_panel import build_wave, count_families, count_persons
 from src.cleaning.psid_repair import repair_panel
 from src.cleaning.psid_reports import (
@@ -86,9 +87,10 @@ def build_psid_panel(
     waves = {}
     families = []
     for year in SURVEY_YEARS:
-        unknown: list[str] = []
+        checkpoints: list[str] = []
+        labor_codes: list[str] = []
         try:
-            waves[year], counts, unknown = _build(
+            waves[year], counts, checkpoints, labor_codes = _build(
                 year, individual, bronze_dir, config, options, hashes
             )
             families.append(counts)
@@ -96,7 +98,8 @@ def build_psid_panel(
         except BaseException as error:
             line = _failure(str(year), error, explained)
         yield line, year in waves
-        yield from _warnings(year, unknown, explained)
+        yield from _warnings(year, "unknown_checkpoint", checkpoints, explained)
+        yield from _warnings(year, "unknown_labor_code", labor_codes, explained)
     if len(waves) < len(SURVEY_YEARS):
         yield NOT_WRITTEN, False
         return
@@ -160,22 +163,24 @@ def _build(
     config: PsidPanelConfig,
     options: PsidOptions,
     hashes: dict[str, str],
-) -> tuple[pl.DataFrame, pl.DataFrame, list[str]]:
-    """The silver rows of a wave, its line on families and the checkpoints to warn of."""
+) -> tuple[pl.DataFrame, pl.DataFrame, list[str], list[str]]:
+    """A wave's silver rows, its line on families, and the checkpoints and labor
+    variables to warn of."""
     name = config.waves.family_file[year]
     family = _read_bronze(bronze_dir, name, str(year), hashes)
     rows = build_wave(year, individual, family, config, options)
-    unknown = unknown_checkpoints(rows, family, year, config)
-    return rows, count_families(rows, family, year, config), unknown
+    checkpoints = unknown_checkpoints(rows, family, year, config)
+    labor_codes = unknown_labor_codes(rows, family, year, config)
+    counts = count_families(rows, family, year, config)
+    return rows, counts, checkpoints, labor_codes
 
 
 def _warnings(
-    year: int, variables: list[str], explained: set[str]
+    year: int, check: str, variables: list[str], explained: set[str]
 ) -> Iterator[tuple[str, bool]]:
     for variable in variables:
-        warning = f"{year} unknown_checkpoint {variable} warning"
-        advice = advice_lines("unknown_checkpoint", explained)
-        yield "\n".join([warning, *advice]), True
+        warning = f"{year} {check} {variable} warning"
+        yield "\n".join([warning, *advice_lines(check, explained)]), True
 
 
 def _repair(

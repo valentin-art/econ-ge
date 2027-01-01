@@ -46,7 +46,7 @@ DEMOGRAPHIC_COLUMNS = (
     "_educ_school_year",
 )
 # After the demographic ones.
-LABOR_COLUMNS = ("annual_hours", "_prov_annual_hours_missing")
+LABOR_COLUMNS = ("annual_hours", "_prov_annual_hours_missing", "_prov_annual_hours")
 # Added by the repair over all waves (D-146).
 REPAIRED_COLUMNS = (
     "birth_year",
@@ -167,12 +167,36 @@ class RoleWaves(_Strict):
     spouse: tuple[int, ...]
 
 
+Accuracy = dict[int, Annotated[tuple[str, ...], Field(min_length=1)]]
+
+
+class RoleAccuracy(_Strict):
+    reference_person: Accuracy
+    spouse: Accuracy
+
+
+class AccuracyBand(_Strict):
+    """The accuracy codes of an assigned value in the waves `first` to `last`."""
+
+    first: int
+    last: int
+    assigned: tuple[int, ...] = Field(min_length=1)
+
+
 class LaborRules(_Strict):
-    """Labor supply variables of the family file; every wave is needed (D-165)."""
+    """Labor supply variables of the family file; hours for every wave (D-165)."""
 
     annual_hours: RoleVariables
     # Wave -> variable -> a code the codebook calls wild.
     wild_codes: dict[int, dict[str, int]]
+    # Wave -> the accuracy variables of annual hours; none where no band is (D-166).
+    accuracy: RoleAccuracy
+    accuracy_codes: tuple[AccuracyBand, ...]
+
+    def assigned_codes(self, year: int) -> tuple[int, ...]:
+        """Empty in a wave without accuracy codes."""
+        bands = (b.assigned for b in self.accuracy_codes if b.first <= year <= b.last)
+        return next(bands, ())
 
     @model_validator(mode="after")
     def check_labor(self) -> "LaborRules":
@@ -180,7 +204,13 @@ class LaborRules(_Strict):
             odd = sorted(set(by_year) ^ set(SURVEY_YEARS))
             if odd:
                 raise ValueError(f"annual_hours {role}: missing or extra waves {odd}")
+        covered = {y for y in SURVEY_YEARS if self.assigned_codes(y)}
+        for role, by_year in self.accuracy:
+            odd = sorted(set(by_year) ^ covered)
+            if odd:
+                raise ValueError(f"accuracy {role}: missing or extra waves {odd}")
         listed = [v for _, years in self.annual_hours for v in years.values()]
+        listed += [v for _, years in self.accuracy for vs in years.values() for v in vs]
         _check_unique("variables", listed)
         for year, codes in self.wild_codes.items():
             of_wave = {years.get(year) for _, years in self.annual_hours}

@@ -164,6 +164,12 @@ ADVICE: dict[str, Advice] = {
         "has changed.",
         "Nothing. You can look up the variable in the codebook.",
     ),
+    "unknown_labor_code": Advice(
+        "A labor supply variable has a code that is not in the codebook, or is empty. "
+        "It is not read as a known answer, so a value made from it can be marked "
+        "unknown or left missing.",
+        "Nothing. You can look up the variable in the codebook.",
+    ),
     "settings": Advice(
         "A settings file has a mistake, shown above.",
         "Correct it and run this job again. pipeline.yaml is in config/cleaning/<name>/; "

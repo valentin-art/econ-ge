@@ -185,7 +185,11 @@ def _family_sources(year: int, config: PsidPanelConfig) -> dict[str, str]:
         by_role = getattr(education.school_dates, kind)
         by_wave[f"reference_person_{kind}"] = by_role.reference_person
         by_wave[f"spouse_{kind}"] = by_role.spouse
-    return {name: years[year] for name, years in by_wave.items() if year in years}
+    sources = {name: years[year] for name, years in by_wave.items() if year in years}
+    for role, by_year in config.labor.accuracy:
+        parts = enumerate(by_year.get(year, ()))
+        sources |= {f"{role}_accuracy_{i}": variable for i, variable in parts}
+    return sources
 
 
 def _join_family(

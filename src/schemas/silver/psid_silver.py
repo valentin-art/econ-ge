@@ -134,6 +134,11 @@ def _cross_column_breaches() -> dict[str, pl.Expr]:
         "role": pl.col("role").is_null() == in_fu,
         "sequence_number": pl.col("sequence_number").is_null() != (year == 1968),
         "weight_cross": pl.col("weight_cross").is_null() != (year < 1997),
+        # Here, as a model field cannot start with "_" (D-166).
+        "_prov_annual_hours": (
+            pl.col("_prov_annual_hours").is_null() != pl.col("annual_hours").is_null()
+        )
+        | ~pl.col("_prov_annual_hours").is_in(["reported", "assigned", "unknown"]),
     }
 
 

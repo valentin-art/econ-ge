@@ -16,7 +16,7 @@ MARKER = "QZJXK"
 
 def named_checks() -> list[ast.expr]:
     """The expression that names the check, in every call over `src/`."""
-    position = {"PsidCheckError": 1, "advice_lines": 0}
+    position = {"PsidCheckError": 1, "advice_lines": 0, "_warnings": 1}
     found = []
     for path in SRC.rglob("*.py"):
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
@@ -26,8 +26,9 @@ def named_checks() -> list[ast.expr]:
             if name not in position:
                 continue
             check = node.args[position[name]]
-            # `failure_lines` passes on the check of the error it was given.
-            if path.name != "messages.py" or getattr(check, "id", None) != "check":
+            # `failure_lines` and `_warnings` pass on the check they were given.
+            passes_on = path.name in ("messages.py", "psid_panel_pipeline.py")
+            if not passes_on or getattr(check, "id", None) != "check":
                 found.append(check)
     return found
 

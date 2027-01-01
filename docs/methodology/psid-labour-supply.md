@@ -27,6 +27,8 @@ The changes are not corrected.
 - **Wild codes:** the codebooks name two, 6,730 for spouses in 1994 and 7,800 for reference persons in 1996. Both are missing.
 - **Assigned by the PSID:** `_prov_annual_hours` is `reported`, `assigned` or `unknown` (D-166). The accuracy code belongs to the total in
   1968–1984 and to its parts in 1985–1992 and from 2009, where one assigned part makes the total `assigned`. There is none in 1993–2007.
+  Code 0 is `reported`; codes 1 and 2 are `assigned`, also 5 in 1968 (an estimate the PSID calls not accurate) and 3 to 5 from 2009. An empty
+  or other code makes the total `unknown`, unless another part is assigned, and the job warns with `unknown_labor_code`.
 - **No one is dropped** for few or many hours. The published limits, from 260 or 520 to 5,110 or 5,200, are sample rules for gold (D-171).
 
 ## Weeks and weekly hours
