@@ -41,6 +41,8 @@ Ideas outside phases. They become a phase or a ticket when they are needed.
   `src/transforms/bea/output_value.py:3-5` say that output, capital income and the stock cover the same
   sector, and `src/parsers/bea/asset_dim.py:18` leaves communication structures out of the IT group. The code
   does otherwise; `docs/methodology/bea-capital.md` describes it (EP-93).
+- **Unknown relation code in the PSID.** A relation code that no list in `panel.yaml` names silently gives the role `other` (EP-99).
+  D-160 suggests a warning, but that needs the list of all valid codes per wave.
 
 ## Education
 

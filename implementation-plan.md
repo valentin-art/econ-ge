@@ -466,20 +466,20 @@ analysis, the open questions and the tickets belong to the start of each phase.
   repair, a single odd first or last answer is marked there, the zeros that stay are reported by birth decade and sample, the repaired values are
   reported per wave, and the filled education is compared with the categories of 1969–1974.
 
-## Phase draft: PSID job messages and user choices
+## Phase EP-99. PSID job messages and user choices
 
 - **Goal:** a user who knows the commands but not the code can act on every line of the PSID jobs, and can make
-  the methodological choices that are theirs in the PSID settings file.
+  the methodological choices that are theirs in the PSID settings.
 - **Scope:**
   - `parse_psid_bronze` and `build_psid_panel`: under each failed check, what happened and what to do, for example the
-    command to run or the file to download again; never a value or a count (D-134);
+    command to run or the file to download again; never a value or a count (D-134); settings errors name the key;
   - each check is held against D-160: it stops the job only if the data would be wrong and no rule covers the case;
-  - the table of checks in `docs/methodology/psid-panel.md` gets a column "what to do";
-  - user choices: many PSID decisions, also of earlier phases, were fixed as if ours were the only right option. To check at the
-    start (`architect`): which of them should become options in the PSID settings file. Not analysed yet.
-- **Decisions:** D-134, D-138, D-160; which checks become warnings and which decisions become options, asked at the start.
+  - the tables of checks in `docs/methodology/psid-panel.md` and `psid-sources.md` get a column "what to do";
+  - one folder per PSID research with `--config`, as for the CPS, and ten rules as settings.
+- **Decisions:** D-134, D-138, D-160 to D-164.
 - **Done when:** every check of both jobs has a message with a next step, and a test fails if a new check has none; every PSID
-  decision has been checked for an option, and the ones the user chose are in the settings file.
+  decision has been checked for an option, the ones the user chose are in the settings, and with the shipped settings
+  silver has the same values as before.
 
 ## Phase draft: PSID labour supply
 
@@ -543,7 +543,8 @@ analysis, the open questions and the tickets belong to the start of each phase.
 - **Scope:** demographics, labour supply, wages and occupational transitions by cell, with weights and cell
   sizes; a comparison with the CPS on the same definitions: population shares, hours, employment,
   wages, category shares, mobility.
-- **To settle at the start:** the cells and the sample; the tolerance of the comparison.
+- **To settle at the start:** the cells, the sample and the weight, chosen in `config/gold/<name>.yaml` as for the CPS (D-101, D-163); how gold
+  reads silver under `PSID_ROOT`, since it reads `DATA_ROOT` now; the tolerance of the comparison.
 - **Done when:** the marts and their tests build, and each gap to the CPS above the tolerance has a
   reason.
 

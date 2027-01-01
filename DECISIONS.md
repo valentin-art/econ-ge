@@ -1568,3 +1568,37 @@ know the code what to do. A check therefore stops the job only if the result wou
 An unknown or empty checkpoint code has such a rule: the record is an answer if it is the person's first or differs from the previous one, as
 from 2013. The job writes the data and prints a warning with the wave and the variable. The checks that still stop
 will also say what happened and what to do, in a phase of its own. Rejected: stopping the wave; a copy without a comparison, which loses a real answer.
+
+## D-161. PSID jobs: every failed check says what to do, and two problems are only warnings
+
+2026-12-31 (EP-99). Under the line of a failed check the job prints what happened and what to do, once per check and run, without
+a value or a count. At the end it says whether silver was written. A problem the user cannot fix leads to an issue in the project
+repository, with the output of the command and no data files. A damaged list of finished bronze files is a warning, and the requested files
+are built again; a report that cannot be written is a warning, because the data are already complete. A missing wave still stops the
+panel: age, race and education use all waves, so the values of the other waves would change without notice. Extends D-160.
+
+## D-162. PSID settings errors name the key
+
+2026-12-31 (EP-99). A mistake in a settings file is reported with the file, the key and the rule, or with the line number if the YAML is
+broken. Variable names, waves and codes written in the file may be printed: they are public codebook names. Any other typed text is not.
+The settings hold no PSID data, and an error class alone does not help the user. Amends D-138.
+
+## D-163. A PSID research is a folder, as for the CPS
+
+2026-12-31 (EP-99). `config/cleaning/<name>/pipeline.yaml` holds the choices of one PSID research, and `build_psid_panel --config <name>`
+(default `psid`) writes `silver/<name>/` and `reports/<name>/` under `PSID_ROOT`. The name starts with `psid`, which is how the PSID and the CPS
+jobs refuse each other's folders. Variable names and codes are in `config/parsing/psid/panel.yaml`, shared by all PSID researches, so
+an extra variable appears in all of them, as in D-97. Sample and weight are chosen in the gold tables (D-101).
+Why: it is one framework, and a trial must not overwrite the main panel (D-92). Amends D-143 (the name of the file and the
+folders) and D-145 (each research chose its variables). Rejected: a copy of the codes in every folder; a block of choices in `panel.yaml`.
+
+## D-164. PSID rules the user can change
+
+2026-12-31 (EP-99). Ten rules on which researchers can differ become settings: the birth year if reports differ, the difference that marks an
+age as corrected, the race if answers differ, the Latino answer, the number of answers from which falling education is smoothed (or never), the
+age until which education grows, the age from which it is filled, the code 0, the partner of the first year, and the age limit of children.
+The defaults are the rules in force, so silver does not change. The alternatives rejected in D-149, D-151 and D-155 are now allowed,
+but not the default. The age of filling is not below the age of growth: a child would get the education of the adult. A partner of
+the first year who is not a spouse counts as a child if below the age limit, because the definition stays "neither reference person
+nor spouse". A setting may change values, never columns, types or codes. What follows from how PSID asks or codes stays fixed. Amends
+D-142, D-148, D-149, D-151 to D-153, D-155, D-157 and D-158.
