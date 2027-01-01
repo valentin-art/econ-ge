@@ -187,7 +187,7 @@ settings the values of silver do not change. Each ticket updates the methodology
   `ep98` need the new path (the user). Hand mutations, each failed a test: `corrected_from` fixed at 2; the name not checked; `psid` not refused by the CPS job;
   `max_age` without limits; `min_answers` from 1.
 
-- [ ] **99.4** *(M)* Choices for education.
+- [x] **99.4** *(M)* Choices for education.
 
   Files: `config/cleaning/psid/pipeline.yaml`, `config/parsing/psid/panel.yaml`, `src/config/psid_choices.py`, `src/config/psid_panel.py`, `src/cleaning/psid_repair.py`.
 
@@ -216,6 +216,12 @@ settings the values of silver do not change. Each ticket updates the methodology
   Also: grow 25 with fill 24 fails, equal values pass; with `missing`, `education_zeros.csv` has only its header.
 
   Methodology: updated: `config/cleaning/psid/pipeline.yaml`, `config/parsing/psid/panel.yaml` (D-164; D-149, D-150, D-157, D-158)
+
+  **Done (2027-01-01):** as written. The two ages are compared only when every single key is valid; the message stands under `education` and names both keys.
+  With `missing`, `set_zero_years` is not called: it is the only source of 0 years. The header-only `education_zeros.csv` is tested on the count, not through the job.
+  The expected values of the older repair tests are unchanged; in `test_panel_job.py` two others follow the ticket: the choices in the manifest and the message for `min_answers`.
+  Hand mutations, each failed a test: `never` taken as 3; growth fixed at 25; rows of zero years filled from 25; `zero_years` ignored; the comparison
+  of the two ages removed; `min_answers` from 1, and `true` accepted.
 
 - [ ] **99.5** *(S)* Choices for age and race.
 

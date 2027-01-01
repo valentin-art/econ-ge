@@ -158,7 +158,15 @@ def test_every_wave_is_written_with_a_manifest(
             "panel.yaml": sha256(PANEL / "panel.yaml"),
             "pipeline.yaml": sha256(choices_root / "psid" / "pipeline.yaml"),
         },
-        "choices": {"age": {"corrected_from": 2}, "education": {"min_answers": 3}},
+        "choices": {
+            "age": {"corrected_from": 2},
+            "education": {
+                "min_answers": 3,
+                "grow_before_age": 25,
+                "fill_from_age": 25,
+                "zero_years": "own_answer",
+            },
+        },
         "output_sha256": {name: sha256(silver / name) for name in outputs},
     }
     assert not (tmp_path / "data").exists()
@@ -335,16 +343,16 @@ def test_silver_linked_into_the_repository_is_refused(psid_root, bronze, choices
         (
             "min_answers: 3",
             "min_answers: 1",
-            "education.min_answers: Input should be greater than or equal to 2",
+            "education.min_answers: must be a whole number from 2, or never",
         ),
-        ("min_answers: 3", "{}", "education.min_answers: Field required"),
+        ("min_answers: 3", "", "education.min_answers: Field required"),
     ],
 )
 def test_a_mistake_in_the_choices(psid_root, bronze, choices_root, old, new, problem):
     path = write_choices(choices_root, "psid_b")
     text = path.read_text("utf-8")
     assert old in text
-    # `{}` leaves the group without a key.
+    # An empty new text drops the key.
     path.write_text(text.replace(old, new), encoding="utf-8")
 
     line = f"psid_b/pipeline.yaml settings fail\n    {problem}"

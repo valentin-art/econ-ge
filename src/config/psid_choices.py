@@ -1,9 +1,10 @@
 """What the user of a PSID research chooses, `config/cleaning/<name>/pipeline.yaml` (D-163)."""
 
 from pathlib import Path
+from typing import Literal
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from src.config.psid_parsing import UniqueKeyLoader
 
@@ -18,8 +19,29 @@ class AgeChoices(_Strict):
 
 
 class EducationChoices(_Strict):
-    # Two answers are the fewest that can fall.
-    min_answers: int = Field(ge=2)
+    min_answers: int | Literal["never"]
+    grow_before_age: int = Field(ge=0, le=125)
+    fill_from_age: int = Field(ge=0, le=125)
+    zero_years: Literal["own_answer", "missing"]
+
+    # Before the union, which would give two messages for one bad value.
+    @field_validator("min_answers", mode="before")
+    @classmethod
+    def check_min_answers(cls, value: object) -> object:
+        # Two answers are the fewest that can fall; `type` refuses `true`.
+        if value == "never" or (type(value) is int and value >= 2):
+            return value
+        raise ValueError("must be a whole number from 2, or never")
+
+    @model_validator(mode="after")
+    def check_ages(self) -> "EducationChoices":
+        # A child would get the education of the adult (D-164).
+        if self.fill_from_age < self.grow_before_age:
+            raise ValueError(
+                "fill_from_age must not be below grow_before_age: "
+                "raise fill_from_age or lower grow_before_age"
+            )
+        return self
 
 
 class PsidChoices(_Strict):

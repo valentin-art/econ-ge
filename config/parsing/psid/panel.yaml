@@ -643,9 +643,6 @@ education:
 # years, 1 to 125 (D-148, D-154).
 repair:
   max_age: 125
-  # A rise without a school date grows from an answer below this age; rows before the first
-  # answer and empty rows after the last one are filled from it (D-157).
-  educ_growth_age: 25
   # The first and last wave whose race repeats 1972; a copy counts last (D-151).
   race_copy_years: [1973, 1984]
   # The race codes of a Latino answer, by first and last wave, the same for reference person

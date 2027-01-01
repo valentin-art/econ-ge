@@ -48,7 +48,8 @@ says `reported`, `filled` (no own value in the wave) or `corrected`.
 
 **The code 0** means no schooling, not applicable, or, in 1968, still in school. It is missing at first and becomes 0 years
 only for a person who gave it as a reference person or spouse after 1968 and has no other answer in any wave (D-149). The rows
-where they gave it get 0 at any age, their other rows from age 25 (D-158).
+where they gave it get 0 at any age, their other rows from the age of filling (D-158). With `zero_years: missing` nobody gets 0 years
+and these persons stay without education (D-164).
 
 **Answers and copies (D-156).** Most records of reference persons and spouses repeat an older answer. Only answers enter the repair:
 
@@ -76,10 +77,12 @@ A spouse is here a person with a record of their own in the family file; other s
 a grade below 12, also 0, with a GED status in the family file becomes 12 in the answer. In the current file no value needs it.
 A GED sets no floor for a repaired copy: it takes the value of the answers around it.
 
-**Repair, in this order (D-150, D-157):**
+**Repair, in this order (D-150, D-157).** The number of answers and the two ages are settings of the research (D-164), here with their
+values in `psid`: `min_answers` 3, `grow_before_age` 25, `fill_from_age` 25.
 
 1. Special codes and 0 become missing.
-2. From three answers: the non-decreasing series nearest to the answers, made of values the person gave. 12, 12, 10, 12 becomes 12, 12, 12, 12;
+2. From three answers (`min_answers`; with `never` this step is left out): the non-decreasing series nearest to the answers,
+   made of values the person gave. 12, 12, 10, 12 becomes 12, 12, 12, 12;
    10, 12, 14, 16 does not change. Between equally near series the one with the values given more often wins (12, 10, 12
    becomes 12, 12, 12), then the one that keeps the later answers (12, 10, 14 becomes 10, 10, 14).
 3. Copies and waves without a value between two answers:
@@ -87,11 +90,11 @@ A GED sets no floor for a repaired copy: it takes the value of the answers aroun
    - A rise with a school date E, later than the wave of the earlier answer and not later than the wave of the new one: from
      E on the new answer; before E the larger of the old answer and the new one less one year for each year before E. This works
      at any age. Example: 13 in 1979, copied to 1984, 16 in 1985 with a degree in 1984 becomes 13, 13, 13, 14, 15, 16, 16.
-   - A rise without such a date, the earlier answer given before 25: one year more each calendar year, up to the new answer. With 13
+   - A rise without such a date, the earlier answer given before 25 (`grow_before_age`): one year more each calendar year, up to the new answer. With 13
      at age 20 the same case becomes 13, 14, 15, 16, 16, 16, 16.
    - Otherwise, also when the answers fall or the age is unknown: the earlier answer until the next one.
-4. After the last answer a copy keeps it, and a wave without a value takes it from age 25. Before the first answer waves are
-   filled with it from age 25.
+4. After the last answer a copy keeps it, and a wave without a value takes it from age 25 (`fill_from_age`). Before the first answer waves are
+   filled with it from the same age. Waves between two answers are filled at any age.
 5. The group follows from the years.
 
 **School dates** come from 1985, 1995 and 2009, for reference persons and spouses. For 12 it is the year of high school
@@ -101,7 +104,7 @@ the last year in school. The date of an answer that step 2 changed is not used.
 `_prov_educ_years` says `reported`, `filled` (no reported value) or `corrected`. `educ_answer` holds the person's own
 answer before step 2 and is null for a copy; `educ_school_year` holds its school date.
 
-With one or two answers nothing is corrected. A single odd first or last answer stays (D-157); the phase notebook marks it. The categories
+With fewer answers than `min_answers` no answer is corrected. A single odd first or last answer stays (D-157); the phase notebook marks it. The categories
 in the family files of 1969–1974 only check the result.
 
 ## Marital status and children

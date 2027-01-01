@@ -28,7 +28,10 @@ user can change (D-164). The names and codes of `panel.yaml` are shared: a varia
 | Setting | What it decides | Allowed | In `psid` |
 |---|---|---|---|
 | `age.corrected_from` | from what difference to the repaired age a reported age is `corrected` ([Age](psid-demographics.md#age)) | whole number from 1 | 2 |
-| `education.min_answers` | from how many answers falls in education are smoothed ([Education](psid-demographics.md#education)) | whole number from 2 | 3 |
+| `education.min_answers` | from how many answers falls in education are smoothed ([Education](psid-demographics.md#education)) | whole number from 2, or `never` | 3 |
+| `education.grow_before_age` | below what age at the earlier answer a rise without a school date goes up a year each year; 0 means never | 0–125 | 25 |
+| `education.fill_from_age` | from what age years are filled in before the first answer, after the last one and for persons with zero years | 0–125, not below `grow_before_age` | 25 |
+| `education.zero_years` | whether a reference person or spouse whose only answer is "no schooling" gets 0 years | `own_answer`, `missing` | `own_answer` |
 
 - Every setting is required. The manifest of silver holds the values that were used.
 - A setting may change values, never columns, types or codes, so later steps work for every research. They take spouses from
