@@ -202,12 +202,13 @@ def test_failed_report_keeps_silver(psid_root, bronze, monkeypatch):
 
     failed = out.splitlines()[3]
     assert failed.startswith("report unexpected_OSError src.pipelines.")
+    assert failed.endswith(" warning")
     expected = (
         "1996 pass\n1997 pass\nsilver written\n"
-        + with_advice(failed, "disk_access")
+        + with_advice(failed, "report_written")
         + "\n"
     )
-    assert (code, out, err) == (1, expected, "")
+    assert (code, out, err) == (0, expected, "")
     assert "QZJXK" not in out
     silver = psid_root / "silver" / "psid"
     assert sorted(path.name for path in silver.iterdir()) == [
@@ -260,3 +261,15 @@ def test_each_person_with_zero_years_is_counted_once():
         ("1940", "src", 2),
         ("missing", "seo", 1),
     ]
+
+
+def test_interrupt_during_the_report_is_not_a_warning(bronze, monkeypatch):
+    def interrupt(*args, **kwargs):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(pl.DataFrame, "write_csv", interrupt)
+
+    code, out, err = invoke()
+
+    assert (code, err) == (1, "\nAborted!\n")
+    assert "report" not in out

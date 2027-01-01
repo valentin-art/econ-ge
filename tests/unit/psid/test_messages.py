@@ -23,9 +23,12 @@ def named_checks() -> list[ast.expr]:
             if not isinstance(node, ast.Call):
                 continue
             name = getattr(node.func, "id", getattr(node.func, "attr", None))
-            # `messages.py` passes on the check of an error it was given.
-            if name in position and path.name != "messages.py":
-                found.append(node.args[position[name]])
+            if name not in position:
+                continue
+            check = node.args[position[name]]
+            # `failure_lines` passes on the check of the error it was given.
+            if path.name != "messages.py" or getattr(check, "id", None) != "check":
+                found.append(check)
     return found
 
 

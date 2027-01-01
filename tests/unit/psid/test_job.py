@@ -5,6 +5,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+import yaml
 from click.testing import CliRunner
 
 from src.config.settings import PsidPaths, settings
@@ -147,22 +148,16 @@ def test_place_is_the_deepest_line_of_our_code(make_archive, monkeypatch):
     assert out.startswith("FAM1968 unexpected_ValueError src.parsers.psid.records:")
 
 
-def test_damaged_manifest_is_not_quoted(psid_root, make_archive):
+def test_damaged_manifest_warns_and_is_not_quoted(psid_root, make_archive):
     make_archive("FAM1968")
+    make_archive("FAM1969")
     (psid_root / "bronze").mkdir()
     manifest = psid_root / "bronze" / "_MANIFEST.yaml"
     manifest.write_text(f"a: [{MARKER}\n", encoding="utf-8")
 
-    code, out, err = invoke()
-
-    first = out.splitlines()[0]
-    assert code == 1
-    assert first.startswith("psid unexpected_")
-    assert first.endswith(" fail")
-    # No file failed, so there is no closing line.
-    assert out == with_advice(first, "unexpected") + "\n"
-    assert MARKER not in out + err
-    assert manifest.read_text(encoding="utf-8") == f"a: [{MARKER}\n"
+    warning = with_advice("_MANIFEST.yaml bronze_manifest warning", "bronze_manifest")
+    assert invoke() == (0, f"{warning}\nFAM1968 pass\nFAM1969 pass\n", "")
+    assert list(yaml.safe_load(manifest.read_text("utf-8"))) == ["FAM1968", "FAM1969"]
 
 
 NOT_SET = (

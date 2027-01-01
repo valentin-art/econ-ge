@@ -75,6 +75,8 @@ A file is written only if all its checks pass. A failed file keeps its earlier v
 | `numeric` | a number cannot be read | list a variable you added under `decimals` if the codebook shows decimals; otherwise download again |
 | `decimal_point` | a decimal variable has no written point | remove it from `decimals` if the codebook shows whole numbers; otherwise open an issue |
 | `written_file` | the file read back from disk differs from what was written | check the disk and the container, and run again |
+| `bronze_manifest`, a warning | the list of finished files, `_MANIFEST.yaml`, is damaged | nothing: the requested files are built again; after `--file`, run once without it |
 
 The job prints one line per file: `pass`, `unchanged`, the failed check with its variable, or the class and code line of
-an unexpected error (D-138). Under the first line of each check it prints what happened and what to do (D-161). None of them holds a value.
+an unexpected error (D-138). Under the first line of each check it prints what happened and what to do (D-161). A mistake in
+`variables.yaml` is named with its key or line (D-162). None of them holds a value.

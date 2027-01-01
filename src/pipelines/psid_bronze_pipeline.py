@@ -15,7 +15,7 @@ import yaml
 from src.config.psid_parsing import FileVariables
 from src.config.settings import PsidRootError
 from src.parsers.psid.checks import PsidCheckError
-from src.parsers.psid.messages import failure_lines
+from src.parsers.psid.messages import advice_lines, failure_lines
 from src.parsers.psid.records import parse_records
 from src.parsers.psid.setup_file import SetupLayout, parse_setup
 
@@ -46,6 +46,11 @@ def build_psid_bronze(
     manifest = _load_manifest(manifest_path)
 
     explained: set[str] = set()
+    if manifest is None:
+        manifest = {}
+        warning = f"{MANIFEST_NAME} bronze_manifest warning"
+        advice = advice_lines("bronze_manifest", explained)
+        yield "\n".join([warning, *advice]), True
     for file, selected in variables.items():
         passed = False
         try:
@@ -162,13 +167,19 @@ def sha256_file(path: Path) -> str:
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def _load_manifest(path: Path) -> dict[str, dict]:
-    # A damaged manifest stops the run: rebuilding it would drop the entries of other files.
+def _load_manifest(path: Path) -> dict[str, dict] | None:
+    """None if damaged (D-161): with --file the other entries are lost until a full run."""
     if not path.exists():
         return {}
-    manifest = yaml.safe_load(path.read_text(encoding="utf-8"))
+    try:
+        manifest = yaml.safe_load(path.read_text(encoding="utf-8"))
+    # ValueError: not UTF-8, or an impossible date. An OSError is no damage.
+    except (yaml.YAMLError, ValueError):
+        return None
     if not isinstance(manifest, dict):
-        raise TypeError("the manifest is not a mapping")
+        return None
+    if not all(isinstance(entry, dict) for entry in manifest.values()):
+        return None
     return manifest
 
 

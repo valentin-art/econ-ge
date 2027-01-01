@@ -20,7 +20,12 @@ from src.cleaning.psid_reports import (
 from src.config.psid_panel import SURVEY_YEARS, PsidPanelConfig, load_psid_panel
 from src.config.settings import PsidRootError
 from src.parsers.psid.checks import PsidCheckError
-from src.parsers.psid.messages import advice_lines, failure_lines
+from src.parsers.psid.messages import (
+    advice_lines,
+    failure_lines,
+    report_warning_lines,
+    settings_lines,
+)
 from src.pipelines.psid_bronze_pipeline import (
     MANIFEST_NAME,
     sha256_file,
@@ -52,9 +57,15 @@ def build_psid_panel(
             "Open the PSID container. If it is open, run "
             "`uv run python -m src.jobs.parse_psid_bronze` first.",
         )
-    config = load_psid_panel(config_path)
-    hashes: dict[str, str] = {}
     explained: set[str] = set()
+    try:
+        config = load_psid_panel(config_path)
+    except Exception as error:
+        yield "\n".join(settings_lines(config_path, error, explained)), False
+        yield NOT_WRITTEN, False
+        return
+
+    hashes: dict[str, str] = {}
     try:
         individual = _read_bronze(
             bronze_dir, _INDIVIDUAL_FILE, _INDIVIDUAL_FILE, hashes
@@ -115,12 +126,20 @@ def build_psid_panel(
         return
 
     yield "silver written", True
+    yield _report(reports_dir, waves.values(), families, explained), True
+
+
+def _report(
+    reports_dir: Path,
+    waves: Collection[pl.DataFrame],
+    families: list[pl.DataFrame],
+    explained: set[str],
+) -> str:
     try:
-        _write_report(reports_dir, waves.values(), families)
-        line, ok = "report written", True
+        _write_report(reports_dir, waves, families)
     except BaseException as error:
-        line, ok = _failure("report", error, explained), False
-    yield line, ok
+        return "\n".join(report_warning_lines(error, explained))
+    return "report written"
 
 
 def _build(

@@ -4,6 +4,11 @@ import traceback
 from dataclasses import dataclass
 from pathlib import Path
 
+import yaml
+from pydantic import ValidationError
+from pydantic_core import ErrorDetails
+
+from src.config.psid_parsing import DuplicateKeys
 from src.parsers.psid.checks import PsidCheckError
 
 _SRC = Path(__file__).resolve().parents[2]
@@ -158,6 +163,21 @@ ADVICE: dict[str, Advice] = {
         "has changed.",
         "Nothing. You can look up the variable in the codebook.",
     ),
+    "settings": Advice(
+        "A settings file has a mistake, shown above.",
+        "Correct it and run this job again. pipeline.yaml is in config/cleaning/; "
+        "panel.yaml and variables.yaml are in config/parsing/psid/.",
+    ),
+    "bronze_manifest": Advice(
+        "The list of finished bronze files was damaged, so the files are built again.",
+        "Nothing, if you ran the job without --file. If you used --file, run it once "
+        "without it.",
+    ),
+    "report_written": Advice(
+        "The data are complete, but the report was not written.",
+        "You can use the data. Close the report files if they are open in another "
+        "program, and run this job again.",
+    ),
     "disk_access": Advice(
         "The computer could not read or write a file.",
         "Check that the disk has free space, the container is open and not read-only, "
@@ -176,7 +196,7 @@ def advice_lines(check: str, explained: set[str]) -> list[str]:
     return [f"    What happened: {advice.happened}", f"    What to do: {advice.action}"]
 
 
-def unexpected_line(subject: str, error: BaseException) -> str:
+def unexpected_line(subject: str, error: BaseException, result: str = "fail") -> str:
     """The class and our own last line, without the message, which can quote values (D-138)."""
     place = "unknown"
     for frame, line_number in traceback.walk_tb(error.__traceback__):
@@ -184,16 +204,62 @@ def unexpected_line(subject: str, error: BaseException) -> str:
         if path.is_relative_to(_SRC):
             module = ".".join(path.relative_to(_SRC.parent).with_suffix("").parts)
             place = f"{module}:{line_number}"
-    return f"{subject} unexpected_{type(error).__name__} {place} fail"
+    return f"{subject} unexpected_{type(error).__name__} {place} {result}"
+
+
+def _raise_interrupt(error: BaseException) -> None:
+    if isinstance(error, (KeyboardInterrupt, SystemExit)):
+        raise error
 
 
 def failure_lines(subject: str, error: BaseException, explained: set[str]) -> list[str]:
     """The line of a failure and its advice; an interrupt is raised again."""
-    if isinstance(error, (KeyboardInterrupt, SystemExit)):
-        raise error
+    _raise_interrupt(error)
     if isinstance(error, PsidCheckError):
         line, check = str(error), error.check
     else:
         line = unexpected_line(subject, error)
         check = "disk_access" if isinstance(error, OSError) else "unexpected"
     return [line, *advice_lines(check, explained)]
+
+
+def report_warning_lines(error: BaseException, explained: set[str]) -> list[str]:
+    """A report that was not written only warns: the data are complete (D-161)."""
+    _raise_interrupt(error)
+    line = unexpected_line("report", error, "warning")
+    return [line, *advice_lines("report_written", explained)]
+
+
+def settings_lines(path: Path, error: Exception, explained: set[str]) -> list[str]:
+    """The mistakes of a settings file (D-162); an error of another kind is raised again."""
+    problems = _settings_problems(error)
+    if not problems:
+        raise error
+    line = f"{path.parent.name}/{path.name} settings fail"
+    indented = [f"    {problem}" for problem in problems]
+    return [line, *indented, *advice_lines("settings", explained)]
+
+
+def _settings_problems(error: Exception) -> list[str]:
+    """No other typed text than key names and our own loaders' messages (D-162)."""
+    if isinstance(error, ValidationError):
+        return [_rule(found) for found in error.errors(include_input=False)]
+    if isinstance(error, DuplicateKeys):
+        return [str(error)]
+    if isinstance(error, UnicodeDecodeError):
+        return ["the file is not UTF-8 text"]
+    # The text of a YAML error quotes the file.
+    if isinstance(error, yaml.YAMLError):
+        mark = getattr(error, "problem_mark", None)
+        line = f"line {mark.line + 1}: " if mark else ""
+        return [f"{line}not valid YAML"]
+    if isinstance(error, FileNotFoundError):
+        return ["the file is missing"]
+    return []
+
+
+def _rule(found: ErrorDetails) -> str:
+    """`<key path>: <rule>`; a rule on the whole file has no path."""
+    rule = found["msg"].removeprefix("Value error, ")
+    path = ".".join(str(key) for key in found["loc"])
+    return f"{path}: {rule}" if path else rule

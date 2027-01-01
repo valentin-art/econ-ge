@@ -139,7 +139,7 @@ Step names are those of `config/cleaning/cps/pipeline.yaml` and `config/cleaning
 | Variables kept | [Variables](psid-sources.md#variables) | D-136 | `config/parsing/psid/variables.yaml` |
 | Types, blanks, codes kept | [Types and missing values](psid-sources.md#types-and-missing-values) | D-137 | `src/parsers/psid/records.py` |
 | Decimals not scaled; `decimal_point` | [Types and missing values](psid-sources.md#types-and-missing-values) | D-137 | `config/parsing/psid/variables.yaml`, `src/parsers/psid/records.py` |
-| Checks before a file is written | [Checks](psid-sources.md#checks) | D-136, D-137, D-161 | `src/parsers/psid/`, `src/pipelines/psid_bronze_pipeline.py` |
+| Checks before a file is written | [Checks](psid-sources.md#checks) | D-136, D-137, D-161, D-162 | `src/parsers/psid/`, `src/pipelines/psid_bronze_pipeline.py` |
 | Person key, family join, `V3` in 1968, `income_year` | [Key and join](psid-panel.md#key-and-join) | D-141 | `config/cleaning/psid/panel.yaml`, `src/cleaning/psid_panel.py` |
 | `fu_status`; who has a row | [Rows and status](psid-panel.md#rows-and-status) | D-141 | `src/cleaning/psid_panel.py` |
 | `role` | [Reference person and spouse](psid-panel.md#reference-person-and-spouse) | D-142, D-147 | `config/cleaning/psid/panel.yaml`, `src/cleaning/psid_panel.py` |
@@ -153,4 +153,4 @@ Step names are those of `config/cleaning/cps/pipeline.yaml` and `config/cleaning
 | Repair of education: nearest series, filling, school dates | [Education](psid-demographics.md#education) | D-150, D-157 | `src/cleaning/psid_repair.py`, `src/cleaning/psid_demographics.py`, `config/cleaning/psid/panel.yaml` |
 | `marital_status`, `children_in_family` | [Marital status and children](psid-demographics.md#marital-status-and-children) | D-152, D-153, D-154 | `src/cleaning/psid_demographics.py`, `config/cleaning/psid/panel.yaml` |
 | Shares of the demographic variables, and of the repaired values | [Report](psid-demographics.md#report) | D-139, D-140, D-146 | `src/cleaning/psid_reports.py` |
-| Checks before silver is written | [Checks](psid-panel.md#checks) | D-141, D-142, D-143, D-145, D-160, D-161 | `src/cleaning/psid_panel.py`, `src/parsers/psid/messages.py`, `src/pipelines/psid_panel_pipeline.py` |
+| Checks before silver is written | [Checks](psid-panel.md#checks) | D-141, D-142, D-143, D-145, D-160, D-161, D-162 | `src/cleaning/psid_panel.py`, `src/parsers/psid/messages.py`, `src/pipelines/psid_panel_pipeline.py` |

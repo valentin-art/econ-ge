@@ -120,7 +120,7 @@ settings the values of silver do not change. Each ticket updates the methodology
   mutations, each failed a test: advice repeated for the same check; `column_type` back to `schema`; `zlib.error` and `EOFError` not caught;
   a Polars panic not caught; a failed write reported as "not written".
 
-- [ ] **99.2** *(S)* Mistakes in the settings are named, and two problems become warnings.
+- [x] **99.2** *(S)* Mistakes in the settings are named, and two problems become warnings.
 
   Files: `messages.py`, `psid_bronze_pipeline.py`, `psid_panel_pipeline.py`, `parse_psid_bronze.py`.
 
@@ -149,6 +149,12 @@ settings the values of silver do not change. Each ticket updates the methodology
   - A failed report: exit 0; silver and its manifest exist.
 
   Methodology: unchanged
+
+  **Done (2027-01-01):** as written; also `src/config/psid_parsing.py`: duplicate keys raise `DuplicateKeys`, so that only the text of our own loader is printed.
+  Assumptions: a value that PyYAML itself cannot convert gives `unexpected` without its text; an empty manifest counts as damaged, an error of the disk does not;
+  if every requested file fails, the damaged manifest stays and the next run warns again. Hand mutations, each failed a test: the prefix
+  `Value error, ` kept; the line number one too low; entries of the manifest not checked; a failed report counted as a failure; any
+  `ValueError` printed as a text of the loader.
 
 - [ ] **99.3** *(M)* A PSID research is a folder, as for the CPS.
 

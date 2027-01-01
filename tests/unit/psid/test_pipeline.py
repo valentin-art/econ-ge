@@ -252,16 +252,51 @@ def test_interrupted_run_keeps_finished_files(psid_root, make_archive, monkeypat
     assert list(manifest_of(psid_root)) == ["FAM1968"]
 
 
-@pytest.mark.parametrize("content", ["- MARKER\n", "a: [MARKER\n"])
-def test_damaged_manifest_stops_before_any_write(psid_root, make_archive, content):
+@pytest.mark.parametrize(
+    "content",
+    [
+        b"- MARKER\n",
+        b"a: [MARKER\n",
+        b"\xffMARKER\n",
+        b"FAM1968: MARKER\n",
+        b"FAM1968: {}\nFAM1969:\n",
+        b"when: 2023-02-30\n",
+        b"",
+    ],
+)
+def test_damaged_manifest_warns_and_is_built_again(psid_root, make_archive, content):
     make_archive()
     (psid_root / "bronze").mkdir()
-    (psid_root / "bronze" / "_MANIFEST.yaml").write_text(content, encoding="utf-8")
-    before = state_of(psid_root)
+    (psid_root / "bronze" / "_MANIFEST.yaml").write_bytes(content)
 
-    with pytest.raises((TypeError, yaml.YAMLError)):
+    warning = with_advice("_MANIFEST.yaml bronze_manifest warning", "bronze_manifest")
+    assert run(psid_root, {"FAM1968": TWO_FILES["FAM1968"]}) == [
+        (warning, True),
+        ("FAM1968 pass", True),
+    ]
+    assert list(manifest_of(psid_root)) == ["FAM1968"]
+
+
+def test_other_files_of_a_damaged_manifest_are_built_in_the_next_full_run(
+    psid_root, make_archive
+):
+    make_archive("FAM1968")
+    make_archive("FAM1969")
+    run(psid_root)
+    (psid_root / "bronze" / "_MANIFEST.yaml").write_text("- x\n", encoding="utf-8")
+
+    run(psid_root, {"FAM1969": TWO_FILES["FAM1969"]})
+
+    assert list(manifest_of(psid_root)) == ["FAM1969"]
+    assert run(psid_root) == [("FAM1968 pass", True), ("FAM1969 unchanged", True)]
+
+
+def test_a_manifest_that_cannot_be_read_is_not_damaged(psid_root, make_archive):
+    make_archive()
+    (psid_root / "bronze" / "_MANIFEST.yaml").mkdir(parents=True)
+
+    with pytest.raises(OSError):
         run(psid_root)
-    assert state_of(psid_root) == before
 
 
 def test_no_raw_folder_creates_nothing(psid_root):

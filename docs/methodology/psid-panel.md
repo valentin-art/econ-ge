@@ -125,11 +125,15 @@ Silver is written only if every wave passes; otherwise the earlier version stays
 | `schema` | a key or weight column is missing; a weight, or the relation of a person in the family unit, is missing; a weight is below 0; a repaired value is not valid | for a weight or the relation, download `IND2023ER` again; otherwise open an issue |
 | `written_file` | a file read back from the disk differs from what was written; the files can then be mixed, and no manifest is left | check the disk and the container, run again, and do not use silver before |
 | `unknown_checkpoint`, a warning | the question "new reference person" or "new spouse" has an empty code or one other than 1, 5 or, for a spouse, 0 | nothing; the education of these persons follows the rule for such codes ([Education](psid-demographics.md#education)) |
+| `report_written`, a warning | a report could not be written; silver is complete | use the data; close the report files and run again |
 
 After a new download, `parse_psid_bronze` runs before this job. Under the first line of each check the job prints what happened and
 what to do (D-161), from `src/parsers/psid/messages.py`; a test fails if a check has no such text. An error of the disk and any other
 unexpected error (D-138) have one too. If the user cannot fix a problem, the text asks for an issue with the output of the command and without data files.
 The last lines say whether silver was written.
+
+A mistake in a settings file is reported as `<folder>/<file> settings fail`, with the key and the rule under it, or the line number if the YAML is
+broken (D-162). Names, waves and codes of the file may be printed; other typed text is not.
 
 A check stops the job only if the data would be wrong and no rule covers the case (D-160). A line with `warning` does not stop it.
 

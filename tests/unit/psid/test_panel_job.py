@@ -407,19 +407,3 @@ def test_failed_write_leaves_no_manifest(psid_root, bronze, monkeypatch):
     assert out == ALL_PASS + with_advice(failed, "disk_access") + "\n" + INCOMPLETE
     assert MARKER not in out
     assert not (psid_root / "silver" / "psid" / "_MANIFEST.yaml").exists()
-
-
-def test_bad_config_is_not_quoted(psid_root, bronze, monkeypatch, tmp_path):
-    config = tmp_path / "cleaning" / "psid" / "panel.yaml"
-    config.parent.mkdir(parents=True)
-    config.write_text(f"waves: {MARKER}\n", encoding="utf-8")
-    monkeypatch.setattr(settings, "cleaning_config_root", tmp_path / "cleaning")
-
-    code, out, err = invoke()
-
-    first = out.splitlines()[0]
-    assert (code, err) == (1, "")
-    assert first.startswith("psid unexpected_ValidationError ")
-    assert out == with_advice(first, "unexpected") + "\n" + NOT_WRITTEN
-    assert MARKER not in out
-    assert not (psid_root / "silver").exists()
