@@ -506,6 +506,32 @@ analysis, the open questions and the tickets belong to the start of each phase.
   did not assign in these variables; whether main-job answers can be joined with the computed values from 1994.
 - **Done when:** both measures cover 1968–2023 or have a documented gap, and the option gives hours in every wave it covers.
 
+## Phase draft: One interface and one code layout for BEA, CPS, IPUMS and PSID
+
+- **Layer:** configuration, jobs, extraction, parsing and pipelines. No change of the methodology.
+- **Goal:** a user who knows one dataset can set up and run the others. The code of each dataset has the same layers, with the same
+  borders, in the same places.
+- **Why before the earnings phase:** it brings deflators and top codes to the PSID, which the CPS already has in a format of its own.
+- **Today:** the CPS `pipeline.yaml` lists 49 steps with paths of Python functions; the PSID one has commented options; the BEA has constants in
+  `src/config/sources.py` and no file. The silver jobs are `clean_cps_silver`, `build_psid_panel` and `transform_bea_silver`. Only PSID jobs say
+  what to do after an error.
+- **Scope, interface:** one format of options for every dataset, with comments and allowed values; CPS steps that no researcher changes moved out
+  of the folder of a research; BEA constants in YAML; one naming and the same `--config` of the jobs; one form of error messages; shared
+  deflators; a common dictionary of silver columns.
+- **Scope, code:** the phase starts with a review by `architect` of the code of the four sources, layer by layer, which says for each
+  difference whether it can go, at what cost, or why it has to stay:
+  - `src/config/`: three PSID modules next to `context.py`, `parsing.py` and `sources.py` of the others;
+  - `src/extractors/`: none for the PSID, whose files are downloaded by hand. Can an extractor record what was downloaded (file, date,
+    checksum, release), as `ExtractionRecord` does for the others, so that extraction and parsing are separate again;
+  - `src/parsers/`: the PSID package also holds checks and user messages;
+  - `src/pipelines/`, `src/jobs/` and `src/schemas/`: names, division of work, manifests, and the place of the PSID rules in `src/cleaning/`.
+- **Stays different unless the review finds otherwise:** the cleaning logic (the CPS cleans each year alone, the PSID compares waves, the BEA computes
+  series); the PSID access rule, its root folder and messages without values (D-134, D-136); pandas in the BEA code.
+- **To settle at the start:** the differences to remove, after the review; whether old job names stay for a time; the size, which may need more than
+  one phase; the rule "no generic multi-source cleaning framework" in `ARCHITECTURE.md`.
+- **Done when:** every dataset is set up by an options file of the same format and run by jobs of the same form; the silver of the CPS and the BEA
+  is identical before and after, and the user confirms the same for the PSID; every difference that stays has its reason in `ARCHITECTURE.md`.
+
 ## Phase draft: PSID earnings and wages
 
 - **Layer:** silver.
