@@ -4,10 +4,10 @@ Nothing here logs or prints: the lines it yields are all a run may show (D-134, 
 """
 
 import hashlib
-import traceback
+import zlib
 from collections.abc import Iterator
 from pathlib import Path, PurePosixPath
-from zipfile import ZipFile
+from zipfile import BadZipFile, ZipFile
 
 import polars as pl
 import yaml
@@ -15,25 +15,13 @@ import yaml
 from src.config.psid_parsing import FileVariables
 from src.config.settings import PsidRootError
 from src.parsers.psid.checks import PsidCheckError
+from src.parsers.psid.messages import advice_lines, failure_lines
 from src.parsers.psid.records import parse_records
 from src.parsers.psid.setup_file import SetupLayout, parse_setup
 
 # Raise it when the parser changes what it writes, so that every file is rebuilt.
 PARSER_VERSION = 1
 MANIFEST_NAME = "_MANIFEST.yaml"
-
-_SRC = Path(__file__).resolve().parents[1]
-
-
-def unexpected_line(subject: str, error: BaseException) -> str:
-    """The class and our own last line, without the message, which can quote values (D-138)."""
-    place = "unknown"
-    for frame, line_number in traceback.walk_tb(error.__traceback__):
-        path = Path(frame.f_code.co_filename).resolve()
-        if path.is_relative_to(_SRC):
-            module = ".".join(path.relative_to(_SRC.parent).with_suffix("").parts)
-            place = f"{module}:{line_number}"
-    return f"{subject} unexpected_{type(error).__name__} {place} fail"
 
 
 def build_psid_bronze(
@@ -49,10 +37,20 @@ def build_psid_bronze(
     """
     # An unmounted container leaves an ordinary folder, on an unencrypted disk (D-136).
     if not raw_dir.is_dir():
-        raise PsidRootError("PSID_ROOT has no raw/ folder")
+        raise PsidRootError(
+            "PSID_ROOT has no raw/ folder",
+            "Open the PSID container. If it is open, check PSID_ROOT, or make the "
+            "folder raw/ and put the PSID archives there.",
+        )
     manifest_path = bronze_dir / MANIFEST_NAME
     manifest = _load_manifest(manifest_path)
 
+    explained: set[str] = set()
+    if manifest is None:
+        manifest = {}
+        warning = f"{MANIFEST_NAME} bronze_manifest warning"
+        advice = advice_lines("bronze_manifest", explained)
+        yield "\n".join([warning, *advice]), True
     for file, selected in variables.items():
         passed = False
         try:
@@ -66,13 +64,9 @@ def build_psid_bronze(
                 _save_manifest(manifest, manifest_path)
                 line = f"{file} pass"
             passed = True
-        except PsidCheckError as error:
-            line = str(error)
-        except (KeyboardInterrupt, SystemExit):
-            raise
         # A Polars panic is not an `Exception`, and its message can quote values.
         except BaseException as error:
-            line = unexpected_line(file, error)
+            line = "\n".join(failure_lines(file, error, explained))
         yield line, passed
 
 
@@ -102,13 +96,7 @@ def _build_file(
         if all(previous.get(key) == value for key, value in expected.items()):
             return None
 
-    with ZipFile(archive_path) as archive:
-        setup_member = _find_member(archive, file, f"{file}.do")
-        data_member = _find_member(archive, file, f"{file}.txt")
-        layout = parse_setup(archive.read(setup_member).decode("cp1252"), file)
-        with archive.open(data_member) as lines:
-            frame = parse_records(lines, layout, selected)
-
+    layout, frame = _read_archive(archive_path, file, selected)
     parquet_sha256 = write_checked(frame, target, file)
     return source | {
         "ascii_file_date": layout.ascii_file_date,
@@ -116,6 +104,20 @@ def _build_file(
         "columns": _describe_columns(frame, layout),
         "parquet_sha256": parquet_sha256,
     }
+
+
+def _read_archive(
+    path: Path, file: str, selected: FileVariables
+) -> tuple[SetupLayout, pl.DataFrame]:
+    try:
+        with ZipFile(path) as archive:
+            setup_member = _find_member(archive, file, f"{file}.do")
+            data_member = _find_member(archive, file, f"{file}.txt")
+            layout = parse_setup(archive.read(setup_member).decode("cp1252"), file)
+            with archive.open(data_member) as lines:
+                return layout, parse_records(lines, layout, selected)
+    except (BadZipFile, zlib.error, EOFError):
+        raise PsidCheckError(file, "archive_readable") from None
 
 
 def _find_member(archive: ZipFile, file: str, name: str) -> str:
@@ -165,13 +167,19 @@ def sha256_file(path: Path) -> str:
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def _load_manifest(path: Path) -> dict[str, dict]:
-    # A damaged manifest stops the run: rebuilding it would drop the entries of other files.
+def _load_manifest(path: Path) -> dict[str, dict] | None:
+    """None if damaged (D-161): with --file the other entries are lost until a full run."""
     if not path.exists():
         return {}
-    manifest = yaml.safe_load(path.read_text(encoding="utf-8"))
+    try:
+        manifest = yaml.safe_load(path.read_text(encoding="utf-8"))
+    # ValueError: not UTF-8, or an impossible date. An OSError is no damage.
+    except (yaml.YAMLError, ValueError):
+        return None
     if not isinstance(manifest, dict):
-        raise TypeError("the manifest is not a mapping")
+        return None
+    if not all(isinstance(entry, dict) for entry in manifest.values()):
+        return None
     return manifest
 
 

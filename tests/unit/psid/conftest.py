@@ -1,10 +1,14 @@
 """Synthetic PSID setup texts, records and archives; no PSID data is read (D-134)."""
 
+from pathlib import Path
 from zipfile import ZipFile
 
 import pytest
+import yaml
 
 from src.config.settings import PsidPaths, settings
+from src.parsers.psid.messages import ADVICE
+from tests.unit.psid.default_options import DEFAULT_OPTIONS
 
 # (type, name, start, end)
 FOUR_VARIABLES = (
@@ -13,6 +17,32 @@ FOUR_VARIABLES = (
     ("", "V197_A", 7, 9),
     ("str", "V9", 10, 11),
 )
+
+
+def with_advice(line: str, check: str) -> str:
+    """`line` as a job prints it the first time `check` fails."""
+    advice = ADVICE[check]
+    return (
+        f"{line}\n    What happened: {advice.happened}\n    What to do: {advice.action}"
+    )
+
+
+def write_options(root: Path, name: str, **age: int) -> Path:
+    """`<name>/pipeline.yaml` under `root`: the default options, `age` keys replaced."""
+    options = {**DEFAULT_OPTIONS, "age": {**DEFAULT_OPTIONS["age"], **age}}
+    path = root / name / "pipeline.yaml"
+    path.parent.mkdir(parents=True)
+    path.write_text(yaml.safe_dump(options), encoding="utf-8")
+    return path
+
+
+@pytest.fixture
+def options_root(monkeypatch, tmp_path):
+    """The job reads these, so a user who edits the shipped file breaks none of them."""
+    root = tmp_path / "cleaning"
+    write_options(root, "psid")
+    monkeypatch.setattr(settings, "cleaning_config_root", root)
+    return root
 
 
 def build_setup_text(file="FAM1968", variables=FOUR_VARIABLES, rows=3) -> str:

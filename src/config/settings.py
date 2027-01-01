@@ -82,6 +82,9 @@ class DataPaths(BaseSettings):
 class PsidRootError(ValueError):
     """PSID_ROOT breaks a rule; the message never quotes the path."""
 
+    def __init__(self, problem: str, action: str) -> None:
+        super().__init__(f"{problem}\nWhat to do: {action}")
+
 
 class PsidPaths(BaseSettings):
     """The PSID folders, absolute and outside the repository (D-136); checked on use."""
@@ -99,24 +102,33 @@ class PsidPaths(BaseSettings):
     def bronze(self) -> Path:
         return self._folder("bronze")
 
-    @property
-    def silver(self) -> Path:
-        return self._folder("silver/psid")
+    def silver(self, research: str) -> Path:
+        return self._folder(f"silver/{research}")
 
-    @property
-    def reports(self) -> Path:
-        return self._folder("reports/psid")
+    def reports(self, research: str) -> Path:
+        return self._folder(f"reports/{research}")
 
     def _folder(self, name: str) -> Path:
         if not self.root:
-            raise PsidRootError("PSID_ROOT is not set")
+            raise PsidRootError(
+                "PSID_ROOT is not set",
+                "Write the full path of your PSID folder as PSID_ROOT in the file "
+                ".env; .env.example shows how.",
+            )
         root = Path(self.root)
         if not root.is_absolute():
-            raise PsidRootError("PSID_ROOT must be an absolute path")
+            raise PsidRootError(
+                "PSID_ROOT must be an absolute path",
+                "Write the full path, starting with /, in the file .env.",
+            )
         # Resolved, so that a symlink into the repository counts.
         folder = (root / name).resolve()
         if any(p.is_relative_to(_REPO_ROOT) for p in (root.resolve(), folder)):
-            raise PsidRootError("PSID_ROOT must be outside the repository")
+            raise PsidRootError(
+                "PSID_ROOT must be outside the repository",
+                "Move the PSID folder out of the project and correct PSID_ROOT in the "
+                "file .env.",
+            )
         return folder
 
 

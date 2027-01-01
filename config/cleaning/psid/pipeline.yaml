@@ -1,0 +1,57 @@
+# The options of the PSID research "psid". For a new research, copy this folder to a folder
+# whose name starts with psid, change the values and run
+#   uv run python -m src.jobs.build_psid_panel --config <folder name>
+# Every key is required.
+# Sample and weight are chosen in the gold tables, config/gold/<name>.yaml; silver keeps all
+# samples and both weights (D-101).
+# PSID variable names and codes: config/parsing/psid/panel.yaml, shared by all PSID researches.
+
+age:
+  # Which birth year a person gets if their reports, asked from 1983, differ.
+  # most_frequent: the one given most often; of equally frequent ones, the latest.
+  # latest: the one from the last wave that has a report.
+  # Either way, a person without a report gets a birth year from their reported ages.
+  birth_year: most_frequent
+  # A reported age this many years or more from the repaired age is marked "corrected".
+  # Allowed: a whole number, 1 or more.
+  corrected_from: 2
+
+# A person gets one race for all waves. The records of 1973-1984 are copies of 1972; they
+# are used only for a person with no answer from another year.
+race:
+  # Which race a person gets if their records differ.
+  # most_frequent: the one recorded most often; of equally frequent ones, the latest.
+  # latest: the one from the last wave that has a record.
+  own_answer: most_frequent
+  # How a Latino or Spanish American answer counts. PSID lists it with the races in
+  # 1968-1984 and 1990-2003, and here it is the race "other".
+  # only_without_another: only if the person has no other answer.
+  # other: like any other answer.
+  latino_answer: only_without_another
+
+education:
+  # With this many answers or more, answers that fall over time (12, 10, 12) are smoothed.
+  # Allowed: a whole number, 2 or more; or never, which leaves them as given.
+  min_answers: 3
+  # A rise from an answer given below this age grows by one each calendar year, if it has no
+  # school date. Allowed: 0 to 125; 0 means the old answer stays until the new one.
+  grow_before_age: 25
+  # From this age, years are filled in before the first answer, after the last one, and for
+  # people with 0 years. Allowed: 0 to 125, not below grow_before_age.
+  # Years between two answers are filled at any age. A low value gives children the years they
+  # reached only later.
+  fill_from_age: 25
+  # own_answer: a reference person or spouse whose only answer is "no schooling" gets 0 years.
+  # missing: their years stay empty.
+  zero_years: own_answer
+
+family:
+  # What role a partner in the first year of living together gets (PSID code 88, from 1983).
+  # spouse: the same as a husband or wife.
+  # other: an ordinary member of the family, as a child or a relative is.
+  # Either way this partner has no marital status.
+  first_year_partner: spouse
+  # Family members below this age are counted as children; the reference person and the spouse
+  # never are. With first_year_partner: other, such a partner below this age is counted too.
+  # Allowed: a whole number, 1 to 30.
+  children_under_age: 18

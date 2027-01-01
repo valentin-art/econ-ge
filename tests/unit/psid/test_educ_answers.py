@@ -5,6 +5,7 @@ import pytest
 
 from src.cleaning.psid_demographics import unknown_checkpoints
 from src.cleaning.psid_repair import repair_panel
+from tests.unit.psid.default_options import OPTIONS
 from tests.unit.psid.test_panel import CONFIG, build, families
 
 
@@ -27,7 +28,8 @@ def record(
 
 
 def answers(*records) -> list:
-    return repair_panel(pl.concat(records), CONFIG)["educ_answer"].to_list()
+    panel = repair_panel(pl.concat(records), CONFIG, OPTIONS)
+    return panel["educ_answer"].to_list()
 
 
 def test_the_checkpoint_of_a_reference_person():
@@ -229,7 +231,7 @@ def test_rows_in_any_order_and_persons_apart():
 
 
 def test_the_helpers_are_dropped():
-    result = repair_panel(record(1977, 12), CONFIG)
+    result = repair_panel(record(1977, 12), CONFIG, OPTIONS)
 
     helpers = {"_educ_value", "_educ_asked", "_educ_school_year"}
     assert not helpers & set(result.columns)

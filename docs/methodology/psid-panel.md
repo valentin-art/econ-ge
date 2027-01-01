@@ -15,9 +15,33 @@ no figures from them. Page numbers are those of the codebook of `IND2023ER`.
 - **Years.** `survey_year` is the wave, `income_year` the year before it. The PSID asks about the previous year in every
   wave, also after 1997, when the interviews are two years apart.
 
-The names of the variables in each wave are in `config/cleaning/psid/panel.yaml` (D-21). Silver requires only the key and
+The names of the variables in each wave are in `config/parsing/psid/panel.yaml` (D-21). Silver requires only the key and
 the two weights (D-145). Other variables of the individual file that do not change between waves, such as `stratum` or
 `ER32006`, are listed in `person` and can be left out or added there.
+
+## Options of a research
+
+A PSID research is a folder `config/cleaning/<name>/` whose name starts with `psid` (D-163). `build_psid_panel --config <name>` writes
+`silver/<name>/` and `reports/<name>/`, so a trial does not change the main panel, `psid`. The folder holds `pipeline.yaml`, the rules the
+user can change (D-164). The names and codes of `panel.yaml` are shared: a variable added there appears in every research.
+
+| Option | What it decides | Allowed | In `psid` |
+|---|---|---|---|
+| `age.corrected_from` | from what difference to the repaired age a reported age is `corrected` ([Age](psid-demographics.md#age)) | whole number from 1 | 2 |
+| `age.birth_year` | which birth year counts if the reports of a person differ | `most_frequent`, `latest` | `most_frequent` |
+| `race.own_answer` | which race counts if the answers of a person differ ([Race](psid-demographics.md#race)) | `most_frequent`, `latest` | `most_frequent` |
+| `race.latino_answer` | whether a Latino answer counts only without another answer, or like any other | `only_without_another`, `other` | `only_without_another` |
+| `education.min_answers` | from how many answers falls in education are smoothed ([Education](psid-demographics.md#education)) | whole number from 2, or `never` | 3 |
+| `education.grow_before_age` | below what age at the earlier answer a rise without a school date goes up a year each year; 0 means never | 0–125 | 25 |
+| `education.fill_from_age` | from what age years are filled in before the first answer, after the last one and for persons with zero years | 0–125, not below `grow_before_age` | 25 |
+| `education.zero_years` | whether a reference person or spouse whose only answer is "no schooling" gets 0 years | `own_answer`, `missing` | `own_answer` |
+| `family.first_year_partner` | the `role` of a partner in the first year, code 88 from 1983 ([Reference person and spouse](#reference-person-and-spouse)) | `spouse`, `other` | `spouse` |
+| `family.children_under_age` | below what repaired age a member counts in `children_in_family` ([Children](psid-demographics.md#marital-status-and-children)) | 1–30 | 18 |
+
+- Every option is required. The manifest of silver holds the values that were used, under `options`.
+- An option may change values, never columns, types or codes, so later steps work for every research. They take spouses from
+  `role`, never from relation codes.
+- The sample and the weight are not chosen here but in the gold tables, `config/gold/<name>.yaml`, as for the CPS (D-101).
 
 ## Rows and status
 
@@ -50,6 +74,7 @@ code as delivered; its meaning changes between waves, so never filter all waves 
 | 2017–2023 | 10 | the same, and 92, partner who did not cooperate |
 
 - **1968:** code 9 means "not available" and code 8 a spouse who moved out or died; neither is a spouse (p. 4–5).
+- **Code 88**, a partner in the first year, is a spouse. With `first_year_partner: other` the role is `other` (D-164). Silver has the same rows.
 - **Code 90** is the legal husband of the head to 2013 and a legal spouse who did not cooperate from 2015.
 - **Outside the family unit `role` is null.** The relation of these persons can refer to the head of the previous wave,
   so a head who moved out keeps code 10 (p. 690).
@@ -110,20 +135,32 @@ failure is one line that starts with `repair`.
 
 Silver is written only if every wave passes; otherwise the earlier version stays.
 
-| Check | Fails when |
-|---|---|
-| `bronze_present`, `bronze_columns` | a bronze file or a column of it is missing |
-| `status_code` | a sequence number, or a person number of 1968, is in no range of the table above |
-| `family_key`, `family_match` | the family number is null or repeated; a person in the family unit has no family record |
-| `one_reference_person` | a family has two reference persons |
-| `sample_range` | `ER30001` is in no sample |
-| `person_key`, `schema` | a person is repeated in a wave; a key or weight column is missing; two names differ only in case; a column has another type than expected, or a weight or the relation of a person in the family unit is missing or a weight is below 0 |
-| `written_file` | a file read back from the disk differs from what was written; the files can then be mixed, and no manifest is left |
+| Check | Fails when | What to do |
+|---|---|---|
+| `bronze_present`, `bronze_readable` | a bronze file is missing or damaged | run `parse_psid_bronze`, which rebuilds it |
+| `bronze_columns` | a bronze file has no such variable | run `parse_psid_bronze`; if it stays, add the variable to `variables.yaml` |
+| `column_type` | a column has another type than expected | undo a change of this variable in the settings, or open an issue |
+| `column_names` | two names differ only in case | rename the one added under `person` |
+| `status_code` | a sequence number, or a person number of 1968, is in no range of the table above | download `IND2023ER` again |
+| `sample_range` | `ER30001` is in no sample | the same |
+| `one_reference_person` | a family has two reference persons | the same |
+| `person_key` | a person is repeated in a wave | the same |
+| `family_key` | the family number is null or repeated | download the family file of the wave again |
+| `family_match` | a person in the family unit has no family record | download the family file and `IND2023ER` again: their releases differ |
+| `schema` | a key or weight column is missing; a weight, or the relation of a person in the family unit, is missing; a weight is below 0; a repaired value is not valid | for a weight or the relation, download `IND2023ER` again; if the line comes back, or for another column, open an issue |
+| `written_file` | a file read back from the disk differs from what was written; the files can then be mixed, and no manifest is left | check the disk and the container, run again, and do not use silver before |
+| `unknown_checkpoint`, a warning | the question "new reference person" or "new spouse" has an empty code or one other than 1, 5 or, for a spouse, 0 | nothing; the education of these persons follows the rule for such codes ([Education](psid-demographics.md#education)) |
+| `report_written`, a warning | a report could not be written in full, so its files can be from different runs; silver is complete | use the data; close the report files and run again; if the line comes back, open an issue |
 
-A check stops the job only if the data would be wrong and no rule covers the case (D-160). A line with `warning` does not stop it:
-the question "new reference person" or "new spouse" has an empty code or one other than 1, 5 or, for a spouse, 0. The silver is
-written, and the education of these persons follows the rule for such codes ([Education](psid-demographics.md#education)).
-Nothing has to be done; the line names the wave and the variable to look up in the codebook.
+After a new download, `parse_psid_bronze` runs before this job. Under the first line of each check the job prints what happened and
+what to do (D-161), from `src/parsers/psid/messages.py`; a test fails if a check has no such text. An error of the disk and any other
+unexpected error (D-138) have one too. If the user cannot fix a problem, the text asks for an issue with the output of the command and without data files.
+The last lines say whether silver was written.
+
+A mistake in a settings file is reported as `<folder>/<file> settings fail`, with the key and the rule under it, or the line number if the YAML is
+broken (D-162). Names, waves and codes of the file may be printed; other typed text is not.
+
+A check stops the job only if the data would be wrong and no rule covers the case (D-160). A line with `warning` does not stop it.
 
 The report for the user has the persons and weights by wave, sample and status, the families by wave, the shares by sex, age
 and education ([report](psid-demographics.md#report)), the statuses of the repaired values, and the persons with zero years of

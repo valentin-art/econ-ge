@@ -33,13 +33,17 @@ class _Config(BaseModel):
     files: dict[str, FileVariables] = Field(min_length=1)
 
 
+class DuplicateKeys(ValueError):
+    """Its text names only keys, so a job may print it (D-162)."""
+
+
 class UniqueKeyLoader(yaml.SafeLoader):
     # PyYAML keeps the last of two equal keys, which would drop an entry unseen.
     def construct_mapping(self, node, deep=False):
         keys = Counter(key.value for key, _ in node.value)
         duplicates = sorted(key for key, count in keys.items() if count > 1)
         if duplicates:
-            raise ValueError(f"duplicate keys: {duplicates}")
+            raise DuplicateKeys(f"duplicate keys: {duplicates}")
         return super().construct_mapping(node, deep)
 
 

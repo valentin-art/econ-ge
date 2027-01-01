@@ -29,10 +29,15 @@ def main(name: str, years: tuple[int, ...], with_donors: bool) -> None:
     available = sorted(
         path.parent.name
         for path in root.glob("*/pipeline.yaml")
-        if path.parent.name != "bea"
+        if path.parent.name != "bea" and not path.parent.name.startswith("psid")
     )
     if name == "bea":
         raise click.ClickException("config 'bea' is refused: silver/bea is BEA's")
+    if name.startswith("psid"):
+        raise click.ClickException(
+            f"config {name!r} is refused: it is a PSID research, run "
+            f"src.jobs.build_psid_panel --config {name}"
+        )
     if name not in available:
         raise click.ClickException(f"unknown config {name!r}; available: {available}")
     out_dir = settings.paths.silver / name

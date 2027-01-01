@@ -1,4 +1,4 @@
-"""The PSID panel names, samples and roles, `config/cleaning/psid/panel.yaml` (D-21, D-143, D-145)."""
+"""The PSID panel names, samples and roles, `config/parsing/psid/panel.yaml` (D-21, D-143, D-145)."""
 
 from collections import Counter
 from pathlib import Path
@@ -266,12 +266,9 @@ class LatinoRace(_Strict):
 
 
 class RepairRules(_Strict):
-    """The rules of the repair between waves (D-148, D-151, D-154, D-155, D-157)."""
+    """The rules of the repair between waves (D-148, D-151, D-154, D-155)."""
 
-    max_age: int
-    corrected_from: int
-    educ_min_answers: int
-    educ_growth_age: int
+    max_age: int = Field(ge=1, le=125)
     race_copy_years: tuple[int, int]
     latino_race: tuple[LatinoRace, ...]
 

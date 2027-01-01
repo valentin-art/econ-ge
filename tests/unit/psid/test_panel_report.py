@@ -11,10 +11,12 @@ from src.cleaning.psid_reports import count_education_zeros, count_repairs
 from src.config.psid_panel import load_psid_panel
 from src.jobs.build_psid_panel import main
 from src.pipelines import psid_panel_pipeline
+from tests.unit.psid.conftest import with_advice
 from tests.unit.psid.test_panel_job import family_frame
 
-PANEL = Path(__file__).resolve().parents[3] / "config" / "cleaning" / "psid"
+PANEL = Path(__file__).resolve().parents[3] / "config" / "parsing" / "psid"
 CONFIG = load_psid_panel(PANEL / "panel.yaml")
+pytestmark = pytest.mark.usefixtures("options_root")
 # The last wave without a cross-section weight and the first with one.
 YEARS = (1996, 1997)
 # ER30001, interview, sequence number, relation, longitudinal and cross-section weight.
@@ -137,7 +139,8 @@ def invoke():
 
 
 def test_report_of_persons_and_families(psid_root, bronze):
-    assert invoke() == (0, "1996 pass\n1997 pass\nreport written\n", "")
+    passed = "1996 pass\n1997 pass\nsilver written\nreport written\n"
+    assert invoke() == (0, passed, "")
 
     reports = psid_root / "reports" / "psid"
     assert sorted(path.name for path in reports.iterdir()) == [
@@ -178,7 +181,12 @@ def test_failed_wave_leaves_the_old_report(psid_root, bronze):
         (reports / name).write_text("old", encoding="utf-8")
     (bronze / f"{CONFIG.waves.family_file[1997]}.parquet").unlink()
 
-    assert invoke() == (1, "1996 pass\n1997 bronze_present fail\n", "")
+    line = f"1997 bronze_present {CONFIG.waves.family_file[1997]} fail"
+    expected = (
+        f"1996 pass\n{with_advice(line, 'bronze_present')}\n"
+        "silver not written; an earlier version, if any, is unchanged\n"
+    )
+    assert invoke() == (1, expected, "")
     assert {p.name: p.read_text("utf-8") for p in reports.iterdir()} == {
         "panel.csv": "old",
         "demographics.csv": "old",
@@ -193,9 +201,15 @@ def test_failed_report_keeps_silver(psid_root, bronze, monkeypatch):
 
     code, out, err = invoke()
 
-    lines = out.splitlines()
-    assert (code, lines[:2], len(lines), err) == (1, ["1996 pass", "1997 pass"], 3, "")
-    assert lines[2].startswith("report unexpected_OSError src.pipelines.")
+    failed = out.splitlines()[3]
+    assert failed.startswith("report unexpected_OSError src.pipelines.")
+    assert failed.endswith(" warning")
+    expected = (
+        "1996 pass\n1997 pass\nsilver written\n"
+        + with_advice(failed, "report_written")
+        + "\n"
+    )
+    assert (code, out, err) == (0, expected, "")
     assert "QZJXK" not in out
     silver = psid_root / "silver" / "psid"
     assert sorted(path.name for path in silver.iterdir()) == [
@@ -248,3 +262,15 @@ def test_each_person_with_zero_years_is_counted_once():
         ("1940", "src", 2),
         ("missing", "seo", 1),
     ]
+
+
+def test_interrupt_during_the_report_is_not_a_warning(bronze, monkeypatch):
+    def interrupt(*args, **kwargs):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(pl.DataFrame, "write_csv", interrupt)
+
+    code, out, err = invoke()
+
+    assert (code, err) == (1, "\nAborted!\n")
+    assert "report" not in out

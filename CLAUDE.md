@@ -11,8 +11,8 @@ CPI). Data flows one direction: raw -> bronze (parsed, schema-validated) -> silv
 model input (`data/model_input/`), with model outputs stored back for analysis. `src/` subpackages map onto those stages.
 Each research has its own folder `config/cleaning/<name>/` and builds `silver/<name>/` (D-92); `cps` is Katz-Murphy,
 `inequality` is `cps` with other top values (D-107). `crosswalks/` (shared tables) and `occupations/`
-(settings of the code-table and task-table jobs) there are not researches. `psid/` (the PSID panel)
-is not a CPS research; its silver is under `PSID_ROOT`, not `DATA_ROOT`.
+(settings of the code-table and task-table jobs) there are not researches. A folder `psid*/`
+is a PSID research (D-163); its silver is under `PSID_ROOT`, not `DATA_ROOT`.
 
 ## Setup
 
@@ -91,7 +91,7 @@ uv run python -m src.jobs.report_occupation_tasks          # after it; outputs/o
 
 # PSID bronze and silver: only the user runs them (D-134), with the container open and no agent session
 uv run python -m src.jobs.parse_psid_bronze              # PSID_ROOT/raw -> PSID_ROOT/bronze; --file, --force
-uv run python -m src.jobs.build_psid_panel                # PSID_ROOT/bronze -> PSID_ROOT/silver/psid, reports/psid
+uv run python -m src.jobs.build_psid_panel --config <name>  # PSID_ROOT/bronze -> silver/<name>, reports/<name>; default psid
 
 # Gold tables: config/gold/<name>.yaml -> committed dbt models and tests in generated/ (D-103)
 uv run python -m src.jobs.build_gold_models
@@ -193,7 +193,7 @@ Documents, each with one job:
   and the files to `git add`.
 - Review reports go to `reviews/` (gitignored), in Russian; they are not committed.
 
-Closed phases with this workflow: EP-68, EP-73, EP-74, EP-75, EP-76, EP-77, EP-78, EP-79, EP-80, EP-81, EP-82, EP-83, EP-84, EP-85, EP-86, EP-87, EP-88, EP-89, EP-90, EP-91, EP-92, EP-93, EP-94, EP-95, EP-96, EP-97, EP-98 (`docs/tickets/EP-n.md`).
+Closed phases with this workflow: EP-68, EP-73, EP-74, EP-75, EP-76, EP-77, EP-78, EP-79, EP-80, EP-81, EP-82, EP-83, EP-84, EP-85, EP-86, EP-87, EP-88, EP-89, EP-90, EP-91, EP-92, EP-93, EP-94, EP-95, EP-96, EP-97, EP-98, EP-99 (`docs/tickets/EP-n.md`).
 
 ## PSID data: no access for agents (D-134, D-135)
 

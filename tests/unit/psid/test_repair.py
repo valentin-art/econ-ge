@@ -5,6 +5,7 @@ import pytest
 
 from src.cleaning.psid_repair import repair_age, repair_panel, repair_race
 from src.schemas.silver.psid_silver import validate_psid_silver
+from tests.unit.psid.default_options import OPTIONS
 from tests.unit.psid.test_panel import CONFIG, build
 
 
@@ -27,7 +28,7 @@ def person(years, ages=None, born=None, person_id=17001) -> pl.DataFrame:
 
 
 def repair(*frames: pl.DataFrame) -> pl.DataFrame:
-    return repair_age(pl.concat(frames), CONFIG.repair)
+    return repair_age(pl.concat(frames), CONFIG.repair, OPTIONS.age)
 
 
 @pytest.mark.parametrize(
@@ -47,6 +48,52 @@ def test_the_most_frequent_birth_year(born, birth_year):
 
     assert result["birth_year"].to_list() == [birth_year] * len(born)
     assert result["age"].to_list() == [year - birth_year for year in years[::-1]]
+
+
+LATEST_AGE = OPTIONS.age.model_copy(update={"birth_year": "latest"})
+
+
+@pytest.mark.parametrize(
+    ("born", "birth_year", "ages"),
+    [
+        ([1950, 1950, 1951], 1951, [32, 33, 34]),
+        ([1950, 1951, None], 1951, [32, 33, 34]),
+    ],
+)
+def test_the_latest_birth_year(born, birth_year, ages):
+    # The rows are not in the order of the waves.
+    frame = person([1983, 1984, 1985], born=born).reverse()
+
+    result = repair_age(frame, CONFIG.repair, LATEST_AGE)
+
+    assert result["birth_year"].to_list() == [birth_year] * 3
+    assert result["age"].to_list() == ages[::-1]
+
+
+@pytest.mark.parametrize(
+    ("options", "ages", "prov"),
+    [
+        (OPTIONS.age, [33, 34, 35], "reported"),
+        # 1953: 30, 31, 32, each 3 years from the reported age.
+        (LATEST_AGE, [30, 31, 32], "corrected"),
+    ],
+)
+def test_the_birth_year_option_decides_what_is_corrected(options, ages, prov):
+    frame = person([1983, 1984, 1985], ages=[33, 34, 35], born=[1950, 1950, 1953])
+
+    result = repair_age(frame, CONFIG.repair, options)
+
+    assert result["age"].to_list() == ages
+    assert result["_prov_age"].to_list() == [prov] * 3
+
+
+def test_without_a_report_latest_takes_the_median_too():
+    # 1940, 1940, 1939 -> 1940; the last wave alone would give 1939.
+    frame = person([1970, 1971, 1972], ages=[30, 31, 33])
+
+    result = repair_age(frame, CONFIG.repair, LATEST_AGE)
+
+    assert result["birth_year"].to_list() == [1940] * 3
 
 
 def test_the_report_wins_over_the_reported_ages():
@@ -123,7 +170,9 @@ def test_the_limits_of_an_age(year, born, age):
 
 
 def test_an_age_code_999_is_filled():
-    result = repair_panel(build(1983, {"age": 999, "birth_year": 1950}), CONFIG)
+    result = repair_panel(
+        build(1983, {"age": 999, "birth_year": 1950}), CONFIG, OPTIONS
+    )
 
     row = result.select("age_reported", "birth_year", "age", "_prov_age").row(0)
     assert row == (None, 1950, 33, "filled")
@@ -148,7 +197,7 @@ def test_a_wave_before_1983_has_no_birth_year_report():
 
 
 def test_born_in_the_survey_year_passes_the_schema():
-    result = repair_panel(build(1985, {"age": 1, "birth_year": 1985}), CONFIG)
+    result = repair_panel(build(1985, {"age": 1, "birth_year": 1985}), CONFIG, OPTIONS)
 
     assert result["age"].to_list() == [0]
     assert validate_psid_silver(result, "1985").height == 1
@@ -172,7 +221,7 @@ def test_children_by_the_repaired_age_of_each_wave():
         {"ER30001": 18, "ER30002": 3, "relation_code": child, "age": 4},
     )
 
-    result = repair_panel(pl.concat([first, second]), CONFIG)
+    result = repair_panel(pl.concat([first, second]), CONFIG, OPTIONS)
 
     assert result["age"].to_list() == [40, 17, 18, 15, 40, 3, 4]
     assert result["children_in_family"].to_list() == [2] * 7
@@ -220,10 +269,71 @@ def records(years, races, latino=(), person_id=17001) -> pl.DataFrame:
     ],
 )
 def test_one_race_of_a_person(years, races, latino, race):
-    result = repair_race(records(years, races, latino), CONFIG.repair)
+    result = repair_race(records(years, races, latino), CONFIG.repair, OPTIONS.race)
 
     assert result["race3"].to_list() == [race] * len(years)
     assert "_latino_answer" not in result.columns
+
+
+# own_answer and latino_answer of the four columns of expected races.
+RACE_OPTIONS = [
+    ("most_frequent", "only_without_another"),
+    ("latest", "only_without_another"),
+    ("most_frequent", "other"),
+    ("latest", "other"),
+]
+
+
+@pytest.mark.parametrize(
+    ("years", "races", "latino", "expected"),
+    [
+        ([1990, 1991, 1992], [1, 1, 2], (), (1, 2, 1, 2)),
+        ([1990, 1997], [1, 3], (1997,), (1, 1, 3, 3)),  # a tie with `other`
+        (
+            [1997, 1999, 2001, 2003, 2005, 2007],
+            [3] * 4 + [1] * 2,
+            range(1997, 2004),
+            (1, 1, 3, 1),
+        ),
+        ([1972, 1973, 1984], [1, 2, 2], (), (1, 1, 1, 1)),
+        ([1972, 1973, 1974], [3, 1, 1], (1972,), (3, 3, 3, 3)),
+        ([1975, 1976, 1977], [2, 3, 3], (1976, 1977), (2, 2, 3, 3)),
+    ],
+)
+def test_the_race_under_each_option(years, races, latino, expected):
+    # The rows are not in the order of the waves.
+    frame = records(years, races, latino).reverse()
+
+    for (own, latino_answer), race in zip(RACE_OPTIONS, expected, strict=True):
+        options = OPTIONS.race.model_copy(
+            update={"own_answer": own, "latino_answer": latino_answer}
+        )
+        result = repair_race(frame, CONFIG.repair, options)
+
+        assert result["race3"].to_list() == [race] * len(years), (own, latino_answer)
+
+
+def test_the_panel_uses_the_options_of_age_and_race():
+    # Latest: born 1953, not 1950; Latino in 1999 counts and is the latest.
+    first = build(
+        1997, {"relation_code": 10, "birth_year": 1950}, reference_person_race3=1
+    )
+    second = build(
+        1999, {"relation_code": 10, "birth_year": 1953}, reference_person_race3=5
+    )
+    options = OPTIONS.model_copy(
+        update={
+            "age": LATEST_AGE,
+            "race": OPTIONS.race.model_copy(
+                update={"own_answer": "latest", "latino_answer": "other"}
+            ),
+        }
+    )
+
+    result = repair_panel(pl.concat([first, second]), CONFIG, options)
+
+    assert result["birth_year"].to_list() == [1953, 1953]
+    assert result["race3"].to_list() == [3, 3]
 
 
 def test_prov_of_a_race_and_persons_apart():
@@ -236,6 +346,7 @@ def test_prov_of_a_race_and_persons_apart():
             ]
         ),
         CONFIG.repair,
+        OPTIONS.race,
     )
 
     assert result["race3"].to_list() == [1] * 4 + [2, 2, None]
@@ -296,7 +407,7 @@ def test_code_5_is_latino_only_to_2003(years, race):
         for year, code in zip(years, (5, 5, 1), strict=True)
     ]
 
-    result = repair_panel(pl.concat(frames), CONFIG)
+    result = repair_panel(pl.concat(frames), CONFIG, OPTIONS)
 
     assert result["race3"].to_list() == [race] * 3
 
@@ -305,7 +416,7 @@ def test_a_row_outside_the_family_unit_is_repaired_too():
     first = build(1990, {"relation_code": 10}, reference_person_race3=2)
     second = build(1991, {"relation_code": 10, "sequence_number": 71})  # moved out
 
-    result = repair_panel(pl.concat([first, second]), CONFIG)
+    result = repair_panel(pl.concat([first, second]), CONFIG, OPTIONS)
 
     # Age 40 in both: 1950 and 1951, the median rounded down is 1950.
     assert result["fu_status"].to_list() == ["in_fu", "moved_out"]
@@ -325,7 +436,7 @@ def test_a_child_takes_the_race_of_no_one_else():
     )
     second = build(1991, {"ER30002": 2, "relation_code": 10}, reference_person_race3=2)
 
-    result = repair_panel(pl.concat([first, second]), CONFIG)
+    result = repair_panel(pl.concat([first, second]), CONFIG, OPTIONS)
 
     assert result["race3"].to_list() == [1, 2, None, 2]
     assert result["_prov_race3"].to_list() == ["reported", "filled", None, "reported"]

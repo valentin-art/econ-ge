@@ -13,13 +13,19 @@ from src.config.psid_panel import SURVEY_YEARS, load_psid_panel
 from src.config.settings import DataPaths, PsidPaths, settings
 from src.jobs.build_psid_panel import main
 from src.pipelines import psid_panel_pipeline
+from tests.unit.psid.conftest import with_advice, write_options
 
-PANEL = Path(__file__).resolve().parents[3] / "config" / "cleaning" / "psid"
+PANEL = Path(__file__).resolve().parents[3] / "config" / "parsing" / "psid"
 CONFIG = load_psid_panel(PANEL / "panel.yaml")
 ALL_PASS = "".join(f"{year} pass\n" for year in SURVEY_YEARS)
 # A run that passes also writes the report.
-DONE = ALL_PASS + "report written\n"
+DONE = ALL_PASS + "silver written\nreport written\n"
+NOT_WRITTEN = "silver not written; an earlier version, if any, is unchanged\n"
+INCOMPLETE = (
+    'silver may be incomplete: use it only after a run that prints "silver written"\n'
+)
 MARKER = "QZJXK"
+pytestmark = pytest.mark.usefixtures("options_root")
 
 
 def individual_frame() -> pl.DataFrame:
@@ -109,13 +115,12 @@ def family_path(bronze: Path, year: int) -> Path:
     return bronze / f"{CONFIG.waves.family_file[year]}.parquet"
 
 
-def invoke():
-    result = CliRunner().invoke(main, [])
+def invoke(*args):
+    result = CliRunner().invoke(main, list(args))
     return result.exit_code, result.stdout, result.stderr
 
 
-def silver_bytes(psid_root: Path) -> dict[str, bytes]:
-    folder = psid_root / "silver" / "psid"
+def folder_bytes(folder: Path) -> dict[str, bytes]:
     return {path.name: path.read_bytes() for path in folder.iterdir()}
 
 
@@ -124,7 +129,7 @@ def sha256(path: Path) -> str:
 
 
 def test_every_wave_is_written_with_a_manifest(
-    psid_root, bronze, monkeypatch, tmp_path
+    psid_root, bronze, options_root, monkeypatch, tmp_path
 ):
     monkeypatch.setenv("DATA_ROOT", str(tmp_path / "data"))
     monkeypatch.setattr(settings, "paths", DataPaths())
@@ -144,7 +149,24 @@ def test_every_wave_is_written_with_a_manifest(
     manifest = yaml.safe_load((silver / "_MANIFEST.yaml").read_text("utf-8"))
     assert manifest == {
         "bronze_sha256": {path.name: sha256(path) for path in bronze.iterdir()},
-        "config_sha256": {"panel.yaml": sha256(PANEL / "panel.yaml")},
+        "config_sha256": {
+            "panel.yaml": sha256(PANEL / "panel.yaml"),
+            "pipeline.yaml": sha256(options_root / "psid" / "pipeline.yaml"),
+        },
+        "options": {
+            "age": {"birth_year": "most_frequent", "corrected_from": 2},
+            "race": {
+                "own_answer": "most_frequent",
+                "latino_answer": "only_without_another",
+            },
+            "education": {
+                "min_answers": 3,
+                "grow_before_age": 25,
+                "fill_from_age": 25,
+                "zero_years": "own_answer",
+            },
+            "family": {"first_year_partner": "spouse", "children_under_age": 18},
+        },
         "output_sha256": {name: sha256(silver / name) for name in outputs},
     }
     assert not (tmp_path / "data").exists()
@@ -156,27 +178,41 @@ def test_an_unknown_checkpoint_code_warns_and_writes(psid_root, bronze):
     family = pl.read_parquet(path)
     family.with_columns(pl.lit(7777, pl.Int64).alias(variable)).write_parquet(path)
 
-    warning = (
-        f"1999 warning {variable}: a code outside the codebook; the education of these "
-        "persons counts as an answer only if it is the first or has changed\n"
+    warning = with_advice(
+        f"1999 unknown_checkpoint {variable} warning", "unknown_checkpoint"
     )
-    expected = DONE.replace("1999 pass\n", "1999 pass\n" + warning)
+    expected = DONE.replace("1999 pass\n", f"1999 pass\n{warning}\n")
 
     assert invoke() == (0, expected, "")
     assert (psid_root / "silver" / "psid" / "1999.parquet").is_file()
 
 
+def test_a_second_warning_is_not_explained_again(psid_root, bronze):
+    lines = {}
+    for year in (1999, 2001):
+        path = family_path(bronze, year)
+        variable = CONFIG.education.checkpoint.reference_person[year]
+        family = pl.read_parquet(path)
+        family.with_columns(pl.lit(7777, pl.Int64).alias(variable)).write_parquet(path)
+        lines[year] = f"{year} unknown_checkpoint {variable} warning"
+
+    first = with_advice(lines[1999], "unknown_checkpoint")
+    expected = DONE.replace("1999 pass\n", f"1999 pass\n{first}\n")
+    expected = expected.replace("2001 pass\n", f"2001 pass\n{lines[2001]}\n")
+    assert invoke() == (0, expected, "")
+
+
 def test_two_runs_give_equal_files(psid_root, bronze):
     invoke()
-    first = silver_bytes(psid_root)
+    first = folder_bytes(psid_root / "silver" / "psid")
 
     assert invoke() == (0, DONE, "")
-    assert silver_bytes(psid_root) == first
+    assert folder_bytes(psid_root / "silver" / "psid") == first
 
 
 def test_bad_waves_are_all_named_and_old_silver_stays(psid_root, bronze):
     invoke()
-    old = silver_bytes(psid_root)
+    old = folder_bytes(psid_root / "silver" / "psid")
     # A write would now differ from the old silver.
     individual_frame().with_columns(
         pl.col(CONFIG.waves.weight_long[1968]) + 1
@@ -186,12 +222,43 @@ def test_bad_waves_are_all_named_and_old_silver_stays(psid_root, bronze):
 
     code, out, err = invoke()
 
-    expected = ALL_PASS.replace("1970 pass", "1970 bronze_present fail").replace(
-        "2023 pass",
-        f"2023 bronze_columns {CONFIG.waves.family_number[2023]} fail",
-    )
-    assert (code, out, err) == (1, expected, "")
-    assert silver_bytes(psid_root) == old
+    missing = f"1970 bronze_present {CONFIG.waves.family_file[1970]} fail"
+    absent = f"2023 bronze_columns {CONFIG.waves.family_number[2023]} fail"
+    expected = ALL_PASS.replace(
+        "1970 pass", with_advice(missing, "bronze_present")
+    ).replace("2023 pass", with_advice(absent, "bronze_columns"))
+    assert (code, out, err) == (1, expected + NOT_WRITTEN, "")
+    assert folder_bytes(psid_root / "silver" / "psid") == old
+
+
+def test_a_check_of_two_waves_is_explained_once(bronze):
+    lines = {}
+    for year in (1970, 1971):
+        family_path(bronze, year).unlink()
+        lines[year] = f"{year} bronze_present {CONFIG.waves.family_file[year]} fail"
+
+    expected = ALL_PASS.replace(
+        "1970 pass", with_advice(lines[1970], "bronze_present")
+    ).replace("1971 pass", lines[1971])
+    assert invoke() == (1, expected + NOT_WRITTEN, "")
+
+
+def test_a_damaged_bronze_file_is_not_readable(bronze):
+    family_path(bronze, 1970).write_text(MARKER, encoding="utf-8")
+
+    line = f"1970 bronze_readable {CONFIG.waves.family_file[1970]} fail"
+    expected = ALL_PASS.replace("1970 pass", with_advice(line, "bronze_readable"))
+    assert invoke() == (1, expected + NOT_WRITTEN, "")
+
+
+def test_a_panic_while_bronze_is_read_is_not_readable(bronze, monkeypatch):
+    def panic(*args, **kwargs):
+        raise pl.exceptions.PanicException(MARKER)
+
+    monkeypatch.setattr(pl, "read_parquet", panic)
+
+    line = with_advice("IND2023ER bronze_readable fail", "bronze_readable")
+    assert invoke() == (1, f"{line}\n{NOT_WRITTEN}", "")
 
 
 def test_the_ages_are_repaired_over_all_waves(psid_root, bronze):
@@ -213,26 +280,108 @@ def test_the_ages_are_repaired_over_all_waves(psid_root, bronze):
         assert silver.height == 1
 
 
-def bad_ages(panel, config):
+def test_a_second_research_has_its_own_folders_and_options(
+    psid_root, bronze, options_root
+):
+    # Born 1950, so 33 in 1983; the reported 32 is 1 year away.
+    individual_frame().with_columns(
+        pl.lit(1950, pl.Int64).alias(CONFIG.by_wave.individual.birth_year[1983]),
+        pl.lit(32, pl.Int64).alias(CONFIG.by_wave.individual.age[1983]),
+    ).write_parquet(bronze / "IND2023ER.parquet")
+    write_options(options_root, "psid_b", corrected_from=1)
+    invoke()
+    silver, reports = psid_root / "silver", psid_root / "reports"
+    first = folder_bytes(silver / "psid"), folder_bytes(reports / "psid")
+
+    assert invoke("--config", "psid_b") == (0, DONE, "")
+
+    assert (folder_bytes(silver / "psid"), folder_bytes(reports / "psid")) == first
+    assert set(folder_bytes(reports / "psid_b")) == set(first[1])
+    for name, prov in (("psid", "reported"), ("psid_b", "corrected")):
+        row = pl.read_parquet(silver / name / "1983.parquet")
+        assert row.select("age", "age_reported", "_prov_age").row(0) == (33, 32, prov)
+
+
+@pytest.mark.parametrize("name", ["cps", "nope", "psid_c", "psid/../psid", ""])
+def test_an_unknown_config_makes_nothing(psid_root, bronze, options_root, name):
+    # A folder that is not a PSID research, and one without its pipeline.yaml.
+    write_options(options_root, "cps")
+    (options_root / "psid_c").mkdir()
+
+    expected = (
+        f"Error: unknown config {name!r}; available: ['psid']\n"
+        "What to do: Use one of these names. For a new PSID research, copy "
+        "config/cleaning/psid/ to a folder whose name starts with psid. A CPS research "
+        "is built by src.jobs.clean_cps_silver.\n"
+    )
+
+    assert invoke("--config", name) == (1, "", expected)
+    assert list(psid_root.iterdir()) == [bronze]
+
+
+def test_silver_linked_into_the_repository_is_refused(psid_root, bronze, options_root):
+    write_options(options_root, "psid_b")
+    (psid_root / "silver").mkdir()
+    (psid_root / "silver" / "psid_b").symlink_to(PANEL)
+    inside = folder_bytes(PANEL)
+
+    code, out, err = invoke("--config", "psid_b")
+
+    assert (code, out) == (1, "")
+    assert err.startswith("Error: PSID_ROOT must be outside the repository\n")
+    assert folder_bytes(PANEL) == inside
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "problem"),
+    [
+        (
+            "corrected_from: 2",
+            "corrected_from: 0",
+            "age.corrected_from: Input should be greater than or equal to 1",
+        ),
+        (
+            "min_answers: 3",
+            "min_answers: 1",
+            "education.min_answers: must be a whole number from 2, or never",
+        ),
+        ("min_answers: 3", "", "education.min_answers: Field required"),
+    ],
+)
+def test_a_mistake_in_the_options(psid_root, bronze, options_root, old, new, problem):
+    path = write_options(options_root, "psid_b")
+    text = path.read_text("utf-8")
+    assert old in text
+    # An empty new text drops the key.
+    path.write_text(text.replace(old, new), encoding="utf-8")
+
+    line = f"psid_b/pipeline.yaml settings fail\n    {problem}"
+    expected = with_advice(line, "settings") + "\n" + NOT_WRITTEN
+
+    assert invoke("--config", "psid_b") == (1, expected, "")
+    assert list(psid_root.iterdir()) == [bronze]
+
+
+def bad_ages(panel, config, options):
     return panel.with_columns(age=pl.lit(-1, pl.Int64))
 
 
-def explode_repair(panel, config):
+def explode_repair(panel, config, options):
     raise ValueError(MARKER)
 
 
 @pytest.mark.parametrize(
-    ("repair", "line"),
+    ("repair", "line", "check"),
     [
-        (explode_repair, "repair unexpected_ValueError src.pipelines."),
-        (bad_ages, "repair schema age fail"),
+        (explode_repair, "repair unexpected_ValueError src.pipelines.", "unexpected"),
+        (bad_ages, "repair schema age fail", "schema"),
     ],
 )
 def test_a_failed_repair_keeps_the_old_silver(
-    psid_root, bronze, monkeypatch, repair, line
+    psid_root, bronze, monkeypatch, repair, line, check
 ):
     invoke()
-    old = silver_bytes(psid_root)
+    old = folder_bytes(psid_root / "silver" / "psid")
     # A write would now differ from the old silver.
     individual_frame().with_columns(
         pl.col(CONFIG.waves.weight_long[1968]) + 1
@@ -242,10 +391,11 @@ def test_a_failed_repair_keeps_the_old_silver(
     code, out, err = invoke()
 
     assert (code, err) == (1, "")
-    assert out.startswith(ALL_PASS + line)
-    assert len(out.splitlines()) == len(SURVEY_YEARS) + 1
+    failed = out.splitlines()[len(SURVEY_YEARS)]
+    assert failed.startswith(line)
+    assert out == ALL_PASS + with_advice(failed, check) + "\n" + NOT_WRITTEN
     assert MARKER not in out
-    assert silver_bytes(psid_root) == old
+    assert folder_bytes(psid_root / "silver" / "psid") == old
 
 
 def test_failed_first_run_creates_no_silver(psid_root, bronze):
@@ -256,14 +406,20 @@ def test_failed_first_run_creates_no_silver(psid_root, bronze):
 
 
 def test_no_bronze_folder_creates_nothing(psid_root):
-    assert invoke() == (1, "", "Error: PSID_ROOT has no bronze/ folder\n")
+    assert invoke() == (
+        1,
+        "",
+        "Error: PSID_ROOT has no bronze/ folder\nWhat to do: Open the PSID container. "
+        "If it is open, run `uv run python -m src.jobs.parse_psid_bronze` first.\n",
+    )
     assert list(psid_root.iterdir()) == []
 
 
 def test_missing_individual_file_is_one_line(psid_root, bronze):
     (bronze / "IND2023ER.parquet").unlink()
 
-    assert invoke() == (1, "IND2023ER bronze_present fail\n", "")
+    line = with_advice("IND2023ER bronze_present fail", "bronze_present")
+    assert invoke() == (1, f"{line}\n{NOT_WRITTEN}", "")
     assert not (psid_root / "silver").exists()
 
 
@@ -271,7 +427,12 @@ def test_missing_root_is_an_error(monkeypatch):
     monkeypatch.delenv("PSID_ROOT")
     monkeypatch.setattr(settings, "psid", PsidPaths())
 
-    assert invoke() == (1, "", "Error: PSID_ROOT is not set\n")
+    assert invoke() == (
+        1,
+        "",
+        "Error: PSID_ROOT is not set\nWhat to do: Write the full path of your PSID "
+        "folder as PSID_ROOT in the file .env; .env.example shows how.\n",
+    )
 
 
 def test_bad_value_shows_only_the_check_line(bronze):
@@ -282,8 +443,9 @@ def test_bad_value_shows_only_the_check_line(bronze):
 
     code, out, err = invoke()
 
-    expected = ALL_PASS.replace("1969 pass", f"1969 status_code {variable} fail")
-    assert (code, out, err) == (1, expected, "")
+    line = with_advice(f"1969 status_code {variable} fail", "status_code")
+    expected = ALL_PASS.replace("1969 pass", line)
+    assert (code, out, err) == (1, expected + NOT_WRITTEN, "")
 
 
 @pytest.mark.parametrize("error", [ValueError, type("Panic", (BaseException,), {})])
@@ -295,12 +457,15 @@ def test_unexpected_error_of_a_wave_hides_its_message(bronze, monkeypatch, error
 
     code, out, err = invoke()
 
+    # Every wave fails, two lines explain the first, and the closing line ends.
     lines = out.splitlines()
-    assert (code, len(lines), err) == (1, len(SURVEY_YEARS), "")
+    assert (code, len(lines), err) == (1, len(SURVEY_YEARS) + 3, "")
     assert lines[0].startswith(
         f"1968 unexpected_{error.__name__} src.pipelines.psid_panel_pipeline:"
     )
     assert lines[0].endswith(" fail")
+    assert out.startswith(with_advice(lines[0], "unexpected") + "\n1969 ")
+    assert out.endswith(NOT_WRITTEN)
     assert MARKER not in out
 
 
@@ -318,11 +483,8 @@ def test_interrupt_stops_the_job(psid_root, bronze, monkeypatch):
 def test_unreadable_individual_file_is_one_line(bronze):
     (bronze / "IND2023ER.parquet").write_text(MARKER, encoding="utf-8")
 
-    code, out, err = invoke()
-
-    assert (code, len(out.splitlines()), err) == (1, 1, "")
-    assert out.startswith("IND2023ER unexpected_")
-    assert MARKER not in out
+    line = with_advice("IND2023ER bronze_readable fail", "bronze_readable")
+    assert invoke() == (1, f"{line}\n{NOT_WRITTEN}", "")
 
 
 def test_failed_write_leaves_no_manifest(psid_root, bronze, monkeypatch):
@@ -339,21 +501,8 @@ def test_failed_write_leaves_no_manifest(psid_root, bronze, monkeypatch):
     code, out, err = invoke()
 
     assert (code, err) == (1, "")
-    assert out.startswith(ALL_PASS + "1970 unexpected_OSError src.pipelines.")
-    assert len(out.splitlines()) == len(SURVEY_YEARS) + 1
+    failed = out.splitlines()[len(SURVEY_YEARS)]
+    assert failed.startswith("1970 unexpected_OSError src.pipelines.")
+    assert out == ALL_PASS + with_advice(failed, "disk_access") + "\n" + INCOMPLETE
     assert MARKER not in out
     assert not (psid_root / "silver" / "psid" / "_MANIFEST.yaml").exists()
-
-
-def test_bad_config_is_not_quoted(psid_root, bronze, monkeypatch, tmp_path):
-    config = tmp_path / "cleaning" / "psid" / "panel.yaml"
-    config.parent.mkdir(parents=True)
-    config.write_text(f"waves: {MARKER}\n", encoding="utf-8")
-    monkeypatch.setattr(settings, "cleaning_config_root", tmp_path / "cleaning")
-
-    code, out, err = invoke()
-
-    assert (code, len(out.splitlines()), err) == (1, 1, "")
-    assert out.startswith("psid unexpected_ValidationError ")
-    assert MARKER not in out
-    assert not (psid_root / "silver").exists()

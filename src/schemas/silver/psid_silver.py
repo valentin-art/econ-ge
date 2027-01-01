@@ -110,7 +110,8 @@ class PsidSilverRow(pt.Model):
     children_in_family: int | None = pt.Field(
         dtype=pl.Int64,
         ge=0,
-        description="Members under 18 but reference person and spouse; null outside",
+        description="Members below family.children_under_age but reference person "
+        "and spouse; null outside",
     )
 
 
@@ -134,13 +135,13 @@ def validate_psid_silver(frame: pl.DataFrame, wave: str) -> pl.DataFrame:
     """Validate one wave.
 
     Raises:
-        PsidCheckError: `schema` or `person_key`.
+        PsidCheckError: `column_names`, `schema` or `person_key`.
     """
     # DuckDB would silently read one of two such columns for the other (D-36).
     lowered = [name.lower() for name in frame.columns]
     clashes = [name for name in frame.columns if lowered.count(name.lower()) > 1]
     if clashes:
-        raise PsidCheckError(wave, "schema", min(clashes))
+        raise PsidCheckError(wave, "column_names", min(clashes))
     for required in REQUIRED_COLUMNS:
         if required not in frame.columns:
             raise PsidCheckError(wave, "schema", required)

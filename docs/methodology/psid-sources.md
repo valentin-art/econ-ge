@@ -62,14 +62,21 @@ wrong by a factor of 10 or 100; the check `decimal_point` stops such a file.
 
 A file is written only if all its checks pass. A failed file keeps its earlier version, and the others are still built.
 
-| Check | Fails when |
-|---|---|
-| `archive_present`, `archive_members` | the archive is missing, or does not hold exactly one data file and one setup file |
-| `setup_syntax`, `setup_identity`, `setup_columns`, `setup_positions` | the setup file cannot be read in full, belongs to another file, its columns or labels do not agree with its header, or the column positions leave a gap or overlap |
-| `listed_variables`, `decimal_type` | a listed variable is not in the file, or a listed decimal is a string |
-| `record_length`, `row_count` | a record has another length than the layout, or the number of records is not that of the setup file |
-| `numeric`, `decimal_point` | a number cannot be read, or a decimal variable has no written point |
-| `written_file` | the file read back from disk differs from what was written |
+| Check | Fails when | What to do |
+|---|---|---|
+| `archive_present` | the archive is missing | put it into `raw/` as `fam1970.zip`, in small letters |
+| `archive_readable` | the archive is damaged or is not a zip file | download it again, logged in |
+| `archive_members` | it does not hold exactly one data file and one setup file | download it again and do not unpack or repack it |
+| `setup_identity` | the setup file belongs to another file | put the right archive under this name |
+| `setup_syntax`, `setup_columns`, `setup_positions` | the setup file cannot be read in full, its columns or labels do not agree with its header, or the column positions leave a gap or overlap | download it again; if it stays, PSID changed the format: open an issue |
+| `listed_variables` | a listed variable is not in the file | check the name and wave of a variable you added; otherwise download again; if it stays, open an issue |
+| `decimal_type` | a listed decimal is a string | remove it from `decimals` |
+| `record_length`, `row_count` | a record has another length than the layout, or the number of records is not that of the setup file | download it again; if it stays, open an issue |
+| `numeric` | a number cannot be read | list a variable you added under `decimals` if the codebook shows decimals; otherwise download again; if it stays, open an issue |
+| `decimal_point` | a decimal variable has no written point | remove it from `decimals` if the codebook shows whole numbers; otherwise open an issue |
+| `written_file` | the file read back from disk differs from what was written | check the disk and the container, and run again |
+| `bronze_manifest`, a warning | the list of finished files, `_MANIFEST.yaml`, is damaged | nothing: the requested files are built again; after `--file`, run once without it |
 
 The job prints one line per file: `pass`, `unchanged`, the failed check with its variable, or the class and code line of
-an unexpected error (D-138). None of them holds a value.
+an unexpected error (D-138). Under the first line of each check it prints what happened and what to do (D-161). A mistake in
+`variables.yaml` is named with its key or line (D-162). None of them holds a value.

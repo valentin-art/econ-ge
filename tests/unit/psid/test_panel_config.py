@@ -9,7 +9,7 @@ from src.config.psid_parsing import load_psid_variables
 from src.parsers.psid.setup_file import parse_setup
 
 ROOT = Path(__file__).resolve().parents[3]
-CONFIG = ROOT / "config" / "cleaning" / "psid" / "panel.yaml"
+CONFIG = ROOT / "config" / "parsing" / "psid" / "panel.yaml"
 BRONZE = ROOT / "config" / "parsing" / "psid" / "variables.yaml"
 SETUP_DIR = ROOT / "docs" / "psid" / "setup"
 YEARS = [*range(1968, 1998), *range(1999, 2024, 2)]
@@ -680,6 +680,19 @@ BROKEN = {
     "copy years reversed": (
         lambda c: c["repair"].update(race_copy_years=[1984, 1973]),
         "race_copy_years: ends before it starts: 1984",
+    ),
+    "max age above 125": (
+        lambda c: c["repair"].update(max_age=126),
+        "repair.max_age",
+    ),
+    "max age below 1": (
+        lambda c: c["repair"].update(max_age=0),
+        "repair.max_age",
+    ),
+    # An option of a research, not of the shared table (D-163).
+    "option of a research": (
+        lambda c: c["repair"].update(corrected_from=2),
+        "repair.corrected_from",
     ),
     "education wave in no list": (
         lambda c: c["education"]["checkpoint"]["spouse"].pop(1977),

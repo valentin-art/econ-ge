@@ -1,6 +1,7 @@
 """Values repaired from the same person's other waves; no row is added (D-146)."""
 
 from collections import Counter
+from typing import Literal
 
 import polars as pl
 
@@ -10,26 +11,41 @@ from src.cleaning.psid_demographics import (
     is_head,
     is_spouse_with_record,
 )
+from src.config.psid_options import (
+    AgeOptions,
+    EducationOptions,
+    PsidOptions,
+    RaceOptions,
+)
 from src.config.psid_panel import PsidPanelConfig, RepairRules
 
 
-def repair_panel(panel: pl.DataFrame, config: PsidPanelConfig) -> pl.DataFrame:
+def repair_panel(
+    panel: pl.DataFrame, config: PsidPanelConfig, options: PsidOptions
+) -> pl.DataFrame:
     """All waves together, with the repaired columns and what follows from them."""
-    panel = repair_race(repair_age(panel, config.repair), config.repair)
-    panel = repair_educ(mark_educ_answers(panel), config.repair)
-    panel = set_zero_years(panel, config)
+    panel = repair_age(panel, config.repair, options.age)
+    panel = repair_race(panel, config.repair, options.race)
+    education = options.education
+    panel = repair_educ(mark_educ_answers(panel), education)
+    if education.zero_years == "own_answer":
+        panel = set_zero_years(panel, config, education.fill_from_age)
     # Children are counted by the repaired age (D-154).
-    return add_children(panel)
+    return add_children(panel, options.family.children_under_age)
 
 
-def repair_age(panel: pl.DataFrame, rules: RepairRules) -> pl.DataFrame:
+def repair_age(
+    panel: pl.DataFrame, rules: RepairRules, options: AgeOptions
+) -> pl.DataFrame:
     """`birth_year`, `age` and `_prov_age`, from one birth year per person (D-148)."""
-    # The most frequent report; a tie goes to the latest report.
-    most_frequent = (
+    # `most_frequent`: a tie goes to the latest report.
+    latest_only = options.birth_year == "latest"
+    order = ["latest"] if latest_only else ["reports", "latest"]
+    one_report = (
         panel.filter(pl.col("birth_year_reported").is_not_null())
         .group_by("person_id", "birth_year_reported")
         .agg(reports=pl.len(), latest=pl.col("survey_year").max())
-        .sort("reports", "latest")
+        .sort(order)
         .group_by("person_id", maintain_order=True)
         .agg(birth_year=pl.col("birth_year_reported").last())
     )
@@ -43,12 +59,12 @@ def repair_age(panel: pl.DataFrame, rules: RepairRules) -> pl.DataFrame:
         .then(None)
         .when(pl.col("age_reported").is_null())
         .then(pl.lit("filled"))
-        .when(difference >= rules.corrected_from)
+        .when(difference >= options.corrected_from)
         .then(pl.lit("corrected"))
         .otherwise(pl.lit("reported"))
     )
     return (
-        panel.join(most_frequent, on="person_id", how="left", maintain_order="left")
+        panel.join(one_report, on="person_id", how="left", maintain_order="left")
         .with_columns(
             birth_year=pl.coalesce("birth_year", median.over("person_id")).cast(
                 pl.Int64
@@ -101,14 +117,18 @@ def _nearest_series(answers: list[float]) -> list[float]:
     return [-value for value in reversed(min(best.values())[3])]
 
 
-def _fitted_answers(panel: pl.DataFrame, min_answers: int) -> pl.DataFrame:
+def _fitted_answers(
+    panel: pl.DataFrame, min_answers: int | Literal["never"]
+) -> pl.DataFrame:
     """`_fitted` for the persons with enough answers that fall somewhere."""
     answer = pl.col("educ_answer")
     fall = (answer.diff() < 0).any().over("person_id")
+    count = pl.len().over("person_id")
+    enough = pl.lit(False) if min_answers == "never" else count >= min_answers
     falling = (
         panel.filter(answer.is_not_null())
         .sort("person_id", "survey_year")
-        .filter((pl.len().over("person_id") >= min_answers) & fall)
+        .filter(enough & fall)
     )
     series = falling.group_by("person_id", maintain_order=True).agg("educ_answer")
     fitted = [
@@ -121,12 +141,12 @@ def _fitted_answers(panel: pl.DataFrame, min_answers: int) -> pl.DataFrame:
     )
 
 
-def repair_educ(panel: pl.DataFrame, rules: RepairRules) -> pl.DataFrame:
+def repair_educ(panel: pl.DataFrame, options: EducationOptions) -> pl.DataFrame:
     """`educ_years`, `educ_group` and `_prov_educ_years` from the answers (D-150, D-157).
 
     Needs the repaired `age`. Drops `_educ_value`.
     """
-    fitted = _fitted_answers(panel, rules.educ_min_answers)
+    fitted = _fitted_answers(panel, options.min_answers)
     keys = ["person_id", "survey_year"]
     panel = panel.join(fitted, on=keys, how="left", maintain_order="left")
     own = pl.coalesce("_fitted", "educ_answer")
@@ -149,7 +169,7 @@ def repair_educ(panel: pl.DataFrame, rules: RepairRules) -> pl.DataFrame:
     # 0 and false, not null, so that the fill does not pass over an answer. The date
     # of a changed answer is not used.
     date = pl.when(own == pl.col("educ_answer")).then("educ_school_year").fill_null(0)
-    young = (age < rules.educ_growth_age).fill_null(False)
+    young = (age < options.grow_before_age).fill_null(False)
     panel = panel.with_columns(
         _own=own,
         _previous=of_previous(own),
@@ -163,14 +183,14 @@ def repair_educ(panel: pl.DataFrame, rules: RepairRules) -> pl.DataFrame:
     school_year, previous_year = pl.col("_date"), pl.col("_previous_year")
     rise = following > previous
     dated = rise & (school_year > previous_year) & (school_year <= pl.col("_next_year"))
-    adult = (age >= rules.educ_growth_age).fill_null(False)
+    old_enough = (age >= options.fill_from_age).fill_null(False)
     years = (
         pl.when(pl.col("_own").is_not_null())
         .then("_own")
         .when(previous.is_null())
-        .then(pl.when(adult).then(following))
+        .then(pl.when(old_enough).then(following))
         .when(following.is_null())
-        .then(pl.when(pl.col("_educ_value").is_not_null() | adult).then(previous))
+        .then(pl.when(pl.col("_educ_value").is_not_null() | old_enough).then(previous))
         .when(dated & (year >= school_year))
         .then(following)
         .when(dated)
@@ -207,7 +227,9 @@ def repair_educ(panel: pl.DataFrame, rules: RepairRules) -> pl.DataFrame:
     )
 
 
-def set_zero_years(panel: pl.DataFrame, config: PsidPanelConfig) -> pl.DataFrame:
+def set_zero_years(
+    panel: pl.DataFrame, config: PsidPanelConfig, fill_from_age: int
+) -> pl.DataFrame:
     """0 years for a person who has no answer and gave the code 0 (D-149, D-158).
 
     Needs `repair_educ`; `_prov_educ_years` is `filled` in these rows.
@@ -227,7 +249,7 @@ def set_zero_years(panel: pl.DataFrame, config: PsidPanelConfig) -> pl.DataFrame
     zero = (
         no_answer
         & given.any().over("person_id")
-        & (given | (pl.col("age") >= config.repair.educ_growth_age))
+        & (given | (pl.col("age") >= fill_from_age))
     )
     return panel.with_columns(
         educ_years=pl.when(zero).then(0.0).otherwise("educ_years"),
@@ -237,22 +259,28 @@ def set_zero_years(panel: pl.DataFrame, config: PsidPanelConfig) -> pl.DataFrame
     ).with_columns(educ_group=group_of_years(pl.col("educ_years")))
 
 
-def repair_race(panel: pl.DataFrame, rules: RepairRules) -> pl.DataFrame:
+def repair_race(
+    panel: pl.DataFrame, rules: RepairRules, options: RaceOptions
+) -> pl.DataFrame:
     """`race3` and `_prov_race3`, one race per person from their own records (D-151).
 
     Drops `_latino_answer`.
     """
     copy = pl.col("survey_year").is_between(*rules.race_copy_years)
     # Lowest first: an answer before a copy, then not Latino before Latino (D-155).
-    level = 2 * copy.cast(pl.Int8) + pl.col("_latino_answer").cast(pl.Int8)
-    # The most frequent record of the best level; a tie goes to the latest record.
+    level = 2 * copy.cast(pl.Int8)
+    if options.latino_answer == "only_without_another":
+        level += pl.col("_latino_answer").cast(pl.Int8)
+    # `most_frequent`: a tie goes to the latest record.
+    latest_only = options.own_answer == "latest"
+    order = ["latest"] if latest_only else ["records", "latest"]
     one_race = (
         panel.filter(pl.col("race3_reported").is_not_null())
         .with_columns(level=level)
         .filter(pl.col("level") == pl.col("level").min().over("person_id"))
         .group_by("person_id", "race3_reported")
         .agg(records=pl.len(), latest=pl.col("survey_year").max())
-        .sort("records", "latest")
+        .sort(order)
         .group_by("person_id", maintain_order=True)
         .agg(race3=pl.col("race3_reported").last())
     )

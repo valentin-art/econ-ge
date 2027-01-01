@@ -76,8 +76,8 @@ def test_psid_folders_are_under_psid_root(monkeypatch, tmp_path):
 
     assert paths.raw == tmp_path / "psid" / "raw"
     assert paths.bronze == tmp_path / "psid" / "bronze"
-    assert paths.silver == tmp_path / "psid" / "silver" / "psid"
-    assert paths.reports == tmp_path / "psid" / "reports" / "psid"
+    assert paths.silver("psid") == tmp_path / "psid" / "silver" / "psid"
+    assert paths.reports("psid_b") == tmp_path / "psid" / "reports" / "psid_b"
     assert list(tmp_path.iterdir()) == []
 
 
@@ -87,9 +87,12 @@ def test_psid_folders_are_under_psid_root(monkeypatch, tmp_path):
 def test_bad_psid_root_fails_on_use(monkeypatch, root):
     paths = psid_paths(monkeypatch, root)
 
-    for name in ("raw", "bronze", "silver", "reports"):
+    for name in ("raw", "bronze"):
         with pytest.raises(PsidRootError, match="PSID_ROOT"):
             getattr(paths, name)
+    for folder in (paths.silver, paths.reports):
+        with pytest.raises(PsidRootError, match="PSID_ROOT"):
+            folder("psid")
 
 
 def test_symlink_into_the_repository_counts(monkeypatch, tmp_path):

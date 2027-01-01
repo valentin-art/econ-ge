@@ -12,9 +12,10 @@ from src.cleaning.psid_reports import count_demographics
 from src.config.psid_panel import load_psid_panel
 from src.parsers.psid.checks import PsidCheckError
 from src.schemas.silver.psid_silver import validate_psid_silver
+from tests.unit.psid.default_options import OPTIONS
 
 ROOT = Path(__file__).resolve().parents[3]
-CONFIG = load_psid_panel(ROOT / "config" / "cleaning" / "psid" / "panel.yaml")
+CONFIG = load_psid_panel(ROOT / "config" / "parsing" / "psid" / "panel.yaml")
 
 PEOPLE_DEFAULTS = {
     "ER30001": 17,
@@ -118,9 +119,11 @@ def families(year: int, *numbers, **codes) -> pl.DataFrame:
     return pl.DataFrame(columns)
 
 
-def build(year: int, *people: dict, numbers=(), **codes) -> pl.DataFrame:
+def build(
+    year: int, *people: dict, numbers=(), options=OPTIONS, **codes
+) -> pl.DataFrame:
     family = families(year, *numbers, **codes)
-    return build_wave(year, bronze(year, *people), family, CONFIG)
+    return build_wave(year, bronze(year, *people), family, CONFIG, options)
 
 
 def failure(year: int, *people: dict, numbers=()) -> tuple[str, str, str | None]:
@@ -505,7 +508,7 @@ def test_names_equal_but_for_case_fail(extra):
         validate_psid_silver(frame, "1983")
 
     # The first of the two names in sorted order.
-    assert (error.value.check, error.value.variable) == ("schema", extra)
+    assert (error.value.check, error.value.variable) == ("column_names", extra)
     assert str(PLANTED) not in str(error.value)
 
 
@@ -517,7 +520,7 @@ def test_a_panel_without_the_optional_person_variables():
     config = with_person({"ER30001": "ER30001", "ER30002": "ER30002"})
     individual = bronze(1983, {}).drop("ER32006", "ER31996", "ER31997")
 
-    result = build_wave(1983, individual, families(1983), config)
+    result = build_wave(1983, individual, families(1983), config, OPTIONS)
 
     assert result.columns == [
         "survey_year",
@@ -553,7 +556,7 @@ def test_a_panel_without_the_optional_person_variables():
     ]
     assert result["sex"].to_list() == [None]
     assert result["_prov_sex_missing"].to_list() == [False]
-    repaired = repair_panel(result, config)
+    repaired = repair_panel(result, config, OPTIONS)
     sex = count_demographics(repaired).filter(pl.col("variable") == "sex")
     assert sex.select("value", "persons", "share").rows() == [("missing", 1, 1.0)]
 
@@ -565,7 +568,7 @@ def test_an_added_person_variable_passes_through(dtype, value):
     config = with_person(dict(CONFIG.person) | {"added": "ER32001"})
     individual = bronze(1983, {}).with_columns(ER32001=pl.lit(value, dtype))
 
-    result = build_wave(1983, individual, families(1983), config)
+    result = build_wave(1983, individual, families(1983), config, OPTIONS)
 
     assert result["added"].to_list() == [value]
     assert result.schema["added"] == dtype
@@ -578,7 +581,7 @@ def test_a_missing_individual_column_fails(variable):
     individual = bronze(1983, {}).drop(variable)
 
     with pytest.raises(PsidCheckError) as error:
-        build_wave(1983, individual, families(1983), CONFIG)
+        build_wave(1983, individual, families(1983), CONFIG, OPTIONS)
 
     assert (error.value.check, error.value.variable) == ("bronze_columns", variable)
 
@@ -587,7 +590,7 @@ def test_a_missing_family_column_fails():
     family = families(1983).rename({"V8802": "V1"})
 
     with pytest.raises(PsidCheckError) as error:
-        build_wave(1983, bronze(1983, {}), family, CONFIG)
+        build_wave(1983, bronze(1983, {}), family, CONFIG, OPTIONS)
 
     assert (error.value.check, error.value.variable) == ("bronze_columns", "V8802")
 
@@ -606,18 +609,18 @@ def test_an_unexpected_bronze_dtype_fails(variable, dtype):
     individual = bronze(1997, {}).with_columns(pl.col(variable).cast(dtype))
 
     with pytest.raises(PsidCheckError) as error:
-        build_wave(1997, individual, families(1997), CONFIG)
+        build_wave(1997, individual, families(1997), CONFIG, OPTIONS)
 
-    assert (error.value.check, error.value.variable) == ("schema", variable)
+    assert (error.value.check, error.value.variable) == ("column_type", variable)
 
 
 def test_an_unexpected_family_dtype_fails():
     family = families(1997).with_columns(pl.all().cast(pl.String))
 
     with pytest.raises(PsidCheckError) as error:
-        build_wave(1997, bronze(1997, {}), family, CONFIG)
+        build_wave(1997, bronze(1997, {}), family, CONFIG, OPTIONS)
 
-    assert (error.value.check, error.value.variable) == ("schema", "ER10002")
+    assert (error.value.check, error.value.variable) == ("column_type", "ER10002")
 
 
 PLANTED = 987654

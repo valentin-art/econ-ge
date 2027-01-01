@@ -252,10 +252,10 @@ def add_marital_status(
     )
 
 
-def add_children(people: pl.DataFrame) -> pl.DataFrame:
-    """Members under 18 who are neither reference person nor spouse (D-152)."""
+def add_children(people: pl.DataFrame, under_age: int) -> pl.DataFrame:
+    """Members below `under_age`, neither reference person nor spouse (D-152, D-164)."""
     in_fu = pl.col("fu_status") == "in_fu"
-    child = in_fu & (pl.col("role") == "other") & (pl.col("age") < 18)
+    child = in_fu & (pl.col("role") == "other") & (pl.col("age") < under_age)
     # An interview number names a family within one wave only.
     count = child.sum().over("survey_year", "family_id")
     return people.with_columns(
