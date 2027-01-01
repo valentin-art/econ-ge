@@ -14,6 +14,7 @@ import polars as pl
 import pytest
 
 from src.cleaning.psid_repair import _nearest_series, repair_panel
+from tests.unit.psid.default_choices import CHOICES
 from tests.unit.psid.test_educ_answers import record
 from tests.unit.psid.test_panel import CONFIG
 
@@ -32,7 +33,7 @@ def row(year, code=12, born=1940, who="head", age=None, **rest):
 
 
 def repaired(*rows) -> pl.DataFrame:
-    return repair_panel(pl.concat(rows), CONFIG)
+    return repair_panel(pl.concat(rows), CONFIG, CHOICES)
 
 
 def years(*rows) -> list:

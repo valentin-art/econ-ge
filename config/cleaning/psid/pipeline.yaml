@@ -1,0 +1,17 @@
+# The choices of the PSID research "psid". For a new research, copy this folder to a folder
+# whose name starts with psid, change the values and run
+#   uv run python -m src.jobs.build_psid_panel --config <folder name>
+# Every key is required.
+# Sample and weight are chosen in the gold tables, config/gold/<name>.yaml; silver keeps all
+# samples and both weights (D-101).
+# PSID variable names and codes: config/parsing/psid/panel.yaml, shared by all PSID researches.
+
+age:
+  # A reported age this many years or more from the repaired age is marked "corrected".
+  # Allowed: a whole number, 1 or more.
+  corrected_from: 2
+
+education:
+  # With this many own answers or more, a person's years of education are never let fall.
+  # Allowed: a whole number, 2 or more.
+  min_answers: 3

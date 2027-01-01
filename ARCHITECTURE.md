@@ -73,10 +73,12 @@ panic may write its own text to stderr. Agents never run it on the data. Rules:
 `docs/methodology/psid-sources.md`.
 
 **PSID silver (D-139..D-143, D-145, D-146).** `src.jobs.build_psid_panel` reads PSID bronze and writes
-`PSID_ROOT/silver/psid/{survey_year}.parquet`, one row per person and wave, and a report in
-`PSID_ROOT/reports/psid/`; `_MANIFEST.yaml` beside silver holds the sha256 of its inputs and outputs.
-It has its own small pipeline, schema and settings
-(`config/cleaning/psid/panel.yaml`), shares no code path with the CPS, and writes nothing unless every
+`PSID_ROOT/silver/<name>/{survey_year}.parquet`, one row per person and wave, and a report in
+`PSID_ROOT/reports/<name>/`; `_MANIFEST.yaml` beside silver holds the sha256 of its inputs and outputs and
+the choices. `--config <name>` (default `psid`) is a folder `config/cleaning/psid*/` with the choices of one
+research in `pipeline.yaml` (D-163, D-164).
+It has its own small pipeline, schema and table of names and codes
+(`config/parsing/psid/panel.yaml`, shared by all PSID researches), shares no code path with the CPS, and writes nothing unless every
 wave passes; an unknown checkpoint code on education only adds a `warning` line (D-160). Repair of a
 person's values between waves belongs here, on all waves together before the write, not in gold
 (D-146): so far age, race and years of education, in `src/cleaning/psid_repair.py`. Rules:
@@ -89,8 +91,8 @@ in `education_zeros.csv`.
 **One config per research (D-92, D-96, D-97).** `config/cleaning/<name>/` holds the extraction
 request (`extract.yaml`), the steps (`pipeline.yaml`), `source_profile.yaml` and the tables the
 steps need, and builds `silver/<name>/`; `crosswalks/` (shared) and `occupations/` (settings of
-the code-table and task-table jobs) are not researches. `psid/` is not a CPS research: it has only
-`panel.yaml`, on purpose, because `clean_cps_silver` accepts any folder with a `pipeline.yaml` (D-143).
+the code-table and task-table jobs) are not researches. A folder whose name starts with
+`psid` is a PSID research: `clean_cps_silver` refuses it, and `build_psid_panel` refuses the others (D-163).
 `cps` is the Katz-Murphy research; `inequality` has
 other top values (D-107). Bronze is shared, one
 sample per year. A run cleans the years its request names and loads only the donors and crosswalks
@@ -154,7 +156,7 @@ parsing — `docs/ipums_cps_parsing.md`, `docs/ipums_bronze_cli.md`; BEA silver 
 | `src/gold/` | tables of `config/gold/`: YAML content in, a plain SELECT out; knows nothing of dbt (D-103) |
 | `src/models/` | models as pure functions (D-74) |
 | `src/jobs/` | thin `click` CLIs over pipelines (`uv run python -m src.jobs.<name>`) |
-| `config/cleaning/<name>/` | one research (D-92): `extract.yaml`, `pipeline.yaml`, `source_profile.yaml` and, if its steps need them, `topcode/`, `deflators/`, `allocation/`; `crosswalks/` is shared; `occupations/` holds the settings of the code-table and task-table jobs, not a research; `psid/` holds only the PSID panel's `panel.yaml` (D-143) |
+| `config/cleaning/<name>/` | one research (D-92): `extract.yaml`, `pipeline.yaml`, `source_profile.yaml` and, if its steps need them, `topcode/`, `deflators/`, `allocation/`; `crosswalks/` is shared; `occupations/` holds the settings of the code-table and task-table jobs, not a research; `psid*/` is a PSID research with only `pipeline.yaml` (D-163) |
 | `config/parsing/<source>/` | the bronze column contract |
 | `config/gold/` | one YAML per research: its gold tables (D-100) |
 | `config/models/` | one YAML per model run: function, input marts, parameters |

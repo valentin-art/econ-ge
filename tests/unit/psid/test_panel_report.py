@@ -14,8 +14,9 @@ from src.pipelines import psid_panel_pipeline
 from tests.unit.psid.conftest import with_advice
 from tests.unit.psid.test_panel_job import family_frame
 
-PANEL = Path(__file__).resolve().parents[3] / "config" / "cleaning" / "psid"
+PANEL = Path(__file__).resolve().parents[3] / "config" / "parsing" / "psid"
 CONFIG = load_psid_panel(PANEL / "panel.yaml")
+pytestmark = pytest.mark.usefixtures("choices_root")
 # The last wave without a cross-section weight and the first with one.
 YEARS = (1996, 1997)
 # ER30001, interview, sequence number, relation, longitudinal and cross-section weight.

@@ -12,9 +12,10 @@ from src.cleaning.psid_reports import count_demographics
 from src.config.psid_panel import load_psid_panel
 from src.parsers.psid.checks import PsidCheckError
 from src.schemas.silver.psid_silver import validate_psid_silver
+from tests.unit.psid.default_choices import CHOICES
 
 ROOT = Path(__file__).resolve().parents[3]
-CONFIG = load_psid_panel(ROOT / "config" / "cleaning" / "psid" / "panel.yaml")
+CONFIG = load_psid_panel(ROOT / "config" / "parsing" / "psid" / "panel.yaml")
 
 PEOPLE_DEFAULTS = {
     "ER30001": 17,
@@ -553,7 +554,7 @@ def test_a_panel_without_the_optional_person_variables():
     ]
     assert result["sex"].to_list() == [None]
     assert result["_prov_sex_missing"].to_list() == [False]
-    repaired = repair_panel(result, config)
+    repaired = repair_panel(result, config, CHOICES)
     sex = count_demographics(repaired).filter(pl.col("variable") == "sex")
     assert sex.select("value", "persons", "share").rows() == [("missing", 1, 1.0)]
 

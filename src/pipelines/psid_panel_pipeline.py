@@ -17,6 +17,7 @@ from src.cleaning.psid_reports import (
     count_education_zeros,
     count_repairs,
 )
+from src.config.psid_choices import PsidChoices, load_psid_choices
 from src.config.psid_panel import SURVEY_YEARS, PsidPanelConfig, load_psid_panel
 from src.config.settings import PsidRootError
 from src.parsers.psid.checks import PsidCheckError
@@ -41,7 +42,11 @@ _INCOMPLETE = (
 
 
 def build_psid_panel(
-    bronze_dir: Path, silver_dir: Path, reports_dir: Path, config_path: Path
+    bronze_dir: Path,
+    silver_dir: Path,
+    reports_dir: Path,
+    panel_path: Path,
+    choices_path: Path,
 ) -> Iterator[tuple[str, bool]]:
     """Check every wave, repair them together, then write all or none, then the report.
 
@@ -58,10 +63,13 @@ def build_psid_panel(
             "`uv run python -m src.jobs.parse_psid_bronze` first.",
         )
     explained: set[str] = set()
+    path = panel_path
     try:
-        config = load_psid_panel(config_path)
+        config = load_psid_panel(path)
+        path = choices_path
+        choices = load_psid_choices(path)
     except Exception as error:
-        yield "\n".join(settings_lines(config_path, error, explained)), False
+        yield "\n".join(settings_lines(path, error, explained)), False
         yield NOT_WRITTEN, False
         return
 
@@ -94,7 +102,7 @@ def build_psid_panel(
         return
 
     try:
-        waves = _repair(waves, config)
+        waves = _repair(waves, config, choices)
     except BaseException as error:
         yield _failure("repair", error, explained), False
         yield NOT_WRITTEN, False
@@ -114,7 +122,10 @@ def build_psid_panel(
         subject = "psid"
         manifest = {
             "bronze_sha256": hashes,
-            "config_sha256": {config_path.name: sha256_file(config_path)},
+            "config_sha256": {
+                p.name: sha256_file(p) for p in (panel_path, choices_path)
+            },
+            "choices": choices.model_dump(),
             "output_sha256": outputs,
         }
         temporary = manifest_path.with_name(f"{MANIFEST_NAME}.tmp")
@@ -167,10 +178,10 @@ def _warnings(
 
 
 def _repair(
-    waves: dict[int, pl.DataFrame], config: PsidPanelConfig
+    waves: dict[int, pl.DataFrame], config: PsidPanelConfig, choices: PsidChoices
 ) -> dict[int, pl.DataFrame]:
     """Repair all waves together, then split and validate them again."""
-    panel = repair_panel(pl.concat(waves.values()), config)
+    panel = repair_panel(pl.concat(waves.values()), config, choices)
     return {
         year: validate_psid_silver(
             panel.filter(pl.col("survey_year") == year), "repair"

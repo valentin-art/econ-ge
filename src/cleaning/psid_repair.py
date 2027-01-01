@@ -10,19 +10,27 @@ from src.cleaning.psid_demographics import (
     is_head,
     is_spouse_with_record,
 )
+from src.config.psid_choices import PsidChoices
 from src.config.psid_panel import PsidPanelConfig, RepairRules
 
 
-def repair_panel(panel: pl.DataFrame, config: PsidPanelConfig) -> pl.DataFrame:
+def repair_panel(
+    panel: pl.DataFrame, config: PsidPanelConfig, choices: PsidChoices
+) -> pl.DataFrame:
     """All waves together, with the repaired columns and what follows from them."""
-    panel = repair_race(repair_age(panel, config.repair), config.repair)
-    panel = repair_educ(mark_educ_answers(panel), config.repair)
+    panel = repair_age(panel, config.repair, choices.age.corrected_from)
+    panel = repair_race(panel, config.repair)
+    panel = repair_educ(
+        mark_educ_answers(panel), config.repair, choices.education.min_answers
+    )
     panel = set_zero_years(panel, config)
     # Children are counted by the repaired age (D-154).
     return add_children(panel)
 
 
-def repair_age(panel: pl.DataFrame, rules: RepairRules) -> pl.DataFrame:
+def repair_age(
+    panel: pl.DataFrame, rules: RepairRules, corrected_from: int
+) -> pl.DataFrame:
     """`birth_year`, `age` and `_prov_age`, from one birth year per person (D-148)."""
     # The most frequent report; a tie goes to the latest report.
     most_frequent = (
@@ -43,7 +51,7 @@ def repair_age(panel: pl.DataFrame, rules: RepairRules) -> pl.DataFrame:
         .then(None)
         .when(pl.col("age_reported").is_null())
         .then(pl.lit("filled"))
-        .when(difference >= rules.corrected_from)
+        .when(difference >= corrected_from)
         .then(pl.lit("corrected"))
         .otherwise(pl.lit("reported"))
     )
@@ -121,12 +129,14 @@ def _fitted_answers(panel: pl.DataFrame, min_answers: int) -> pl.DataFrame:
     )
 
 
-def repair_educ(panel: pl.DataFrame, rules: RepairRules) -> pl.DataFrame:
+def repair_educ(
+    panel: pl.DataFrame, rules: RepairRules, min_answers: int
+) -> pl.DataFrame:
     """`educ_years`, `educ_group` and `_prov_educ_years` from the answers (D-150, D-157).
 
     Needs the repaired `age`. Drops `_educ_value`.
     """
-    fitted = _fitted_answers(panel, rules.educ_min_answers)
+    fitted = _fitted_answers(panel, min_answers)
     keys = ["person_id", "survey_year"]
     panel = panel.join(fitted, on=keys, how="left", maintain_order="left")
     own = pl.coalesce("_fitted", "educ_answer")

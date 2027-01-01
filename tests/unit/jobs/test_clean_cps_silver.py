@@ -105,9 +105,9 @@ steps:
 
 @pytest.fixture
 def research_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """Configs `one`, `two` and `bea`, and bronze 2000 and 2005."""
+    """Configs `one`, `two`, `bea` and `psid`, and bronze 2000 and 2005."""
     root = tmp_path / "config"
-    for name in ("one", "two", "bea"):
+    for name in ("one", "two", "bea", "psid"):
         (root / name).mkdir(parents=True)
         (root / name / "pipeline.yaml").write_text(PIPELINE)
         (root / name / "source_profile.yaml").write_text("kind: ipums_cps_asec\n")
@@ -208,6 +208,12 @@ def test_copy_name_is_both_hashes_and_the_copy_is_refreshed(
         ("nope", "unknown config 'nope'; available: ['one', 'two']"),
         ("crosswalks", "unknown config 'crosswalks'; available: ['one', 'two']"),
         ("bea", "'bea' is refused"),
+        (
+            "psid",
+            "config 'psid' is refused: it is a PSID research, run "
+            "src.jobs.build_psid_panel --config psid",
+        ),
+        ("psid_b", "config 'psid_b' is refused"),
     ],
 )
 def test_bad_config_name_is_an_error(

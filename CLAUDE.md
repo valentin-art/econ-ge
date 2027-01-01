@@ -11,8 +11,8 @@ CPI). Data flows one direction: raw -> bronze (parsed, schema-validated) -> silv
 model input (`data/model_input/`), with model outputs stored back for analysis. `src/` subpackages map onto those stages.
 Each research has its own folder `config/cleaning/<name>/` and builds `silver/<name>/` (D-92); `cps` is Katz-Murphy,
 `inequality` is `cps` with other top values (D-107). `crosswalks/` (shared tables) and `occupations/`
-(settings of the code-table and task-table jobs) there are not researches. `psid/` (the PSID panel)
-is not a CPS research; its silver is under `PSID_ROOT`, not `DATA_ROOT`.
+(settings of the code-table and task-table jobs) there are not researches. A folder `psid*/`
+is a PSID research (D-163); its silver is under `PSID_ROOT`, not `DATA_ROOT`.
 
 ## Setup
 
@@ -91,7 +91,7 @@ uv run python -m src.jobs.report_occupation_tasks          # after it; outputs/o
 
 # PSID bronze and silver: only the user runs them (D-134), with the container open and no agent session
 uv run python -m src.jobs.parse_psid_bronze              # PSID_ROOT/raw -> PSID_ROOT/bronze; --file, --force
-uv run python -m src.jobs.build_psid_panel                # PSID_ROOT/bronze -> PSID_ROOT/silver/psid, reports/psid
+uv run python -m src.jobs.build_psid_panel --config <name>  # PSID_ROOT/bronze -> silver/<name>, reports/<name>; default psid
 
 # Gold tables: config/gold/<name>.yaml -> committed dbt models and tests in generated/ (D-103)
 uv run python -m src.jobs.build_gold_models

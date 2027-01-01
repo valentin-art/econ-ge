@@ -13,9 +13,9 @@ from src.config.psid_panel import SURVEY_YEARS, load_psid_panel
 from src.config.settings import DataPaths, PsidPaths, settings
 from src.jobs.build_psid_panel import main
 from src.pipelines import psid_panel_pipeline
-from tests.unit.psid.conftest import with_advice
+from tests.unit.psid.conftest import with_advice, write_choices
 
-PANEL = Path(__file__).resolve().parents[3] / "config" / "cleaning" / "psid"
+PANEL = Path(__file__).resolve().parents[3] / "config" / "parsing" / "psid"
 CONFIG = load_psid_panel(PANEL / "panel.yaml")
 ALL_PASS = "".join(f"{year} pass\n" for year in SURVEY_YEARS)
 # A run that passes also writes the report.
@@ -25,6 +25,7 @@ INCOMPLETE = (
     'silver may be incomplete: use it only after a run that prints "silver written"\n'
 )
 MARKER = "QZJXK"
+pytestmark = pytest.mark.usefixtures("choices_root")
 
 
 def individual_frame() -> pl.DataFrame:
@@ -114,8 +115,8 @@ def family_path(bronze: Path, year: int) -> Path:
     return bronze / f"{CONFIG.waves.family_file[year]}.parquet"
 
 
-def invoke():
-    result = CliRunner().invoke(main, [])
+def invoke(*args):
+    result = CliRunner().invoke(main, list(args))
     return result.exit_code, result.stdout, result.stderr
 
 
@@ -124,12 +125,16 @@ def silver_bytes(psid_root: Path) -> dict[str, bytes]:
     return {path.name: path.read_bytes() for path in folder.iterdir()}
 
 
+def folder_bytes(folder: Path) -> dict[str, bytes]:
+    return {path.name: path.read_bytes() for path in folder.iterdir()}
+
+
 def sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def test_every_wave_is_written_with_a_manifest(
-    psid_root, bronze, monkeypatch, tmp_path
+    psid_root, bronze, choices_root, monkeypatch, tmp_path
 ):
     monkeypatch.setenv("DATA_ROOT", str(tmp_path / "data"))
     monkeypatch.setattr(settings, "paths", DataPaths())
@@ -149,7 +154,11 @@ def test_every_wave_is_written_with_a_manifest(
     manifest = yaml.safe_load((silver / "_MANIFEST.yaml").read_text("utf-8"))
     assert manifest == {
         "bronze_sha256": {path.name: sha256(path) for path in bronze.iterdir()},
-        "config_sha256": {"panel.yaml": sha256(PANEL / "panel.yaml")},
+        "config_sha256": {
+            "panel.yaml": sha256(PANEL / "panel.yaml"),
+            "pipeline.yaml": sha256(choices_root / "psid" / "pipeline.yaml"),
+        },
+        "choices": {"age": {"corrected_from": 2}, "education": {"min_answers": 3}},
         "output_sha256": {name: sha256(silver / name) for name in outputs},
     }
     assert not (tmp_path / "data").exists()
@@ -263,11 +272,93 @@ def test_the_ages_are_repaired_over_all_waves(psid_root, bronze):
         assert silver.height == 1
 
 
-def bad_ages(panel, config):
+def test_a_second_research_has_its_own_folders_and_choices(
+    psid_root, bronze, choices_root
+):
+    # Born 1950, so 33 in 1983; the reported 32 is 1 year away.
+    individual_frame().with_columns(
+        pl.lit(1950, pl.Int64).alias(CONFIG.by_wave.individual.birth_year[1983]),
+        pl.lit(32, pl.Int64).alias(CONFIG.by_wave.individual.age[1983]),
+    ).write_parquet(bronze / "IND2023ER.parquet")
+    write_choices(choices_root, "psid_b", corrected_from=1)
+    invoke()
+    silver, reports = psid_root / "silver", psid_root / "reports"
+    first = folder_bytes(silver / "psid"), folder_bytes(reports / "psid")
+
+    assert invoke("--config", "psid_b") == (0, DONE, "")
+
+    assert (folder_bytes(silver / "psid"), folder_bytes(reports / "psid")) == first
+    assert set(folder_bytes(reports / "psid_b")) == set(first[1])
+    for name, prov in (("psid", "reported"), ("psid_b", "corrected")):
+        row = pl.read_parquet(silver / name / "1983.parquet")
+        assert row.select("age", "age_reported", "_prov_age").row(0) == (33, 32, prov)
+
+
+@pytest.mark.parametrize("name", ["cps", "nope", "psid_c", "psid/../psid", ""])
+def test_an_unknown_config_makes_nothing(psid_root, bronze, choices_root, name):
+    # A folder that is not a PSID research, and one without its pipeline.yaml.
+    write_choices(choices_root, "cps")
+    (choices_root / "psid_c").mkdir()
+
+    expected = (
+        f"Error: unknown config {name!r}; available: ['psid']\n"
+        "What to do: Use one of these names. For a new PSID research, copy "
+        "config/cleaning/psid/ to a folder whose name starts with psid. A CPS research "
+        "is built by src.jobs.clean_cps_silver.\n"
+    )
+
+    assert invoke("--config", name) == (1, "", expected)
+    assert list(psid_root.iterdir()) == [bronze]
+
+
+def test_silver_linked_into_the_repository_is_refused(psid_root, bronze, choices_root):
+    write_choices(choices_root, "psid_b")
+    (psid_root / "silver").mkdir()
+    (psid_root / "silver" / "psid_b").symlink_to(PANEL)
+    inside = folder_bytes(PANEL)
+
+    code, out, err = invoke("--config", "psid_b")
+
+    assert (code, out) == (1, "")
+    assert err.startswith("Error: PSID_ROOT must be outside the repository\n")
+    assert folder_bytes(PANEL) == inside
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "problem"),
+    [
+        (
+            "corrected_from: 2",
+            "corrected_from: 0",
+            "age.corrected_from: Input should be greater than or equal to 1",
+        ),
+        (
+            "min_answers: 3",
+            "min_answers: 1",
+            "education.min_answers: Input should be greater than or equal to 2",
+        ),
+        ("min_answers: 3", "{}", "education.min_answers: Field required"),
+    ],
+)
+def test_a_mistake_in_the_choices(psid_root, bronze, choices_root, old, new, problem):
+    path = write_choices(choices_root, "psid_b")
+    text = path.read_text("utf-8")
+    assert old in text
+    # `{}` leaves the group without a key.
+    path.write_text(text.replace(old, new), encoding="utf-8")
+
+    line = f"psid_b/pipeline.yaml settings fail\n    {problem}"
+    expected = with_advice(line, "settings") + "\n" + NOT_WRITTEN
+
+    assert invoke("--config", "psid_b") == (1, expected, "")
+    assert list(psid_root.iterdir()) == [bronze]
+
+
+def bad_ages(panel, config, choices):
     return panel.with_columns(age=pl.lit(-1, pl.Int64))
 
 
-def explode_repair(panel, config):
+def explode_repair(panel, config, choices):
     raise ValueError(MARKER)
 
 

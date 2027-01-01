@@ -15,9 +15,25 @@ no figures from them. Page numbers are those of the codebook of `IND2023ER`.
 - **Years.** `survey_year` is the wave, `income_year` the year before it. The PSID asks about the previous year in every
   wave, also after 1997, when the interviews are two years apart.
 
-The names of the variables in each wave are in `config/cleaning/psid/panel.yaml` (D-21). Silver requires only the key and
+The names of the variables in each wave are in `config/parsing/psid/panel.yaml` (D-21). Silver requires only the key and
 the two weights (D-145). Other variables of the individual file that do not change between waves, such as `stratum` or
 `ER32006`, are listed in `person` and can be left out or added there.
+
+## Choices of a research
+
+A PSID research is a folder `config/cleaning/<name>/` whose name starts with `psid` (D-163). `build_psid_panel --config <name>` writes
+`silver/<name>/` and `reports/<name>/`, so a trial does not change the main panel, `psid`. The folder holds `pipeline.yaml`, the rules the
+user can change (D-164). The names and codes of `panel.yaml` are shared: a variable added there appears in every research.
+
+| Setting | What it decides | Allowed | In `psid` |
+|---|---|---|---|
+| `age.corrected_from` | from what difference to the repaired age a reported age is `corrected` ([Age](psid-demographics.md#age)) | whole number from 1 | 2 |
+| `education.min_answers` | from how many answers falls in education are smoothed ([Education](psid-demographics.md#education)) | whole number from 2 | 3 |
+
+- Every setting is required. The manifest of silver holds the values that were used.
+- A setting may change values, never columns, types or codes, so later steps work for every research. They take spouses from
+  `role`, never from relation codes.
+- The sample and the weight are not chosen here but in the gold tables, `config/gold/<name>.yaml`, as for the CPS (D-101).
 
 ## Rows and status
 

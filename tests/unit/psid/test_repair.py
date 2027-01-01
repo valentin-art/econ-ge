@@ -5,6 +5,7 @@ import pytest
 
 from src.cleaning.psid_repair import repair_age, repair_panel, repair_race
 from src.schemas.silver.psid_silver import validate_psid_silver
+from tests.unit.psid.default_choices import CHOICES
 from tests.unit.psid.test_panel import CONFIG, build
 
 
@@ -27,7 +28,7 @@ def person(years, ages=None, born=None, person_id=17001) -> pl.DataFrame:
 
 
 def repair(*frames: pl.DataFrame) -> pl.DataFrame:
-    return repair_age(pl.concat(frames), CONFIG.repair)
+    return repair_age(pl.concat(frames), CONFIG.repair, CHOICES.age.corrected_from)
 
 
 @pytest.mark.parametrize(
@@ -123,7 +124,9 @@ def test_the_limits_of_an_age(year, born, age):
 
 
 def test_an_age_code_999_is_filled():
-    result = repair_panel(build(1983, {"age": 999, "birth_year": 1950}), CONFIG)
+    result = repair_panel(
+        build(1983, {"age": 999, "birth_year": 1950}), CONFIG, CHOICES
+    )
 
     row = result.select("age_reported", "birth_year", "age", "_prov_age").row(0)
     assert row == (None, 1950, 33, "filled")
@@ -148,7 +151,7 @@ def test_a_wave_before_1983_has_no_birth_year_report():
 
 
 def test_born_in_the_survey_year_passes_the_schema():
-    result = repair_panel(build(1985, {"age": 1, "birth_year": 1985}), CONFIG)
+    result = repair_panel(build(1985, {"age": 1, "birth_year": 1985}), CONFIG, CHOICES)
 
     assert result["age"].to_list() == [0]
     assert validate_psid_silver(result, "1985").height == 1
@@ -172,7 +175,7 @@ def test_children_by_the_repaired_age_of_each_wave():
         {"ER30001": 18, "ER30002": 3, "relation_code": child, "age": 4},
     )
 
-    result = repair_panel(pl.concat([first, second]), CONFIG)
+    result = repair_panel(pl.concat([first, second]), CONFIG, CHOICES)
 
     assert result["age"].to_list() == [40, 17, 18, 15, 40, 3, 4]
     assert result["children_in_family"].to_list() == [2] * 7
@@ -296,7 +299,7 @@ def test_code_5_is_latino_only_to_2003(years, race):
         for year, code in zip(years, (5, 5, 1), strict=True)
     ]
 
-    result = repair_panel(pl.concat(frames), CONFIG)
+    result = repair_panel(pl.concat(frames), CONFIG, CHOICES)
 
     assert result["race3"].to_list() == [race] * 3
 
@@ -305,7 +308,7 @@ def test_a_row_outside_the_family_unit_is_repaired_too():
     first = build(1990, {"relation_code": 10}, reference_person_race3=2)
     second = build(1991, {"relation_code": 10, "sequence_number": 71})  # moved out
 
-    result = repair_panel(pl.concat([first, second]), CONFIG)
+    result = repair_panel(pl.concat([first, second]), CONFIG, CHOICES)
 
     # Age 40 in both: 1950 and 1951, the median rounded down is 1950.
     assert result["fu_status"].to_list() == ["in_fu", "moved_out"]
@@ -325,7 +328,7 @@ def test_a_child_takes_the_race_of_no_one_else():
     )
     second = build(1991, {"ER30002": 2, "relation_code": 10}, reference_person_race3=2)
 
-    result = repair_panel(pl.concat([first, second]), CONFIG)
+    result = repair_panel(pl.concat([first, second]), CONFIG, CHOICES)
 
     assert result["race3"].to_list() == [1, 2, None, 2]
     assert result["_prov_race3"].to_list() == ["reported", "filled", None, "reported"]

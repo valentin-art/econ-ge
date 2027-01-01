@@ -102,13 +102,11 @@ class PsidPaths(BaseSettings):
     def bronze(self) -> Path:
         return self._folder("bronze")
 
-    @property
-    def silver(self) -> Path:
-        return self._folder("silver/psid")
+    def silver(self, research: str) -> Path:
+        return self._folder(f"silver/{research}")
 
-    @property
-    def reports(self) -> Path:
-        return self._folder("reports/psid")
+    def reports(self, research: str) -> Path:
+        return self._folder(f"reports/{research}")
 
     def _folder(self, name: str) -> Path:
         if not self.root:

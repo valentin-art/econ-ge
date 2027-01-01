@@ -1,4 +1,5 @@
 # PSID panel (D-139 to D-143): per silver name, one variable per survey year.
+# Shared by all PSID researches (D-163); their choices are config/cleaning/<name>/pipeline.yaml.
 waves:
   family_file:
     1968: FAM1968
@@ -639,12 +640,9 @@ education:
       2009: {first: 1901, last: 2009}
 
 # The repair between waves (D-146). A birth year counts, and gives an age, from 0 to max_age
-# years; a reported age corrected_from years or more away from it is marked (D-148, D-154).
+# years, 1 to 125 (D-148, D-154).
 repair:
   max_age: 125
-  corrected_from: 2
-  # From this many own answers the years become the nearest non-decreasing series (D-150).
-  educ_min_answers: 3
   # A rise without a school date grows from an answer below this age; rows before the first
   # answer and empty rows after the last one are filled from it (D-157).
   educ_growth_age: 25

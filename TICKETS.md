@@ -156,7 +156,7 @@ settings the values of silver do not change. Each ticket updates the methodology
   `Value error, ` kept; the line number one too low; entries of the manifest not checked; a failed report counted as a failure; any
   `ValueError` printed as a text of the loader.
 
-- [ ] **99.3** *(M)* A PSID research is a folder, as for the CPS.
+- [x] **99.3** *(M)* A PSID research is a folder, as for the CPS.
 
   Files: `config/parsing/psid/panel.yaml` (moved from `config/cleaning/psid/`), `config/cleaning/psid/pipeline.yaml` (new), `src/config/psid_choices.py` (new), `src/config/psid_panel.py`, `src/config/settings.py`, `src/cleaning/psid_repair.py`, `src/pipelines/psid_panel_pipeline.py`, `src/jobs/build_psid_panel.py`, `src/jobs/clean_cps_silver.py`.
 
@@ -181,6 +181,11 @@ settings the values of silver do not change. Each ticket updates the methodology
   - Exact manifest; `silver/psid_b` as a symlink into the repository fails.
 
   Methodology: updated: `config/parsing/psid/panel.yaml`, `config/cleaning/psid/pipeline.yaml` (D-163; D-148, D-150)
+
+  **Done (2027-01-01):** as written. The choices are strict: `true`, `"3"` and `1.5` are not whole numbers. `clean_cps_silver` refuses every name that starts with `psid`.
+  Apart from its header and the two moved keys, `panel.yaml` is unchanged. The size check counts the move as 1364 lines; without it `src` and `config` change by about 170. The notebooks `ep95` to
+  `ep98` need the new path (the user). Hand mutations, each failed a test: `corrected_from` fixed at 2; the name not checked; `psid` not refused by the CPS job;
+  `max_age` without limits; `min_answers` from 1.
 
 - [ ] **99.4** *(M)* Choices for education.
 
