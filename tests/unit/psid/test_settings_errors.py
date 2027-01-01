@@ -10,11 +10,11 @@ from src.config.settings import settings
 from src.jobs.build_psid_panel import main as panel_job
 from src.jobs.parse_psid_bronze import main as bronze_job
 from tests.unit.psid.conftest import with_advice
-from tests.unit.psid.default_choices import DEFAULT_CHOICES
+from tests.unit.psid.default_options import DEFAULT_OPTIONS
 
 PANEL = Path(__file__).resolve().parents[3] / "config" / "parsing" / "psid"
 PANEL_TEXT = (PANEL / "panel.yaml").read_text(encoding="utf-8")
-CHOICES_TEXT = yaml.safe_dump(DEFAULT_CHOICES)
+OPTIONS_TEXT = yaml.safe_dump(DEFAULT_OPTIONS)
 MARKER = "QZJXK"
 NOT_WRITTEN = "silver not written; an earlier version, if any, is unchanged\n"
 VARIABLES = "files:\n  FAM1968:\n    variables: [V2]\n"
@@ -33,7 +33,7 @@ def run_job(job, name, content, monkeypatch, tmp_path):
     path.parent.mkdir(parents=True)
     # The panel job accepts a research only by its pipeline.yaml.
     if job is panel_job:
-        (root / "psid" / "pipeline.yaml").write_text(CHOICES_TEXT, encoding="utf-8")
+        (root / "psid" / "pipeline.yaml").write_text(OPTIONS_TEXT, encoding="utf-8")
     if content is not None:
         path.write_bytes(content if isinstance(content, bytes) else content.encode())
     monkeypatch.setattr(settings, "parsing_config_root", root)

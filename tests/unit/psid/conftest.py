@@ -8,7 +8,7 @@ import yaml
 
 from src.config.settings import PsidPaths, settings
 from src.parsers.psid.messages import ADVICE
-from tests.unit.psid.default_choices import DEFAULT_CHOICES
+from tests.unit.psid.default_options import DEFAULT_OPTIONS
 
 # (type, name, start, end)
 FOUR_VARIABLES = (
@@ -27,20 +27,20 @@ def with_advice(line: str, check: str) -> str:
     )
 
 
-def write_choices(root: Path, name: str, **age: int) -> Path:
-    """`<name>/pipeline.yaml` under `root`: the default choices, `age` keys replaced."""
-    choices = {**DEFAULT_CHOICES, "age": {**DEFAULT_CHOICES["age"], **age}}
+def write_options(root: Path, name: str, **age: int) -> Path:
+    """`<name>/pipeline.yaml` under `root`: the default options, `age` keys replaced."""
+    options = {**DEFAULT_OPTIONS, "age": {**DEFAULT_OPTIONS["age"], **age}}
     path = root / name / "pipeline.yaml"
     path.parent.mkdir(parents=True)
-    path.write_text(yaml.safe_dump(choices), encoding="utf-8")
+    path.write_text(yaml.safe_dump(options), encoding="utf-8")
     return path
 
 
 @pytest.fixture
-def choices_root(monkeypatch, tmp_path):
+def options_root(monkeypatch, tmp_path):
     """The job reads these, so a user who edits the shipped file breaks none of them."""
     root = tmp_path / "cleaning"
-    write_choices(root, "psid")
+    write_options(root, "psid")
     monkeypatch.setattr(settings, "cleaning_config_root", root)
     return root
 

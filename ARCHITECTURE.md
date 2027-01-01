@@ -75,7 +75,7 @@ panic may write its own text to stderr. Agents never run it on the data. Rules:
 **PSID silver (D-139..D-143, D-145, D-146).** `src.jobs.build_psid_panel` reads PSID bronze and writes
 `PSID_ROOT/silver/<name>/{survey_year}.parquet`, one row per person and wave, and a report in
 `PSID_ROOT/reports/<name>/`; `_MANIFEST.yaml` beside silver holds the sha256 of its inputs and outputs and
-the choices. `--config <name>` (default `psid`) is a folder `config/cleaning/psid*/` with the choices of one
+the options. `--config <name>` (default `psid`) is a folder `config/cleaning/psid*/` with the options of one
 research in `pipeline.yaml` (D-163, D-164).
 It has its own small pipeline, schema and table of names and codes
 (`config/parsing/psid/panel.yaml`, shared by all PSID researches), shares no code path with the CPS, and writes nothing unless every

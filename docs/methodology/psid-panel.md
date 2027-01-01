@@ -19,13 +19,13 @@ The names of the variables in each wave are in `config/parsing/psid/panel.yaml` 
 the two weights (D-145). Other variables of the individual file that do not change between waves, such as `stratum` or
 `ER32006`, are listed in `person` and can be left out or added there.
 
-## Choices of a research
+## Options of a research
 
 A PSID research is a folder `config/cleaning/<name>/` whose name starts with `psid` (D-163). `build_psid_panel --config <name>` writes
 `silver/<name>/` and `reports/<name>/`, so a trial does not change the main panel, `psid`. The folder holds `pipeline.yaml`, the rules the
 user can change (D-164). The names and codes of `panel.yaml` are shared: a variable added there appears in every research.
 
-| Setting | What it decides | Allowed | In `psid` |
+| Option | What it decides | Allowed | In `psid` |
 |---|---|---|---|
 | `age.corrected_from` | from what difference to the repaired age a reported age is `corrected` ([Age](psid-demographics.md#age)) | whole number from 1 | 2 |
 | `education.min_answers` | from how many answers falls in education are smoothed ([Education](psid-demographics.md#education)) | whole number from 2, or `never` | 3 |
@@ -33,8 +33,8 @@ user can change (D-164). The names and codes of `panel.yaml` are shared: a varia
 | `education.fill_from_age` | from what age years are filled in before the first answer, after the last one and for persons with zero years | 0–125, not below `grow_before_age` | 25 |
 | `education.zero_years` | whether a reference person or spouse whose only answer is "no schooling" gets 0 years | `own_answer`, `missing` | `own_answer` |
 
-- Every setting is required. The manifest of silver holds the values that were used.
-- A setting may change values, never columns, types or codes, so later steps work for every research. They take spouses from
+- Every option is required. The manifest of silver holds the values that were used, under `options`.
+- An option may change values, never columns, types or codes, so later steps work for every research. They take spouses from
   `role`, never from relation codes.
 - The sample and the weight are not chosen here but in the gold tables, `config/gold/<name>.yaml`, as for the CPS (D-101).
 

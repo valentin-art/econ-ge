@@ -15,8 +15,8 @@ import pytest
 
 from src.cleaning.psid_reports import count_education_zeros
 from src.cleaning.psid_repair import _nearest_series, repair_panel
-from src.config.psid_choices import PsidChoices
-from tests.unit.psid.default_choices import CHOICES, DEFAULT_CHOICES
+from src.config.psid_options import PsidOptions
+from tests.unit.psid.default_options import OPTIONS, DEFAULT_OPTIONS
 from tests.unit.psid.test_educ_answers import record
 from tests.unit.psid.test_panel import CONFIG
 
@@ -34,18 +34,18 @@ def row(year, code=12, born=1940, who="head", age=None, **rest):
     )
 
 
-def chosen(**education) -> PsidChoices:
-    """The shipped choices with some education keys changed."""
-    changed = {**DEFAULT_CHOICES["education"], **education}
-    return PsidChoices.model_validate({**DEFAULT_CHOICES, "education": changed})
+def chosen(**education) -> PsidOptions:
+    """The shipped options with some education keys changed."""
+    changed = {**DEFAULT_OPTIONS["education"], **education}
+    return PsidOptions.model_validate({**DEFAULT_OPTIONS, "education": changed})
 
 
-def repaired(*rows, choices=CHOICES) -> pl.DataFrame:
-    return repair_panel(pl.concat(rows), CONFIG, choices)
+def repaired(*rows, options=OPTIONS) -> pl.DataFrame:
+    return repair_panel(pl.concat(rows), CONFIG, options)
 
 
-def years(*rows, choices=CHOICES) -> list:
-    return repaired(*rows, choices=choices)["educ_years"].to_list()
+def years(*rows, options=OPTIONS) -> list:
+    return repaired(*rows, options=options)["educ_years"].to_list()
 
 
 def degree(year) -> dict[str, Any]:
@@ -447,14 +447,14 @@ def test_zero_years_of_one_person_only():
 def test_smoothing_from_the_chosen_number_of_answers(min_answers, expected):
     rows = (row(1976 + n, code, who="other") for n, code in enumerate((12, 10, 12)))
 
-    assert years(*rows, choices=chosen(min_answers=min_answers)) == expected
+    assert years(*rows, options=chosen(min_answers=min_answers)) == expected
 
 
 @pytest.mark.parametrize(("min_answers", "expected"), [(3, [12, 10]), (2, [10, 10])])
 def test_two_answers_are_smoothed_only_from_2(min_answers, expected):
     rows = (row(1976, 12, who="other"), row(1977, 10, who="other"))
 
-    assert years(*rows, choices=chosen(min_answers=min_answers)) == expected
+    assert years(*rows, options=chosen(min_answers=min_answers)) == expected
 
 
 @pytest.mark.parametrize(
@@ -471,7 +471,7 @@ def test_answers_as_given_still_grow(min_answers, expected):
         row(1982, 14, 1957, **NEW),
     )
 
-    assert years(*rows, choices=chosen(min_answers=min_answers)) == expected
+    assert years(*rows, options=chosen(min_answers=min_answers)) == expected
 
 
 @pytest.mark.parametrize(
@@ -486,7 +486,7 @@ def test_answers_as_given_keep_their_school_date(min_answers, expected):
         row(1986, 12, **NEW),
     )
 
-    assert years(*rows, choices=chosen(min_answers=min_answers)) == expected
+    assert years(*rows, options=chosen(min_answers=min_answers)) == expected
 
 
 @pytest.mark.parametrize(
@@ -505,7 +505,7 @@ def test_the_chosen_age_of_growth(grow_before_age, date, expected):
         row(1985, 16, 1959, **degree(date)),
     )
 
-    assert years(*rows, choices=chosen(grow_before_age=grow_before_age)) == expected
+    assert years(*rows, options=chosen(grow_before_age=grow_before_age)) == expected
 
 
 @pytest.mark.parametrize(
@@ -515,19 +515,19 @@ def test_the_chosen_age_of_growth(grow_before_age, date, expected):
 def test_growth_from_an_answer_at_27(grow_before_age, expected):
     rows = (row(year, code, 1945) for year, code in ((1972, 12), (1973, 0)))
     later = (row(year, code, 1945) for year, code in ((1974, 0), (1975, 14)))
-    choices = chosen(grow_before_age=grow_before_age, fill_from_age=30)
+    options = chosen(grow_before_age=grow_before_age, fill_from_age=30)
 
-    assert years(*rows, *later, choices=choices) == expected
+    assert years(*rows, *later, options=options) == expected
 
 
 @pytest.mark.parametrize(("age", "filled"), [(29, None), (30, 12)])
 def test_the_chosen_age_of_filling(age, filled):
-    choices = chosen(fill_from_age=30)
+    options = chosen(fill_from_age=30)
     born = 1969 - age
-    before = years(row(1969, 0, born), row(1975, 12, born), choices=choices)
+    before = years(row(1969, 0, born), row(1975, 12, born), options=options)
     born = 1977 - age
     after = years(
-        row(1976, 12, born, **NEW), row(1977, 0, born, **COPY), choices=choices
+        row(1976, 12, born, **NEW), row(1977, 0, born, **COPY), options=options
     )
 
     assert before == [filled, 12]
@@ -548,13 +548,13 @@ def zero_rows():
     [(25, [None, 0, 0, 0]), (30, [None, 0, None, 0])],
 )
 def test_zero_years_of_other_rows_from_the_age_of_filling(fill_from_age, expected):
-    assert years(*zero_rows(), choices=chosen(fill_from_age=fill_from_age)) == expected
+    assert years(*zero_rows(), options=chosen(fill_from_age=fill_from_age)) == expected
 
 
 @pytest.mark.parametrize("fill_from_age", [25, 30])
 def test_missing_gives_nobody_zero_years(fill_from_age):
-    choices = chosen(zero_years="missing", fill_from_age=fill_from_age)
-    rows = repaired(*zero_rows(), choices=choices)
+    options = chosen(zero_years="missing", fill_from_age=fill_from_age)
+    rows = repaired(*zero_rows(), options=options)
 
     for column in ("educ_years", "educ_group", "_prov_educ_years"):
         assert rows[column].to_list() == [None] * 4
@@ -565,4 +565,4 @@ def test_missing_gives_nobody_zero_years(fill_from_age):
 def test_missing_keeps_the_answer_of_another_wave():
     rows = (row(1976, 0, **NEW), row(1985, 8))
 
-    assert years(*rows, choices=chosen(zero_years="missing")) == [8, 8]
+    assert years(*rows, options=chosen(zero_years="missing")) == [8, 8]

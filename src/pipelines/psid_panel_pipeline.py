@@ -17,7 +17,7 @@ from src.cleaning.psid_reports import (
     count_education_zeros,
     count_repairs,
 )
-from src.config.psid_choices import PsidChoices, load_psid_choices
+from src.config.psid_options import PsidOptions, load_psid_options
 from src.config.psid_panel import SURVEY_YEARS, PsidPanelConfig, load_psid_panel
 from src.config.settings import PsidRootError
 from src.parsers.psid.checks import PsidCheckError
@@ -46,7 +46,7 @@ def build_psid_panel(
     silver_dir: Path,
     reports_dir: Path,
     panel_path: Path,
-    choices_path: Path,
+    options_path: Path,
 ) -> Iterator[tuple[str, bool]]:
     """Check every wave, repair them together, then write all or none, then the report.
 
@@ -66,8 +66,8 @@ def build_psid_panel(
     path = panel_path
     try:
         config = load_psid_panel(path)
-        path = choices_path
-        choices = load_psid_choices(path)
+        path = options_path
+        options = load_psid_options(path)
     except Exception as error:
         yield "\n".join(settings_lines(path, error, explained)), False
         yield NOT_WRITTEN, False
@@ -102,7 +102,7 @@ def build_psid_panel(
         return
 
     try:
-        waves = _repair(waves, config, choices)
+        waves = _repair(waves, config, options)
     except BaseException as error:
         yield _failure("repair", error, explained), False
         yield NOT_WRITTEN, False
@@ -123,9 +123,9 @@ def build_psid_panel(
         manifest = {
             "bronze_sha256": hashes,
             "config_sha256": {
-                p.name: sha256_file(p) for p in (panel_path, choices_path)
+                p.name: sha256_file(p) for p in (panel_path, options_path)
             },
-            "choices": choices.model_dump(),
+            "options": options.model_dump(),
             "output_sha256": outputs,
         }
         temporary = manifest_path.with_name(f"{MANIFEST_NAME}.tmp")
@@ -178,10 +178,10 @@ def _warnings(
 
 
 def _repair(
-    waves: dict[int, pl.DataFrame], config: PsidPanelConfig, choices: PsidChoices
+    waves: dict[int, pl.DataFrame], config: PsidPanelConfig, options: PsidOptions
 ) -> dict[int, pl.DataFrame]:
     """Repair all waves together, then split and validate them again."""
-    panel = repair_panel(pl.concat(waves.values()), config, choices)
+    panel = repair_panel(pl.concat(waves.values()), config, options)
     return {
         year: validate_psid_silver(
             panel.filter(pl.col("survey_year") == year), "repair"

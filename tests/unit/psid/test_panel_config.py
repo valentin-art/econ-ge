@@ -689,8 +689,8 @@ BROKEN = {
         lambda c: c["repair"].update(max_age=0),
         "repair.max_age",
     ),
-    # A choice of a research, not of the shared table (D-163).
-    "choice of a research": (
+    # An option of a research, not of the shared table (D-163).
+    "option of a research": (
         lambda c: c["repair"].update(corrected_from=2),
         "repair.corrected_from",
     ),

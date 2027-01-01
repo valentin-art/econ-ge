@@ -16,7 +16,7 @@ from src.cleaning.psid_panel import build_wave
 from src.cleaning.psid_repair import repair_panel
 from src.parsers.psid.checks import PsidCheckError
 from src.schemas.silver.psid_silver import validate_psid_silver
-from tests.unit.psid.default_choices import CHOICES
+from tests.unit.psid.default_options import OPTIONS
 from tests.unit.psid.test_panel import (
     CONFIG,
     bronze,
@@ -111,7 +111,7 @@ def test_a_wave_without_an_age_variable_gives_null():
     ],
 )
 def test_the_schema_refuses_a_value_out_of_range(column, value):
-    frame = repair_panel(build(1983, {}), CONFIG, CHOICES)
+    frame = repair_panel(build(1983, {}), CONFIG, OPTIONS)
     changed = frame.with_columns(pl.lit(value, frame.schema[column]).alias(column))
 
     with pytest.raises(PsidCheckError) as error:
@@ -218,7 +218,7 @@ def test_the_wave_keeps_the_code_behind_missing_years():
     ],
 )
 def test_the_schema_refuses_bad_education(column, value):
-    frame = repair_panel(build(1983, {}), CONFIG, CHOICES)
+    frame = repair_panel(build(1983, {}), CONFIG, OPTIONS)
     changed = frame.with_columns(pl.lit(value, frame.schema[column]).alias(column))
 
     with pytest.raises(PsidCheckError) as error:
@@ -425,7 +425,7 @@ def test_a_family_variable_of_another_dtype_fails(name):
     ],
 )
 def test_the_schema_refuses_a_family_value_out_of_range(column, value):
-    frame = repair_panel(build(1983, {}), CONFIG, CHOICES)
+    frame = repair_panel(build(1983, {}), CONFIG, OPTIONS)
     changed = frame.with_columns(pl.lit(value, frame.schema[column]).alias(column))
 
     with pytest.raises(PsidCheckError) as error:
@@ -450,7 +450,7 @@ def test_children_of_each_family_unit():
     ]
     people = [{"ER30002": n} | person for n, person in enumerate(people, 1)]
 
-    result = repair_panel(build(1985, *people, numbers=(500, 502)), CONFIG, CHOICES)
+    result = repair_panel(build(1985, *people, numbers=(500, 502)), CONFIG, OPTIONS)
 
     assert result["ER30002"].to_list() == list(range(1, 11))
     assert result["children_in_family"].to_list() == [2] * 6 + [None, None, 0, 0]
@@ -472,7 +472,7 @@ def test_a_person_outside_the_family_unit_is_never_a_child():
 
 
 def test_the_schema_refuses_a_negative_number_of_children():
-    changed = repair_panel(build(1983, {}), CONFIG, CHOICES).with_columns(
+    changed = repair_panel(build(1983, {}), CONFIG, OPTIONS).with_columns(
         children_in_family=pl.lit(-1, pl.Int64)
     )
 

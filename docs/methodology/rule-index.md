@@ -145,7 +145,7 @@ Step names are those of `config/cleaning/cps/pipeline.yaml` and `config/cleaning
 | `role` | [Reference person and spouse](psid-panel.md#reference-person-and-spouse) | D-142, D-147 | `config/parsing/psid/panel.yaml`, `src/cleaning/psid_panel.py` |
 | `sample` | [Samples](psid-panel.md#samples) | D-139 | `config/parsing/psid/panel.yaml` |
 | `weight_long`, `weight_cross` | [Weights](psid-panel.md#weights) | D-140 | `config/parsing/psid/panel.yaml` |
-| What a PSID research chooses | [Choices of a research](psid-panel.md#choices-of-a-research) | D-163, D-164 | `config/cleaning/<name>/pipeline.yaml`, `src/config/psid_choices.py` |
+| Options of a PSID research | [Options of a research](psid-panel.md#options-of-a-research) | D-163, D-164 | `config/cleaning/<name>/pipeline.yaml`, `src/config/psid_options.py` |
 | Repair between waves | [Repair between waves](psid-panel.md#repair-between-waves) | D-146 | `src/cleaning/psid_repair.py`, `src/pipelines/psid_panel_pipeline.py` |
 | Age of the PSID from one birth year | [Age](psid-demographics.md#age) | D-148, D-154 | `src/cleaning/psid_repair.py`, `config/parsing/psid/panel.yaml` |
 | `race3` of the PSID: value of the wave, and one a person | [Race](psid-demographics.md#race) | D-151, D-155 | `src/cleaning/psid_demographics.py`, `src/cleaning/psid_repair.py`, `config/parsing/psid/panel.yaml` |

@@ -466,7 +466,7 @@ analysis, the open questions and the tickets belong to the start of each phase.
   repair, a single odd first or last answer is marked there, the zeros that stay are reported by birth decade and sample, the repaired values are
   reported per wave, and the filled education is compared with the categories of 1969–1974.
 
-## Phase EP-99. PSID job messages and user choices
+## Phase EP-99. PSID job messages and user options
 
 - **Goal:** a user who knows the commands but not the code can act on every line of the PSID jobs, and can make
   the methodological choices that are theirs in the PSID settings.

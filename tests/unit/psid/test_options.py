@@ -1,4 +1,4 @@
-"""The choices of a PSID research (D-163). The shipped values are pinned here only."""
+"""The options of a PSID research (D-163). The shipped values are pinned here only."""
 
 import re
 from copy import deepcopy
@@ -8,8 +8,8 @@ import pytest
 import yaml
 from pydantic import ValidationError
 
-from src.config.psid_choices import load_psid_choices
-from tests.unit.psid.default_choices import DEFAULT_CHOICES
+from src.config.psid_options import load_psid_options
+from tests.unit.psid.default_options import DEFAULT_OPTIONS
 
 ROOT = Path(__file__).resolve().parents[3]
 SHIPPED = ROOT / "config" / "cleaning" / "psid" / "pipeline.yaml"
@@ -18,11 +18,11 @@ SHIPPED = ROOT / "config" / "cleaning" / "psid" / "pipeline.yaml"
 def load(tmp_path: Path, text: str):
     path = tmp_path / "pipeline.yaml"
     path.write_text(text, encoding="utf-8")
-    return load_psid_choices(path)
+    return load_psid_options(path)
 
 
-def test_the_shipped_choices():
-    assert load_psid_choices(SHIPPED).model_dump() == DEFAULT_CHOICES
+def test_the_shipped_options():
+    assert load_psid_options(SHIPPED).model_dump() == DEFAULT_OPTIONS
 
 
 def test_the_lowest_allowed_values(tmp_path):
@@ -52,8 +52,8 @@ def test_the_lowest_allowed_values(tmp_path):
         ("age", "unknown_key", 1),
     ],
 )
-def test_a_bad_choice_names_the_key(tmp_path, group, key, value):
-    payload = deepcopy(DEFAULT_CHOICES)
+def test_a_bad_option_names_the_key(tmp_path, group, key, value):
+    payload = deepcopy(DEFAULT_OPTIONS)
     payload[group][key] = value
 
     with pytest.raises(ValueError, match=re.escape(f"{group}.{key}")):
@@ -62,7 +62,7 @@ def test_a_bad_choice_names_the_key(tmp_path, group, key, value):
 
 @pytest.mark.parametrize("value", ["never", 4])
 def test_min_answers_takes_never_or_a_number(tmp_path, value):
-    payload = deepcopy(DEFAULT_CHOICES)
+    payload = deepcopy(DEFAULT_OPTIONS)
     payload["education"]["min_answers"] = value
 
     assert load(tmp_path, yaml.safe_dump(payload)).education.min_answers == value
@@ -70,7 +70,7 @@ def test_min_answers_takes_never_or_a_number(tmp_path, value):
 
 @pytest.mark.parametrize("value", [1, True, "3", 2.5, "QZJXK", None, [3]])
 def test_a_bad_min_answers_gives_one_message(tmp_path, value):
-    payload = deepcopy(DEFAULT_CHOICES)
+    payload = deepcopy(DEFAULT_OPTIONS)
     payload["education"]["min_answers"] = value
 
     with pytest.raises(ValidationError) as error:
@@ -85,7 +85,7 @@ def test_a_bad_min_answers_gives_one_message(tmp_path, value):
 
 
 def test_filling_must_not_start_before_growth_ends(tmp_path):
-    payload = deepcopy(DEFAULT_CHOICES)
+    payload = deepcopy(DEFAULT_OPTIONS)
     payload["education"]["fill_from_age"] = 24
 
     message = (
@@ -107,7 +107,7 @@ def test_filling_must_not_start_before_growth_ends(tmp_path):
     ],
 )
 def test_every_key_is_required(tmp_path, group, key):
-    payload = deepcopy(DEFAULT_CHOICES)
+    payload = deepcopy(DEFAULT_OPTIONS)
     del payload[group][key]
 
     with pytest.raises(ValueError, match=re.escape(f"{group}.{key}")):
@@ -115,7 +115,7 @@ def test_every_key_is_required(tmp_path, group, key):
 
 
 def test_a_key_written_twice_is_refused(tmp_path):
-    text = yaml.safe_dump(DEFAULT_CHOICES) + "age: {corrected_from: 3}\n"
+    text = yaml.safe_dump(DEFAULT_OPTIONS) + "age: {corrected_from: 3}\n"
 
     with pytest.raises(ValueError, match="duplicate keys"):
         load(tmp_path, text)

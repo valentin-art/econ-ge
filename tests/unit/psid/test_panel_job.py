@@ -13,7 +13,7 @@ from src.config.psid_panel import SURVEY_YEARS, load_psid_panel
 from src.config.settings import DataPaths, PsidPaths, settings
 from src.jobs.build_psid_panel import main
 from src.pipelines import psid_panel_pipeline
-from tests.unit.psid.conftest import with_advice, write_choices
+from tests.unit.psid.conftest import with_advice, write_options
 
 PANEL = Path(__file__).resolve().parents[3] / "config" / "parsing" / "psid"
 CONFIG = load_psid_panel(PANEL / "panel.yaml")
@@ -25,7 +25,7 @@ INCOMPLETE = (
     'silver may be incomplete: use it only after a run that prints "silver written"\n'
 )
 MARKER = "QZJXK"
-pytestmark = pytest.mark.usefixtures("choices_root")
+pytestmark = pytest.mark.usefixtures("options_root")
 
 
 def individual_frame() -> pl.DataFrame:
@@ -134,7 +134,7 @@ def sha256(path: Path) -> str:
 
 
 def test_every_wave_is_written_with_a_manifest(
-    psid_root, bronze, choices_root, monkeypatch, tmp_path
+    psid_root, bronze, options_root, monkeypatch, tmp_path
 ):
     monkeypatch.setenv("DATA_ROOT", str(tmp_path / "data"))
     monkeypatch.setattr(settings, "paths", DataPaths())
@@ -156,9 +156,9 @@ def test_every_wave_is_written_with_a_manifest(
         "bronze_sha256": {path.name: sha256(path) for path in bronze.iterdir()},
         "config_sha256": {
             "panel.yaml": sha256(PANEL / "panel.yaml"),
-            "pipeline.yaml": sha256(choices_root / "psid" / "pipeline.yaml"),
+            "pipeline.yaml": sha256(options_root / "psid" / "pipeline.yaml"),
         },
-        "choices": {
+        "options": {
             "age": {"corrected_from": 2},
             "education": {
                 "min_answers": 3,
@@ -280,15 +280,15 @@ def test_the_ages_are_repaired_over_all_waves(psid_root, bronze):
         assert silver.height == 1
 
 
-def test_a_second_research_has_its_own_folders_and_choices(
-    psid_root, bronze, choices_root
+def test_a_second_research_has_its_own_folders_and_options(
+    psid_root, bronze, options_root
 ):
     # Born 1950, so 33 in 1983; the reported 32 is 1 year away.
     individual_frame().with_columns(
         pl.lit(1950, pl.Int64).alias(CONFIG.by_wave.individual.birth_year[1983]),
         pl.lit(32, pl.Int64).alias(CONFIG.by_wave.individual.age[1983]),
     ).write_parquet(bronze / "IND2023ER.parquet")
-    write_choices(choices_root, "psid_b", corrected_from=1)
+    write_options(options_root, "psid_b", corrected_from=1)
     invoke()
     silver, reports = psid_root / "silver", psid_root / "reports"
     first = folder_bytes(silver / "psid"), folder_bytes(reports / "psid")
@@ -303,10 +303,10 @@ def test_a_second_research_has_its_own_folders_and_choices(
 
 
 @pytest.mark.parametrize("name", ["cps", "nope", "psid_c", "psid/../psid", ""])
-def test_an_unknown_config_makes_nothing(psid_root, bronze, choices_root, name):
+def test_an_unknown_config_makes_nothing(psid_root, bronze, options_root, name):
     # A folder that is not a PSID research, and one without its pipeline.yaml.
-    write_choices(choices_root, "cps")
-    (choices_root / "psid_c").mkdir()
+    write_options(options_root, "cps")
+    (options_root / "psid_c").mkdir()
 
     expected = (
         f"Error: unknown config {name!r}; available: ['psid']\n"
@@ -319,8 +319,8 @@ def test_an_unknown_config_makes_nothing(psid_root, bronze, choices_root, name):
     assert list(psid_root.iterdir()) == [bronze]
 
 
-def test_silver_linked_into_the_repository_is_refused(psid_root, bronze, choices_root):
-    write_choices(choices_root, "psid_b")
+def test_silver_linked_into_the_repository_is_refused(psid_root, bronze, options_root):
+    write_options(options_root, "psid_b")
     (psid_root / "silver").mkdir()
     (psid_root / "silver" / "psid_b").symlink_to(PANEL)
     inside = folder_bytes(PANEL)
@@ -348,8 +348,8 @@ def test_silver_linked_into_the_repository_is_refused(psid_root, bronze, choices
         ("min_answers: 3", "", "education.min_answers: Field required"),
     ],
 )
-def test_a_mistake_in_the_choices(psid_root, bronze, choices_root, old, new, problem):
-    path = write_choices(choices_root, "psid_b")
+def test_a_mistake_in_the_options(psid_root, bronze, options_root, old, new, problem):
+    path = write_options(options_root, "psid_b")
     text = path.read_text("utf-8")
     assert old in text
     # An empty new text drops the key.
@@ -362,11 +362,11 @@ def test_a_mistake_in_the_choices(psid_root, bronze, choices_root, old, new, pro
     assert list(psid_root.iterdir()) == [bronze]
 
 
-def bad_ages(panel, config, choices):
+def bad_ages(panel, config, options):
     return panel.with_columns(age=pl.lit(-1, pl.Int64))
 
 
-def explode_repair(panel, config, choices):
+def explode_repair(panel, config, options):
     raise ValueError(MARKER)
 
 

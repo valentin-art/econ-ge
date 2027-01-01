@@ -1,4 +1,4 @@
-"""What the user of a PSID research chooses, `config/cleaning/<name>/pipeline.yaml` (D-163)."""
+"""The options of a PSID research, `config/cleaning/<name>/pipeline.yaml` (D-163)."""
 
 from pathlib import Path
 from typing import Literal
@@ -14,11 +14,11 @@ class _Strict(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
 
 
-class AgeChoices(_Strict):
+class AgeOptions(_Strict):
     corrected_from: int = Field(ge=1)
 
 
-class EducationChoices(_Strict):
+class EducationOptions(_Strict):
     min_answers: int | Literal["never"]
     grow_before_age: int = Field(ge=0, le=125)
     fill_from_age: int = Field(ge=0, le=125)
@@ -34,7 +34,7 @@ class EducationChoices(_Strict):
         raise ValueError("must be a whole number from 2, or never")
 
     @model_validator(mode="after")
-    def check_ages(self) -> "EducationChoices":
+    def check_ages(self) -> "EducationOptions":
         # A child would get the education of the adult (D-164).
         if self.fill_from_age < self.grow_before_age:
             raise ValueError(
@@ -44,18 +44,18 @@ class EducationChoices(_Strict):
         return self
 
 
-class PsidChoices(_Strict):
-    """No defaults: a research states every choice."""
+class PsidOptions(_Strict):
+    """No defaults: a research states every option."""
 
-    age: AgeChoices
-    education: EducationChoices
+    age: AgeOptions
+    education: EducationOptions
 
 
-def load_psid_choices(path: Path) -> PsidChoices:
-    """Read the choices of one research.
+def load_psid_options(path: Path) -> PsidOptions:
+    """Read the options of one research.
 
     Raises:
         ValueError: an unknown, missing or repeated key, or a value out of range.
     """
     payload = yaml.load(path.read_text(encoding="utf-8"), Loader=UniqueKeyLoader)
-    return PsidChoices.model_validate(payload)
+    return PsidOptions.model_validate(payload)

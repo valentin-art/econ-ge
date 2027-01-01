@@ -11,17 +11,17 @@ from src.cleaning.psid_demographics import (
     is_head,
     is_spouse_with_record,
 )
-from src.config.psid_choices import EducationChoices, PsidChoices
+from src.config.psid_options import EducationOptions, PsidOptions
 from src.config.psid_panel import PsidPanelConfig, RepairRules
 
 
 def repair_panel(
-    panel: pl.DataFrame, config: PsidPanelConfig, choices: PsidChoices
+    panel: pl.DataFrame, config: PsidPanelConfig, options: PsidOptions
 ) -> pl.DataFrame:
     """All waves together, with the repaired columns and what follows from them."""
-    panel = repair_age(panel, config.repair, choices.age.corrected_from)
+    panel = repair_age(panel, config.repair, options.age.corrected_from)
     panel = repair_race(panel, config.repair)
-    education = choices.education
+    education = options.education
     panel = repair_educ(mark_educ_answers(panel), education)
     if education.zero_years == "own_answer":
         panel = set_zero_years(panel, config, education.fill_from_age)
@@ -134,12 +134,12 @@ def _fitted_answers(
     )
 
 
-def repair_educ(panel: pl.DataFrame, choices: EducationChoices) -> pl.DataFrame:
+def repair_educ(panel: pl.DataFrame, options: EducationOptions) -> pl.DataFrame:
     """`educ_years`, `educ_group` and `_prov_educ_years` from the answers (D-150, D-157).
 
     Needs the repaired `age`. Drops `_educ_value`.
     """
-    fitted = _fitted_answers(panel, choices.min_answers)
+    fitted = _fitted_answers(panel, options.min_answers)
     keys = ["person_id", "survey_year"]
     panel = panel.join(fitted, on=keys, how="left", maintain_order="left")
     own = pl.coalesce("_fitted", "educ_answer")
@@ -162,7 +162,7 @@ def repair_educ(panel: pl.DataFrame, choices: EducationChoices) -> pl.DataFrame:
     # 0 and false, not null, so that the fill does not pass over an answer. The date
     # of a changed answer is not used.
     date = pl.when(own == pl.col("educ_answer")).then("educ_school_year").fill_null(0)
-    young = (age < choices.grow_before_age).fill_null(False)
+    young = (age < options.grow_before_age).fill_null(False)
     panel = panel.with_columns(
         _own=own,
         _previous=of_previous(own),
@@ -176,7 +176,7 @@ def repair_educ(panel: pl.DataFrame, choices: EducationChoices) -> pl.DataFrame:
     school_year, previous_year = pl.col("_date"), pl.col("_previous_year")
     rise = following > previous
     dated = rise & (school_year > previous_year) & (school_year <= pl.col("_next_year"))
-    old_enough = (age >= choices.fill_from_age).fill_null(False)
+    old_enough = (age >= options.fill_from_age).fill_null(False)
     years = (
         pl.when(pl.col("_own").is_not_null())
         .then("_own")

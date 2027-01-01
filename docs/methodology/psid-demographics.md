@@ -77,7 +77,7 @@ A spouse is here a person with a record of their own in the family file; other s
 a grade below 12, also 0, with a GED status in the family file becomes 12 in the answer. In the current file no value needs it.
 A GED sets no floor for a repaired copy: it takes the value of the answers around it.
 
-**Repair, in this order (D-150, D-157).** The number of answers and the two ages are settings of the research (D-164), here with their
+**Repair, in this order (D-150, D-157).** The number of answers and the two ages are options of the research (D-164), here with their
 values in `psid`: `min_answers` 3, `grow_before_age` 25, `fill_from_age` 25.
 
 1. Special codes and 0 become missing.

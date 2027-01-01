@@ -1,5 +1,5 @@
 # PSID panel (D-139 to D-143): per silver name, one variable per survey year.
-# Shared by all PSID researches (D-163); their choices are config/cleaning/<name>/pipeline.yaml.
+# Shared by all PSID researches (D-163); their options are config/cleaning/<name>/pipeline.yaml.
 waves:
   family_file:
     1968: FAM1968

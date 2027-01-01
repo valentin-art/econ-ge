@@ -1,4 +1,4 @@
-# The choices of the PSID research "psid". For a new research, copy this folder to a folder
+# The options of the PSID research "psid". For a new research, copy this folder to a folder
 # whose name starts with psid, change the values and run
 #   uv run python -m src.jobs.build_psid_panel --config <folder name>
 # Every key is required.

@@ -19,7 +19,7 @@ After the work: **Done (YYYY-MM-DD):** what was done, assumptions, the hand muta
 
 ---
 
-## Phase EP-99 — PSID job messages and user choices
+## Phase EP-99 — PSID job messages and user options
 
 Commit prefix: `EP-99`. Branch `EP-99-psid-job-messages`. Decisions: D-161 (messages and warnings), D-162 (settings errors), D-163 (one folder per
 research), D-164 (settings); D-134, D-135 and D-138 for the data. The user makes every commit. Tests are written by the agents (`TESTS=agent`).
@@ -223,9 +223,15 @@ settings the values of silver do not change. Each ticket updates the methodology
   Hand mutations, each failed a test: `never` taken as 3; growth fixed at 25; rows of zero years filled from 25; `zero_years` ignored; the comparison
   of the two ages removed; `min_answers` from 1, and `true` accepted.
 
-- [ ] **99.5** *(S)* Choices for age and race.
+- [x] **99.7** *(S)* The settings of a research are called options (added by the user; done before 99.5).
 
-  Files: `config/cleaning/psid/pipeline.yaml`, `src/config/psid_choices.py`, `src/cleaning/psid_repair.py`.
+  Rules: a rename without a change of behaviour: `src/config/psid_options.py`, `AgeOptions`, `EducationOptions`, `PsidOptions`, `load_psid_options`, the arguments `options` and `options_path`, and the key `options` in the manifest of silver. The keys of `pipeline.yaml` stay. The texts of 99.3, 99.4 and D-163 keep the old word.
+
+  Methodology: comments only: `config/cleaning/psid/pipeline.yaml`, `config/parsing/psid/panel.yaml`
+
+- [ ] **99.5** *(S)* Options for age and race.
+
+  Files: `config/cleaning/psid/pipeline.yaml`, `src/config/psid_options.py`, `src/cleaning/psid_repair.py`.
 
   Rules:
   1. `age.birth_year`: `most_frequent` (shipped; a tie goes to the latest) or `latest`, the valid report of the last wave that has one. Without a report the median rule stays.
@@ -248,12 +254,12 @@ settings the values of silver do not change. Each ticket updates the methodology
 
   Methodology: updated: `config/cleaning/psid/pipeline.yaml` (D-164; D-148, D-151, D-155)
 
-- [ ] **99.6** *(S)* Choices for the family.
+- [ ] **99.6** *(S)* Options for the family.
 
-  Files: `config/cleaning/psid/pipeline.yaml`, `src/config/psid_choices.py`, `src/cleaning/psid_panel.py`, `src/cleaning/psid_demographics.py`, `src/cleaning/psid_repair.py`, `src/pipelines/psid_panel_pipeline.py`, `src/schemas/silver/psid_silver.py`.
+  Files: `config/cleaning/psid/pipeline.yaml`, `src/config/psid_options.py`, `src/cleaning/psid_panel.py`, `src/cleaning/psid_demographics.py`, `src/cleaning/psid_repair.py`, `src/pipelines/psid_panel_pipeline.py`, `src/schemas/silver/psid_silver.py`.
 
   Rules:
-  1. `family.first_year_partner`: `spouse` (shipped) or `other`. With `other`, the codes in `spouse_first_year` (88, from 1983) get `role` = `other`. Their marital status stays null, and that of the reference person does not change. The codes 9, 20, 22, 90 and 92 stay spouses. `build_wave` gets the argument `choices`.
+  1. `family.first_year_partner`: `spouse` (shipped) or `other`. With `other`, the codes in `spouse_first_year` (88, from 1983) get `role` = `other`. Their marital status stays null, and that of the reference person does not change. The codes 9, 20, 22, 90 and 92 stay spouses. `build_wave` gets the argument `options`.
   2. `family.children_under_age`, 1–30, shipped 18: `children_in_family` counts members below this repaired age who are neither reference person nor spouse. A partner with the role `other` counts if below it (D-164). The schema description names the setting instead of 18.
 
   Tests:
@@ -263,6 +269,6 @@ settings the values of silver do not change. Each ticket updates the methodology
   - **Meets the children count:** head and a partner of 17: 0 with `spouse`, 1 with `other`.
   - Codes 20 and 88 in one family: `families_with_two_spouses` is 1 with `spouse`, 0 with `other`.
   - Limits 0 and 31 fail.
-  - Names and types of all silver columns are the same with the default and with all alternative choices together.
+  - Names and types of all silver columns are the same with the default and with all alternative options together.
 
   Methodology: updated: `config/cleaning/psid/pipeline.yaml`, `src/schemas/silver/psid_silver.py` (description only) (D-164; D-142, D-152, D-153, D-154)
