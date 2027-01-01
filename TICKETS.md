@@ -73,7 +73,7 @@ Order: 100.1 first, 100.4 after 100.2, 100.5 after 100.3, 100.6 last.
       Assumptions: the codebooks list 99.9 and 999 only in 1994 and 1995; the range rules hold in every wave. Whole weeks are accepted in any wave, not only 2019. The border 2003 of `hours_scheme` is in the code. Five existing test files needed the new columns or option.
       Mutations (each made a test fail): the upper bounds of weeks and hours; 0 hours kept or flagged; each of the three thresholds; all jobs from 2001; the source counted in every wave, or for every spouse; weeks only as whole numbers; the checks of waves and of repeated variables removed; the option allowed up to 8,760.
 
-- [ ] **100.4** *(M, ~115 lines)* Employment status and self-employment at the interview.
+- [x] **100.4** *(M, ~115 lines)* Employment status and self-employment at the interview.
       Files: `panel.yaml`, `src/config/psid_panel.py`, `src/cleaning/psid_labor.py`, `src/cleaning/psid_panel.py`, `psid_silver.py`, `test_labor.py`, `test_panel_config.py`.
       Rules:
       - `by_wave.individual.employment_code`, 1980–2023: everyone in the family unit. `labor.employment_code.{role}`: reference persons 1968–1979, spouses with a record 1976 and 1979. Silver `employment_code` (Int64, as delivered).
@@ -83,6 +83,9 @@ Order: 100.1 first, 100.4 after 100.2, 100.5 after 100.3, 100.6 last.
 
       Tests: both lists at 1975/76; code 3 in 1975 and 1976; the source switch 1979/80; spouse gaps 1975, 1977, 1978; indicator 0, 1, 2, 3; 2001/03; a child with code 0; persons outside the family unit are null.
       Methodology: updated: `panel.yaml`, `psid_silver.py` (D-169, D-170)
+      **Done (2027-01-01):** `employment_code`, `employment_status`, `nilf`, `self_employment` and the two flags; `unknown_labor_code` also covers these variables and the individual file. All variables were compared with the codebooks: label, role and codes. The six-code list holds in 1968–1975 and the eight-code list from 1976; codes 1 to 8 keep their meaning to 2023.
+      Assumptions: 8 and 9 of self-employment give no warning in any wave, though 8 is listed only from 1994. An undocumented or empty main-job indicator gives null, flag true and a warning. A status of 0 on a reference person gives null without a warning. `test_panel.py`, `test_panel_job.py` and `test_panel_report.py` changed too.
+      Mutations (each made a test fail): the later list from 1975; code 2 as unemployed from 1976; code 0 flagged; `nilf` from status 4; the spouse source in every wave; the code kept outside the family unit; the indicator ignored or not flagged; the wild code warned of; 9 codes accepted before 1976; no warning for the individual file; the checks of waves and of repeated variables removed.
 
 - [ ] **100.5** *(S, ~50 lines)* The PSID total agrees with its parts.
       Files: `panel.yaml`, `src/config/psid_panel.py`, `src/cleaning/psid_labor.py`, `src/cleaning/psid_panel.py`, `src/pipelines/psid_panel_pipeline.py`, `src/parsers/psid/messages.py`, `test_labor.py`, `test_panel_config.py`, `test_pipeline.py`.

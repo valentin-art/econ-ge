@@ -417,3 +417,217 @@ def test_only_weeks_may_be_decimal(name, dtype):
         build_wave(2017, bronze(2017, {"relation_code": 10}), family, CONFIG, OPTIONS)
 
     assert (error.value.check, error.value.variable) == ("column_type", variable)
+
+
+# D-169: the lists and codes are those of the codebooks.
+def status(row: dict) -> tuple:
+    names = ("employment_status", "_prov_employment_status_missing", "nilf")
+    return tuple(row[name] for name in names)
+
+
+@pytest.mark.parametrize(
+    ("year", "code", "expected"),
+    [
+        (1975, 1, (1, False, False)),
+        (1975, 2, (2, False, False)),
+        (1975, 3, (3, False, True)),
+        (1975, 4, (4, False, True)),
+        (1975, 5, (5, False, True)),
+        (1975, 6, (6, False, True)),
+        (1975, 7, (None, True, None)),
+        (1975, 0, (None, False, None)),
+        (1975, 9, (None, True, None)),
+        (1975, None, (None, True, None)),
+        (1976, 1, (1, False, False)),
+        (1976, 2, (1, False, False)),
+        (1976, 3, (2, False, False)),
+        (1976, 4, (3, False, True)),
+        (1976, 5, (3, False, True)),
+        (1976, 6, (4, False, True)),
+        (1976, 7, (5, False, True)),
+        (1976, 8, (6, False, True)),
+        (1976, 0, (None, False, None)),
+        (1976, 9, (None, True, None)),
+        (1976, 10, (None, True, None)),
+    ],
+)
+def test_the_status_of_each_list(year, code, expected):
+    row = labor_row(year, employment_code=code)
+
+    assert row["employment_code"] == code
+    assert status(row) == expected
+
+
+@pytest.mark.parametrize(
+    ("year", "code"),
+    [(1979, 7), (1980, 3)],  # the family file says 7, the individual one 3
+)
+def test_the_source_of_the_status_changes_in_1980(year, code):
+    head = {"relation_code": 1, "employment_code": 3}
+    family = {"reference_person_employment_code": 7} if year < 1980 else {}
+    row = build(year, head, options=OPTIONS, **family).to_dicts()[0]
+
+    assert row["employment_code"] == code
+
+
+@pytest.mark.parametrize(
+    ("year", "expected"),
+    [
+        (1975, (None, None, False)),
+        (1976, (3, 2, False)),
+        (1977, (None, None, False)),
+        (1978, (None, None, False)),
+        (1979, (3, 2, False)),
+    ],
+)
+def test_spouses_have_a_family_status_in_1976_and_1979(year, expected):
+    row = labor_row(year, "spouse", employment_code=3)
+
+    assert (
+        row["employment_code"],
+        row["employment_status"],
+        row["_prov_employment_status_missing"],
+    ) == expected
+
+
+def test_everyone_in_the_family_unit_has_a_status_from_1980():
+    rows = build(
+        2017,
+        {"relation_code": 30, "employment_code": 0},
+        {"relation_code": 30, "employment_code": 7, "ER30002": 2},
+        {"relation_code": 88, "employment_code": 1, "ER30002": 3},
+        {
+            "relation_code": 10,
+            "employment_code": 1,
+            "ER30002": 4,
+            "sequence_number": 71,
+        },
+        options=OPTIONS,
+    )
+
+    assert rows["employment_code"].to_list() == [0, 7, 1, None]
+    assert rows["employment_status"].to_list() == [None, 5, 1, None]
+    assert rows["nilf"].to_list() == [None, True, False, None]
+    assert rows["_prov_employment_status_missing"].to_list() == [False] * 4
+    # A spouse without a record, a child and a mover-out have no class of worker.
+    assert rows["self_employment"].to_list() == [None] * 4
+    assert rows["_prov_self_employment_missing"].to_list() == [False] * 4
+    assert rows.schema["employment_code"] == pl.Int64
+    assert rows.schema["employment_status"] == pl.Int8
+    assert rows.schema["self_employment"] == pl.Int8
+
+
+@pytest.mark.parametrize("relation", [3, 2])
+def test_others_and_spouses_in_1975_have_no_family_status(relation):
+    row = build(1975, {"relation_code": relation}).to_dicts()[0]
+
+    assert status(row) == (None, False, None)
+    assert row["employment_code"] is None
+
+
+def class_of_worker(row: dict) -> tuple:
+    return row["self_employment"], row["_prov_self_employment_missing"]
+
+
+# D-170. Code 4 in 1997 is the wild code of ER10086.
+@pytest.mark.parametrize(
+    ("year", "code", "expected"),
+    [
+        (1975, 1, (1, False)),
+        (1975, 2, (2, False)),
+        (1975, 3, (3, False)),
+        (1975, 0, (None, False)),
+        (1975, 8, (None, True)),
+        (1975, 9, (None, True)),
+        (1975, None, (None, True)),
+        (2001, 8, (None, True)),
+        (1997, 4, (None, True)),
+    ],
+)
+def test_self_employment_codes(year, code, expected):
+    assert class_of_worker(labor_row(year, self_employment=code)) == expected
+
+
+@pytest.mark.parametrize(
+    ("year", "expected"),
+    [
+        (1975, (None, False)),
+        (1976, (3, False)),
+        (1977, (None, False)),
+        (1978, (None, False)),
+        (1979, (3, False)),
+        (1980, (3, False)),
+    ],
+)
+def test_spouses_have_a_class_of_worker_in_1976_and_from_1979(year, expected):
+    assert class_of_worker(labor_row(year, "spouse", self_employment=3)) == expected
+
+
+@pytest.mark.parametrize("role", ROLES)
+@pytest.mark.parametrize(
+    ("year", "job", "code", "expected"),
+    [
+        (2001, 2, 1, (1, False)),  # no indicator yet
+        (2003, 1, 1, (1, False)),
+        (2003, 0, 1, (None, False)),
+        (2003, 2, 1, (None, False)),
+        (2003, 3, 1, (None, False)),
+        (2003, 2, 8, (None, False)),
+        (2003, 1, 8, (None, True)),
+        (2003, 1, 0, (None, False)),
+        (2003, 4, 1, (None, True)),
+        (2003, None, 1, (None, True)),
+    ],
+)
+def test_from_2003_only_a_current_main_job_counts(role, year, job, code, expected):
+    # The panel reads no indicator before 2003.
+    codes = {"current_main_job": job} if year >= 2003 else {}
+    row = labor_row(year, role, self_employment=code, **codes)
+
+    assert class_of_worker(row) == expected
+
+
+@pytest.mark.parametrize(
+    ("year", "relation", "codes", "variables"),
+    [
+        (1975, 2, {"reference_person_employment_code": 7}, ["V3967"]),
+        (1975, 2, {"reference_person_employment_code": 0}, []),
+        (1975, 2, {"reference_person_employment_code": 9}, []),
+        (1975, 2, {"reference_person_employment_code": None}, ["V3967"]),
+        (1975, 2, {"spouse_employment_code": 7}, []),
+        (1976, 2, {"reference_person_employment_code": 8}, []),
+        (1976, 2, {"spouse_employment_code": 10}, ["V4841"]),
+        (1975, 2, {"reference_person_self_employment": 4}, ["V3970"]),
+        (1975, 2, {"reference_person_self_employment": 8}, []),
+        (1997, 20, {"reference_person_self_employment": 4}, []),
+        (1997, 20, {"spouse_self_employment": 4}, ["ER10568"]),
+        (1996, 20, {"reference_person_self_employment": 4}, ["ER7169"]),
+        (2003, 20, {"reference_person_current_main_job": 4}, ["ER21128"]),
+        (2003, 20, {"spouse_current_main_job": None}, ["ER21378"]),
+        (2003, 88, {"spouse_current_main_job": 4}, []),
+    ],
+)
+def test_an_undocumented_or_empty_interview_code_is_named(
+    year, relation, codes, variables
+):
+    assert warned(year, relation, **codes) == variables
+
+
+@pytest.mark.parametrize(
+    ("person", "variables"),
+    [
+        ({"employment_code": 10}, ["ER30323"]),
+        ({"employment_code": None}, ["ER30323"]),
+        ({"employment_code": 0}, []),
+        ({"employment_code": 9}, []),
+        ({"employment_code": 99, "sequence_number": 71}, []),
+    ],
+)
+def test_an_undocumented_status_of_the_individual_file_is_named(person, variables):
+    child = {"relation_code": 3, "ER30002": 2, "sequence_number": 2} | person
+    family = families(1980)
+    people = bronze(1980, {"relation_code": 1}, child)
+
+    rows = build_wave(1980, people, family, CONFIG, OPTIONS)
+
+    assert unknown_labor_codes(rows, family, 1980, CONFIG) == variables

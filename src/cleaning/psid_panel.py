@@ -14,7 +14,12 @@ from src.cleaning.psid_demographics import (
     add_race,
     add_sex,
 )
-from src.cleaning.psid_labor import add_annual_hours, add_weeks_and_usual_hours
+from src.cleaning.psid_labor import (
+    add_annual_hours,
+    add_employment_status,
+    add_self_employment,
+    add_weeks_and_usual_hours,
+)
 from src.config.psid_options import PsidOptions
 from src.config.psid_panel import (
     DEMOGRAPHIC_COLUMNS,
@@ -27,6 +32,14 @@ from src.schemas.silver.psid_silver import PsidSilverRow, validate_psid_silver
 
 _ROLES = ("reference_person", "spouse")
 _SCHOOL_DATES = ("high_school", "last_college", "degree")
+# Labor answers of the family file that a wave may lack.
+_LABOR_ANSWERS = (
+    "weeks",
+    "weekly_hours",
+    "employment_code",
+    "self_employment",
+    "current_main_job",
+)
 
 # First and last code of each status (D-141).
 _STATUS_BY_SEQUENCE_NUMBER = {
@@ -91,6 +104,7 @@ def _select_people(
         "birth_year",
         "sex",
         "educ_code",
+        "employment_code",
         "_module_grade",
         "_module_ged",
         "_module_school_year",
@@ -184,6 +198,14 @@ def _family_sources(year: int, config: PsidPanelConfig) -> dict[str, str]:
         "spouse_weeks": config.labor.weeks.spouse,
         "reference_person_weekly_hours": config.labor.weekly_hours.reference_person,
         "spouse_weekly_hours": config.labor.weekly_hours.spouse,
+        "reference_person_employment_code": config.labor.employment_code.reference_person,
+        "spouse_employment_code": config.labor.employment_code.spouse,
+        "reference_person_self_employment": config.labor.self_employment.reference_person,
+        "spouse_self_employment": config.labor.self_employment.spouse,
+        "reference_person_current_main_job": (
+            config.labor.current_main_job.reference_person
+        ),
+        "spouse_current_main_job": config.labor.current_main_job.spouse,
     }
     for kind in _SCHOOL_DATES:
         by_role = getattr(education.school_dates, kind)
@@ -222,7 +244,7 @@ def _join_family(
         "spouse_ged",
         "wife_interview",
         *(f"{role}_{kind}" for role in _ROLES for kind in _SCHOOL_DATES),
-        *(f"{role}_{name}" for role in _ROLES for name in ("weeks", "weekly_hours")),
+        *(f"{role}_{name}" for role in _ROLES for name in _LABOR_ANSWERS),
     )
     absent = [n for n in optional if n not in sources]
     codes = codes.with_columns(pl.lit(None, pl.Int64).alias(n) for n in absent)
@@ -279,6 +301,8 @@ def build_wave(
     rows = add_weeks_and_usual_hours(
         rows, year, config.labor, band.spouse_record, options.labor.full_time_hours
     )
+    rows = add_employment_status(rows, year, config.labor, band.spouse_record)
+    rows = add_self_employment(rows, year, config.labor, band.spouse_record)
     # `sex` is optional in `person`, but the output always has it.
     columns = dict.fromkeys(
         (

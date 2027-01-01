@@ -142,6 +142,25 @@ class PsidSilverRow(pt.Model):
     full_time: bool | None = pt.Field(
         dtype=pl.Boolean, description="usual_hours of 35 or more (D-168)"
     )
+    employment_code: int | None = pt.Field(
+        dtype=pl.Int64, description="Employment status at the interview, as delivered"
+    )
+    employment_status: int | None = pt.Field(
+        dtype=pl.Int8,
+        ge=1,
+        le=6,
+        description="1 working or temporarily laid off, 2 unemployed, 3 retired or "
+        "disabled, 4 housewife, 5 student, 6 other (D-169)",
+    )
+    nilf: bool | None = pt.Field(
+        dtype=pl.Boolean, description="employment_status 3 to 6"
+    )
+    self_employment: int | None = pt.Field(
+        dtype=pl.Int8,
+        ge=1,
+        le=3,
+        description="1 someone else only, 2 both, 3 self only (D-170)",
+    )
 
 
 REQUIRED_COLUMNS = ("survey_year", "person_id", "weight_long", "weight_cross")

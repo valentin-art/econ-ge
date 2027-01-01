@@ -32,6 +32,7 @@ PEOPLE_DEFAULTS = {
     "birth_year": 0,
     "sex": 2,
     "educ_code": 14,
+    "employment_code": 1,
     "_module_grade": 0,
     "_module_ged": 0,
     "_module_school_year": 0,
@@ -86,6 +87,12 @@ FAMILY_DEFAULTS = {
     "spouse_weeks": 30,
     "reference_person_weekly_hours": 40,
     "spouse_weekly_hours": 20,
+    "reference_person_employment_code": 1,
+    "spouse_employment_code": 3,
+    "reference_person_self_employment": 1,
+    "spouse_self_employment": 3,
+    "reference_person_current_main_job": 1,
+    "spouse_current_main_job": 1,
 }
 
 
@@ -108,6 +115,9 @@ def family_variables(year: int) -> dict[str, str]:
     hours = CONFIG.labor.annual_hours
     lists += [hours.reference_person, hours.spouse]
     for name in (CONFIG.labor.weeks, CONFIG.labor.weekly_hours):
+        lists += [name.reference_person, name.spouse]
+    labor = CONFIG.labor
+    for name in (labor.employment_code, labor.self_employment, labor.current_main_job):
         lists += [name.reference_person, name.spouse]
     variables = {
         name: years[year]
@@ -209,6 +219,12 @@ def test_one_row_of_a_wave(year):
         "full_time_year": True,  # 2000 hours, from 1820
         "full_year": True if year >= 1994 else None,
         "full_time": True if year >= 1994 else None,
+        "employment_code": 1,
+        "employment_status": 1,
+        "_prov_employment_status_missing": False,
+        "nilf": False,
+        "self_employment": 1,
+        "_prov_self_employment_missing": False,
     }
 
 
@@ -599,6 +615,12 @@ def test_a_panel_without_the_optional_person_variables():
         "full_time_year",
         "full_year",
         "full_time",
+        "employment_code",
+        "employment_status",
+        "_prov_employment_status_missing",
+        "nilf",
+        "self_employment",
+        "_prov_self_employment_missing",
     ]
     assert result["sex"].to_list() == [None]
     assert result["_prov_sex_missing"].to_list() == [False]

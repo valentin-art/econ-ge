@@ -64,6 +64,7 @@ Each is null where its source is null (D-168).
 | 6 other | 6 | 8 |
 
 - `nilf`, not in the labour force, is status 3 to 6.
+- **Codes without a value:** 0, the question does not apply, is null without the flag; 9 and codes not in the codebook are null with it.
 - **Who has it:** reference persons in all waves; spouses in 1976, 1979 and from 1980; the other members of the family unit from 1980, if the PSID
   asked about them. Spouses have none in 1968–1975, 1977 and 1978.
 - **Source:** the family file to 1979, the individual file from 1980. From 1994 a person can give several answers, and the PSID puts one of them
@@ -73,4 +74,6 @@ Each is null where its source is null (D-168).
 
 `self_employment` is 1 someone else only, 2 both, 3 self only, for the current main job (D-170). From 2003 the question also covers the
 most recent job of people who do not work, so it counts only if the main job is current. Spouses have it in 1976 and from 1979. The code 4 of
-reference persons in 1997 is a wild code and is missing. Who was asked changes between waves, for example in 1984; this is not corrected.
+reference persons in 1997 is a wild code and is missing. Who was asked changes between waves; this is not corrected. In 1984, for
+example, retired, disabled, housekeeping and student persons who worked more than 10 hours a week were asked too. The code 0 is null without the
+flag; 8, 9 and codes not in the codebook are null with it.

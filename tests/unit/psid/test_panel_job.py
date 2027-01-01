@@ -52,6 +52,8 @@ def individual_frame() -> pl.DataFrame:
         columns[variable] = pl.Series([0], dtype=pl.Int64)
     for variable in CONFIG.by_wave.individual.educ_code.values():
         columns[variable] = pl.Series([12], dtype=pl.Int64)
+    for variable in CONFIG.by_wave.individual.employment_code.values():
+        columns[variable] = pl.Series([1], dtype=pl.Int64)
     education = CONFIG.education
     module = education.module
     for variable in (module.grade, module.ged, education.school_dates.module):
@@ -81,6 +83,12 @@ def family_frame(number: pl.Series) -> pl.DataFrame:
         CONFIG.labor.weeks.spouse,
         CONFIG.labor.weekly_hours.reference_person,
         CONFIG.labor.weekly_hours.spouse,
+        CONFIG.labor.employment_code.reference_person,
+        CONFIG.labor.employment_code.spouse,
+        CONFIG.labor.self_employment.reference_person,
+        CONFIG.labor.self_employment.spouse,
+        CONFIG.labor.current_main_job.reference_person,
+        CONFIG.labor.current_main_job.spouse,
         *(
             {
                 (year, i): v

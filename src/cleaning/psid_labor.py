@@ -5,6 +5,8 @@ no value; false for a person without a source.
 `_prov_annual_hours` is `reported`, `assigned` or `unknown` (D-166), null without hours.
 `_prov_weeks_worked_missing` and `_prov_usual_hours_missing` are read as the first one, and
 are false in a wave without the variable; 0 usual hours are not missing (D-167).
+`_prov_employment_status_missing` (D-169) and `_prov_self_employment_missing` (D-170)
+are true where a person with the variable has a code that gives no value, 0 excepted.
 """
 
 from collections.abc import Sequence
@@ -13,6 +15,10 @@ import polars as pl
 
 from src.cleaning.psid_demographics import is_head, is_spouse_with_record
 from src.config.psid_panel import LaborRules, PsidPanelConfig
+
+# From 1976 the list has eight codes; before it, the six of `employment_status` (D-169).
+_STATUS_FROM_1976 = {1: 1, 2: 1, 3: 2, 4: 3, 5: 3, 6: 4, 7: 5, 8: 6}
+_MAIN_JOB_CODES = (0, 1, 2, 3)
 
 
 def add_annual_hours(
@@ -105,6 +111,68 @@ def add_weeks_and_usual_hours(
     )
 
 
+def add_employment_status(
+    people: pl.DataFrame, year: int, rules: LaborRules, spouse_record: Sequence[int]
+) -> pl.DataFrame:
+    """`employment_code` as delivered, `employment_status` and `nilf` (D-169)."""
+    listed = rules.employment_code
+    raw: pl.Expr
+    if year in listed.reference_person:
+        head, spouse = is_head(), is_spouse_with_record(spouse_record)
+        source = head | (spouse & (year in listed.spouse))
+        raw = (
+            pl.when(head)
+            .then(pl.col("reference_person_employment_code"))
+            .when(source)
+            .then(pl.col("spouse_employment_code"))
+        )
+    else:
+        source = pl.col("role").is_not_null()
+        raw = pl.when(source).then(pl.col("employment_code"))
+    if year >= 1976:
+        status = raw.replace_strict(
+            _STATUS_FROM_1976, default=None, return_dtype=pl.Int8
+        )
+    else:
+        status = pl.when(raw.is_between(1, 6)).then(raw).cast(pl.Int8)
+    return people.with_columns(
+        employment_code=raw,
+        employment_status=status,
+        _prov_employment_status_missing=source & status.is_null() & raw.ne_missing(0),
+        nilf=status >= 3,
+    )
+
+
+def add_self_employment(
+    people: pl.DataFrame, year: int, rules: LaborRules, spouse_record: Sequence[int]
+) -> pl.DataFrame:
+    """`self_employment` 1 to 3; from 2003 of a current main job only (D-170)."""
+    head, spouse = is_head(), is_spouse_with_record(spouse_record)
+    listed = rules.self_employment
+    source = head | (spouse & (year in listed.spouse))
+
+    def code(name: str) -> pl.Expr:
+        return (
+            pl.when(head)
+            .then(pl.col(f"reference_person_{name}"))
+            .when(source)
+            .then(pl.col(f"spouse_{name}"))
+        )
+
+    raw = code("self_employment")
+    current, odd_job = pl.lit(True), pl.lit(False)
+    if year in rules.current_main_job.reference_person:
+        job = code("current_main_job")
+        current = job.eq_missing(1)
+        odd_job = ~job.is_in(_MAIN_JOB_CODES).fill_null(False)
+    value = pl.when(current & raw.is_between(1, 3)).then(raw).cast(pl.Int8)
+    no_value = current & value.is_null() & raw.ne_missing(0)
+    return people.with_columns(
+        self_employment=value,
+        _prov_self_employment_missing=source & (no_value | odd_job),
+    )
+
+
 def unknown_codes(
     rows: pl.DataFrame,
     family: pl.DataFrame,
@@ -129,15 +197,35 @@ def unknown_labor_codes(
     """The labor variables of the wave to warn of."""
     record = config.role_band(year).spouse_record
     holders = {"reference_person": is_head(), "spouse": is_spouse_with_record(record)}
-    allowed = (0, *config.labor.assigned_codes(year))
+    number = config.waves.family_number[year]
+    labor = config.labor
     found = []
-    for role, by_year in config.labor.accuracy:
-        found += unknown_codes(
-            rows,
-            family,
-            config.waves.family_number[year],
-            holders[role],
-            by_year.get(year, ()),
-            allowed,
+
+    def check(role: str, variables: Sequence[str], allowed: Sequence[int]) -> None:
+        found.extend(
+            unknown_codes(rows, family, number, holders[role], variables, allowed)
         )
+
+    def of_wave(by_year: dict[int, str]) -> list[str]:
+        return [by_year[year]] if year in by_year else []
+
+    for role, by_year in labor.accuracy:
+        check(role, by_year.get(year, ()), (0, *labor.assigned_codes(year)))
+    # 9 is no answer; before 1976 the list ends at 6 (D-169).
+    statuses = range(10) if year >= 1976 else (*range(7), 9)
+    for role, by_year in labor.employment_code:
+        check(role, of_wave(by_year), statuses)
+    wild = labor.wild_codes.get(year, {})
+    for role, by_year in labor.self_employment:
+        for variable in of_wave(by_year):
+            # 8 and 9 give no value in any wave; a wild code is known (D-170).
+            extra = (wild[variable],) if variable in wild else ()
+            check(role, [variable], (0, 1, 2, 3, 8, 9, *extra))
+    for role, by_year in labor.current_main_job:
+        check(role, of_wave(by_year), _MAIN_JOB_CODES)
+    individual = config.by_wave.individual.employment_code
+    if year in individual:
+        codes = rows.filter(pl.col("role").is_not_null())["employment_code"]
+        if not codes.is_in(range(10)).fill_null(False).all():
+            found.append(individual[year])
     return found
