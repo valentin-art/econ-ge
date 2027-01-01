@@ -37,7 +37,7 @@ says `reported`, `filled` (no own value in the wave) or `corrected`.
   record counts instead (D-164). Both look only at the records that count by the next two rules.
 - **Latino answers** count only if the person has no other independent answer (D-155). With only such answers the race is other.
   Example: Latino in 1997–2003 and white in 2005 and 2007 gives white. With `latino_answer: other` a Latino answer counts like any
-  other (D-164), and the example gives other.
+  other (D-164), and the example gives other with `own_answer: most_frequent`.
 - **Copies:** 1973–1984 repeat 1972, and a family that split off got the race of its main family. They count only
   if the person has no other record; among copies too, a Latino one counts only without another.
 - **No record of their own:** null. Nothing is taken from parents, the head or the husband. A wife who left before 1985 and

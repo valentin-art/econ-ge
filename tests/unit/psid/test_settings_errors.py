@@ -122,6 +122,21 @@ def test_every_mistake_is_listed(monkeypatch, tmp_path, psid_root):
     )
 
 
+def test_the_panel_job_writes_nothing_after_another_error_of_the_loader(
+    monkeypatch, tmp_path, psid_root
+):
+    (psid_root / "bronze").mkdir()
+    content = edited("max_age: ", f"max_age: !!int {MARKER} #")
+
+    code, out, err = run_job(panel_job, "panel.yaml", content, monkeypatch, tmp_path)
+
+    first = out.splitlines()[0]
+    assert first.startswith("psid unexpected_ValueError src.config.psid_parsing:")
+    expected = with_advice(first, "unexpected") + "\n" + NOT_WRITTEN
+    assert (code, out, err) == (1, expected, "")
+    assert MARKER not in out
+
+
 @pytest.mark.parametrize(
     ("content", "error"),
     [

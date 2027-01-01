@@ -279,3 +279,11 @@ settings the values of silver do not change. Each ticket updates the methodology
   **Done (2027-01-01):** as written. Every use of `role` was read: a partner with code 88 has no record of their own in the family file under either role, so race, education and marital status do not change.
   Beside `role` and the count of children, only two counts of the report follow the role: families with two spouses, and spouses in `panel.csv`.
   Hand mutations, each failed a test: the role option ignored; every spouse code turned to `other`; the limit fixed at 18; the limit included; the marital status emptied with `other`.
+
+- [x] **99.R** *(S)* Review fixes of phase EP-99.
+
+  Rules: no change of the calculations. The warning `report_written` says that the files of the report can be from different runs; the advice of `report_written`, `record_length`, `row_count`, `numeric`, `listed_variables` and `schema` ends with an issue if the line comes back; the advice of `settings` names `config/cleaning/<name>/`; two comments in `pipeline.yaml`.
+
+  Tests: new: an unexpected error in the settings of the panel prints "silver not written"; `silver_bytes` replaced by `folder_bytes`. Hand mutation: the line that prints it removed, the test fails.
+
+  Methodology: texts only: `config/cleaning/psid/pipeline.yaml` (comments), `psid-panel.md`, `psid-sources.md`, `psid-demographics.md`

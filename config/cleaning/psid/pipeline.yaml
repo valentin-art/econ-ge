@@ -33,11 +33,13 @@ education:
   # With this many answers or more, answers that fall over time (12, 10, 12) are smoothed.
   # Allowed: a whole number, 2 or more; or never, which leaves them as given.
   min_answers: 3
-  # A rise from an answer given below this age goes up one year a year, if it has no school
-  # date. Allowed: 0 to 125; 0 means the old answer stays until the new one.
+  # A rise from an answer given below this age grows by one each calendar year, if it has no
+  # school date. Allowed: 0 to 125; 0 means the old answer stays until the new one.
   grow_before_age: 25
   # From this age, years are filled in before the first answer, after the last one, and for
   # people with 0 years. Allowed: 0 to 125, not below grow_before_age.
+  # Years between two answers are filled at any age. A low value gives children the years they
+  # reached only later.
   fill_from_age: 25
   # own_answer: a reference person or spouse whose only answer is "no schooling" gets 0 years.
   # missing: their years stay empty.

@@ -29,7 +29,8 @@ class Advice:
 
 
 _DOWNLOAD_AGAIN = (
-    "Download the archive again: the file is damaged or mixes two releases."
+    "Download the archive again: the file is damaged or mixes two releases. If the "
+    f"line comes back: {ISSUE}"
 )
 _SETUP = (
     "Download the archive again. If the line comes back, PSID has changed the format. "
@@ -77,7 +78,7 @@ ADVICE: dict[str, Advice] = {
         "A variable listed in config/parsing/psid/variables.yaml is not in this PSID "
         "file.",
         "If you added it, check its name and wave in the codebook. If not, download "
-        "the archive again.",
+        f"the archive again. If the line comes back: {ISSUE}",
     ),
     "decimal_type": Advice(
         "The variable is listed under decimals, but PSID stores it as text.",
@@ -95,7 +96,7 @@ ADVICE: dict[str, Advice] = {
         "A field of this variable is not a number of the expected kind.",
         "If you added the variable and the codebook shows decimals, list it also under "
         "decimals in config/parsing/psid/variables.yaml. If not, download the archive "
-        "again.",
+        f"again. If the line comes back: {ISSUE}",
     ),
     "decimal_point": Advice(
         "The variable is listed under decimals, but no value has a decimal point.",
@@ -134,8 +135,8 @@ ADVICE: dict[str, Advice] = {
     "schema": Advice(
         "A column of the result has a missing or impossible value.",
         "If the line names weight_long, weight_cross or relation_code, download the "
-        f"archive of IND2023ER again, run `{PARSE}` and then this job. For any other "
-        f"column: {ISSUE}",
+        f"archive of IND2023ER again, run `{PARSE}` and then this job. If the line "
+        f"comes back, or names another column: {ISSUE}",
     ),
     "status_code": Advice(
         "A person has a code that does not say whether they live in the family.",
@@ -165,7 +166,7 @@ ADVICE: dict[str, Advice] = {
     ),
     "settings": Advice(
         "A settings file has a mistake, shown above.",
-        "Correct it and run this job again. pipeline.yaml is in config/cleaning/; "
+        "Correct it and run this job again. pipeline.yaml is in config/cleaning/<name>/; "
         "panel.yaml and variables.yaml are in config/parsing/psid/.",
     ),
     "bronze_manifest": Advice(
@@ -174,9 +175,10 @@ ADVICE: dict[str, Advice] = {
         "without it.",
     ),
     "report_written": Advice(
-        "The data are complete, but the report was not written.",
+        "The data are complete, but the report was not written in full: its files can "
+        "be from different runs.",
         "You can use the data. Close the report files if they are open in another "
-        "program, and run this job again.",
+        f"program, and run this job again. If the line comes back: {ISSUE}",
     ),
     "disk_access": Advice(
         "The computer could not read or write a file.",

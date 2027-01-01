@@ -120,11 +120,6 @@ def invoke(*args):
     return result.exit_code, result.stdout, result.stderr
 
 
-def silver_bytes(psid_root: Path) -> dict[str, bytes]:
-    folder = psid_root / "silver" / "psid"
-    return {path.name: path.read_bytes() for path in folder.iterdir()}
-
-
 def folder_bytes(folder: Path) -> dict[str, bytes]:
     return {path.name: path.read_bytes() for path in folder.iterdir()}
 
@@ -209,15 +204,15 @@ def test_a_second_warning_is_not_explained_again(psid_root, bronze):
 
 def test_two_runs_give_equal_files(psid_root, bronze):
     invoke()
-    first = silver_bytes(psid_root)
+    first = folder_bytes(psid_root / "silver" / "psid")
 
     assert invoke() == (0, DONE, "")
-    assert silver_bytes(psid_root) == first
+    assert folder_bytes(psid_root / "silver" / "psid") == first
 
 
 def test_bad_waves_are_all_named_and_old_silver_stays(psid_root, bronze):
     invoke()
-    old = silver_bytes(psid_root)
+    old = folder_bytes(psid_root / "silver" / "psid")
     # A write would now differ from the old silver.
     individual_frame().with_columns(
         pl.col(CONFIG.waves.weight_long[1968]) + 1
@@ -233,7 +228,7 @@ def test_bad_waves_are_all_named_and_old_silver_stays(psid_root, bronze):
         "1970 pass", with_advice(missing, "bronze_present")
     ).replace("2023 pass", with_advice(absent, "bronze_columns"))
     assert (code, out, err) == (1, expected + NOT_WRITTEN, "")
-    assert silver_bytes(psid_root) == old
+    assert folder_bytes(psid_root / "silver" / "psid") == old
 
 
 def test_a_check_of_two_waves_is_explained_once(bronze):
@@ -386,7 +381,7 @@ def test_a_failed_repair_keeps_the_old_silver(
     psid_root, bronze, monkeypatch, repair, line, check
 ):
     invoke()
-    old = silver_bytes(psid_root)
+    old = folder_bytes(psid_root / "silver" / "psid")
     # A write would now differ from the old silver.
     individual_frame().with_columns(
         pl.col(CONFIG.waves.weight_long[1968]) + 1
@@ -400,7 +395,7 @@ def test_a_failed_repair_keeps_the_old_silver(
     assert failed.startswith(line)
     assert out == ALL_PASS + with_advice(failed, check) + "\n" + NOT_WRITTEN
     assert MARKER not in out
-    assert silver_bytes(psid_root) == old
+    assert folder_bytes(psid_root / "silver" / "psid") == old
 
 
 def test_failed_first_run_creates_no_silver(psid_root, bronze):

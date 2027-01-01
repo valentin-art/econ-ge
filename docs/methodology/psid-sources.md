@@ -69,10 +69,10 @@ A file is written only if all its checks pass. A failed file keeps its earlier v
 | `archive_members` | it does not hold exactly one data file and one setup file | download it again and do not unpack or repack it |
 | `setup_identity` | the setup file belongs to another file | put the right archive under this name |
 | `setup_syntax`, `setup_columns`, `setup_positions` | the setup file cannot be read in full, its columns or labels do not agree with its header, or the column positions leave a gap or overlap | download it again; if it stays, PSID changed the format: open an issue |
-| `listed_variables` | a listed variable is not in the file | check the name and wave of a variable you added; otherwise download again |
+| `listed_variables` | a listed variable is not in the file | check the name and wave of a variable you added; otherwise download again; if it stays, open an issue |
 | `decimal_type` | a listed decimal is a string | remove it from `decimals` |
-| `record_length`, `row_count` | a record has another length than the layout, or the number of records is not that of the setup file | download it again |
-| `numeric` | a number cannot be read | list a variable you added under `decimals` if the codebook shows decimals; otherwise download again |
+| `record_length`, `row_count` | a record has another length than the layout, or the number of records is not that of the setup file | download it again; if it stays, open an issue |
+| `numeric` | a number cannot be read | list a variable you added under `decimals` if the codebook shows decimals; otherwise download again; if it stays, open an issue |
 | `decimal_point` | a decimal variable has no written point | remove it from `decimals` if the codebook shows whole numbers; otherwise open an issue |
 | `written_file` | the file read back from disk differs from what was written | check the disk and the container, and run again |
 | `bronze_manifest`, a warning | the list of finished files, `_MANIFEST.yaml`, is damaged | nothing: the requested files are built again; after `--file`, run once without it |

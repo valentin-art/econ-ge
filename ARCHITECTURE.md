@@ -67,16 +67,17 @@ yet. The NBER bronze loaded now only validates IPUMS CPS (D-25, D-106).
 `PSID_ROOT/bronze/{file}.parquet` with `_MANIFEST.yaml`. `PSID_ROOT` is an absolute path outside the
 repository with no default, never replaced by `DATA_ROOT`; the job stops when it or `raw/` is
 missing, so an unmounted container never gets output on an open disk. A file is rebuilt when its
-archive, list, `PARSER_VERSION` or Parquet changed. The code prints only check lines and, for an
-unexpected error, its class and code line, never a value; only stdout may be passed on, since a Polars
-panic may write its own text to stderr. Agents never run it on the data. Rules:
-`docs/methodology/psid-sources.md`.
+archive, list, `PARSER_VERSION` or Parquet changed. The code prints only check lines, what a failed
+check means and what to do (D-161, `src/parsers/psid/messages.py`), for a broken settings file the key
+and the rule (D-162) and, for an unexpected error, its class and code line, never a value; only stdout
+may be passed on, since a Polars panic may write its own text to stderr. Agents never run it on the
+data. Rules: `docs/methodology/psid-sources.md`.
 
 **PSID silver (D-139..D-143, D-145, D-146).** `src.jobs.build_psid_panel` reads PSID bronze and writes
 `PSID_ROOT/silver/<name>/{survey_year}.parquet`, one row per person and wave, and a report in
 `PSID_ROOT/reports/<name>/`; `_MANIFEST.yaml` beside silver holds the sha256 of its inputs and outputs and
 the options. `--config <name>` (default `psid`) is a folder `config/cleaning/psid*/` with the options of one
-research in `pipeline.yaml` (D-163, D-164).
+research in `pipeline.yaml` (D-163, D-164), read by `src/config/psid_options.py`; every option is stated.
 It has its own small pipeline, schema and table of names and codes
 (`config/parsing/psid/panel.yaml`, shared by all PSID researches), shares no code path with the CPS, and writes nothing unless every
 wave passes; an unknown checkpoint code on education only adds a `warning` line (D-160). Repair of a
@@ -143,9 +144,9 @@ parsing — `docs/ipums_cps_parsing.md`, `docs/ipums_bronze_cli.md`; BEA silver 
 
 | Path | Role |
 |---|---|
-| `src/config/` | `settings.py` (`Settings`, env-driven infrastructure), `sources.py` (fixed source constants: tables, sample window, reference year), `parsing.py`, `psid_parsing.py` (the PSID variable list), `psid_panel.py` (PSID names, samples, roles and demographic variables by wave) |
+| `src/config/` | `settings.py` (`Settings`, env-driven infrastructure), `sources.py` (fixed source constants: tables, sample window, reference year), `parsing.py`, `psid_parsing.py` (the PSID variable list), `psid_panel.py` (PSID names, samples, roles and demographic variables by wave), `psid_options.py` (the options of a PSID research) |
 | `src/extractors/` | download and cache raw data; `base.py`, `manifest.py`, one subpackage per source |
-| `src/parsers/` | raw → bronze per source; `cps/dictionary_lookup.py` resolves code meanings from saved dictionaries |
+| `src/parsers/` | raw → bronze per source; `cps/dictionary_lookup.py` resolves code meanings from saved dictionaries; `psid/messages.py` holds the text of the PSID jobs' failed checks and errors |
 | `src/schemas/` | bronze and silver column contracts |
 | `src/cleaning/` | CPS cleaning layer: `base.py` (`Step`, `Pipeline`, reports), `context.py` (`CleaningContext`), `steps/`, `custom_functions.py`, `functions/` (a research's own functions, D-95), `pre1976.py` (donor-based bridges), `wages.py` (annual wage from components, wage rates, rate topcode and bottom-code flags); `psid_panel.py`, `psid_demographics.py`, `psid_repair.py` and `psid_reports.py` are outside that layer: PSID person × wave rows from bronze, their demographics, the repair between waves and report shares |
 | `src/harmonization/` | `cps_tables.py` only: transcribed constants, the transcription source for `config/cleaning/cps/*.yaml` (not `deflators/gdp_pce.yaml`, D-65); no cleaning logic (D-17) |
@@ -157,7 +158,7 @@ parsing — `docs/ipums_cps_parsing.md`, `docs/ipums_bronze_cli.md`; BEA silver 
 | `src/models/` | models as pure functions (D-74) |
 | `src/jobs/` | thin `click` CLIs over pipelines (`uv run python -m src.jobs.<name>`) |
 | `config/cleaning/<name>/` | one research (D-92): `extract.yaml`, `pipeline.yaml`, `source_profile.yaml` and, if its steps need them, `topcode/`, `deflators/`, `allocation/`; `crosswalks/` is shared; `occupations/` holds the settings of the code-table and task-table jobs, not a research; `psid*/` is a PSID research with only `pipeline.yaml` (D-163) |
-| `config/parsing/<source>/` | the bronze column contract |
+| `config/parsing/<source>/` | the bronze column contract; `psid/panel.yaml` is the PSID silver table of names and codes, shared by all PSID researches |
 | `config/gold/` | one YAML per research: its gold tables (D-100) |
 | `config/models/` | one YAML per model run: function, input marts, parameters |
 | `dbt/`, `orchestration/` | separate environments (CLAUDE.md, «Environments») |

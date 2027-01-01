@@ -266,7 +266,7 @@ class LatinoRace(_Strict):
 
 
 class RepairRules(_Strict):
-    """The rules of the repair between waves (D-148, D-151, D-154, D-155, D-157)."""
+    """The rules of the repair between waves (D-148, D-151, D-154, D-155)."""
 
     max_age: int = Field(ge=1, le=125)
     race_copy_years: tuple[int, int]
