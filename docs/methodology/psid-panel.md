@@ -35,6 +35,8 @@ user can change (D-164). The names and codes of `panel.yaml` are shared: a varia
 | `education.grow_before_age` | below what age at the earlier answer a rise without a school date goes up a year each year; 0 means never | 0–125 | 25 |
 | `education.fill_from_age` | from what age years are filled in before the first answer, after the last one and for persons with zero years | 0–125, not below `grow_before_age` | 25 |
 | `education.zero_years` | whether a reference person or spouse whose only answer is "no schooling" gets 0 years | `own_answer`, `missing` | `own_answer` |
+| `family.first_year_partner` | the `role` of a partner in the first year, code 88 from 1983 ([Reference person and spouse](#reference-person-and-spouse)) | `spouse`, `other` | `spouse` |
+| `family.children_under_age` | below what repaired age a member counts in `children_in_family` ([Children](psid-demographics.md#marital-status-and-children)) | 1–30 | 18 |
 
 - Every option is required. The manifest of silver holds the values that were used, under `options`.
 - An option may change values, never columns, types or codes, so later steps work for every research. They take spouses from
@@ -72,6 +74,7 @@ code as delivered; its meaning changes between waves, so never filter all waves 
 | 2017–2023 | 10 | the same, and 92, partner who did not cooperate |
 
 - **1968:** code 9 means "not available" and code 8 a spouse who moved out or died; neither is a spouse (p. 4–5).
+- **Code 88**, a partner in the first year, is a spouse. With `first_year_partner: other` the role is `other` (D-164). Silver has the same rows.
 - **Code 90** is the legal husband of the head to 2013 and a legal spouse who did not cooperate from 2015.
 - **Outside the family unit `role` is null.** The relation of these persons can refer to the head of the previous wave,
   so a head who moved out keeps code 10 (p. 690).

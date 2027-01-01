@@ -116,10 +116,10 @@ in the family files of 1969–1974 only check the result.
   separated. It is the generated variable of the family file and is not repaired (D-152).
 - **1968** has a code 8, married with the spouse absent, which counts as separated.
 - **A spouse** is 1, whatever the reference person's record says. A partner in the first year (code 88) has no status, because
-  the variable counts only permanent cohabitation as marriage (D-153).
-- **`children_in_family`** is the number of persons under 18 in the family unit other than the reference person and spouse,
+  the variable counts only permanent cohabitation as marriage (D-153). This holds for either role of the partner.
+- **`children_in_family`** is the number of persons under 18 (`children_under_age`) in the family unit other than the reference person and spouse,
   their own children or not. It is counted from the rows of silver; a person of unknown age is not counted. The age is the repaired
-  one (D-154).
+  one (D-154). A partner in the first year whose role is `other` counts if below this age (D-164).
 
 ## Report
 

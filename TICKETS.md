@@ -257,7 +257,7 @@ settings the values of silver do not change. Each ticket updates the methodology
   **Done (2027-01-01):** as written. With `latino_answer: other` Latino copies rank like other copies too. One test runs `repair_panel` with other options, so the wiring is tested.
   Hand mutations, each failed a test: each of the three options ignored; with `other`, copies ranked with the answers; `latest` taken over all ranks.
 
-- [ ] **99.6** *(S)* Options for the family.
+- [x] **99.6** *(S)* Options for the family.
 
   Files: `config/cleaning/psid/pipeline.yaml`, `src/config/psid_options.py`, `src/cleaning/psid_panel.py`, `src/cleaning/psid_demographics.py`, `src/cleaning/psid_repair.py`, `src/pipelines/psid_panel_pipeline.py`, `src/schemas/silver/psid_silver.py`.
 
@@ -275,3 +275,7 @@ settings the values of silver do not change. Each ticket updates the methodology
   - Names and types of all silver columns are the same with the default and with all alternative options together.
 
   Methodology: updated: `config/cleaning/psid/pipeline.yaml`, `src/schemas/silver/psid_silver.py` (description only) (D-164; D-142, D-152, D-153, D-154)
+
+  **Done (2027-01-01):** as written. Every use of `role` was read: a partner with code 88 has no record of their own in the family file under either role, so race, education and marital status do not change.
+  Beside `role` and the count of children, only two counts of the report follow the role: families with two spouses, and spouses in `panel.csv`.
+  Hand mutations, each failed a test: the role option ignored; every spouse code turned to `other`; the limit fixed at 18; the limit included; the marital status emptied with `other`.

@@ -12,11 +12,12 @@ from src.cleaning.psid_demographics import (
     add_sex,
     group_of_years,
 )
-from src.cleaning.psid_panel import build_wave
+from src.cleaning.psid_panel import build_wave, count_families
 from src.cleaning.psid_repair import repair_panel
+from src.config.psid_options import PsidOptions
 from src.parsers.psid.checks import PsidCheckError
 from src.schemas.silver.psid_silver import validate_psid_silver
-from tests.unit.psid.default_options import OPTIONS
+from tests.unit.psid.default_options import DEFAULT_OPTIONS, OPTIONS
 from tests.unit.psid.test_panel import (
     CONFIG,
     bronze,
@@ -92,7 +93,7 @@ def test_a_wave_without_an_age_variable_gives_null():
     )
     config = CONFIG.model_copy(update={"by_wave": by_wave})
 
-    result = build_wave(1983, bronze(1983, {}), families(1983), config)
+    result = build_wave(1983, bronze(1983, {}), families(1983), config, OPTIONS)
 
     assert result["age_reported"].to_list() == [None]
     assert result.schema["age_reported"] == pl.Int64
@@ -291,13 +292,14 @@ def test_married_spouse_absent_is_a_code_of_1968_only(year, status):
     assert result["_prov_marital_status_missing"].to_list() == [status is None]
 
 
-def couple(year: int, spouse_code: int, **codes) -> pl.DataFrame:
+def couple(year: int, spouse_code: int, options=OPTIONS, **codes) -> pl.DataFrame:
     """A reference person and one spouse of the same family."""
     head = 1 if year < 1983 else 10
     return build(
         year,
         {"relation_code": head},
         {"ER30002": 2, "relation_code": spouse_code},
+        options=options,
         **codes,
     )
 
@@ -397,7 +399,7 @@ def test_a_missing_family_variable_fails(name):
     family = families(1985).drop(variable)
 
     with pytest.raises(PsidCheckError) as error:
-        build_wave(1985, bronze(1985, {}), family, CONFIG)
+        build_wave(1985, bronze(1985, {}), family, CONFIG, OPTIONS)
 
     assert (error.value.check, error.value.variable) == ("bronze_columns", variable)
 
@@ -408,7 +410,7 @@ def test_a_family_variable_of_another_dtype_fails(name):
     family = families(1985).with_columns(pl.col(variable).cast(pl.Float64))
 
     with pytest.raises(PsidCheckError) as error:
-        build_wave(1985, bronze(1985, {}), family, CONFIG)
+        build_wave(1985, bronze(1985, {}), family, CONFIG, OPTIONS)
 
     assert (error.value.check, error.value.variable) == ("column_type", variable)
 
@@ -468,7 +470,7 @@ def test_a_person_outside_the_family_unit_is_never_a_child():
         }
     )
 
-    assert add_children(frame)["children_in_family"].to_list() == [0, None]
+    assert add_children(frame, 18)["children_in_family"].to_list() == [0, None]
 
 
 def test_the_schema_refuses_a_negative_number_of_children():
@@ -480,3 +482,110 @@ def test_the_schema_refuses_a_negative_number_of_children():
         validate_psid_silver(changed, "1983")
 
     assert error.value.variable == "children_in_family"
+
+
+def options_with(**family) -> PsidOptions:
+    """The default options with keys of `family` replaced."""
+    changed = {**DEFAULT_OPTIONS["family"], **family}
+    return PsidOptions.model_validate({**DEFAULT_OPTIONS, "family": changed})
+
+
+BOTH_ROLES = [("spouse", "spouse"), ("other", "other")]
+
+
+@pytest.mark.parametrize(("option", "role"), BOTH_ROLES)
+@pytest.mark.parametrize("year", [1983, 2015, 2017, 2023])
+def test_the_role_of_a_first_year_partner(year, option, role):
+    """Only `role` differs before the repair; the reference person keeps status 4."""
+    options = options_with(first_year_partner=option)
+    codes = {"spouse_race3": 2, "reference_person_marital_status": 4}
+
+    result = couple(year, 88, options=options, **codes)
+
+    assert result["role"].to_list() == ["reference_person", role]
+    assert result["marital_status"].to_list() == [4, None]
+    shipped = couple(year, 88, options=OPTIONS, **codes)
+    assert result.drop("role").equals(shipped.drop("role"))
+
+
+@pytest.mark.parametrize("option", ["spouse", "other"])
+@pytest.mark.parametrize(
+    ("year", "code"),
+    [(1982, 9), (1983, 20), (1983, 22), (2015, 90), (2017, 90), (2017, 92)],
+)
+def test_the_other_spouse_codes_stay_spouses(year, code, option):
+    result = couple(year, code, options=options_with(first_year_partner=option))
+
+    assert result["role"].to_list() == ["reference_person", "spouse"]
+    assert result["marital_status"].to_list() == [1, 1]
+
+
+@pytest.mark.parametrize(("limit", "children"), [(18, 1), (21, 3)])
+def test_children_below_the_age_limit(limit, children):
+    people = [{"relation_code": 10, "age": 40}]
+    people += [{"relation_code": 30, "age": age} for age in (17, 18, 20, 21)]
+    people = [{"ER30002": n} | person for n, person in enumerate(people, 1)]
+    options = options_with(children_under_age=limit)
+
+    result = repair_panel(build(1985, *people), CONFIG, options)
+
+    assert result["children_in_family"].to_list() == [children] * 5
+
+
+@pytest.mark.parametrize(("option", "children"), [("spouse", 0), ("other", 1)])
+def test_a_young_first_year_partner_counts_as_a_child_with_the_role_other(
+    option, children
+):
+    options = options_with(first_year_partner=option)
+    people = [
+        {"relation_code": 10, "age": 40},
+        {"ER30002": 2, "relation_code": 88, "age": 17},
+    ]
+
+    result = repair_panel(build(1985, *people, options=options), CONFIG, options)
+
+    assert result["children_in_family"].to_list() == [children] * 2
+
+
+@pytest.mark.parametrize(("option", "two"), [("spouse", 1), ("other", 0)])
+def test_a_first_year_partner_beside_a_spouse(option, two):
+    people = [
+        {"relation_code": 10},
+        {"ER30002": 2, "relation_code": 20},
+        {"ER30002": 3, "relation_code": 88},
+    ]
+    rows = build(1985, *people, options=options_with(first_year_partner=option))
+
+    counts = count_families(rows, families(1985), 1985, CONFIG)
+
+    assert counts["families_with_two_spouses"].to_list() == [two]
+
+
+def test_no_option_changes_columns_or_types():
+    alternative = PsidOptions.model_validate(
+        {
+            "age": {"birth_year": "latest", "corrected_from": 1},
+            "race": {"own_answer": "latest", "latino_answer": "other"},
+            "education": {
+                "min_answers": "never",
+                "grow_before_age": 0,
+                "fill_from_age": 0,
+                "zero_years": "missing",
+            },
+            "family": {"first_year_partner": "other", "children_under_age": 30},
+        }
+    )
+
+    def silver(options: PsidOptions) -> pl.DataFrame:
+        waves = [
+            build(
+                year,
+                {"relation_code": 1 if year < 1983 else 10},
+                {"ER30002": 2, "relation_code": 2 if year < 1983 else 88},
+                options=options,
+            )
+            for year in (1968, 1985, 1995, 2023)
+        ]
+        return repair_panel(pl.concat(waves), CONFIG, options)
+
+    assert silver(alternative).schema == silver(OPTIONS).schema

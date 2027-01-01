@@ -89,7 +89,7 @@ def build_psid_panel(
         unknown: list[str] = []
         try:
             waves[year], counts, unknown = _build(
-                year, individual, bronze_dir, config, hashes
+                year, individual, bronze_dir, config, options, hashes
             )
             families.append(counts)
             line = f"{year} pass"
@@ -158,12 +158,13 @@ def _build(
     individual: pl.DataFrame,
     bronze_dir: Path,
     config: PsidPanelConfig,
+    options: PsidOptions,
     hashes: dict[str, str],
 ) -> tuple[pl.DataFrame, pl.DataFrame, list[str]]:
     """The silver rows of a wave, its line on families and the checkpoints to warn of."""
     name = config.waves.family_file[year]
     family = _read_bronze(bronze_dir, name, str(year), hashes)
-    rows = build_wave(year, individual, family, config)
+    rows = build_wave(year, individual, family, config, options)
     unknown = unknown_checkpoints(rows, family, year, config)
     return rows, count_families(rows, family, year, config), unknown
 

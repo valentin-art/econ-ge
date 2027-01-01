@@ -110,7 +110,8 @@ class PsidSilverRow(pt.Model):
     children_in_family: int | None = pt.Field(
         dtype=pl.Int64,
         ge=0,
-        description="Members under 18 but reference person and spouse; null outside",
+        description="Members below family.children_under_age but reference person "
+        "and spouse; null outside",
     )
 
 

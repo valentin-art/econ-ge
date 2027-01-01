@@ -42,3 +42,14 @@ education:
   # own_answer: a reference person or spouse whose only answer is "no schooling" gets 0 years.
   # missing: their years stay empty.
   zero_years: own_answer
+
+family:
+  # What role a partner in the first year of living together gets (PSID code 88, from 1983).
+  # spouse: the same as a husband or wife.
+  # other: an ordinary member of the family, as a child or a relative is.
+  # Either way this partner has no marital status.
+  first_year_partner: spouse
+  # Family members below this age are counted as children; the reference person and the spouse
+  # never are. With first_year_partner: other, such a partner below this age is counted too.
+  # Allowed: a whole number, 1 to 30.
+  children_under_age: 18

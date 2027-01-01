@@ -11,5 +11,6 @@ DEFAULT_OPTIONS = {
         "fill_from_age": 25,
         "zero_years": "own_answer",
     },
+    "family": {"first_year_partner": "spouse", "children_under_age": 18},
 }
 OPTIONS = PsidOptions.model_validate(DEFAULT_OPTIONS)

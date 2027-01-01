@@ -14,6 +14,7 @@ from src.cleaning.psid_demographics import (
     add_race,
     add_sex,
 )
+from src.config.psid_options import PsidOptions
 from src.config.psid_panel import DEMOGRAPHIC_COLUMNS, PANEL_COLUMNS, PsidPanelConfig
 from src.parsers.psid.checks import PsidCheckError
 from src.schemas.silver.psid_silver import PsidSilverRow, validate_psid_silver
@@ -122,16 +123,19 @@ def _rows_with_status(
     return rows
 
 
-def _role(year: int, config: PsidPanelConfig) -> pl.Expr:
+def _role(year: int, config: PsidPanelConfig, options: PsidOptions) -> pl.Expr:
     """Null outside the family unit: the code can refer to an earlier head (D-142)."""
     band = config.role_band(year)
+    spouses = band.spouse
+    if options.family.first_year_partner == "other":
+        spouses = tuple(c for c in spouses if c not in band.spouse_first_year)
     code = pl.col("relation_code")
     return (
         pl.when(pl.col("fu_status") != "in_fu")
         .then(None)
         .when(code.is_in(band.reference_person))
         .then(pl.lit("reference_person"))
-        .when(code.is_in(band.spouse))
+        .when(code.is_in(spouses))
         .then(pl.lit("spouse"))
         .otherwise(pl.lit("other"))
     )
@@ -215,6 +219,7 @@ def build_wave(
     individual: pl.DataFrame,
     family: pl.DataFrame,
     config: PsidPanelConfig,
+    options: PsidOptions,
 ) -> pl.DataFrame:
     """The rows of one wave before the repair, from the bronze files of the wave.
 
@@ -229,7 +234,7 @@ def build_wave(
         survey_year=pl.lit(year, pl.Int16),
         income_year=pl.lit(year - 1, pl.Int16),
         person_id=pl.col("ER30001") * 1000 + pl.col("ER30002"),
-        role=_role(year, config),
+        role=_role(year, config, options),
         sample=_name_of_range(pl.col("ER30001"), config.samples),
     )
     if rows["sample"].null_count():

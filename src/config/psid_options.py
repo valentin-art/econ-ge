@@ -50,12 +50,18 @@ class EducationOptions(_Strict):
         return self
 
 
+class FamilyOptions(_Strict):
+    first_year_partner: Literal["spouse", "other"]
+    children_under_age: int = Field(ge=1, le=30)
+
+
 class PsidOptions(_Strict):
     """No defaults: a research states every option."""
 
     age: AgeOptions
     race: RaceOptions
     education: EducationOptions
+    family: FamilyOptions
 
 
 def load_psid_options(path: Path) -> PsidOptions:

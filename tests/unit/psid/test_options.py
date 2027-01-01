@@ -36,6 +36,7 @@ def test_the_lowest_allowed_values(tmp_path):
         "age": {"birth_year": "latest", "corrected_from": 1},
         "race": {"own_answer": "latest", "latino_answer": "other"},
         "education": education,
+        "family": {"first_year_partner": "other", "children_under_age": 1},
     }
 
     assert load(tmp_path, yaml.safe_dump(payload)).model_dump() == payload
@@ -56,6 +57,10 @@ def test_the_lowest_allowed_values(tmp_path):
         ("education", "grow_before_age", 126),
         ("education", "fill_from_age", 126),
         ("education", "zero_years", "QZJXK"),
+        ("family", "first_year_partner", "QZJXK"),
+        ("family", "children_under_age", 0),
+        ("family", "children_under_age", 31),
+        ("family", "children_under_age", "18"),
         ("age", "unknown_key", 1),
     ],
 )
@@ -114,6 +119,8 @@ def test_filling_must_not_start_before_growth_ends(tmp_path):
         ("education", "grow_before_age"),
         ("education", "fill_from_age"),
         ("education", "zero_years"),
+        ("family", "first_year_partner"),
+        ("family", "children_under_age"),
     ],
 )
 def test_every_key_is_required(tmp_path, group, key):
@@ -124,14 +131,22 @@ def test_every_key_is_required(tmp_path, group, key):
         load(tmp_path, yaml.safe_dump(payload))
 
 
-def test_a_missing_race_group_is_named(tmp_path):
+def test_the_highest_age_limit_of_children(tmp_path):
     payload = deepcopy(DEFAULT_OPTIONS)
-    del payload["race"]
+    payload["family"]["children_under_age"] = 30
+
+    assert load(tmp_path, yaml.safe_dump(payload)).family.children_under_age == 30
+
+
+@pytest.mark.parametrize("group", ["race", "family"])
+def test_a_missing_group_is_named(tmp_path, group):
+    payload = deepcopy(DEFAULT_OPTIONS)
+    del payload[group]
 
     with pytest.raises(ValidationError) as error:
         load(tmp_path, yaml.safe_dump(payload))
 
-    assert [found["loc"] for found in error.value.errors()] == [("race",)]
+    assert [found["loc"] for found in error.value.errors()] == [(group,)]
 
 
 def test_a_key_written_twice_is_refused(tmp_path):

@@ -170,6 +170,7 @@ def test_every_wave_is_written_with_a_manifest(
                 "fill_from_age": 25,
                 "zero_years": "own_answer",
             },
+            "family": {"first_year_partner": "spouse", "children_under_age": 18},
         },
         "output_sha256": {name: sha256(silver / name) for name in outputs},
     }

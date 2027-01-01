@@ -31,7 +31,7 @@ def repair_panel(
     if education.zero_years == "own_answer":
         panel = set_zero_years(panel, config, education.fill_from_age)
     # Children are counted by the repaired age (D-154).
-    return add_children(panel)
+    return add_children(panel, options.family.children_under_age)
 
 
 def repair_age(
