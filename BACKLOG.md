@@ -55,6 +55,7 @@ Ideas outside phases. They become a phase or a ticket when they are needed.
 - **Check the `AHRSWORKT` coding on real data.** Count `AHRSWORKT` by year; a spike of 99 and few 999 in 1964–67 would argue for aa_clean's 99 → 0 there (D-56).
 - **Check null hours inputs on real data.** Count pre-1976 rows not imputed for a null `full_time_self`/`nilf`/`AHRSWORKT` (branch `missing_input`, D-56).
 - **`impute_hours_cell_means` option.** Not built: equal to the regression without the NILF-men quirk except in empty cells (D-57).
+- **PSID hours of the other family members.** Annual hours of adult children, parents and other relatives are in the individual file for the waves 1968–1993, by its labels (ER30013 to ER30823). To analyse in the phase "PSID weeks and weekly hours before 1994": how the literature treats these persons; in the codebook of each wave, what zero means, who was asked and how, and the accuracy codes; whether any source exists from 1994. Result: an option of `pipeline.yaml` for whom hours are counted (D-173).
 
 ## Wages
 

@@ -500,6 +500,8 @@ analysis, the open questions and the tickets belong to the start of each phase.
 - **Scope:** the answers on weeks and weekly hours by branch of the questionnaire (working, unemployed, not in the labour
   force) and by wave, with the brackets of 1968–1969; an option that takes annual hours as weeks times weekly hours plus
   overtime and extra jobs instead of the PSID total (D-165).
+- **Also in scope:** annual hours of the other family members: first an analysis of the literature and the codebooks, then an option
+  in `pipeline.yaml` for whom hours are counted, by default reference persons and spouses (D-173; details in `BACKLOG.md`).
 - **To settle at the start:** the names of the raw variables in 1985–1993; the treatment of missing answers, which the PSID
   did not assign in these variables; whether main-job answers can be joined with the computed values from 1994.
 - **Done when:** both measures cover 1968–2023 or have a documented gap, and the option gives hours in every wave it covers.

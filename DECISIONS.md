@@ -1653,3 +1653,11 @@ earnings phase, which has both. The years between the waves after 1997 are not f
 recomputes it and warns if fewer than 95 percent of the persons agree within the rounding of the parts. It is a check that the right variables
 were named, not a correction: the PSID total stays. Totals at the ceiling of 5,840 are left out, because the PSID cut them.
 Rejected: a check that stops the job, because the PSID may have edited single totals.
+
+## D-173. PSID hours for reference persons and spouses; other members later
+
+2027-01-01 (EP-100). Annual hours, weeks, weekly hours and self-employment are given to the reference person and the spouse only, as in D-165.
+The individual file also has annual hours of the other family members, but by its labels only in the waves 1968–1993. In the two waves read so far,
+1968 and 1973, zero also stands for "does not apply", the questions are shorter and missing answers were not assigned.
+The next phase, on weeks and weekly hours, reads the literature and the codebooks to find what can be used. For whom hours are counted
+then becomes an option of the dataset in `pipeline.yaml`, with reference persons and spouses as the default.
