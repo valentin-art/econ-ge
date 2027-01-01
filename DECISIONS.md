@@ -1661,3 +1661,10 @@ The individual file also has annual hours of the other family members, but by it
 1968 and 1973, zero also stands for "does not apply", the questions are shorter and missing answers were not assigned.
 The next phase, on weeks and weekly hours, reads the literature and the codebooks to find what can be used. For whom hours are counted
 then becomes an option of the dataset in `pipeline.yaml`, with reference persons and spouses as the default.
+
+## D-174. The share of `hours_identity` is an option
+
+2027-01-01 (EP-100). The share of persons whose hours must agree with the PSID total is the option `labor.hours_match_share`, 0.95 by default,
+from 0, which switches the warning off, to 1. No source gives this number, so the researcher sets it. It changes no data. The tolerance stays
+in the code, because it follows from the rounding of the parts: weeks to a tenth, in 2019 to a whole week, and weekly hours to a whole hour.
+Wild codes of overtime and extra jobs named in the codebooks are left out of the check. Amends D-172, which fixed the share at 95 percent.

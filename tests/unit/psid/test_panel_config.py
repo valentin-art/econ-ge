@@ -306,10 +306,53 @@ def test_annual_hours_and_wild_codes():
     assert (head[1968], head[1993], head[2023]) == ("V47", "V21634", "ER85436")
     assert (spouse[1968], spouse[1976], spouse[2023]) == ("V53", "V4344", "ER85457")
     assert labor.wild_codes == {
-        1994: {"ER4107": 6730},
-        1996: {"ER9187": 7800},
+        1994: {"ER4107": 6730, "ER4095": 3120, "ER4105": 5200},
+        1996: {"ER9187": 7800, "ER9186": 3744},
         1997: {"ER10086": 4},
+        1999: {"ER16470": 3380},
+        2001: {"ER20398": 3880},
+        2007: {"ER40875": (1339, 1428)},
+        2009: {"ER46765": 1560},
     }
+    assert labor.wild_values(2007, "ER40875") == (1339, 1428)
+    assert labor.wild_values(2009, "ER46765") == (1560,)
+    assert labor.wild_values(2005, "ER27885") == ()
+
+
+def test_overtime_and_extra_hours_of_the_check():
+    labor = load_psid_panel(CONFIG).labor
+    head, spouse = labor.overtime.reference_person, labor.overtime.spouse
+
+    assert (head[1994], head[2023], spouse[2021]) == ("ER4094", "ER85434", "ER81601")
+    extra = labor.extra_hours
+    assert (extra.reference_person[1994], extra.spouse[2001]) == ("ER4095", "ER20409")
+    assert set(extra.spouse) == {1994, 1995, 1996, 1997, 1999, 2001}
+
+
+def test_overtime_and_extra_hours_are_in_the_bronze_lists():
+    bronze = load_psid_variables(BRONZE)
+    config = load_psid_panel(CONFIG)
+
+    for by_role in (config.labor.overtime, config.labor.extra_hours):
+        for _, by_year in by_role:
+            for year, variable in by_year.items():
+                file = bronze[config.waves.family_file[year]]
+                assert variable in file.variables, year
+                assert variable not in file.decimals, year
+
+
+@pytest.mark.skipif(not SETUP_DIR.is_dir(), reason="no local PSID setup files")
+def test_overtime_and_extra_hours_have_the_concept_of_their_labels():
+    config = load_psid_panel(CONFIG)
+    concepts = {"overtime": r"OVERTIME", "extra_hours": r"EXTRA JOB"}
+
+    for name, concept in concepts.items():
+        for role, by_year in getattr(config.labor, name):
+            for year, variable in by_year.items():
+                label = setup_labels(config.waves.family_file[year])[variable]
+                assert re.search(concept, label), (year, variable)
+                of_spouse = bool(re.search(r"WIFE|\bWF\b|SPOUSE|\bSP\b", label))
+                assert of_spouse == (role == "spouse"), (year, variable)
 
 
 def test_annual_hours_are_in_the_bronze_lists():
@@ -1013,6 +1056,26 @@ BROKEN = {
     "one variable as weeks and as weekly hours": (
         lambda c: c["labor"]["weekly_hours"]["spouse"].update({1994: "ER4092"}),
         "duplicate variables: ['ER4092']",
+    ),
+    "overtime of a wave missing": (
+        lambda c: c["labor"]["overtime"]["spouse"].pop(2023),
+        "overtime spouse: missing or extra waves [2023]",
+    ),
+    "extra hours of 2001 missing": (
+        lambda c: c["labor"]["extra_hours"]["spouse"].pop(2001),
+        "extra_hours spouse: missing or extra waves [2001]",
+    ),
+    "extra hours from 2003": (
+        lambda c: c["labor"]["extra_hours"]["reference_person"].update({2003: "X"}),
+        "extra_hours reference_person: missing or extra waves [2003]",
+    ),
+    "one variable as overtime and as extra hours": (
+        lambda c: c["labor"]["extra_hours"]["spouse"].update({1994: "ER4094"}),
+        "duplicate variables: ['ER4094']",
+    ),
+    "wild part code of another wave": (
+        lambda c: c["labor"]["wild_codes"].update({2009: {"ER40875": [1339, 1428]}}),
+        "wild_codes 2009: not variables of the wave ['ER40875']",
     ),
     "weeks column as person": (
         lambda c: c["person"].update(weeks_worked="X"),

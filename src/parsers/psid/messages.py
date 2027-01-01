@@ -170,6 +170,14 @@ ADVICE: dict[str, Advice] = {
         "unknown or left missing.",
         "Nothing. You can look up the variable in the codebook.",
     ),
+    "hours_identity": Advice(
+        "The annual hours that the PSID gives in this variable agree with weeks worked "
+        "times weekly hours, plus overtime (and extra jobs to 2001), for a smaller "
+        "share of persons than labor.hours_match_share in pipeline.yaml asks. A "
+        "variable in panel.yaml may be wrong.",
+        "Silver is written as usual. Compare the variables of this wave under labor in "
+        f"panel.yaml with the codebook. If they are right: {ISSUE}",
+    ),
     "settings": Advice(
         "A settings file has a mistake, shown above.",
         "Correct it and run this job again. pipeline.yaml is in config/cleaning/<name>/; "

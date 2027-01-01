@@ -12,6 +12,10 @@ DEFAULT_OPTIONS = {
         "zero_years": "own_answer",
     },
     "family": {"first_year_partner": "spouse", "children_under_age": 18},
-    "labor": {"max_annual_hours": 8760, "full_time_hours": 1820},
+    "labor": {
+        "max_annual_hours": 8760,
+        "full_time_hours": 1820,
+        "hours_match_share": 0.95,
+    },
 }
 OPTIONS = PsidOptions.model_validate(DEFAULT_OPTIONS)

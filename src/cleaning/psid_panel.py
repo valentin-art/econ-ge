@@ -198,6 +198,11 @@ def _family_sources(year: int, config: PsidPanelConfig) -> dict[str, str]:
         "spouse_weeks": config.labor.weeks.spouse,
         "reference_person_weekly_hours": config.labor.weekly_hours.reference_person,
         "spouse_weekly_hours": config.labor.weekly_hours.spouse,
+        # Only joined to be checked; `unmatched_hours_totals` reads the family file.
+        "reference_person_overtime": config.labor.overtime.reference_person,
+        "spouse_overtime": config.labor.overtime.spouse,
+        "reference_person_extra_hours": config.labor.extra_hours.reference_person,
+        "spouse_extra_hours": config.labor.extra_hours.spouse,
         "reference_person_employment_code": config.labor.employment_code.reference_person,
         "spouse_employment_code": config.labor.employment_code.spouse,
         "reference_person_self_employment": config.labor.self_employment.reference_person,

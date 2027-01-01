@@ -3,7 +3,7 @@
 import polars as pl
 import pytest
 
-from src.cleaning.psid_labor import unknown_labor_codes
+from src.cleaning.psid_labor import unknown_labor_codes, unmatched_hours_totals
 from src.cleaning.psid_panel import build_wave
 from src.config.psid_options import PsidOptions
 from src.config.psid_panel import SURVEY_YEARS
@@ -631,3 +631,191 @@ def test_an_undocumented_status_of_the_individual_file_is_named(person, variable
     rows = build_wave(1980, people, family, CONFIG, OPTIONS)
 
     assert unknown_labor_codes(rows, family, 1980, CONFIG) == variables
+
+
+# Total, weeks, weekly hours, overtime, extra jobs: 40 x 40 + 150 + 50 = 1800.
+MATCHED = (1800, 40, 40, 150, 50)
+PARTS = ("annual_hours", "weeks", "weekly_hours", "overtime", "extra_hours")
+
+
+def unmatched(
+    year, head, spouse=None, relation=20, config=CONFIG, share=0.95
+) -> list[str]:
+    """One couple per family; `head` and `spouse` hold a tuple of `PARTS` for each."""
+    spouse = spouse or [MATCHED] * len(head)
+    numbers = range(1, len(head) + 1)
+    people = [
+        {"family_id": number, "ER30002": 2 * number + i, "relation_code": code}
+        | {"sequence_number": i + 1}
+        for number in numbers
+        for i, code in enumerate((10, relation))
+    ]
+    codes = {
+        f"{role}_{name}": [values[i] for values in by_family]
+        for role, by_family in (("reference_person", head), ("spouse", spouse))
+        for i, name in enumerate(PARTS)
+    }
+    family = families(year, *numbers, **codes)
+    rows = build_wave(year, bronze(year, *people), family, CONFIG, OPTIONS)
+    return unmatched_hours_totals(rows, family, year, config, share)
+
+
+def totals(year, *roles) -> list[str]:
+    hours = CONFIG.labor.annual_hours
+    return [getattr(hours, role)[year] for role in roles]
+
+
+BOTH = ("reference_person", "spouse")
+
+
+@pytest.mark.parametrize(
+    ("year", "person", "warned"),
+    [
+        (1994, MATCHED, False),
+        (2001, MATCHED, False),
+        # Without overtime 1650, without the extra jobs 1750.
+        (1999, (1800, 40, 40, 0, 50), True),
+        (1999, (1800, 40, 40, 150, 0), True),
+        # From 2003 no extra jobs: 1600 + 150 = 1750.
+        (2003, (1750, 40, 40, 150, 50), False),
+        (2003, (1800, 40, 40, 150, 50), True),
+        (2023, (1750, 40, 40, 150, 50), False),
+    ],
+)
+def test_the_parts_of_the_total_by_wave(year, person, warned):
+    # The spouse matches to 2001; from 2003 by the same tuple as the head.
+    spouse = [MATCHED if year <= 2001 else (1750, 40, 40, 150, 50)]
+    expected = totals(year, "reference_person") if warned else []
+
+    assert unmatched(year, [person], spouse) == expected
+
+
+def test_no_wave_before_1994_is_checked():
+    bad = [(1800, 1, 1, 0, 0)]
+
+    assert unmatched(1993, bad, bad) == []
+
+
+# 0.5 x 40 + 0.05 x 40 + 1 = 23 around 40 x 40 = 1600.
+@pytest.mark.parametrize(
+    ("total", "warned"), [(1623, False), (1577, False), (1624, True), (1576, True)]
+)
+def test_the_tolerance(total, warned):
+    person = [(total, 40, 40, 0, 0)]
+
+    assert unmatched(1999, person, person) == (totals(1999, *BOTH) if warned else [])
+
+
+# Whole weeks in 2019: 0.5 x 40 + 0.5 x 40 + 1 = 41; with a decimal, in 2017, 23.
+@pytest.mark.parametrize(
+    ("year", "total", "warned"),
+    [
+        (2019, 1641, False),
+        (2019, 1559, False),
+        (2019, 1642, True),
+        (2019, 1558, True),
+        (2017, 1641, True),
+        (2017, 1559, True),
+    ],
+)
+def test_the_tolerance_of_whole_weeks(year, total, warned):
+    person = [(total, 40, 40, 0, 0)]
+
+    assert unmatched(year, person, person) == (totals(year, *BOTH) if warned else [])
+
+
+@pytest.mark.parametrize(("bad", "warned"), [(5, False), (6, True)])
+def test_95_percent_of_a_role_must_match(bad, warned):
+    head = [(1000, 40, 40, 0, 0)] * bad + [MATCHED] * (100 - bad)
+
+    expected = totals(1999, "reference_person") if warned else []
+
+    assert unmatched(1999, head) == expected
+
+
+# 93 of 100 match.
+@pytest.mark.parametrize(
+    ("share", "warned"), [(0.92, False), (0.93, False), (0.94, True), (1, True)]
+)
+def test_the_option_moves_the_border(share, warned):
+    head = [(1000, 40, 40, 0, 0)] * 7 + [MATCHED] * 93
+    expected = totals(1999, "reference_person") if warned else []
+
+    assert unmatched(1999, head, share=share) == expected
+
+
+def test_a_share_of_0_never_warns():
+    bad = [(1000, 40, 40, 0, 0)]
+
+    assert unmatched(1999, bad, bad, share=0) == []
+
+
+def test_a_swapped_variable_warns():
+    overtime = CONFIG.labor.overtime
+    swapped = overtime.model_copy(
+        update={
+            "reference_person": overtime.spouse,
+            "spouse": overtime.reference_person,
+        }
+    )
+    labor = CONFIG.labor.model_copy(update={"overtime": swapped})
+    config = CONFIG.model_copy(update={"labor": labor})
+    # 30 x 20 + 200 = 800.
+    head, spouse = [MATCHED], [(800, 30, 20, 200, 0)]
+
+    assert unmatched(1999, head, spouse) == []
+    assert unmatched(1999, head, spouse, config=config) == totals(1999, *BOTH)
+
+
+@pytest.mark.parametrize(
+    ("year", "person"),
+    [
+        (1994, (1800, 99.9, 40, 0, 0)),
+        (1994, (1800, 40, 999, 0, 0)),
+        (1994, (1800, 40, 40, 9999, 0)),
+        (1995, (1800, 40, 40, 0, 9999)),
+        (1999, (1800, 40, None, 0, 0)),
+        # Totals outside 1 to 5,839; a wave without other persons passes.
+        (1999, (0, 40, 40, 0, 0)),
+        (1999, (5840, 40, 40, 0, 0)),
+    ],
+)
+def test_a_person_with_a_missing_part_is_left_out(year, person):
+    assert unmatched(year, [person], [person]) == []
+
+
+@pytest.mark.parametrize("total", [1, 5839])
+def test_the_ends_of_the_checked_totals(total):
+    # 1 x 100 = 100, far from both.
+    head = [(total, 1, 100, 0, 0)]
+
+    assert unmatched(1999, head) == totals(1999, "reference_person")
+
+
+# The codebooks' wild codes of the parts; each would not match if counted.
+@pytest.mark.parametrize(
+    ("year", "role", "overtime", "extra"),
+    [
+        (1994, "reference_person", 0, 3120),
+        (1994, "spouse", 5200, 0),
+        (1996, "reference_person", 0, 3744),
+        (1999, "reference_person", 0, 3380),
+        (2001, "reference_person", 0, 3880),
+        (2007, "reference_person", 1339, 0),
+        (2007, "reference_person", 1428, 0),
+        (2009, "reference_person", 1560, 0),
+    ],
+)
+def test_a_person_with_a_wild_part_is_left_out(year, role, overtime, extra):
+    wild = [(1600, 40, 40, overtime, extra)]
+    good = [(1600, 40, 40, 0, 0)]
+    head, spouse = (wild, good) if role == "reference_person" else (good, wild)
+
+    assert unmatched(year, head, spouse) == []
+
+
+def test_a_spouse_without_a_record_of_their_own_is_not_checked():
+    bad = [(1000, 40, 40, 0, 0)]
+
+    assert unmatched(1999, [MATCHED], bad, relation=88) == []
+    assert unmatched(1999, [MATCHED], bad) == totals(1999, "spouse")

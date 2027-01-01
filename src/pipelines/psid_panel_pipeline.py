@@ -10,7 +10,7 @@ import polars as pl
 import yaml
 
 from src.cleaning.psid_demographics import unknown_checkpoints
-from src.cleaning.psid_labor import unknown_labor_codes
+from src.cleaning.psid_labor import unknown_labor_codes, unmatched_hours_totals
 from src.cleaning.psid_panel import build_wave, count_families, count_persons
 from src.cleaning.psid_repair import repair_panel
 from src.cleaning.psid_reports import (
@@ -89,8 +89,9 @@ def build_psid_panel(
     for year in SURVEY_YEARS:
         checkpoints: list[str] = []
         labor_codes: list[str] = []
+        unmatched: list[str] = []
         try:
-            waves[year], counts, checkpoints, labor_codes = _build(
+            waves[year], counts, checkpoints, labor_codes, unmatched = _build(
                 year, individual, bronze_dir, config, options, hashes
             )
             families.append(counts)
@@ -100,6 +101,7 @@ def build_psid_panel(
         yield line, year in waves
         yield from _warnings(year, "unknown_checkpoint", checkpoints, explained)
         yield from _warnings(year, "unknown_labor_code", labor_codes, explained)
+        yield from _warnings(year, "hours_identity", unmatched, explained)
     if len(waves) < len(SURVEY_YEARS):
         yield NOT_WRITTEN, False
         return
@@ -163,16 +165,18 @@ def _build(
     config: PsidPanelConfig,
     options: PsidOptions,
     hashes: dict[str, str],
-) -> tuple[pl.DataFrame, pl.DataFrame, list[str], list[str]]:
-    """A wave's silver rows, its line on families, and the checkpoints and labor
-    variables to warn of."""
+) -> tuple[pl.DataFrame, pl.DataFrame, list[str], list[str], list[str]]:
+    """A wave's silver rows, its line on families, and the checkpoints, labor
+    variables and hour totals to warn of."""
     name = config.waves.family_file[year]
     family = _read_bronze(bronze_dir, name, str(year), hashes)
     rows = build_wave(year, individual, family, config, options)
     checkpoints = unknown_checkpoints(rows, family, year, config)
     labor_codes = unknown_labor_codes(rows, family, year, config)
+    min_share = options.labor.hours_match_share
+    unmatched = unmatched_hours_totals(rows, family, year, config, min_share)
     counts = count_families(rows, family, year, config)
-    return rows, counts, checkpoints, labor_codes
+    return rows, counts, checkpoints, labor_codes, unmatched
 
 
 def _warnings(

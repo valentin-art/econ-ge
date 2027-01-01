@@ -87,7 +87,7 @@ Order: 100.1 first, 100.4 after 100.2, 100.5 after 100.3, 100.6 last.
       Assumptions: 8 and 9 of self-employment give no warning in any wave, though 8 is listed only from 1994. An undocumented or empty main-job indicator gives null, flag true and a warning. A status of 0 on a reference person gives null without a warning. `test_panel.py`, `test_panel_job.py` and `test_panel_report.py` changed too.
       Mutations (each made a test fail): the later list from 1975; code 2 as unemployed from 1976; code 0 flagged; `nilf` from status 4; the spouse source in every wave; the code kept outside the family unit; the indicator ignored or not flagged; the wild code warned of; 9 codes accepted before 1976; no warning for the individual file; the checks of waves and of repeated variables removed.
 
-- [ ] **100.5** *(S, ~50 lines)* The PSID total agrees with its parts.
+- [x] **100.5** *(S, ~50 lines)* The PSID total agrees with its parts.
       Files: `panel.yaml`, `src/config/psid_panel.py`, `src/cleaning/psid_labor.py`, `src/cleaning/psid_panel.py`, `src/pipelines/psid_panel_pipeline.py`, `src/parsers/psid/messages.py`, `test_labor.py`, `test_panel_config.py`, `test_pipeline.py`.
       Rules:
       - `labor.overtime.{role}` for every wave from 1994, `labor.extra_hours.{role}` for 1994–2001 (bronze has them from 100.1).
@@ -95,7 +95,10 @@ Order: 100.1 first, 100.4 after 100.2, 100.5 after 100.3, 100.6 last.
       - It never stops the job and changes no value. Advice text included.
 
       Tests: the formula to 2001 and from 2003; just inside and outside the tolerance; 95 and 94 percent; a swapped variable warns; the missing codes 99.9, 999 and 9999, and a total of 5,840, are left out; an empty wave; the warning holds no value.
-      Methodology: updated: `panel.yaml` (D-172)
+      Methodology: updated: `panel.yaml`, `config/cleaning/psid/pipeline.yaml` (D-172, D-174)
+      **Done (2027-01-01):** the check and its warning, `labor.overtime`, `labor.extra_hours`, and the option `labor.hours_match_share` (added by the user during the ticket, D-174). The formula was read in every wave from 1994 for both roles; only the spouse text of 1994 differs.
+      Assumptions: `wild_codes` takes one code or a list and now names the wild codes of overtime and extra jobs too. The spouse overtime code 1920 of 2005 is called legitimate in the codebook and is counted. In 2019 weeks are whole, so the tolerance has 0.5 × weekly hours there. Persons with 0 weeks and a positive total are checked.
+      Mutations (each made a test fail): extra jobs not added; the tolerance without 1, or with 0.05 in 2019; wild codes of parts counted; the option ignored; a warning exactly at the share.
 
 - [ ] **100.6** *(S, ~70 lines)* Labour supply reports.
       Files: `src/cleaning/psid_reports.py`, `src/cleaning/psid_labor.py`, `src/pipelines/psid_panel_pipeline.py`, `src/parsers/psid/messages.py`, `test_reports.py`, `test_pipeline.py`, `notebooks/psid/ep100_labor_supply.ipynb`.

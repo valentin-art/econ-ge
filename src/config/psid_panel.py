@@ -217,11 +217,14 @@ class LaborRules(_Strict):
     annual_hours: RoleVariables
     weeks: RoleVariables
     weekly_hours: RoleVariables
+    # Parts of the PSID total, read only to check it (D-172).
+    overtime: RoleVariables
+    extra_hours: RoleVariables
     employment_code: RoleVariables
     self_employment: RoleVariables
     current_main_job: RoleVariables
-    # Wave -> variable -> a code the codebook calls wild.
-    wild_codes: dict[int, dict[str, int]]
+    # Wave -> variable -> the codes the codebook calls wild.
+    wild_codes: dict[int, dict[str, int | tuple[int, ...]]]
     # Wave -> the accuracy variables of annual hours; none where no band is (D-166).
     accuracy: RoleAccuracy
     accuracy_codes: tuple[AccuracyBand, ...]
@@ -230,6 +233,10 @@ class LaborRules(_Strict):
         """Empty in a wave without accuracy codes."""
         bands = (b.assigned for b in self.accuracy_codes if b.first <= year <= b.last)
         return next(bands, ())
+
+    def wild_values(self, year: int, variable: str) -> tuple[int, ...]:
+        codes = self.wild_codes.get(year, {}).get(variable, ())
+        return (codes,) if isinstance(codes, int) else codes
 
     @model_validator(mode="after")
     def check_labor(self) -> "LaborRules":
@@ -243,9 +250,15 @@ class LaborRules(_Strict):
             if odd:
                 raise ValueError(f"accuracy {role}: missing or extra waves {odd}")
         from_1994 = {y for y in SURVEY_YEARS if y >= 1994}
-        for name in ("weeks", "weekly_hours"):
+        waves = {
+            "weeks": from_1994,
+            "weekly_hours": from_1994,
+            "overtime": from_1994,
+            "extra_hours": {y for y in from_1994 if y <= 2001},
+        }
+        for name, needed in waves.items():
             for role, by_year in getattr(self, name):
-                odd = sorted(set(by_year) ^ from_1994)
+                odd = sorted(set(by_year) ^ needed)
                 if odd:
                     raise ValueError(f"{name} {role}: missing or extra waves {odd}")
         self._check_interview_waves()
@@ -253,6 +266,8 @@ class LaborRules(_Strict):
             self.annual_hours,
             self.weeks,
             self.weekly_hours,
+            self.overtime,
+            self.extra_hours,
             self.employment_code,
             self.self_employment,
             self.current_main_job,
@@ -261,7 +276,12 @@ class LaborRules(_Strict):
         listed += [v for _, years in self.accuracy for vs in years.values() for v in vs]
         _check_unique("variables", listed)
         for year, codes in self.wild_codes.items():
-            lists = (*self.annual_hours, *self.self_employment)
+            lists = (
+                *self.annual_hours,
+                *self.self_employment,
+                *self.overtime,
+                *self.extra_hours,
+            )
             of_wave = {years.get(year) for _, years in lists}
             stray = sorted(set(codes) - of_wave)
             if stray:

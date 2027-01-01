@@ -38,7 +38,12 @@ The changes are not corrected.
 for a person who did not work in the year, as in the CPS. Weeks above 52 and weekly hours above 112, the highest in the codebooks, are missing;
 this covers the codes 99.9 and 999.
 
-From 1994 the job checks that weeks × weekly hours + overtime, and extra jobs to 2001, give the PSID total (D-172).
+From 1994 the job checks that weeks × weekly hours + overtime, and extra jobs to 2001, give the PSID total (D-172). It warns with
+`hours_identity` if this holds for a smaller share of the reference persons or spouses of a wave than `labor.hours_match_share` (D-174).
+
+- **Tolerance:** 0.5 × weeks + 0.05 × weekly hours + 1, for the rounding of the parts; in 2019, where weeks are whole, 0.5 × weekly hours.
+- **Who is checked:** persons with a total of 1 to 5,839 hours, without a missing part and without a code the codebook calls wild.
+- **1994:** the codebook leaves extra jobs out of the formula of the spouse, unlike all other waves. The check counts them.
 
 ## Full-time and full-year
 

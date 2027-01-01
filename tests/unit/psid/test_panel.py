@@ -87,6 +87,10 @@ FAMILY_DEFAULTS = {
     "spouse_weeks": 30,
     "reference_person_weekly_hours": 40,
     "spouse_weekly_hours": 20,
+    "reference_person_overtime": 0,
+    "spouse_overtime": 0,
+    "reference_person_extra_hours": 0,
+    "spouse_extra_hours": 0,
     "reference_person_employment_code": 1,
     "spouse_employment_code": 3,
     "reference_person_self_employment": 1,
@@ -114,9 +118,9 @@ def family_variables(year: int) -> dict[str, str]:
             lists.append(getattr(by_role, role))
     hours = CONFIG.labor.annual_hours
     lists += [hours.reference_person, hours.spouse]
-    for name in (CONFIG.labor.weeks, CONFIG.labor.weekly_hours):
-        lists += [name.reference_person, name.spouse]
     labor = CONFIG.labor
+    for name in (labor.weeks, labor.weekly_hours, labor.overtime, labor.extra_hours):
+        lists += [name.reference_person, name.spouse]
     for name in (labor.employment_code, labor.self_employment, labor.current_main_job):
         lists += [name.reference_person, name.spouse]
     variables = {

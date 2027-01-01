@@ -60,6 +60,8 @@ class LaborOptions(_Strict):
     max_annual_hours: int = Field(ge=5840, le=8760)
     # Annual hours from which `full_time_year` is true (D-168).
     full_time_hours: int = Field(ge=1, le=5840)
+    # Share of persons whose hour parts give the PSID total, below which the job warns.
+    hours_match_share: float = Field(ge=0, le=1)
 
 
 class PsidOptions(_Strict):

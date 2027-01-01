@@ -66,3 +66,9 @@ labor:
   # full_time_year). 1820 is 35 hours a week for 52 weeks. It changes only that column.
   # Allowed: a whole number, 1 to 5840.
   full_time_hours: 1820
+  # A check from 1994: weeks worked x usual weekly hours, plus overtime (and extra jobs to
+  # 2001), against the PSID's own annual total. If, in a wave, the share of reference persons or
+  # of spouses whose numbers agree is below this one, the job prints the warning
+  # hours_identity. It changes no data.
+  # Allowed: 0 to 1 (0.95 is 95 percent); 0 switches the warning off.
+  hours_match_share: 0.95

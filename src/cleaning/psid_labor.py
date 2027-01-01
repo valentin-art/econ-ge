@@ -30,13 +30,11 @@ def add_annual_hours(
 ) -> pl.DataFrame:
     """`annual_hours` of 0 to `max_hours`; a wild code of the wave is missing."""
     head, spouse = is_head(), is_spouse_with_record(spouse_record)
-    wild = rules.wild_codes.get(year, {})
 
     def hours(role: str) -> pl.Expr:
         code = pl.col(f"{role}_annual_hours")
-        # -1: no wild code; it is out of range anyway.
-        bad = wild.get(getattr(rules.annual_hours, role)[year], -1)
-        return pl.when(code.is_between(0, max_hours) & (code != bad)).then(code)
+        wild = rules.wild_values(year, getattr(rules.annual_hours, role)[year])
+        return pl.when(code.is_between(0, max_hours) & ~code.is_in(wild)).then(code)
 
     assigned = rules.assigned_codes(year)
 
@@ -191,6 +189,59 @@ def unknown_codes(
     ]
 
 
+def _share_matched(
+    records: pl.DataFrame, parts: Sequence[str], wild: dict[str, tuple[int, ...]]
+) -> float:
+    """Share of records whose parts give the total, 1 without such records (D-172).
+
+    `parts`: total, weeks, weekly hours, then the hours a year to add.
+    """
+    total, weeks, weekly, *added = (pl.col(name) for name in parts)
+    # 99.9, 999 and 9999 are missing codes.
+    complete = pl.all_horizontal(
+        total.is_between(1, 5839),
+        weeks.is_between(0, 52),
+        weekly.is_between(0, 112),
+        *(hours != 9999 for hours in added),
+        *(~pl.col(name).is_in(wild[name]) for name in parts),
+    )
+    gap = (weeks * weekly + pl.sum_horizontal(added) - total).abs()
+    # The rounding of weeks: half a week where bronze has them whole (2019).
+    weeks_rounding = 0.5 if records.schema[parts[1]] == pl.Int64 else 0.05
+    within = gap <= 0.5 * weeks + weeks_rounding * weekly + 1
+    checked = records.filter(complete).select(within).to_series()
+    return int(checked.sum()) / checked.len() if checked.len() else 1.0
+
+
+def unmatched_hours_totals(
+    rows: pl.DataFrame,
+    family: pl.DataFrame,
+    year: int,
+    config: PsidPanelConfig,
+    min_share: float,
+) -> list[str]:
+    """The PSID annual totals of the wave that their parts do not give (D-172)."""
+    labor = config.labor
+    if year not in labor.overtime.reference_person:
+        return []
+    record = config.role_band(year).spouse_record
+    holders = {"reference_person": is_head(), "spouse": is_spouse_with_record(record)}
+    number = config.waves.family_number[year]
+    found = []
+    for role, holder in holders.items():
+        lists = (labor.annual_hours, labor.weeks, labor.weekly_hours, labor.overtime)
+        parts = [getattr(by_role, role)[year] for by_role in lists]
+        extra = getattr(labor.extra_hours, role)
+        if year in extra:
+            parts.append(extra[year])
+        families = rows.filter(holder)["family_id"]
+        records = family.filter(pl.col(number).is_in(families.implode()))
+        wild = {name: labor.wild_values(year, name) for name in parts}
+        if _share_matched(records, parts, wild) < min_share:
+            found.append(parts[0])
+    return found
+
+
 def unknown_labor_codes(
     rows: pl.DataFrame, family: pl.DataFrame, year: int, config: PsidPanelConfig
 ) -> list[str]:
@@ -215,12 +266,11 @@ def unknown_labor_codes(
     statuses = range(10) if year >= 1976 else (*range(7), 9)
     for role, by_year in labor.employment_code:
         check(role, of_wave(by_year), statuses)
-    wild = labor.wild_codes.get(year, {})
     for role, by_year in labor.self_employment:
         for variable in of_wave(by_year):
             # 8 and 9 give no value in any wave; a wild code is known (D-170).
-            extra = (wild[variable],) if variable in wild else ()
-            check(role, [variable], (0, 1, 2, 3, 8, 9, *extra))
+            wild = labor.wild_values(year, variable)
+            check(role, [variable], (0, 1, 2, 3, 8, 9, *wild))
     for role, by_year in labor.current_main_job:
         check(role, of_wave(by_year), _MAIN_JOB_CODES)
     individual = config.by_wave.individual.employment_code

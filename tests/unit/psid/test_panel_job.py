@@ -108,8 +108,23 @@ def family_frame(number: pl.Series) -> pl.DataFrame:
         ),
     )
     one = pl.lit(1, pl.Int64)
-    return number.to_frame().with_columns(
+    frame = number.to_frame().with_columns(
         one.alias(variable) for years in lists for variable in years.values()
+    )
+    # Weeks have a decimal in bronze in every wave but 2019.
+    frame = frame.with_columns(
+        pl.col(variable).cast(pl.Float64)
+        for _, years in CONFIG.labor.weeks
+        for year, variable in years.items()
+        if year != 2019
+    )
+    # No hours on top of 1 week of 1 hour, so the total of 1 is matched.
+    added = (CONFIG.labor.overtime, CONFIG.labor.extra_hours)
+    return frame.with_columns(
+        pl.lit(0, pl.Int64).alias(variable)
+        for lists in added
+        for _, years in lists
+        for variable in years.values()
     )
 
 
@@ -188,7 +203,11 @@ def test_every_wave_is_written_with_a_manifest(
                 "zero_years": "own_answer",
             },
             "family": {"first_year_partner": "spouse", "children_under_age": 18},
-            "labor": {"max_annual_hours": 8760, "full_time_hours": 1820},
+            "labor": {
+                "max_annual_hours": 8760,
+                "full_time_hours": 1820,
+                "hours_match_share": 0.95,
+            },
         },
         "output_sha256": {name: sha256(silver / name) for name in outputs},
     }
@@ -240,6 +259,24 @@ def test_an_unknown_accuracy_code_warns_and_writes(psid_root, bronze):
     silver = pl.read_parquet(psid_root / "silver" / "psid" / "2009.parquet")
     # The other two parts are coded 1, assigned, which decides.
     assert silver["_prov_annual_hours"].to_list() == ["assigned"]
+
+
+def test_a_total_its_parts_do_not_give_warns_and_writes(psid_root, bronze):
+    path = family_path(bronze, 1999)
+    family = pl.read_parquet(path)
+    head = CONFIG.labor.annual_hours.reference_person[1999]
+    # The one head: 1 week x 1 hour, against a total of 4321.
+    family.with_columns(pl.lit(4321, pl.Int64).alias(head)).write_parquet(path)
+
+    warning = with_advice(f"1999 hours_identity {head} warning", "hours_identity")
+    expected = DONE.replace("1999 pass\n", f"1999 pass\n{warning}\n")
+
+    code, out, err = invoke()
+
+    assert (code, out, err) == (0, expected, "")
+    assert "4321" not in out
+    silver = pl.read_parquet(psid_root / "silver" / "psid" / "1999.parquet")
+    assert silver["annual_hours"].to_list() == [4321]
 
 
 def test_two_runs_give_equal_files(psid_root, bronze):

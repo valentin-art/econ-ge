@@ -851,6 +851,60 @@ labor:
       2019: ER77272
       2021: ER81599
       2023: ER85453
+  # Hours a year, not in `weeks` x `weekly_hours`: overtime, and to 2001 extra jobs. Read
+  # only to check the PSID total against its parts (D-172).
+  overtime:
+    reference_person:
+      1994: ER4094
+      1995: ER6934
+      1996: ER9185
+      1997: ER12172
+      1999: ER16469
+      2001: ER20397
+      2003: ER24079
+      2005: ER27885
+      2007: ER40875
+      2009: ER46765
+      2011: ER52173
+      2013: ER57974
+      2015: ER65154
+      2017: ER71231
+      2019: ER77253
+      2021: ER81580
+      2023: ER85434
+    spouse:
+      1994: ER4105
+      1995: ER6945
+      1996: ER9196
+      1997: ER12183
+      1999: ER16480
+      2001: ER20408
+      2003: ER24090
+      2005: ER27896
+      2007: ER40886
+      2009: ER46786
+      2011: ER52194
+      2013: ER57995
+      2015: ER65175
+      2017: ER71252
+      2019: ER77274
+      2021: ER81601
+      2023: ER85455
+  extra_hours:
+    reference_person:
+      1994: ER4095
+      1995: ER6935
+      1996: ER9186
+      1997: ER12173
+      1999: ER16470
+      2001: ER20398
+    spouse:
+      1994: ER4106
+      1995: ER6946
+      1996: ER9197
+      1997: ER12184
+      1999: ER16481
+      2001: ER20409
   # At the interview (D-169): the family file to 1979, then the individual one.
   employment_code:
     reference_person:
@@ -977,9 +1031,13 @@ labor:
       2023: ER82483
   # Codes the codebook calls wild; they are missing.
   wild_codes:
-    1994: {ER4107: 6730}
-    1996: {ER9187: 7800}
+    1994: {ER4107: 6730, ER4095: 3120, ER4105: 5200}
+    1996: {ER9187: 7800, ER9186: 3744}
     1997: {ER10086: 4}
+    1999: {ER16470: 3380}
+    2001: {ER20398: 3880}
+    2007: {ER40875: [1339, 1428]}
+    2009: {ER46765: 1560}
   # Accuracy codes of annual hours: of the total to 1984, then of its parts (D-166).
   accuracy:
     reference_person:
