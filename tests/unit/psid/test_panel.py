@@ -80,6 +80,8 @@ FAMILY_DEFAULTS = {
     "spouse_high_school": 0,
     "spouse_last_college": 0,
     "spouse_degree": 0,
+    "reference_person_annual_hours": 2000,
+    "spouse_annual_hours": 1000,
 }
 
 
@@ -99,6 +101,8 @@ def family_variables(year: int) -> dict[str, str]:
     for role in ("reference_person", "spouse"):
         for by_role in (dates.high_school, dates.last_college, dates.degree):
             lists.append(getattr(by_role, role))
+    hours = CONFIG.labor.annual_hours
+    lists += [hours.reference_person, hours.spouse]
     return {
         name: years[year]
         for name, years in zip(FAMILY_DEFAULTS, lists, strict=True)
@@ -174,6 +178,8 @@ def test_one_row_of_a_wave(year):
         "marital_status": 1,
         "_prov_race3_missing": False,
         "_prov_marital_status_missing": False,
+        "annual_hours": 2000,
+        "_prov_annual_hours_missing": False,
     }
 
 
@@ -553,6 +559,8 @@ def test_a_panel_without_the_optional_person_variables():
         "_educ_value",
         "_educ_asked",
         "_educ_school_year",
+        "annual_hours",
+        "_prov_annual_hours_missing",
     ]
     assert result["sex"].to_list() == [None]
     assert result["_prov_sex_missing"].to_list() == [False]

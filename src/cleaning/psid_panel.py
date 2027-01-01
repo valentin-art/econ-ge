@@ -14,8 +14,14 @@ from src.cleaning.psid_demographics import (
     add_race,
     add_sex,
 )
+from src.cleaning.psid_labor import add_annual_hours
 from src.config.psid_options import PsidOptions
-from src.config.psid_panel import DEMOGRAPHIC_COLUMNS, PANEL_COLUMNS, PsidPanelConfig
+from src.config.psid_panel import (
+    DEMOGRAPHIC_COLUMNS,
+    LABOR_COLUMNS,
+    PANEL_COLUMNS,
+    PsidPanelConfig,
+)
 from src.parsers.psid.checks import PsidCheckError
 from src.schemas.silver.psid_silver import PsidSilverRow, validate_psid_silver
 
@@ -172,6 +178,8 @@ def _family_sources(year: int, config: PsidPanelConfig) -> dict[str, str]:
         "reference_person_ged": education.ged.reference_person,
         "spouse_ged": education.ged.spouse,
         "wife_interview": education.wife_interview,
+        "reference_person_annual_hours": config.labor.annual_hours.reference_person,
+        "spouse_annual_hours": config.labor.annual_hours.spouse,
     }
     for kind in _SCHOOL_DATES:
         by_role = getattr(education.school_dates, kind)
@@ -253,9 +261,17 @@ def build_wave(
     latino_code = config.repair.latino_code(year)
     rows = add_race(rows, band.spouse_record, spouse_in_wave, latino_code)
     rows = add_marital_status(rows, year, band.spouse_first_year)
+    max_hours = options.labor.max_annual_hours
+    rows = add_annual_hours(rows, year, config.labor, band.spouse_record, max_hours)
     # `sex` is optional in `person`, but the output always has it.
     columns = dict.fromkeys(
-        (*PANEL_COLUMNS, *config.person, "sex", *DEMOGRAPHIC_COLUMNS)
+        (
+            *PANEL_COLUMNS,
+            *config.person,
+            "sex",
+            *DEMOGRAPHIC_COLUMNS,
+            *LABOR_COLUMNS,
+        )
     )
     rows = validate_psid_silver(rows.select(list(columns)), wave)
     _check_one_reference_person(rows, sources["relation_code"], wave)

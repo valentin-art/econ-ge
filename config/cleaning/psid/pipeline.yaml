@@ -55,3 +55,10 @@ family:
   # never are. With first_year_partner: other, such a partner below this age is counted too.
   # Allowed: a whole number, 1 to 30.
   children_under_age: 18
+
+labor:
+  # The most hours of work in a year that count as an answer. A higher total is left empty.
+  # 8760: the hours of a year. 5840: the highest total the PSID codebooks list from 1980; a
+  # lower limit than 8760 changes only 1968-1979.
+  # Allowed: a whole number, 5840 to 8760.
+  max_annual_hours: 8760

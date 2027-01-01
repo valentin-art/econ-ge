@@ -113,6 +113,12 @@ class PsidSilverRow(pt.Model):
         description="Members below family.children_under_age but reference person "
         "and spouse; null outside",
     )
+    annual_hours: int | None = pt.Field(
+        dtype=pl.Int64,
+        ge=0,
+        le=8760,
+        description="Hours of work for money in income_year (D-165)",
+    )
 
 
 REQUIRED_COLUMNS = ("survey_year", "person_id", "weight_long", "weight_cross")

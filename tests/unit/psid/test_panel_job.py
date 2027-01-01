@@ -75,6 +75,8 @@ def family_frame(number: pl.Series) -> pl.DataFrame:
         education.ged.reference_person,
         education.ged.spouse,
         education.wife_interview,
+        CONFIG.labor.annual_hours.reference_person,
+        CONFIG.labor.annual_hours.spouse,
         *(
             getattr(by_role, role)
             for by_role in (
@@ -166,6 +168,7 @@ def test_every_wave_is_written_with_a_manifest(
                 "zero_years": "own_answer",
             },
             "family": {"first_year_partner": "spouse", "children_under_age": 18},
+            "labor": {"max_annual_hours": 8760},
         },
         "output_sha256": {name: sha256(silver / name) for name in outputs},
     }

@@ -22,7 +22,7 @@ the spouses with a record of their own in the family file (codes 2, 20 and 22) h
 
 The changes are not corrected.
 
-- **Limit:** a total above `labour.max_annual_hours` is missing. This covers the code 9999: "9,999 or more" to 1979, and the Latino
+- **Limit:** a total above `labor.max_annual_hours` is missing. This covers the code 9999: "9,999 or more" to 1979, and the Latino
   families in 1994–1995. The codebooks end at 5,840 hours from 1980, so the lowest limit allowed, 5,840, changes only 1968–1979.
 - **Wild codes:** the codebooks name two, 6,730 for spouses in 1994 and 7,800 for reference persons in 1996. Both are missing.
 - **Assigned by the PSID:** `_prov_annual_hours` is `reported`, `assigned` or `unknown` (D-166). The accuracy code belongs to the total in
@@ -41,7 +41,7 @@ From 1994 the job checks that weeks × weekly hours + overtime, and extra jobs t
 
 | Column | Rule | Waves |
 |---|---|---|
-| `full_time_year` | `annual_hours` of at least `labour.full_time_hours`, 1,820 in `psid`, as in the CNEF | all |
+| `full_time_year` | `annual_hours` of at least `labor.full_time_hours`, 1,820 in `psid`, as in the CNEF | all |
 | `full_time` | `usual_hours` of at least 35 | from 1994 |
 | `full_year` | `weeks_worked` of at least 40 | from 1994 |
 

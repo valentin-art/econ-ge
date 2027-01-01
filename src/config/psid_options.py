@@ -55,6 +55,11 @@ class FamilyOptions(_Strict):
     children_under_age: int = Field(ge=1, le=30)
 
 
+class LaborOptions(_Strict):
+    # 5840 is the top of the codebooks since 1980, 8760 the hours of a year (D-165).
+    max_annual_hours: int = Field(ge=5840, le=8760)
+
+
 class PsidOptions(_Strict):
     """No defaults: a research states every option."""
 
@@ -62,6 +67,7 @@ class PsidOptions(_Strict):
     race: RaceOptions
     education: EducationOptions
     family: FamilyOptions
+    labor: LaborOptions
 
 
 def load_psid_options(path: Path) -> PsidOptions:

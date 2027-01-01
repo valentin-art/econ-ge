@@ -23,15 +23,74 @@ LISTED = re.compile(
     r"|COMPLETED EDUC|^YRS SCHL COMPL|^HIGHEST GRADE FINISH"
     r"|^K49 EDUCATION|^EDUCATION ATTAINED"
     r"|^M7 YEAR LAST ATTENDED|^M10 HIGHEST GRADE|^M11A RECEIVED GED"
+    # EP-100: employment status from 1980; 1979 has another label
+    r"|^1980 EMPL STATUS|^EMPLOYMENT STAT"
 )
+# EP-100: the labor supply variables of the family files, by label.
+LABOR = {
+    "hours": r"^(?!ACC)(?!.*(WEEKLY|OVERTIME|EXTRA))(?=.*(HRS|HOURS))",
+    "accuracy": r"^ACC",
+    "status": r"EMPLOYMENT STATUS|EMP STATUS|^WORKING NOW",
+    "self_employment": r"SELF",
+    "main_job": r"MAIN JOB INDICATOR",
+    "weeks": r"^(?!ACC).*WORK WEEKS",
+    "weekly_hours": r"^(?!ACC).*WEEKLY WORK HOURS",
+    "overtime": r"^(?!ACC).*OVERTIME WORK HOURS",
+    "extra_hours": r"EXTRA JOB WORK HOURS",
+}
+
+
+def labor_counts(year: int) -> dict[str, int]:
+    """Variables per measure of one family file, both roles (D-165 to D-170)."""
+    accuracy = 2 if year <= 1984 else 6 if year <= 1992 or year >= 2009 else 0
+    status = 0 if year >= 1980 else 2 if year in (1976, 1979) else 1
+    return {
+        "hours": 2,
+        "accuracy": accuracy,
+        "status": status,
+        "self_employment": 2 if year == 1976 or year >= 1979 else 1,
+        "main_job": 2 if year >= 2003 else 0,
+        "weeks": 2 if year >= 1994 else 0,
+        "weekly_hours": 2 if year >= 1994 else 0,
+        "overtime": 2 if year >= 1994 else 0,
+        "extra_hours": 2 if 1994 <= year <= 2001 else 0,
+    }
 
 
 def test_files_and_counts():
     files = load_psid_variables(CONFIG)
 
     assert list(files) == [*FAMILY_FILES, "IND2023ER"]
-    assert sum(len(files[name].variables) for name in FAMILY_FILES) == 243
-    assert len(files["IND2023ER"].variables) == 314
+    assert sum(len(files[name].variables) for name in FAMILY_FILES) == 685
+    assert len(files["IND2023ER"].variables) == 345
+
+
+def test_weeks_are_decimals_except_in_2019():
+    files = load_psid_variables(CONFIG)
+
+    for name in FAMILY_FILES:
+        year = int(name[3:7])
+        expected = 2 if year >= 1994 and year != 2019 else 0
+        assert len(files[name].decimals) == expected, name
+
+
+@pytest.mark.skipif(not SETUP_DIR.is_dir(), reason="no local PSID setup files")
+def test_labor_variables_fit_their_labels():
+    files = load_psid_variables(CONFIG)
+
+    for name in FAMILY_FILES:
+        year = int(name[3:7])
+        text = (SETUP_DIR / f"{name}.do").read_text(encoding="cp1252")
+        labels = {v.name: v.label for v in parse_setup(text, name).variables}
+        found = {
+            measure: sum(
+                bool(re.search(pattern, labels[v])) for v in files[name].variables
+            )
+            for measure, pattern in LABOR.items()
+        }
+        assert found == labor_counts(year), name
+        weeks = [v for v in files[name].decimals if "WORK WEEKS" not in labels[v]]
+        assert not weeks, name
 
 
 def test_weight_with_a_point_is_a_decimal():

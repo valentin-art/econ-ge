@@ -45,6 +45,8 @@ DEMOGRAPHIC_COLUMNS = (
     "_educ_asked",
     "_educ_school_year",
 )
+# After the demographic ones.
+LABOR_COLUMNS = ("annual_hours", "_prov_annual_hours_missing")
 # Added by the repair over all waves (D-146).
 REPAIRED_COLUMNS = (
     "birth_year",
@@ -163,6 +165,31 @@ class RoleVariables(_Strict):
 class RoleWaves(_Strict):
     reference_person: tuple[int, ...]
     spouse: tuple[int, ...]
+
+
+class LaborRules(_Strict):
+    """Labor supply variables of the family file; every wave is needed (D-165)."""
+
+    annual_hours: RoleVariables
+    # Wave -> variable -> a code the codebook calls wild.
+    wild_codes: dict[int, dict[str, int]]
+
+    @model_validator(mode="after")
+    def check_labor(self) -> "LaborRules":
+        for role, by_year in self.annual_hours:
+            odd = sorted(set(by_year) ^ set(SURVEY_YEARS))
+            if odd:
+                raise ValueError(f"annual_hours {role}: missing or extra waves {odd}")
+        listed = [v for _, years in self.annual_hours for v in years.values()]
+        _check_unique("variables", listed)
+        for year, codes in self.wild_codes.items():
+            of_wave = {years.get(year) for _, years in self.annual_hours}
+            stray = sorted(set(codes) - of_wave)
+            if stray:
+                raise ValueError(
+                    f"wild_codes {year}: not variables of the wave {stray}"
+                )
+        return self
 
 
 class EducationModule(_Strict):
@@ -300,6 +327,7 @@ class PsidPanelConfig(_Strict):
     person: dict[str, Annotated[str, Field(min_length=1)]]
     education: EducationRules
     repair: RepairRules
+    labor: LaborRules
     samples: dict[Sample, tuple[int, int]] = Field(min_length=5)
     roles: tuple[RoleBand, ...]
 
@@ -311,7 +339,7 @@ class PsidPanelConfig(_Strict):
             raise ValueError(f"person: missing {missing}")
         # Such a name would silently overwrite a column of the panel (D-145).
         own = {*PANEL_COLUMNS, *WaveVariables.model_fields}
-        own |= {*DEMOGRAPHIC_COLUMNS, *REPAIRED_COLUMNS}
+        own |= {*DEMOGRAPHIC_COLUMNS, *LABOR_COLUMNS, *REPAIRED_COLUMNS}
         reserved = sorted(name for name in person if name.lower() in own)
         if reserved:
             raise ValueError(f"person: reserved names {reserved}")

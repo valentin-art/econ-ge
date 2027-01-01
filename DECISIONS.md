@@ -1606,7 +1606,7 @@ D-142, D-148, D-149, D-151 to D-153, D-155, D-157 and D-158.
 ## D-165. PSID annual hours are the total of the PSID
 
 2027-01-01 (EP-100). `annual_hours` is the total the PSID publishes for the reference person and the spouse in every wave, 1968–2023. Zero
-stays zero. A total above `labour.max_annual_hours` (default 8,760, the hours of a year; the
+stays zero. A total above `labor.max_annual_hours` (default 8,760, the hours of a year; the
 codebooks since 1980 end at 5,840, so a limit of 5,840 changes only 1968–1979) or equal to a wild
 code named in the codebook is missing. Changes in what the total covers are documented, not corrected.
 Why: Heathcote, Perri and Violante (2010) and Guvenen (2009) use this total, and the validation study of Bound et al. (1989) finds little bias in it.
@@ -1627,7 +1627,7 @@ questionnaire. The CPS bridge of weeks stays for the CPS only.
 
 ## D-168. Full-time work in the PSID
 
-2027-01-01 (EP-100). `full_time_year` is at least `labour.full_time_hours` annual hours (default 1,820, as in the CNEF), in every wave.
+2027-01-01 (EP-100). `full_time_year` is at least `labor.full_time_hours` annual hours (default 1,820, as in the CNEF), in every wave.
 `full_time` (35 hours a week) and `full_year` (40 weeks) have the definitions of the CPS and exist from 1994.
 
 ## D-169. PSID employment status in six codes
