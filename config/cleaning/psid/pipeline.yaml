@@ -62,3 +62,7 @@ labor:
   # lower limit than 8760 changes only 1968-1979.
   # Allowed: a whole number, 5840 to 8760.
   max_annual_hours: 8760
+  # Hours of work in a year from which a person counts as full-time for the whole year (column
+  # full_time_year). 1820 is 35 hours a week for 52 weeks. It changes only that column.
+  # Allowed: a whole number, 1 to 5840.
+  full_time_hours: 1820

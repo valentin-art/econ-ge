@@ -58,6 +58,8 @@ class FamilyOptions(_Strict):
 class LaborOptions(_Strict):
     # 5840 is the top of the codebooks since 1980, 8760 the hours of a year (D-165).
     max_annual_hours: int = Field(ge=5840, le=8760)
+    # Annual hours from which `full_time_year` is true (D-168).
+    full_time_hours: int = Field(ge=1, le=5840)
 
 
 class PsidOptions(_Strict):

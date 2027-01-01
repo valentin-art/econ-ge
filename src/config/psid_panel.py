@@ -46,7 +46,19 @@ DEMOGRAPHIC_COLUMNS = (
     "_educ_school_year",
 )
 # After the demographic ones.
-LABOR_COLUMNS = ("annual_hours", "_prov_annual_hours_missing", "_prov_annual_hours")
+LABOR_COLUMNS = (
+    "annual_hours",
+    "_prov_annual_hours_missing",
+    "_prov_annual_hours",
+    "weeks_worked",
+    "_prov_weeks_worked_missing",
+    "usual_hours",
+    "_prov_usual_hours_missing",
+    "hours_scheme",
+    "full_time_year",
+    "full_year",
+    "full_time",
+)
 # Added by the repair over all waves (D-146).
 REPAIRED_COLUMNS = (
     "birth_year",
@@ -184,9 +196,11 @@ class AccuracyBand(_Strict):
 
 
 class LaborRules(_Strict):
-    """Labor supply variables of the family file; hours for every wave (D-165)."""
+    """Labor supply variables of the family file; annual hours for every wave (D-165)."""
 
     annual_hours: RoleVariables
+    weeks: RoleVariables
+    weekly_hours: RoleVariables
     # Wave -> variable -> a code the codebook calls wild.
     wild_codes: dict[int, dict[str, int]]
     # Wave -> the accuracy variables of annual hours; none where no band is (D-166).
@@ -209,7 +223,14 @@ class LaborRules(_Strict):
             odd = sorted(set(by_year) ^ covered)
             if odd:
                 raise ValueError(f"accuracy {role}: missing or extra waves {odd}")
-        listed = [v for _, years in self.annual_hours for v in years.values()]
+        from_1994 = {y for y in SURVEY_YEARS if y >= 1994}
+        for name in ("weeks", "weekly_hours"):
+            for role, by_year in getattr(self, name):
+                odd = sorted(set(by_year) ^ from_1994)
+                if odd:
+                    raise ValueError(f"{name} {role}: missing or extra waves {odd}")
+        by_role = (self.annual_hours, self.weeks, self.weekly_hours)
+        listed = [v for lists in by_role for _, y in lists for v in y.values()]
         listed += [v for _, years in self.accuracy for vs in years.values() for v in vs]
         _check_unique("variables", listed)
         for year, codes in self.wild_codes.items():

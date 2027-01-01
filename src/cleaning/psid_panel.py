@@ -14,7 +14,7 @@ from src.cleaning.psid_demographics import (
     add_race,
     add_sex,
 )
-from src.cleaning.psid_labor import add_annual_hours
+from src.cleaning.psid_labor import add_annual_hours, add_weeks_and_usual_hours
 from src.config.psid_options import PsidOptions
 from src.config.psid_panel import (
     DEMOGRAPHIC_COLUMNS,
@@ -180,6 +180,10 @@ def _family_sources(year: int, config: PsidPanelConfig) -> dict[str, str]:
         "wife_interview": education.wife_interview,
         "reference_person_annual_hours": config.labor.annual_hours.reference_person,
         "spouse_annual_hours": config.labor.annual_hours.spouse,
+        "reference_person_weeks": config.labor.weeks.reference_person,
+        "spouse_weeks": config.labor.weeks.spouse,
+        "reference_person_weekly_hours": config.labor.weekly_hours.reference_person,
+        "spouse_weekly_hours": config.labor.weekly_hours.spouse,
     }
     for kind in _SCHOOL_DATES:
         by_role = getattr(education.school_dates, kind)
@@ -200,8 +204,12 @@ def _join_family(
     wave: str,
 ) -> pl.DataFrame:
     """The family codes beside each person, in the order of the persons."""
-    for variable in sources.values():
-        _check_input(family, variable, pl.Int64, wave)
+    for name, variable in sources.items():
+        dtype: type[pl.DataType] = pl.Int64
+        # Weeks have one decimal in every wave but 2019.
+        if name.endswith("_weeks") and family.schema.get(variable) == pl.Float64:
+            dtype = pl.Float64
+        _check_input(family, variable, dtype, wave)
     codes = family.select(
         pl.col(number).alias("family_id"),
         *(pl.col(variable).alias(name) for name, variable in sources.items()),
@@ -214,6 +222,7 @@ def _join_family(
         "spouse_ged",
         "wife_interview",
         *(f"{role}_{kind}" for role in _ROLES for kind in _SCHOOL_DATES),
+        *(f"{role}_{name}" for role in _ROLES for name in ("weeks", "weekly_hours")),
     )
     absent = [n for n in optional if n not in sources]
     codes = codes.with_columns(pl.lit(None, pl.Int64).alias(n) for n in absent)
@@ -267,6 +276,9 @@ def build_wave(
     rows = add_marital_status(rows, year, band.spouse_first_year)
     max_hours = options.labor.max_annual_hours
     rows = add_annual_hours(rows, year, config.labor, band.spouse_record, max_hours)
+    rows = add_weeks_and_usual_hours(
+        rows, year, config.labor, band.spouse_record, options.labor.full_time_hours
+    )
     # `sex` is optional in `person`, but the output always has it.
     columns = dict.fromkeys(
         (

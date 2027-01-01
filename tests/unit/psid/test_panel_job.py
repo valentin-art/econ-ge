@@ -77,6 +77,10 @@ def family_frame(number: pl.Series) -> pl.DataFrame:
         education.wife_interview,
         CONFIG.labor.annual_hours.reference_person,
         CONFIG.labor.annual_hours.spouse,
+        CONFIG.labor.weeks.reference_person,
+        CONFIG.labor.weeks.spouse,
+        CONFIG.labor.weekly_hours.reference_person,
+        CONFIG.labor.weekly_hours.spouse,
         *(
             {
                 (year, i): v
@@ -176,7 +180,7 @@ def test_every_wave_is_written_with_a_manifest(
                 "zero_years": "own_answer",
             },
             "family": {"first_year_partner": "spouse", "children_under_age": 18},
-            "labor": {"max_annual_hours": 8760},
+            "labor": {"max_annual_hours": 8760, "full_time_hours": 1820},
         },
         "output_sha256": {name: sha256(silver / name) for name in outputs},
     }

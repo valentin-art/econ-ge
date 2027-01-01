@@ -59,7 +59,7 @@ Order: 100.1 first, 100.4 after 100.2, 100.5 after 100.3, 100.6 last.
       Assumptions: the bands hold for both roles, though the 1968 codebook lists code 5 only for the reference person (V48), so a 5 on V54 would be `assigned` without a warning. The warning also covers a family record without hours. A patito field cannot start with `_`, so `psid_silver.py` checks the column among its cross-column rules. `test_messages.py`, `test_panel.py` and `test_panel_job.py` changed too.
       Mutations (each made a test fail): `assigned` only if all parts are; `reported` if any part is 0; 5 left out of 1968; the status kept without hours; the warning not printed.
 
-- [ ] **100.3** *(M, ~85 lines)* Weeks, usual hours and full-time flags.
+- [x] **100.3** *(M, ~85 lines)* Weeks, usual hours and full-time flags.
       Files: `panel.yaml`, `config/cleaning/psid/pipeline.yaml`, `src/config/psid_panel.py`, `src/config/psid_options.py`, `src/cleaning/psid_labor.py`, `src/cleaning/psid_panel.py`, `psid_silver.py`, `test_labor.py`, `test_options.py`, `default_options.py`.
       Rules:
       - `labor.weeks.{role}`, `labor.weekly_hours.{role}`, every wave from 1994. `weeks_worked` (Float64, 0–52): above 52 → null (99.9 is missing). The input check allows Float64 or Int64 for weeks only, because 2019 is whole.
@@ -69,6 +69,9 @@ Order: 100.1 first, 100.4 after 100.2, 100.5 after 100.3, 100.6 last.
 
       Tests: 1819/1820, 39.9/40, 34/35, 52/99.9, 112/999; 0 weeks; whole weeks in 2019; borders 1993/94 and 2001/03; the option changes values, not columns or types.
       Methodology: updated: `panel.yaml`, `config/cleaning/psid/pipeline.yaml`, `psid_silver.py` (D-167, D-168)
+      **Done (2027-01-01):** `weeks_worked`, `usual_hours`, their two flags, `hours_scheme`, `full_time_year`, `full_year`, `full_time` and the option `labor.full_time_hours`. The 68 variables were compared with the codebooks: label, role, decimals and codes.
+      Assumptions: the codebooks list 99.9 and 999 only in 1994 and 1995; the range rules hold in every wave. Whole weeks are accepted in any wave, not only 2019. The border 2003 of `hours_scheme` is in the code. Five existing test files needed the new columns or option.
+      Mutations (each made a test fail): the upper bounds of weeks and hours; 0 hours kept or flagged; each of the three thresholds; all jobs from 2001; the source counted in every wave, or for every spouse; weeks only as whole numbers; the checks of waves and of repeated variables removed; the option allowed up to 8,760.
 
 - [ ] **100.4** *(M, ~115 lines)* Employment status and self-employment at the interview.
       Files: `panel.yaml`, `src/config/psid_panel.py`, `src/cleaning/psid_labor.py`, `src/cleaning/psid_panel.py`, `psid_silver.py`, `test_labor.py`, `test_panel_config.py`.

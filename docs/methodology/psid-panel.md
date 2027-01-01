@@ -38,6 +38,7 @@ user can change (D-164). The names and codes of `panel.yaml` are shared: a varia
 | `family.first_year_partner` | the `role` of a partner in the first year, code 88 from 1983 ([Reference person and spouse](#reference-person-and-spouse)) | `spouse`, `other` | `spouse` |
 | `family.children_under_age` | below what repaired age a member counts in `children_in_family` ([Children](psid-demographics.md#marital-status-and-children)) | 1–30 | 18 |
 | `labor.max_annual_hours` | above what total annual hours are missing ([Annual hours](psid-labour-supply.md#annual-hours)) | 5,840–8,760 | 8,760 |
+| `labor.full_time_hours` | from what annual hours `full_time_year` is true ([Full-time and full-year](psid-labour-supply.md#full-time-and-full-year)) | 1–5,840 | 1,820 |
 
 - Every option is required. The manifest of silver holds the values that were used, under `options`.
 - An option may change values, never columns, types or codes, so later steps work for every research. They take spouses from

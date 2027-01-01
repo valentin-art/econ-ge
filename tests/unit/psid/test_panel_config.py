@@ -319,6 +319,52 @@ def test_annual_hours_are_in_the_bronze_lists():
             assert variable not in file.decimals, year
 
 
+def test_weeks_and_weekly_hours_from_1994():
+    labor = load_psid_panel(CONFIG).labor
+    waves = {*range(1994, 1998), *range(1999, 2024, 2)}
+
+    for by_role in (labor.weeks, labor.weekly_hours):
+        for role, by_year in by_role:
+            assert set(by_year) == waves, role
+    assert (labor.weeks.reference_person[1994], labor.weeks.spouse[2023]) == (
+        "ER4092",
+        "ER85451",
+    )
+    hours = labor.weekly_hours
+    assert (hours.reference_person[2019], hours.spouse[2019]) == ("ER77251", "ER77272")
+
+
+def test_weeks_and_weekly_hours_are_in_the_bronze_lists():
+    bronze = load_psid_variables(BRONZE)
+    config = load_psid_panel(CONFIG)
+
+    for by_role, has_decimal in (
+        (config.labor.weeks, True),
+        (config.labor.weekly_hours, False),
+    ):
+        for _, by_year in by_role:
+            for year, variable in by_year.items():
+                file = bronze[config.waves.family_file[year]]
+                assert variable in file.variables, year
+                # The weeks of 2019 are whole.
+                decimal = has_decimal and year != 2019
+                assert (variable in file.decimals) == decimal, year
+
+
+@pytest.mark.skipif(not SETUP_DIR.is_dir(), reason="no local PSID setup files")
+def test_weeks_and_weekly_hours_have_the_concept_of_their_labels():
+    config = load_psid_panel(CONFIG)
+    concepts = {"weeks": r"WEEKS|WKS", "weekly_hours": r"WEEKLY|WKLY"}
+
+    for name, concept in concepts.items():
+        for role, by_year in getattr(config.labor, name):
+            for year, variable in by_year.items():
+                label = setup_labels(config.waves.family_file[year])[variable]
+                assert re.search(concept, label), (year, variable)
+                of_spouse = bool(re.search(r"WIFE|\bWF\b|SPOUSE|\bSP\b", label))
+                assert of_spouse == (role == "spouse"), (year, variable)
+
+
 def test_accuracy_variables_and_codes():
     labor = load_psid_panel(CONFIG).labor
 
@@ -844,6 +890,30 @@ BROKEN = {
     "one variable as hours and as accuracy": (
         lambda c: c["labor"]["accuracy"]["spouse"].update({1968: ["V47"]}),
         "duplicate variables: ['V47']",
+    ),
+    "weeks of a wave missing": (
+        lambda c: c["labor"]["weeks"]["spouse"].pop(1994),
+        "weeks spouse: missing or extra waves [1994]",
+    ),
+    "weeks before 1994": (
+        lambda c: c["labor"]["weeks"]["reference_person"].update({1993: "X"}),
+        "weeks reference_person: missing or extra waves [1993]",
+    ),
+    "weekly hours of a wave missing": (
+        lambda c: c["labor"]["weekly_hours"]["reference_person"].pop(2023),
+        "weekly_hours reference_person: missing or extra waves [2023]",
+    ),
+    "weekly hours of no wave": (
+        lambda c: c["labor"]["weekly_hours"]["spouse"].update({1998: "X"}),
+        "weekly_hours spouse: missing or extra waves [1998]",
+    ),
+    "one variable as weeks and as weekly hours": (
+        lambda c: c["labor"]["weekly_hours"]["spouse"].update({1994: "ER4092"}),
+        "duplicate variables: ['ER4092']",
+    ),
+    "weeks column as person": (
+        lambda c: c["person"].update(weeks_worked="X"),
+        reserved("weeks_worked"),
     ),
     "education wave without a variable": (
         lambda c: c["education"]["first_or_changed"]["spouse"].append(1969),

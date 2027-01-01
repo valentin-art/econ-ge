@@ -16,9 +16,9 @@ HOURS = "reference_person_annual_hours"
 SPOUSE_HOURS = "spouse_annual_hours"
 
 
-def limit(max_hours: int) -> PsidOptions:
-    options = DEFAULT_OPTIONS | {"labor": {"max_annual_hours": max_hours}}
-    return PsidOptions.model_validate(options)
+def labor_options(**values) -> PsidOptions:
+    labor = DEFAULT_OPTIONS["labor"] | values
+    return PsidOptions.model_validate(DEFAULT_OPTIONS | {"labor": labor})
 
 
 def couple(year: int, head: int, spouse: int, **kwargs) -> list[tuple]:
@@ -52,7 +52,7 @@ def couple(year: int, head: int, spouse: int, **kwargs) -> list[tuple]:
     ],
 )
 def test_a_total_above_the_limit_is_missing(code, max_hours, hours):
-    got = couple(1975, code, code, options=limit(max_hours))
+    got = couple(1975, code, code, options=labor_options(max_annual_hours=max_hours))
 
     assert got == [(hours, hours is None)] * 2
 
@@ -251,3 +251,169 @@ def test_the_schema_ties_the_status_to_the_hours(hours, status):
         validate_psid_silver(row, "1975")
 
     assert error.value.variable == "_prov_annual_hours"
+
+
+# D-167, D-168; the missing codes 99.9 and 999 are those of the codebooks.
+def labor_row(year: int, role: str = "reference_person", options=OPTIONS, **codes):
+    """The row of one person of the role; `codes` are by name, without the role."""
+    if role == "reference_person":
+        relation = 1 if year < 1983 else 10
+    else:
+        relation = 2 if year < 1983 else 20
+    named = {f"{role}_{name}": code for name, code in codes.items()}
+    rows = build(year, {"relation_code": relation}, options=options, **named)
+    return rows.to_dicts()[0]
+
+
+ROLES = ("reference_person", "spouse")
+
+
+@pytest.mark.parametrize("role", ROLES)
+@pytest.mark.parametrize(
+    ("code", "weeks", "missing", "full_year"),
+    [
+        (0, 0.0, False, False),
+        (0.1, 0.1, False, False),
+        (39.9, 39.9, False, False),
+        (40, 40.0, False, True),
+        (52, 52.0, False, True),
+        (52.1, None, True, None),
+        (99.9, None, True, None),
+        (None, None, True, None),
+    ],
+)
+def test_weeks_worked(role, code, weeks, missing, full_year):
+    row = labor_row(1995, role, weeks=code)
+
+    assert row["weeks_worked"] == weeks
+    assert row["_prov_weeks_worked_missing"] is missing
+    assert row["full_year"] is full_year
+
+
+@pytest.mark.parametrize("role", ROLES)
+@pytest.mark.parametrize(
+    ("code", "hours", "missing", "full_time"),
+    [
+        (0, None, False, None),
+        (1, 1.0, False, False),
+        (34, 34.0, False, False),
+        (35, 35.0, False, True),
+        (112, 112.0, False, True),
+        (113, None, True, None),
+        (999, None, True, None),
+        (None, None, True, None),
+    ],
+)
+def test_usual_hours(role, code, hours, missing, full_time):
+    row = labor_row(1995, role, weekly_hours=code)
+
+    assert row["usual_hours"] == hours
+    assert row["_prov_usual_hours_missing"] is missing
+    assert row["full_time"] is full_time
+
+
+@pytest.mark.parametrize("role", ROLES)
+def test_the_whole_weeks_of_2019(role):
+    row = labor_row(2019, role, weeks=40)
+
+    assert (row["weeks_worked"], row["full_year"]) == (40.0, True)
+
+
+@pytest.mark.parametrize("year", [y for y in SURVEY_YEARS if y >= 1994])
+def test_each_role_reads_its_own_weeks_and_hours(year):
+    first, second = 10, 20
+    rows = build(
+        year,
+        {"relation_code": first},
+        {"relation_code": second, "ER30002": 2, "sequence_number": 2},
+        options=OPTIONS,
+    )
+
+    assert rows.select("weeks_worked", "usual_hours").rows() == [
+        (52.0, 40.0),
+        (30.0, 20.0),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("year", "scheme"),
+    [
+        (1968, None),
+        (1993, None),
+        (1994, "psid_main_jobs"),
+        (2001, "psid_main_jobs"),
+        (2003, "psid_all_jobs"),
+        (2023, "psid_all_jobs"),
+    ],
+)
+def test_the_scheme_of_the_wave(year, scheme):
+    row = labor_row(year)
+
+    assert row["hours_scheme"] == scheme
+    assert (row["weeks_worked"] is None) == (scheme is None)
+    assert (row["usual_hours"] is None) == (scheme is None)
+    assert row["_prov_weeks_worked_missing"] is False
+    assert row["_prov_usual_hours_missing"] is False
+
+
+@pytest.mark.parametrize("relation", [30, 88])
+def test_a_person_without_a_source_has_no_weeks_or_hours(relation):
+    row = build(2017, {"relation_code": relation}, options=OPTIONS).to_dicts()[0]
+
+    for name in ("weeks_worked", "usual_hours", "hours_scheme"):
+        assert row[name] is None, name
+    for name in ("full_time_year", "full_year", "full_time"):
+        assert row[name] is None, name
+    assert row["_prov_weeks_worked_missing"] is False
+    assert row["_prov_usual_hours_missing"] is False
+
+
+@pytest.mark.parametrize(
+    ("year", "hours", "full"),
+    [
+        (1975, 1819, False),
+        (1975, 1820, True),
+        (1995, 1819, False),
+        (2019, 1820, True),
+        (1975, 9999, None),
+    ],
+)
+def test_full_time_year(year, hours, full):
+    assert labor_row(year, annual_hours=hours)["full_time_year"] is full
+
+
+def test_the_option_moves_the_full_time_year_only():
+    strict = labor_options(full_time_hours=2001)
+    default, changed = (
+        build(2017, {"relation_code": 10}, options=options)  # 2000 hours
+        for options in (OPTIONS, strict)
+    )
+
+    assert changed.schema == default.schema
+    assert default["full_time_year"].to_list() == [True]
+    assert changed["full_time_year"].to_list() == [False]
+    assert changed.drop("full_time_year").equals(default.drop("full_time_year"))
+
+
+@pytest.mark.parametrize("name", ["weeks", "weekly_hours"])
+def test_a_missing_variable_of_weeks_or_hours_fails(name):
+    variable = getattr(CONFIG.labor, name).spouse[2017]
+    family = families(2017).drop(variable)
+
+    with pytest.raises(PsidCheckError) as error:
+        build_wave(2017, bronze(2017, {"relation_code": 10}), family, CONFIG, OPTIONS)
+
+    assert (error.value.check, error.value.variable) == ("bronze_columns", variable)
+
+
+@pytest.mark.parametrize(
+    ("name", "dtype"), [("weeks", pl.String), ("weekly_hours", pl.Float64)]
+)
+def test_only_weeks_may_be_decimal(name, dtype):
+    variable = getattr(CONFIG.labor, name).spouse[2017]
+    family = families(2017).cast({variable: dtype})
+
+    with pytest.raises(PsidCheckError) as error:
+        build_wave(2017, bronze(2017, {"relation_code": 10}), family, CONFIG, OPTIONS)
+
+    assert (error.value.check, error.value.variable) == ("column_type", variable)

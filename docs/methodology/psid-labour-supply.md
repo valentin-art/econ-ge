@@ -35,7 +35,8 @@ The changes are not corrected.
 
 `weeks_worked` and `usual_hours` are computed by the PSID and exist from 1994 (D-167). `hours_scheme` is `psid_main_jobs` to 2001 and
 `psid_all_jobs` from 2003. Weeks are weeks of actual work, without sickness, vacation, strikes and unemployment. `usual_hours` is null
-for a person who did not work in the year, as in the CPS.
+for a person who did not work in the year, as in the CPS. Weeks above 52 and weekly hours above 112, the highest in the codebooks, are missing;
+this covers the codes 99.9 and 999.
 
 From 1994 the job checks that weeks × weekly hours + overtime, and extra jobs to 2001, give the PSID total (D-172).
 

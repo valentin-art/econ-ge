@@ -119,6 +119,29 @@ class PsidSilverRow(pt.Model):
         le=8760,
         description="Hours of work for money in income_year (D-165)",
     )
+    weeks_worked: float | None = pt.Field(
+        dtype=pl.Float64, ge=0, le=52, description="Weeks worked in income_year"
+    )
+    usual_hours: float | None = pt.Field(
+        dtype=pl.Float64,
+        ge=1,
+        le=112,
+        description="Usual hours a week in income_year; null for no work",
+    )
+    hours_scheme: Literal["psid_main_jobs", "psid_all_jobs"] | None = pt.Field(
+        dtype=pl.String,
+        description="Jobs behind weeks_worked and usual_hours; null before 1994",
+    )
+    full_time_year: bool | None = pt.Field(
+        dtype=pl.Boolean,
+        description="annual_hours from labor.full_time_hours on (D-168)",
+    )
+    full_year: bool | None = pt.Field(
+        dtype=pl.Boolean, description="weeks_worked of 40 or more (D-168)"
+    )
+    full_time: bool | None = pt.Field(
+        dtype=pl.Boolean, description="usual_hours of 35 or more (D-168)"
+    )
 
 
 REQUIRED_COLUMNS = ("survey_year", "person_id", "weight_long", "weight_cross")

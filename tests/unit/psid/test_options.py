@@ -37,7 +37,7 @@ def test_the_lowest_allowed_values(tmp_path):
         "race": {"own_answer": "latest", "latino_answer": "other"},
         "education": education,
         "family": {"first_year_partner": "other", "children_under_age": 1},
-        "labor": {"max_annual_hours": 5840},
+        "labor": {"max_annual_hours": 5840, "full_time_hours": 1},
     }
 
     assert load(tmp_path, yaml.safe_dump(payload)).model_dump() == payload
@@ -66,6 +66,9 @@ def test_the_lowest_allowed_values(tmp_path):
         ("labor", "max_annual_hours", 5839),
         ("labor", "max_annual_hours", 8761),
         ("labor", "max_annual_hours", "8760"),
+        ("labor", "full_time_hours", 0),
+        ("labor", "full_time_hours", 5841),
+        ("labor", "full_time_hours", 1820.5),
     ],
 )
 def test_a_bad_option_names_the_key(tmp_path, group, key, value):
@@ -126,6 +129,7 @@ def test_filling_must_not_start_before_growth_ends(tmp_path):
         ("family", "first_year_partner"),
         ("family", "children_under_age"),
         ("labor", "max_annual_hours"),
+        ("labor", "full_time_hours"),
     ],
 )
 def test_every_key_is_required(tmp_path, group, key):
@@ -141,6 +145,13 @@ def test_the_highest_age_limit_of_children(tmp_path):
     payload["family"]["children_under_age"] = 30
 
     assert load(tmp_path, yaml.safe_dump(payload)).family.children_under_age == 30
+
+
+def test_the_highest_full_time_limit(tmp_path):
+    payload = deepcopy(DEFAULT_OPTIONS)
+    payload["labor"]["full_time_hours"] = 5840
+
+    assert load(tmp_path, yaml.safe_dump(payload)).labor.full_time_hours == 5840
 
 
 @pytest.mark.parametrize("group", ["race", "family", "labor"])

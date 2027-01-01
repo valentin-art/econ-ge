@@ -82,6 +82,10 @@ FAMILY_DEFAULTS = {
     "spouse_degree": 0,
     "reference_person_annual_hours": 2000,
     "spouse_annual_hours": 1000,
+    "reference_person_weeks": 52,
+    "spouse_weeks": 30,
+    "reference_person_weekly_hours": 40,
+    "spouse_weekly_hours": 20,
 }
 
 
@@ -103,6 +107,8 @@ def family_variables(year: int) -> dict[str, str]:
             lists.append(getattr(by_role, role))
     hours = CONFIG.labor.annual_hours
     lists += [hours.reference_person, hours.spouse]
+    for name in (CONFIG.labor.weeks, CONFIG.labor.weekly_hours):
+        lists += [name.reference_person, name.spouse]
     variables = {
         name: years[year]
         for name, years in zip(FAMILY_DEFAULTS, lists, strict=True)
@@ -124,7 +130,10 @@ def families(year: int, *numbers, **codes) -> pl.DataFrame:
         # The accuracy variables default to 0, not assigned.
         code = codes.get(name, FAMILY_DEFAULTS.get(name, 0))
         per_family = code if isinstance(code, list) else [code] * len(values)
-        columns[variable] = pl.Series(per_family, dtype=pl.Int64)
+        # Weeks have a decimal in bronze in every wave but 2019.
+        decimal = name.endswith("_weeks") and year != 2019
+        dtype = pl.Float64 if decimal else pl.Int64
+        columns[variable] = pl.Series(per_family, dtype=dtype, strict=False)
     return pl.DataFrame(columns)
 
 
@@ -187,6 +196,19 @@ def test_one_row_of_a_wave(year):
         "_prov_annual_hours_missing": False,
         # The accuracy codes are 0; no wave of 1993-2007 has them.
         "_prov_annual_hours": "unknown" if year == 1997 else "reported",
+        # Of the waves of this test, 1997 on have weeks and usual hours.
+        "weeks_worked": 52.0 if year >= 1994 else None,
+        "_prov_weeks_worked_missing": False,
+        "usual_hours": 40.0 if year >= 1994 else None,
+        "_prov_usual_hours_missing": False,
+        "hours_scheme": {
+            1997: "psid_main_jobs",
+            2015: "psid_all_jobs",
+            2017: "psid_all_jobs",
+        }.get(year),
+        "full_time_year": True,  # 2000 hours, from 1820
+        "full_year": True if year >= 1994 else None,
+        "full_time": True if year >= 1994 else None,
     }
 
 
@@ -569,6 +591,14 @@ def test_a_panel_without_the_optional_person_variables():
         "annual_hours",
         "_prov_annual_hours_missing",
         "_prov_annual_hours",
+        "weeks_worked",
+        "_prov_weeks_worked_missing",
+        "usual_hours",
+        "_prov_usual_hours_missing",
+        "hours_scheme",
+        "full_time_year",
+        "full_year",
+        "full_time",
     ]
     assert result["sex"].to_list() == [None]
     assert result["_prov_sex_missing"].to_list() == [False]
