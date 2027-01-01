@@ -1,5 +1,7 @@
 """The bronze job shows only check lines (D-134, D-138)."""
 
+import zlib
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -7,9 +9,13 @@ from click.testing import CliRunner
 
 from src.config.settings import PsidPaths, settings
 from src.jobs.parse_psid_bronze import main
+from tests.unit.psid.conftest import with_advice
 
 # Fits the five columns of V2.
 MARKER = "QZJXK"
+CLOSING = (
+    "some files failed; an earlier version of them, if any, may still be in bronze/\n"
+)
 
 
 @pytest.fixture(autouse=True)
@@ -62,7 +68,11 @@ def test_unknown_file_stops_before_any_work(psid_root, make_archive):
 
     assert code != 0
     assert out == ""
-    assert "unknown --file: FAM1900" in err
+    assert err.endswith(
+        "Error: unknown --file: FAM1900\nWhat to do: Use a name from "
+        "config/parsing/psid/variables.yaml, such as FAM1968, FAM1994ER or "
+        "IND2023ER.\n"
+    )
     assert not (psid_root / "bronze").exists()
 
 
@@ -70,25 +80,39 @@ def test_bad_value_shows_only_the_check_line(make_archive):
     make_archive("FAM1968", v2=("1", MARKER, "3"))
     make_archive("FAM1969")
 
-    assert invoke() == (1, "FAM1968 numeric V2 fail\nFAM1969 pass\n", "")
+    line = with_advice("FAM1968 numeric V2 fail", "numeric")
+    assert invoke() == (1, f"{line}\nFAM1969 pass\n{CLOSING}", "")
 
 
-def test_corrupt_zip_is_an_unexpected_line(psid_root, make_archive):
+def test_a_text_file_named_zip_is_not_a_readable_archive(make_archive):
     make_archive("FAM1968").write_text(MARKER, encoding="utf-8")
     make_archive("FAM1969")
 
-    code, out, err = invoke()
-
-    first, second = out.splitlines()
-    assert first.startswith(
-        "FAM1968 unexpected_BadZipFile src.pipelines.psid_bronze_pipeline:"
-    )
-    assert first.endswith(" fail")
-    assert (code, second, err) == (1, "FAM1969 pass", "")
+    line = with_advice("FAM1968 archive_readable fail", "archive_readable")
+    assert invoke() == (1, f"{line}\nFAM1969 pass\n{CLOSING}", "")
 
 
-@pytest.mark.parametrize("error", [ValueError, type("Panic", (BaseException,), {})])
-def test_unexpected_error_hides_its_message(make_archive, monkeypatch, error):
+@pytest.mark.parametrize("error", [zlib.error, EOFError])
+def test_a_cut_off_archive_is_not_readable(make_archive, monkeypatch, error):
+    def explode(*args):
+        raise error(MARKER)
+
+    make_archive("FAM1968")
+    monkeypatch.setattr("src.pipelines.psid_bronze_pipeline.parse_records", explode)
+
+    line = with_advice("FAM1968 archive_readable fail", "archive_readable")
+    assert invoke("--file", "FAM1968") == (1, f"{line}\n{CLOSING}", "")
+
+
+@pytest.mark.parametrize(
+    ("error", "check"),
+    [
+        (ValueError, "unexpected"),
+        (type("Panic", (BaseException,), {}), "unexpected"),
+        (OSError, "disk_access"),
+    ],
+)
+def test_unexpected_error_hides_its_message(make_archive, monkeypatch, error, check):
     def explode(*args):
         raise error(MARKER)
 
@@ -98,9 +122,13 @@ def test_unexpected_error_hides_its_message(make_archive, monkeypatch, error):
 
     code, out, err = invoke()
 
+    first, *advice, second, closing = out.splitlines()
     assert code == 1
-    assert len(out.splitlines()) == 2
-    assert f"FAM1968 unexpected_{error.__name__} src.pipelines." in out
+    assert first.startswith(f"FAM1968 unexpected_{error.__name__} src.pipelines.")
+    assert "\n".join([first, *advice]) == with_advice(first, check)
+    # The second file fails the same way and is not explained again.
+    assert second.startswith(f"FAM1969 unexpected_{error.__name__} src.pipelines.")
+    assert closing + "\n" == CLOSING
     assert MARKER not in out + err
 
 
@@ -127,28 +155,51 @@ def test_damaged_manifest_is_not_quoted(psid_root, make_archive):
 
     code, out, err = invoke()
 
+    first = out.splitlines()[0]
     assert code == 1
-    assert out.startswith("psid unexpected_")
-    assert out.endswith(" fail\n")
-    assert len(out.splitlines()) == 1
+    assert first.startswith("psid unexpected_")
+    assert first.endswith(" fail")
+    # No file failed, so there is no closing line.
+    assert out == with_advice(first, "unexpected") + "\n"
     assert MARKER not in out + err
     assert manifest.read_text(encoding="utf-8") == f"a: [{MARKER}\n"
 
 
+NOT_SET = (
+    "Error: PSID_ROOT is not set\nWhat to do: Write the full path of your PSID folder "
+    "as PSID_ROOT in the file .env; .env.example shows how.\n"
+)
+
+
 @pytest.mark.parametrize(
-    ("value", "rule"),
+    ("value", "message"),
     [
-        (None, "PSID_ROOT is not set"),
-        ("", "PSID_ROOT is not set"),
-        ("relative/psid", "PSID_ROOT must be an absolute path"),
+        (None, NOT_SET),
+        ("", NOT_SET),
+        (
+            "relative/psid",
+            "Error: PSID_ROOT must be an absolute path\nWhat to do: Write the full "
+            "path, starting with /, in the file .env.\n",
+        ),
+        (
+            str(Path(__file__).resolve().parents[3] / "psid"),
+            "Error: PSID_ROOT must be outside the repository\nWhat to do: Move the "
+            "PSID folder out of the project and correct PSID_ROOT in the file .env.\n",
+        ),
     ],
 )
-def test_bad_root_is_an_error(monkeypatch, value, rule):
+def test_bad_root_is_an_error(monkeypatch, value, message):
     use_root(monkeypatch, value)
 
-    assert invoke() == (1, "", f"Error: {rule}\n")
+    assert invoke() == (1, "", message)
 
 
 def test_missing_raw_creates_no_folder(psid_root):
-    assert invoke() == (1, "", "Error: PSID_ROOT has no raw/ folder\n")
+    assert invoke() == (
+        1,
+        "",
+        "Error: PSID_ROOT has no raw/ folder\nWhat to do: Open the PSID container. If "
+        "it is open, check PSID_ROOT, or make the folder raw/ and put the PSID archives "
+        "there.\n",
+    )
     assert list(psid_root.iterdir()) == []

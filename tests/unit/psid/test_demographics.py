@@ -409,7 +409,7 @@ def test_a_family_variable_of_another_dtype_fails(name):
     with pytest.raises(PsidCheckError) as error:
         build_wave(1985, bronze(1985, {}), family, CONFIG)
 
-    assert (error.value.check, error.value.variable) == ("schema", variable)
+    assert (error.value.check, error.value.variable) == ("column_type", variable)
 
 
 @pytest.mark.parametrize(

@@ -10,8 +10,8 @@ import sys
 import click
 
 from src.config.settings import PsidRootError, settings
-from src.pipelines.psid_bronze_pipeline import unexpected_line
-from src.pipelines.psid_panel_pipeline import build_psid_panel
+from src.parsers.psid.messages import failure_lines
+from src.pipelines.psid_panel_pipeline import NOT_WRITTEN, build_psid_panel
 
 
 @click.command()
@@ -22,7 +22,9 @@ def main() -> None:
     except PsidRootError as error:
         raise click.ClickException(str(error)) from None
     except Exception as error:
-        click.echo(unexpected_line("psid", error))
+        click.echo("\n".join(failure_lines("psid", error, set())))
+        # The pipeline catches its own failures, so this one came before any write.
+        click.echo(NOT_WRITTEN)
         passed = False
     if not passed:
         sys.exit(1)

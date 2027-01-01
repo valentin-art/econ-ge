@@ -505,7 +505,7 @@ def test_names_equal_but_for_case_fail(extra):
         validate_psid_silver(frame, "1983")
 
     # The first of the two names in sorted order.
-    assert (error.value.check, error.value.variable) == ("schema", extra)
+    assert (error.value.check, error.value.variable) == ("column_names", extra)
     assert str(PLANTED) not in str(error.value)
 
 
@@ -608,7 +608,7 @@ def test_an_unexpected_bronze_dtype_fails(variable, dtype):
     with pytest.raises(PsidCheckError) as error:
         build_wave(1997, individual, families(1997), CONFIG)
 
-    assert (error.value.check, error.value.variable) == ("schema", variable)
+    assert (error.value.check, error.value.variable) == ("column_type", variable)
 
 
 def test_an_unexpected_family_dtype_fails():
@@ -617,7 +617,7 @@ def test_an_unexpected_family_dtype_fails():
     with pytest.raises(PsidCheckError) as error:
         build_wave(1997, bronze(1997, {}), family, CONFIG)
 
-    assert (error.value.check, error.value.variable) == ("schema", "ER10002")
+    assert (error.value.check, error.value.variable) == ("column_type", "ER10002")
 
 
 PLANTED = 987654

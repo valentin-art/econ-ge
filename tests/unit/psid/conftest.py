@@ -5,6 +5,7 @@ from zipfile import ZipFile
 import pytest
 
 from src.config.settings import PsidPaths, settings
+from src.parsers.psid.messages import ADVICE
 
 # (type, name, start, end)
 FOUR_VARIABLES = (
@@ -13,6 +14,15 @@ FOUR_VARIABLES = (
     ("", "V197_A", 7, 9),
     ("str", "V9", 10, 11),
 )
+
+
+def with_advice(line: str, check: str) -> str:
+    """`line` as a job prints it the first time `check` fails."""
+    advice = ADVICE[check]
+    return (
+        f"{line}\n    What happened: {advice.happened}\n"
+        f"    What to do: {advice.action}"
+    )
 
 
 def build_setup_text(file="FAM1968", variables=FOUR_VARIABLES, rows=3) -> str:

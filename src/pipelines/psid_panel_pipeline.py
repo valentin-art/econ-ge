@@ -20,15 +20,19 @@ from src.cleaning.psid_reports import (
 from src.config.psid_panel import SURVEY_YEARS, PsidPanelConfig, load_psid_panel
 from src.config.settings import PsidRootError
 from src.parsers.psid.checks import PsidCheckError
+from src.parsers.psid.messages import advice_lines, failure_lines
 from src.pipelines.psid_bronze_pipeline import (
     MANIFEST_NAME,
     sha256_file,
-    unexpected_line,
     write_checked,
 )
 from src.schemas.silver.psid_silver import validate_psid_silver
 
 _INDIVIDUAL_FILE = "IND2023ER"
+NOT_WRITTEN = "silver not written; an earlier version, if any, is unchanged"
+_INCOMPLETE = (
+    'silver may be incomplete: use it only after a run that prints "silver written"'
+)
 
 
 def build_psid_panel(
@@ -43,38 +47,46 @@ def build_psid_panel(
     """
     # An unmounted container leaves an ordinary folder, on an unencrypted disk (D-136).
     if not bronze_dir.is_dir():
-        raise PsidRootError("PSID_ROOT has no bronze/ folder")
+        raise PsidRootError(
+            "PSID_ROOT has no bronze/ folder",
+            "Open the PSID container. If it is open, run "
+            "`uv run python -m src.jobs.parse_psid_bronze` first.",
+        )
     config = load_psid_panel(config_path)
     hashes: dict[str, str] = {}
+    explained: set[str] = set()
     try:
         individual = _read_bronze(
             bronze_dir, _INDIVIDUAL_FILE, _INDIVIDUAL_FILE, hashes
         )
     except BaseException as error:
-        yield _failure_line(_INDIVIDUAL_FILE, error), False
+        yield _failure(_INDIVIDUAL_FILE, error, explained), False
+        yield NOT_WRITTEN, False
         return
 
     waves = {}
     families = []
     for year in SURVEY_YEARS:
-        warnings: list[tuple[str, bool]] = []
+        unknown: list[str] = []
         try:
-            waves[year], counts, warnings = _build(
+            waves[year], counts, unknown = _build(
                 year, individual, bronze_dir, config, hashes
             )
             families.append(counts)
             line = f"{year} pass"
         except BaseException as error:
-            line = _failure_line(str(year), error)
+            line = _failure(str(year), error, explained)
         yield line, year in waves
-        yield from warnings
+        yield from _warnings(year, unknown, explained)
     if len(waves) < len(SURVEY_YEARS):
+        yield NOT_WRITTEN, False
         return
 
     try:
         waves = _repair(waves, config)
     except BaseException as error:
-        yield _failure_line("repair", error), False
+        yield _failure("repair", error, explained), False
+        yield NOT_WRITTEN, False
         return
 
     subject = "psid"
@@ -98,14 +110,16 @@ def build_psid_panel(
         temporary.write_text(yaml.safe_dump(manifest, sort_keys=False), "utf-8")
         temporary.replace(manifest_path)
     except BaseException as error:
-        yield _failure_line(subject, error), False
+        yield _failure(subject, error, explained), False
+        yield _INCOMPLETE, False
         return
 
+    yield "silver written", True
     try:
         _write_report(reports_dir, waves.values(), families)
         line, ok = "report written", True
     except BaseException as error:
-        line, ok = _failure_line("report", error), False
+        line, ok = _failure("report", error, explained), False
     yield line, ok
 
 
@@ -115,20 +129,22 @@ def _build(
     bronze_dir: Path,
     config: PsidPanelConfig,
     hashes: dict[str, str],
-) -> tuple[pl.DataFrame, pl.DataFrame, list[tuple[str, bool]]]:
-    """The silver rows of a wave, its line on families and its warning lines."""
+) -> tuple[pl.DataFrame, pl.DataFrame, list[str]]:
+    """The silver rows of a wave, its line on families and the checkpoints to warn of."""
     name = config.waves.family_file[year]
     family = _read_bronze(bronze_dir, name, str(year), hashes)
     rows = build_wave(year, individual, family, config)
-    warnings = [
-        (
-            f"{year} warning {variable}: a code outside the codebook; the education of "
-            "these persons counts as an answer only if it is the first or has changed",
-            True,
-        )
-        for variable in unknown_checkpoints(rows, family, year, config)
-    ]
-    return rows, count_families(rows, family, year, config), warnings
+    unknown = unknown_checkpoints(rows, family, year, config)
+    return rows, count_families(rows, family, year, config), unknown
+
+
+def _warnings(
+    year: int, variables: list[str], explained: set[str]
+) -> Iterator[tuple[str, bool]]:
+    for variable in variables:
+        warning = f"{year} unknown_checkpoint {variable} warning"
+        advice = advice_lines("unknown_checkpoint", explained)
+        yield "\n".join([warning, *advice]), True
 
 
 def _repair(
@@ -169,17 +185,17 @@ def _read_bronze(
 ) -> pl.DataFrame:
     """Read `<name>.parquet` and record its sha256 in `hashes`."""
     path = bronze_dir / f"{name}.parquet"
+    # The line names the file once.
+    variable = None if name == subject else name
     if not path.is_file():
-        raise PsidCheckError(subject, "bronze_present")
+        raise PsidCheckError(subject, "bronze_present", variable)
     hashes[path.name] = sha256_file(path)
-    return pl.read_parquet(path)
+    try:
+        return pl.read_parquet(path)
+    # A panic is not an `Exception`, and its message can quote values.
+    except (pl.exceptions.PolarsError, pl.exceptions.PanicException):
+        raise PsidCheckError(subject, "bronze_readable", variable) from None
 
 
-def _failure_line(subject: str, error: BaseException) -> str:
-    """The line of a failure; an interrupt is raised again."""
-    if isinstance(error, (KeyboardInterrupt, SystemExit)):
-        raise error
-    if isinstance(error, PsidCheckError):
-        return str(error)
-    # `BaseException`: a Polars panic is not an `Exception` and can quote values.
-    return unexpected_line(subject, error)
+def _failure(subject: str, error: BaseException, explained: set[str]) -> str:
+    return "\n".join(failure_lines(subject, error, explained))

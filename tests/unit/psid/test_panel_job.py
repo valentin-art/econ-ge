@@ -13,12 +13,17 @@ from src.config.psid_panel import SURVEY_YEARS, load_psid_panel
 from src.config.settings import DataPaths, PsidPaths, settings
 from src.jobs.build_psid_panel import main
 from src.pipelines import psid_panel_pipeline
+from tests.unit.psid.conftest import with_advice
 
 PANEL = Path(__file__).resolve().parents[3] / "config" / "cleaning" / "psid"
 CONFIG = load_psid_panel(PANEL / "panel.yaml")
 ALL_PASS = "".join(f"{year} pass\n" for year in SURVEY_YEARS)
 # A run that passes also writes the report.
-DONE = ALL_PASS + "report written\n"
+DONE = ALL_PASS + "silver written\nreport written\n"
+NOT_WRITTEN = "silver not written; an earlier version, if any, is unchanged\n"
+INCOMPLETE = (
+    'silver may be incomplete: use it only after a run that prints "silver written"\n'
+)
 MARKER = "QZJXK"
 
 
@@ -156,14 +161,28 @@ def test_an_unknown_checkpoint_code_warns_and_writes(psid_root, bronze):
     family = pl.read_parquet(path)
     family.with_columns(pl.lit(7777, pl.Int64).alias(variable)).write_parquet(path)
 
-    warning = (
-        f"1999 warning {variable}: a code outside the codebook; the education of these "
-        "persons counts as an answer only if it is the first or has changed\n"
+    warning = with_advice(
+        f"1999 unknown_checkpoint {variable} warning", "unknown_checkpoint"
     )
-    expected = DONE.replace("1999 pass\n", "1999 pass\n" + warning)
+    expected = DONE.replace("1999 pass\n", f"1999 pass\n{warning}\n")
 
     assert invoke() == (0, expected, "")
     assert (psid_root / "silver" / "psid" / "1999.parquet").is_file()
+
+
+def test_a_second_warning_is_not_explained_again(psid_root, bronze):
+    lines = {}
+    for year in (1999, 2001):
+        path = family_path(bronze, year)
+        variable = CONFIG.education.checkpoint.reference_person[year]
+        family = pl.read_parquet(path)
+        family.with_columns(pl.lit(7777, pl.Int64).alias(variable)).write_parquet(path)
+        lines[year] = f"{year} unknown_checkpoint {variable} warning"
+
+    first = with_advice(lines[1999], "unknown_checkpoint")
+    expected = DONE.replace("1999 pass\n", f"1999 pass\n{first}\n")
+    expected = expected.replace("2001 pass\n", f"2001 pass\n{lines[2001]}\n")
+    assert invoke() == (0, expected, "")
 
 
 def test_two_runs_give_equal_files(psid_root, bronze):
@@ -186,12 +205,43 @@ def test_bad_waves_are_all_named_and_old_silver_stays(psid_root, bronze):
 
     code, out, err = invoke()
 
-    expected = ALL_PASS.replace("1970 pass", "1970 bronze_present fail").replace(
-        "2023 pass",
-        f"2023 bronze_columns {CONFIG.waves.family_number[2023]} fail",
-    )
-    assert (code, out, err) == (1, expected, "")
+    missing = f"1970 bronze_present {CONFIG.waves.family_file[1970]} fail"
+    absent = f"2023 bronze_columns {CONFIG.waves.family_number[2023]} fail"
+    expected = ALL_PASS.replace(
+        "1970 pass", with_advice(missing, "bronze_present")
+    ).replace("2023 pass", with_advice(absent, "bronze_columns"))
+    assert (code, out, err) == (1, expected + NOT_WRITTEN, "")
     assert silver_bytes(psid_root) == old
+
+
+def test_a_check_of_two_waves_is_explained_once(bronze):
+    lines = {}
+    for year in (1970, 1971):
+        family_path(bronze, year).unlink()
+        lines[year] = f"{year} bronze_present {CONFIG.waves.family_file[year]} fail"
+
+    expected = ALL_PASS.replace(
+        "1970 pass", with_advice(lines[1970], "bronze_present")
+    ).replace("1971 pass", lines[1971])
+    assert invoke() == (1, expected + NOT_WRITTEN, "")
+
+
+def test_a_damaged_bronze_file_is_not_readable(bronze):
+    family_path(bronze, 1970).write_text(MARKER, encoding="utf-8")
+
+    line = f"1970 bronze_readable {CONFIG.waves.family_file[1970]} fail"
+    expected = ALL_PASS.replace("1970 pass", with_advice(line, "bronze_readable"))
+    assert invoke() == (1, expected + NOT_WRITTEN, "")
+
+
+def test_a_panic_while_bronze_is_read_is_not_readable(bronze, monkeypatch):
+    def panic(*args, **kwargs):
+        raise pl.exceptions.PanicException(MARKER)
+
+    monkeypatch.setattr(pl, "read_parquet", panic)
+
+    line = with_advice("IND2023ER bronze_readable fail", "bronze_readable")
+    assert invoke() == (1, f"{line}\n{NOT_WRITTEN}", "")
 
 
 def test_the_ages_are_repaired_over_all_waves(psid_root, bronze):
@@ -222,14 +272,14 @@ def explode_repair(panel, config):
 
 
 @pytest.mark.parametrize(
-    ("repair", "line"),
+    ("repair", "line", "check"),
     [
-        (explode_repair, "repair unexpected_ValueError src.pipelines."),
-        (bad_ages, "repair schema age fail"),
+        (explode_repair, "repair unexpected_ValueError src.pipelines.", "unexpected"),
+        (bad_ages, "repair schema age fail", "schema"),
     ],
 )
 def test_a_failed_repair_keeps_the_old_silver(
-    psid_root, bronze, monkeypatch, repair, line
+    psid_root, bronze, monkeypatch, repair, line, check
 ):
     invoke()
     old = silver_bytes(psid_root)
@@ -242,8 +292,9 @@ def test_a_failed_repair_keeps_the_old_silver(
     code, out, err = invoke()
 
     assert (code, err) == (1, "")
-    assert out.startswith(ALL_PASS + line)
-    assert len(out.splitlines()) == len(SURVEY_YEARS) + 1
+    failed = out.splitlines()[len(SURVEY_YEARS)]
+    assert failed.startswith(line)
+    assert out == ALL_PASS + with_advice(failed, check) + "\n" + NOT_WRITTEN
     assert MARKER not in out
     assert silver_bytes(psid_root) == old
 
@@ -256,14 +307,20 @@ def test_failed_first_run_creates_no_silver(psid_root, bronze):
 
 
 def test_no_bronze_folder_creates_nothing(psid_root):
-    assert invoke() == (1, "", "Error: PSID_ROOT has no bronze/ folder\n")
+    assert invoke() == (
+        1,
+        "",
+        "Error: PSID_ROOT has no bronze/ folder\nWhat to do: Open the PSID container. "
+        "If it is open, run `uv run python -m src.jobs.parse_psid_bronze` first.\n",
+    )
     assert list(psid_root.iterdir()) == []
 
 
 def test_missing_individual_file_is_one_line(psid_root, bronze):
     (bronze / "IND2023ER.parquet").unlink()
 
-    assert invoke() == (1, "IND2023ER bronze_present fail\n", "")
+    line = with_advice("IND2023ER bronze_present fail", "bronze_present")
+    assert invoke() == (1, f"{line}\n{NOT_WRITTEN}", "")
     assert not (psid_root / "silver").exists()
 
 
@@ -271,7 +328,12 @@ def test_missing_root_is_an_error(monkeypatch):
     monkeypatch.delenv("PSID_ROOT")
     monkeypatch.setattr(settings, "psid", PsidPaths())
 
-    assert invoke() == (1, "", "Error: PSID_ROOT is not set\n")
+    assert invoke() == (
+        1,
+        "",
+        "Error: PSID_ROOT is not set\nWhat to do: Write the full path of your PSID "
+        "folder as PSID_ROOT in the file .env; .env.example shows how.\n",
+    )
 
 
 def test_bad_value_shows_only_the_check_line(bronze):
@@ -282,8 +344,9 @@ def test_bad_value_shows_only_the_check_line(bronze):
 
     code, out, err = invoke()
 
-    expected = ALL_PASS.replace("1969 pass", f"1969 status_code {variable} fail")
-    assert (code, out, err) == (1, expected, "")
+    line = with_advice(f"1969 status_code {variable} fail", "status_code")
+    expected = ALL_PASS.replace("1969 pass", line)
+    assert (code, out, err) == (1, expected + NOT_WRITTEN, "")
 
 
 @pytest.mark.parametrize("error", [ValueError, type("Panic", (BaseException,), {})])
@@ -295,12 +358,15 @@ def test_unexpected_error_of_a_wave_hides_its_message(bronze, monkeypatch, error
 
     code, out, err = invoke()
 
+    # Every wave fails, two lines explain the first, and the closing line ends.
     lines = out.splitlines()
-    assert (code, len(lines), err) == (1, len(SURVEY_YEARS), "")
+    assert (code, len(lines), err) == (1, len(SURVEY_YEARS) + 3, "")
     assert lines[0].startswith(
         f"1968 unexpected_{error.__name__} src.pipelines.psid_panel_pipeline:"
     )
     assert lines[0].endswith(" fail")
+    assert out.startswith(with_advice(lines[0], "unexpected") + "\n1969 ")
+    assert out.endswith(NOT_WRITTEN)
     assert MARKER not in out
 
 
@@ -318,11 +384,8 @@ def test_interrupt_stops_the_job(psid_root, bronze, monkeypatch):
 def test_unreadable_individual_file_is_one_line(bronze):
     (bronze / "IND2023ER.parquet").write_text(MARKER, encoding="utf-8")
 
-    code, out, err = invoke()
-
-    assert (code, len(out.splitlines()), err) == (1, 1, "")
-    assert out.startswith("IND2023ER unexpected_")
-    assert MARKER not in out
+    line = with_advice("IND2023ER bronze_readable fail", "bronze_readable")
+    assert invoke() == (1, f"{line}\n{NOT_WRITTEN}", "")
 
 
 def test_failed_write_leaves_no_manifest(psid_root, bronze, monkeypatch):
@@ -339,8 +402,9 @@ def test_failed_write_leaves_no_manifest(psid_root, bronze, monkeypatch):
     code, out, err = invoke()
 
     assert (code, err) == (1, "")
-    assert out.startswith(ALL_PASS + "1970 unexpected_OSError src.pipelines.")
-    assert len(out.splitlines()) == len(SURVEY_YEARS) + 1
+    failed = out.splitlines()[len(SURVEY_YEARS)]
+    assert failed.startswith("1970 unexpected_OSError src.pipelines.")
+    assert out == ALL_PASS + with_advice(failed, "disk_access") + "\n" + INCOMPLETE
     assert MARKER not in out
     assert not (psid_root / "silver" / "psid" / "_MANIFEST.yaml").exists()
 
@@ -353,7 +417,9 @@ def test_bad_config_is_not_quoted(psid_root, bronze, monkeypatch, tmp_path):
 
     code, out, err = invoke()
 
-    assert (code, len(out.splitlines()), err) == (1, 1, "")
-    assert out.startswith("psid unexpected_ValidationError ")
+    first = out.splitlines()[0]
+    assert (code, err) == (1, "")
+    assert first.startswith("psid unexpected_ValidationError ")
+    assert out == with_advice(first, "unexpected") + "\n" + NOT_WRITTEN
     assert MARKER not in out
     assert not (psid_root / "silver").exists()

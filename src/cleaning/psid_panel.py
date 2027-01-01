@@ -61,7 +61,7 @@ def _check_input(
     if variable not in frame.columns:
         raise PsidCheckError(wave, "bronze_columns", variable)
     if dtype is not None and frame.schema[variable] != dtype:
-        raise PsidCheckError(wave, "schema", variable)
+        raise PsidCheckError(wave, "column_type", variable)
 
 
 def _select_people(

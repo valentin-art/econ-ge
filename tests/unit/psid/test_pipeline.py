@@ -13,6 +13,7 @@ from src.config.psid_parsing import FileVariables, load_psid_variables
 from src.config.settings import PsidRootError
 from src.parsers.psid.setup_file import parse_setup
 from src.pipelines.psid_bronze_pipeline import PARSER_VERSION, build_psid_bronze
+from tests.unit.psid.conftest import with_advice
 
 ROOT = Path(__file__).resolve().parents[3]
 CONFIG = ROOT / "config" / "parsing" / "psid" / "variables.yaml"
@@ -156,7 +157,7 @@ def test_failed_file_keeps_its_old_output_and_others_continue(psid_root, make_ar
     make_archive("FAM1969")
 
     assert run(psid_root) == [
-        ("FAM1968 numeric V2 fail", False),
+        (with_advice("FAM1968 numeric V2 fail", "numeric"), False),
         ("FAM1969 pass", True),
     ]
     assert target.read_bytes() == old_bytes
@@ -167,7 +168,7 @@ def test_missing_archive_is_archive_present(psid_root):
     (psid_root / "raw").mkdir()
 
     assert run(psid_root, {"FAM1968": TWO_FILES["FAM1968"]}) == [
-        ("FAM1968 archive_present fail", False)
+        (with_advice("FAM1968 archive_present fail", "archive_present"), False)
     ]
     assert not (psid_root / "bronze").exists()
 
@@ -186,7 +187,7 @@ def test_archive_members(psid_root, make_archive, names):
     make_archive(members=dict.fromkeys(names, b""))
 
     assert run(psid_root, {"FAM1968": TWO_FILES["FAM1968"]}) == [
-        ("FAM1968 archive_members fail", False)
+        (with_advice("FAM1968 archive_members fail", "archive_members"), False)
     ]
     assert not (psid_root / "bronze").exists()
 
@@ -236,7 +237,8 @@ def test_written_file_keeps_the_old_output(
         lambda frame, path: write(damage(frame), path),
     )
 
-    assert run(psid_root, one, force=True) == [("FAM1968 written_file fail", False)]
+    line = with_advice("FAM1968 written_file fail", "written_file")
+    assert run(psid_root, one, force=True) == [(line, False)]
     assert state_of(psid_root) == before
 
 

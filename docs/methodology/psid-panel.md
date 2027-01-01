@@ -110,20 +110,28 @@ failure is one line that starts with `repair`.
 
 Silver is written only if every wave passes; otherwise the earlier version stays.
 
-| Check | Fails when |
-|---|---|
-| `bronze_present`, `bronze_columns` | a bronze file or a column of it is missing |
-| `status_code` | a sequence number, or a person number of 1968, is in no range of the table above |
-| `family_key`, `family_match` | the family number is null or repeated; a person in the family unit has no family record |
-| `one_reference_person` | a family has two reference persons |
-| `sample_range` | `ER30001` is in no sample |
-| `person_key`, `schema` | a person is repeated in a wave; a key or weight column is missing; two names differ only in case; a column has another type than expected, or a weight or the relation of a person in the family unit is missing or a weight is below 0 |
-| `written_file` | a file read back from the disk differs from what was written; the files can then be mixed, and no manifest is left |
+| Check | Fails when | What to do |
+|---|---|---|
+| `bronze_present`, `bronze_readable` | a bronze file is missing or damaged | run `parse_psid_bronze`, which rebuilds it |
+| `bronze_columns` | a bronze file has no such variable | run `parse_psid_bronze`; if it stays, add the variable to `variables.yaml` |
+| `column_type` | a column has another type than expected | undo a change of this variable in the settings, or open an issue |
+| `column_names` | two names differ only in case | rename the one added under `person` |
+| `status_code` | a sequence number, or a person number of 1968, is in no range of the table above | download `IND2023ER` again |
+| `sample_range` | `ER30001` is in no sample | the same |
+| `one_reference_person` | a family has two reference persons | the same |
+| `person_key` | a person is repeated in a wave | the same |
+| `family_key` | the family number is null or repeated | download the family file of the wave again |
+| `family_match` | a person in the family unit has no family record | download the family file and `IND2023ER` again: their releases differ |
+| `schema` | a key or weight column is missing; a weight, or the relation of a person in the family unit, is missing; a weight is below 0; a repaired value is not valid | for a weight or the relation, download `IND2023ER` again; otherwise open an issue |
+| `written_file` | a file read back from the disk differs from what was written; the files can then be mixed, and no manifest is left | check the disk and the container, run again, and do not use silver before |
+| `unknown_checkpoint`, a warning | the question "new reference person" or "new spouse" has an empty code or one other than 1, 5 or, for a spouse, 0 | nothing; the education of these persons follows the rule for such codes ([Education](psid-demographics.md#education)) |
 
-A check stops the job only if the data would be wrong and no rule covers the case (D-160). A line with `warning` does not stop it:
-the question "new reference person" or "new spouse" has an empty code or one other than 1, 5 or, for a spouse, 0. The silver is
-written, and the education of these persons follows the rule for such codes ([Education](psid-demographics.md#education)).
-Nothing has to be done; the line names the wave and the variable to look up in the codebook.
+After a new download, `parse_psid_bronze` runs before this job. Under the first line of each check the job prints what happened and
+what to do (D-161), from `src/parsers/psid/messages.py`; a test fails if a check has no such text. An error of the disk and any other
+unexpected error (D-138) have one too. If the user cannot fix a problem, the text asks for an issue with the output of the command and without data files.
+The last lines say whether silver was written.
+
+A check stops the job only if the data would be wrong and no rule covers the case (D-160). A line with `warning` does not stop it.
 
 The report for the user has the persons and weights by wave, sample and status, the families by wave, the shares by sex, age
 and education ([report](psid-demographics.md#report)), the statuses of the repaired values, and the persons with zero years of
