@@ -16,10 +16,11 @@ have no such record, so their race of the wave is null. The flags of age, race a
 `age` = `survey_year` − birth year, so it grows by one a calendar year (D-148). The reported age is `age_reported`.
 
 - **Birth year:** the most frequent of the person's reports, asked from 1983; a tie goes to the latest. Without one, the
-  median of `survey_year` minus the reported age, rounded down (D-154).
+  median of `survey_year` minus the reported age, rounded down (D-154). With `birth_year: latest` the last report counts instead of
+  the most frequent one (D-164).
 - **Impossible age:** where the result is outside 0–125, `age` is null; the reported age stays (D-154).
 - `_prov_age` says `reported`, `filled` (no reported age) or `corrected`. Up to one year of difference is normal, because the month of the interview moves; two
-  years or more are marked `corrected`, an error of the report.
+  years or more (`corrected_from`) are marked `corrected`, an error of the report.
 - In the reported age 1 means a child up to the second birthday, 999 is missing, and 0 means that the person is not in the
   wave.
 
@@ -32,9 +33,11 @@ says `reported`, `filled` (no own value in the wave) or `corrected`.
 - **Codes:** 1 is white, 2 black, 3–7 other; the rest is missing. Codes 3–7 change their meaning, but never include white or
   black. They include a Spanish American or Latino answer in 1968–1984 (code 3) and 1990–2003 (code 5); the list of races
   has none in 1985–1989 and from 2005, so the same person can change group there.
-- **One value a person:** the most frequent of their own records in all waves; a tie goes to the latest.
+- **One value a person:** the most frequent of their own records in all waves; a tie goes to the latest. With `own_answer: latest` the last
+  record counts instead (D-164). Both look only at the records that count by the next two rules.
 - **Latino answers** count only if the person has no other independent answer (D-155). With only such answers the race is other.
-  Example: Latino in 1997–2003 and white in 2005 and 2007 gives white.
+  Example: Latino in 1997–2003 and white in 2005 and 2007 gives white. With `latino_answer: other` a Latino answer counts like any
+  other (D-164), and the example gives other.
 - **Copies:** 1973–1984 repeat 1972, and a family that split off got the race of its main family. They count only
   if the person has no other record; among copies too, a Latino one counts only without another.
 - **No record of their own:** null. Nothing is taken from parents, the head or the husband. A wife who left before 1985 and

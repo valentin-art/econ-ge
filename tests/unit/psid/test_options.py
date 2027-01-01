@@ -32,7 +32,11 @@ def test_the_lowest_allowed_values(tmp_path):
         "fill_from_age": 0,
         "zero_years": "missing",
     }
-    payload = {"age": {"corrected_from": 1}, "education": education}
+    payload = {
+        "age": {"birth_year": "latest", "corrected_from": 1},
+        "race": {"own_answer": "latest", "latino_answer": "other"},
+        "education": education,
+    }
 
     assert load(tmp_path, yaml.safe_dump(payload)).model_dump() == payload
 
@@ -43,6 +47,9 @@ def test_the_lowest_allowed_values(tmp_path):
         ("age", "corrected_from", 0),
         ("age", "corrected_from", 1.5),
         ("age", "corrected_from", True),
+        ("age", "birth_year", "QZJXK"),
+        ("race", "own_answer", "QZJXK"),
+        ("race", "latino_answer", "QZJXK"),
         ("education", "min_answers", 1),
         ("education", "min_answers", "3"),
         ("education", "grow_before_age", -1),
@@ -99,7 +106,10 @@ def test_filling_must_not_start_before_growth_ends(tmp_path):
 @pytest.mark.parametrize(
     ("group", "key"),
     [
+        ("age", "birth_year"),
         ("age", "corrected_from"),
+        ("race", "own_answer"),
+        ("race", "latino_answer"),
         ("education", "min_answers"),
         ("education", "grow_before_age"),
         ("education", "fill_from_age"),
@@ -112,6 +122,16 @@ def test_every_key_is_required(tmp_path, group, key):
 
     with pytest.raises(ValueError, match=re.escape(f"{group}.{key}")):
         load(tmp_path, yaml.safe_dump(payload))
+
+
+def test_a_missing_race_group_is_named(tmp_path):
+    payload = deepcopy(DEFAULT_OPTIONS)
+    del payload["race"]
+
+    with pytest.raises(ValidationError) as error:
+        load(tmp_path, yaml.safe_dump(payload))
+
+    assert [found["loc"] for found in error.value.errors()] == [("race",)]
 
 
 def test_a_key_written_twice_is_refused(tmp_path):

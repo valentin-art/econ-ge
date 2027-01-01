@@ -28,6 +28,9 @@ user can change (D-164). The names and codes of `panel.yaml` are shared: a varia
 | Option | What it decides | Allowed | In `psid` |
 |---|---|---|---|
 | `age.corrected_from` | from what difference to the repaired age a reported age is `corrected` ([Age](psid-demographics.md#age)) | whole number from 1 | 2 |
+| `age.birth_year` | which birth year counts if the reports of a person differ | `most_frequent`, `latest` | `most_frequent` |
+| `race.own_answer` | which race counts if the answers of a person differ ([Race](psid-demographics.md#race)) | `most_frequent`, `latest` | `most_frequent` |
+| `race.latino_answer` | whether a Latino answer counts only without another answer, or like any other | `only_without_another`, `other` | `only_without_another` |
 | `education.min_answers` | from how many answers falls in education are smoothed ([Education](psid-demographics.md#education)) | whole number from 2, or `never` | 3 |
 | `education.grow_before_age` | below what age at the earlier answer a rise without a school date goes up a year each year; 0 means never | 0–125 | 25 |
 | `education.fill_from_age` | from what age years are filled in before the first answer, after the last one and for persons with zero years | 0–125, not below `grow_before_age` | 25 |

@@ -229,7 +229,7 @@ settings the values of silver do not change. Each ticket updates the methodology
 
   Methodology: comments only: `config/cleaning/psid/pipeline.yaml`, `config/parsing/psid/panel.yaml`
 
-- [ ] **99.5** *(S)* Options for age and race.
+- [x] **99.5** *(S)* Options for age and race.
 
   Files: `config/cleaning/psid/pipeline.yaml`, `src/config/psid_options.py`, `src/cleaning/psid_repair.py`.
 
@@ -253,6 +253,9 @@ settings the values of silver do not change. Each ticket updates the methodology
   | 1975: 2; 1976, 1977: L (copies only) | 2 | 2 | 3 | 3 |
 
   Methodology: updated: `config/cleaning/psid/pipeline.yaml` (D-164; D-148, D-151, D-155)
+
+  **Done (2027-01-01):** as written. With `latino_answer: other` Latino copies rank like other copies too. One test runs `repair_panel` with other options, so the wiring is tested.
+  Hand mutations, each failed a test: each of the three options ignored; with `other`, copies ranked with the answers; `latest` taken over all ranks.
 
 - [ ] **99.6** *(S)* Options for the family.
 

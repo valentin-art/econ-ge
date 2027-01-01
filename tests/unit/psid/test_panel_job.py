@@ -159,7 +159,11 @@ def test_every_wave_is_written_with_a_manifest(
             "pipeline.yaml": sha256(options_root / "psid" / "pipeline.yaml"),
         },
         "options": {
-            "age": {"corrected_from": 2},
+            "age": {"birth_year": "most_frequent", "corrected_from": 2},
+            "race": {
+                "own_answer": "most_frequent",
+                "latino_answer": "only_without_another",
+            },
             "education": {
                 "min_answers": 3,
                 "grow_before_age": 25,

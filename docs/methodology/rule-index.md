@@ -147,8 +147,8 @@ Step names are those of `config/cleaning/cps/pipeline.yaml` and `config/cleaning
 | `weight_long`, `weight_cross` | [Weights](psid-panel.md#weights) | D-140 | `config/parsing/psid/panel.yaml` |
 | Options of a PSID research | [Options of a research](psid-panel.md#options-of-a-research) | D-163, D-164 | `config/cleaning/<name>/pipeline.yaml`, `src/config/psid_options.py` |
 | Repair between waves | [Repair between waves](psid-panel.md#repair-between-waves) | D-146 | `src/cleaning/psid_repair.py`, `src/pipelines/psid_panel_pipeline.py` |
-| Age of the PSID from one birth year | [Age](psid-demographics.md#age) | D-148, D-154 | `src/cleaning/psid_repair.py`, `config/parsing/psid/panel.yaml` |
-| `race3` of the PSID: value of the wave, and one a person | [Race](psid-demographics.md#race) | D-151, D-155 | `src/cleaning/psid_demographics.py`, `src/cleaning/psid_repair.py`, `config/parsing/psid/panel.yaml` |
+| Age of the PSID from one birth year | [Age](psid-demographics.md#age) | D-148, D-154, D-164 | `src/cleaning/psid_repair.py`, `config/parsing/psid/panel.yaml`, `config/cleaning/<name>/pipeline.yaml` |
+| `race3` of the PSID: value of the wave, and one a person | [Race](psid-demographics.md#race) | D-151, D-155, D-164 | `src/cleaning/psid_demographics.py`, `src/cleaning/psid_repair.py`, `config/parsing/psid/panel.yaml`, `config/cleaning/<name>/pipeline.yaml` |
 | Years and groups of education; the code 0 is missing; who gets 0 years | [Education](psid-demographics.md#education) | D-149, D-158, D-164 | `src/cleaning/psid_demographics.py`, `src/cleaning/psid_repair.py`, `config/cleaning/<name>/pipeline.yaml` |
 | Answers and copies of education; GED holders; the module of 1995; unknown checkpoint codes | [Education](psid-demographics.md#education) | D-156, D-159, D-160 | `src/cleaning/psid_demographics.py`, `src/cleaning/psid_repair.py`, `config/parsing/psid/panel.yaml` |
 | Repair of education: nearest series, filling, school dates | [Education](psid-demographics.md#education) | D-150, D-157, D-164 | `src/cleaning/psid_repair.py`, `src/cleaning/psid_demographics.py`, `config/cleaning/<name>/pipeline.yaml` |

@@ -3,7 +3,8 @@
 from src.config.psid_options import PsidOptions
 
 DEFAULT_OPTIONS = {
-    "age": {"corrected_from": 2},
+    "age": {"birth_year": "most_frequent", "corrected_from": 2},
+    "race": {"own_answer": "most_frequent", "latino_answer": "only_without_another"},
     "education": {
         "min_answers": 3,
         "grow_before_age": 25,

@@ -7,9 +7,27 @@
 # PSID variable names and codes: config/parsing/psid/panel.yaml, shared by all PSID researches.
 
 age:
+  # Which birth year a person gets if their reports, asked from 1983, differ.
+  # most_frequent: the one given most often; of equally frequent ones, the latest.
+  # latest: the one from the last wave that has a report.
+  # Either way, a person without a report gets a birth year from their reported ages.
+  birth_year: most_frequent
   # A reported age this many years or more from the repaired age is marked "corrected".
   # Allowed: a whole number, 1 or more.
   corrected_from: 2
+
+# A person gets one race for all waves. The records of 1973-1984 are copies of 1972; they
+# are used only for a person with no answer from another year.
+race:
+  # Which race a person gets if their records differ.
+  # most_frequent: the one recorded most often; of equally frequent ones, the latest.
+  # latest: the one from the last wave that has a record.
+  own_answer: most_frequent
+  # How a Latino or Spanish American answer counts. PSID lists it with the races in
+  # 1968-1984 and 1990-2003, and here it is the race "other".
+  # only_without_another: only if the person has no other answer.
+  # other: like any other answer.
+  latino_answer: only_without_another
 
 education:
   # With this many answers or more, answers that fall over time (12, 10, 12) are smoothed.

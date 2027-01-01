@@ -15,7 +15,13 @@ class _Strict(BaseModel):
 
 
 class AgeOptions(_Strict):
+    birth_year: Literal["most_frequent", "latest"]
     corrected_from: int = Field(ge=1)
+
+
+class RaceOptions(_Strict):
+    own_answer: Literal["most_frequent", "latest"]
+    latino_answer: Literal["only_without_another", "other"]
 
 
 class EducationOptions(_Strict):
@@ -48,6 +54,7 @@ class PsidOptions(_Strict):
     """No defaults: a research states every option."""
 
     age: AgeOptions
+    race: RaceOptions
     education: EducationOptions
 
 
