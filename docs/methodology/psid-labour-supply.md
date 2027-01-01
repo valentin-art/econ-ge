@@ -1,0 +1,73 @@
+# PSID: labour supply
+
+Hours, weeks, employment and self-employment of reference persons and spouses in the PSID panel. The panel itself is described in
+[psid-panel.md](psid-panel.md). This document gives no figures from the data (D-134).
+
+Two dates: hours and weeks describe the year before the interview, `income_year`; employment status and self-employment describe the day of
+the interview, in `survey_year`. Nothing here is filled from other waves, and the years between the waves after 1997 stay empty (D-171).
+
+A code that gives no value becomes null, and `_prov_<name>_missing` is true there. The flag is false for a person without a source, such as a
+child, or in a wave without the variable.
+
+## Annual hours
+
+`annual_hours` is the total published by the PSID (D-165), as in Heathcote, Perri and Violante (2010) and Guvenen (2009). Reference persons and
+the spouses with a record of their own in the family file (codes 2, 20 and 22) have it in every wave. Zero means no work for money in the year.
+
+| Waves | What the total covers |
+|---|---|
+| 1968–1981 | work for money; the codebooks do not say whether overtime and extra jobs are in |
+| 1982–2001 | main jobs, overtime and extra jobs |
+| 2003–2023 | all jobs and overtime |
+
+The changes are not corrected.
+
+- **Limit:** a total above `labour.max_annual_hours` is missing. This covers the code 9999: "9,999 or more" to 1979, and the Latino
+  families in 1994–1995. The codebooks end at 5,840 hours from 1980, so the lowest limit allowed, 5,840, changes only 1968–1979.
+- **Wild codes:** the codebooks name two, 6,730 for spouses in 1994 and 7,800 for reference persons in 1996. Both are missing.
+- **Assigned by the PSID:** `_prov_annual_hours` is `reported`, `assigned` or `unknown` (D-166). The accuracy code belongs to the total in
+  1968–1984 and to its parts in 1985–1992 and from 2009, where one assigned part makes the total `assigned`. There is none in 1993–2007.
+- **No one is dropped** for few or many hours. The published limits, from 260 or 520 to 5,110 or 5,200, are sample rules for gold (D-171).
+
+## Weeks and weekly hours
+
+`weeks_worked` and `usual_hours` are computed by the PSID and exist from 1994 (D-167). `hours_scheme` is `psid_main_jobs` to 2001 and
+`psid_all_jobs` from 2003. Weeks are weeks of actual work, without sickness, vacation, strikes and unemployment. `usual_hours` is null
+for a person who did not work in the year, as in the CPS.
+
+From 1994 the job checks that weeks × weekly hours + overtime, and extra jobs to 2001, give the PSID total (D-172).
+
+## Full-time and full-year
+
+| Column | Rule | Waves |
+|---|---|---|
+| `full_time_year` | `annual_hours` of at least `labour.full_time_hours`, 1,820 in `psid`, as in the CNEF | all |
+| `full_time` | `usual_hours` of at least 35 | from 1994 |
+| `full_year` | `weeks_worked` of at least 40 | from 1994 |
+
+Each is null where its source is null (D-168).
+
+## Employment status
+
+`employment_status` has the six codes of 1968–1975 (D-169); `employment_code` keeps the delivered code.
+
+| `employment_status` | 1968–1975 | From 1976 |
+|---|---|---|
+| 1 employed, also if on temporary layoff or sick leave | 1 | 1, 2 |
+| 2 unemployed | 2 | 3 |
+| 3 retired or disabled | 3 | 4, 5 |
+| 4 keeping house | 4 | 6 |
+| 5 student | 5 | 7 |
+| 6 other | 6 | 8 |
+
+- `nilf`, not in the labour force, is status 3 to 6.
+- **Who has it:** reference persons in all waves; spouses in 1976, 1979 and from 1980; the other members of the family unit from 1980, if the PSID
+  asked about them. Spouses have none in 1968–1975, 1977 and 1978.
+- **Source:** the family file to 1979, the individual file from 1980. From 1994 a person can give several answers, and the PSID puts one of them
+  into the individual file by a fixed order.
+
+## Self-employment
+
+`self_employment` is 1 someone else only, 2 both, 3 self only, for the current main job (D-170). From 2003 the question also covers the
+most recent job of people who do not work, so it counts only if the main job is current. Spouses have it in 1976 and from 1979. The code 4 of
+reference persons in 1997 is a wild code and is missing. Who was asked changes between waves, for example in 1984; this is not corrected.

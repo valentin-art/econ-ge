@@ -18,3 +18,79 @@ Ticket format:
 After the work: **Done (YYYY-MM-DD):** what was done, assumptions, the hand mutations.
 
 ---
+
+## Phase EP-100 — PSID labour supply
+
+Commit prefix: `EP-100`. Branch `EP-100-psid-labour-supply`. Decisions: D-165 (annual hours), D-166 (assigned hours), D-167 (weeks and weekly hours),
+D-168 (full-time), D-169 (employment status), D-170 (self-employment), D-171 (limits on hours), D-172 (check of the total); D-134, D-135 and D-138
+for the data. The user makes every commit. Tests are written by the agents (`TESTS=agent`).
+
+Every ticket: no PSID data is opened; tests use synthetic records only. No check or error prints a value or a count. Each ticket updates the
+methodology files it touches: `docs/methodology/psid-labour-supply.md`, `psid-panel.md` (options, checks) and `rule-index.md`.
+Order: 100.1 first, 100.4 after 100.2, 100.5 after 100.3, 100.6 last.
+
+- [x] **100.0** *(S)* Recorded the decisions, the phase, its tickets and the methodology.
+      Files: DECISIONS.md, implementation-plan.md, TICKETS.md, BACKLOG.md, docs/methodology/
+
+- [ ] **100.1** *(M, ~140 lines)* Annual hours of reference persons and spouses.
+      Files: `config/parsing/psid/variables.yaml`, `config/parsing/psid/panel.yaml`, `config/cleaning/psid/pipeline.yaml`, `src/config/psid_panel.py`, `src/config/psid_options.py`, `src/cleaning/psid_labour.py` (new), `src/cleaning/psid_panel.py`, `src/schemas/silver/psid_silver.py`, `tests/unit/psid/{test_labour,test_variables,test_panel_config,test_options}.py`, `default_options.py`.
+      Rules:
+      - Bronze gets **all** variables of the phase, so the user rebuilds it once, with the overtime and extra-job hours that 100.5 reads. `decimals`: weeks of 1994–2023 without 2019.
+      - `panel.yaml`: new section `labour` (class `LabourRules`) with `annual_hours.{reference_person,spouse}`, every wave required for both. `add_annual_hours` writes `annual_hours` (Int64, 0–8760): reference persons from their variable, spouses with a `spouse_record` code (D-151) from theirs, all others null. 0 stays 0 (D-165).
+      - Above `labour.max_annual_hours` → null. Equal to a code in `labour.wild_codes` (wave → variable → code; here 1994 ER4107 6730, 1996 ER9187 7800) → null. A wild code must name a variable listed under `labour` for that wave.
+      - `_prov_annual_hours_missing` (Boolean): true where the person has a source but no value; false for persons without a source. New names go into `LABOUR_COLUMNS`, reserved in `check_person`.
+
+      Tests: 0, 1, 5840, 5841, 8760, 8761 and 9999 under both limits; each wild code nulls only its own wave and role; spouse codes 2, 9, 20, 22, 88, 90, 92; null `role`; a missing or non-integer variable fails; option out of range; config gaps. Label test (skipped without local setup files): each listed variable's label fits its measure. The pattern for the individual file is `^1980 EMPL STATUS|^EMPLOYMENT STAT`, which leaves out 1979.
+      Methodology: updated: `variables.yaml`, `panel.yaml`, `config/cleaning/psid/pipeline.yaml`, `src/schemas/silver/psid_silver.py` (D-165)
+
+- [ ] **100.2** *(M, ~70 lines)* Hours assigned by the PSID.
+      Files: `panel.yaml`, `src/config/psid_panel.py`, `src/cleaning/psid_labour.py`, `src/cleaning/psid_panel.py`, `psid_silver.py`, `src/pipelines/psid_panel_pipeline.py`, `src/parsers/psid/messages.py`, `test_labour.py`, `test_panel_config.py`, `test_pipeline.py`.
+      Rules:
+      - `labour.accuracy.{role}`: wave → list of variables: one in 1968–1984, three in 1985–1992 and 2009–2023, none in 1993–2007. `labour.accuracy_codes`: bands `first`, `last`, `assigned`: 1968 [1, 2, 5]; 1969–1992 [1, 2]; 2009–2023 [1, 2, 3, 4, 5].
+      - `_prov_annual_hours` (String): `assigned` if any variable has an assigned code; `reported` if all are 0; otherwise `unknown`. `unknown` in 1993–2007. Null where `annual_hours` is null (D-166).
+      - An undocumented or empty code prints the warning `unknown_labour_code` with wave and variable, no value (D-160), with advice text (D-161). `_warnings` now takes the check name.
+
+      Tests: each code per band; one assigned component among three; 5 in 1968 and in 1969; the borders 1984/85, 1992/93, 2007/09; 0 hours stays `reported`; the job still writes silver after the warning.
+      Methodology: updated: `panel.yaml`, `psid_silver.py` (D-166)
+
+- [ ] **100.3** *(M, ~85 lines)* Weeks, usual hours and full-time flags.
+      Files: `panel.yaml`, `config/cleaning/psid/pipeline.yaml`, `src/config/psid_panel.py`, `src/config/psid_options.py`, `src/cleaning/psid_labour.py`, `src/cleaning/psid_panel.py`, `psid_silver.py`, `test_labour.py`, `test_options.py`, `default_options.py`.
+      Rules:
+      - `labour.weeks.{role}`, `labour.weekly_hours.{role}`, every wave from 1994. `weeks_worked` (Float64, 0–52): above 52 → null (99.9 is missing). The input check allows Float64 or Int64 for weeks only, because 2019 is whole.
+      - `usual_hours` (Float64, 1–112): 0 → null with the flag false, as in the CPS; above 112 → null (999 is missing). Flags `_prov_weeks_worked_missing`, `_prov_usual_hours_missing` (D-167).
+      - `hours_scheme` (String): `psid_main_jobs` 1994–2001, `psid_all_jobs` from 2003, null before 1994 and for persons without a source.
+      - `full_time_year` = `annual_hours` ≥ `labour.full_time_hours`, all waves; `full_year` = `weeks_worked` ≥ 40; `full_time` = `usual_hours` ≥ 35; null where the input is null (D-168).
+
+      Tests: 1819/1820, 39.9/40, 34/35, 52/99.9, 112/999; 0 weeks; whole weeks in 2019; borders 1993/94 and 2001/03; the option changes values, not columns or types.
+      Methodology: updated: `panel.yaml`, `config/cleaning/psid/pipeline.yaml`, `psid_silver.py` (D-167, D-168)
+
+- [ ] **100.4** *(M, ~115 lines)* Employment status and self-employment at the interview.
+      Files: `panel.yaml`, `src/config/psid_panel.py`, `src/cleaning/psid_labour.py`, `src/cleaning/psid_panel.py`, `psid_silver.py`, `test_labour.py`, `test_panel_config.py`.
+      Rules:
+      - `by_wave.individual.employment_code`, 1980–2023: everyone in the family unit. `labour.employment_code.{role}`: reference persons 1968–1979, spouses with a record 1976 and 1979. Silver `employment_code` (Int64, as delivered).
+      - `employment_status` (Int8, 1–6). 1968–1975: as delivered. From 1976: 1, 2 → 1; 3 → 2; 4, 5 → 3; 6 → 4; 7 → 5; 8 → 6. `nilf` (Boolean) = 3–6. 0 → null, flag false; 9 → null, `_prov_employment_status_missing` true (D-169).
+      - `labour.self_employment.{role}`: reference persons all waves, spouses 1976 and from 1979. `labour.current_main_job.{role}` from 2003: `self_employment` only where it is 1. Silver `self_employment` (Int8): 1 someone else only, 2 both, 3 self only. 0 → null, flag false; 8, 9 → null, `_prov_self_employment_missing` true (D-170).
+      - `labour.wild_codes` gets 1997 ER10086 4: null, flag true, no warning. Other undocumented codes in the three variables: the same, with `unknown_labour_code`.
+
+      Tests: both lists at 1975/76; code 3 in 1975 and 1976; the source switch 1979/80; spouse gaps 1975, 1977, 1978; indicator 0, 1, 2, 3; 2001/03; a child with code 0; persons outside the family unit are null.
+      Methodology: updated: `panel.yaml`, `psid_silver.py` (D-169, D-170)
+
+- [ ] **100.5** *(S, ~50 lines)* The PSID total agrees with its parts.
+      Files: `panel.yaml`, `src/config/psid_panel.py`, `src/cleaning/psid_labour.py`, `src/cleaning/psid_panel.py`, `src/pipelines/psid_panel_pipeline.py`, `src/parsers/psid/messages.py`, `test_labour.py`, `test_panel_config.py`, `test_pipeline.py`.
+      Rules:
+      - `labour.overtime.{role}` for every wave from 1994, `labour.extra_hours.{role}` for 1994–2001 (bronze has them from 100.1).
+      - Warning `hours_identity` with wave and variable, no value (D-172): weeks × weekly hours + overtime (+ extra jobs to 2001) must match the PSID total within 0.5 × weeks + 0.05 × weekly hours + 1, for at least 95 percent of the persons of that role with a total between 1 and 5,839. Persons with a missing part or a wild code are left out; a wave without such persons passes.
+      - It never stops the job and changes no value. Advice text included.
+
+      Tests: the formula to 2001 and from 2003; just inside and outside the tolerance; 95 and 94 percent; a swapped variable warns; the missing codes 99.9, 999 and 9999, and a total of 5,840, are left out; an empty wave; the warning holds no value.
+      Methodology: updated: `panel.yaml` (D-172)
+
+- [ ] **100.6** *(S, ~70 lines)* Labour supply reports.
+      Files: `src/cleaning/psid_reports.py`, `src/cleaning/psid_labour.py`, `src/pipelines/psid_panel_pipeline.py`, `src/parsers/psid/messages.py`, `test_reports.py`, `test_pipeline.py`, `notebooks/psid/ep100_labour_supply.ipynb`.
+      Rules:
+      - `labour_supply.csv`: one line per wave and sex: reference persons and spouses aged 25–64, in the family unit and the sample for analysis (`_analysed`). Columns `survey_year`, `income_year`, `sex`, `persons`, `mean_hours`, `mean_hours_workers` (hours above 0), `share_worked`, `share_employed` (status 1), `share_hours_missing`, and `_long` versions of the means and the first two shares, weighted by `weight_long`. Each mean and share leaves out nulls of its own variable.
+      - `labour_provenance.csv`: `_statuses` of `annual_hours` for the same persons.
+      - Warning `hours_without_spouse` with wave and variable: spouse hours above 0, neither wild nor above the limit, in a family without a spouse who owns a record (D-142). Advice text included.
+
+      Tests: means by hand; an empty group and a wave without status give empty cells, not 0; nothing printed but the check line.
+      Methodology: unchanged

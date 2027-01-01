@@ -55,8 +55,6 @@ Ideas outside phases. They become a phase or a ticket when they are needed.
 - **Check the `AHRSWORKT` coding on real data.** Count `AHRSWORKT` by year; a spike of 99 and few 999 in 1964–67 would argue for aa_clean's 99 → 0 there (D-56).
 - **Check null hours inputs on real data.** Count pre-1976 rows not imputed for a null `full_time_self`/`nilf`/`AHRSWORKT` (branch `missing_input`, D-56).
 - **`impute_hours_cell_means` option.** Not built: equal to the regression without the NILF-men quirk except in empty cells (D-57).
-- **Weeks bridge shared with PSID.** The imputation of weeks from brackets reads CPS columns. Decide whether to
-  make it general when PSID enters (EP-93).
 
 ## Wages
 

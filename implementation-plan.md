@@ -385,7 +385,7 @@ Drafts, in the order agreed with the user on 2026-12-23; each is one PR under th
 
 ## PSID phases (drafts)
 
-Ten small phases, in this order, before the GE model specification (D-133). They give the PSID
+Small phases, in this order, before the GE model specification (D-133). They give the PSID
 counterpart of what the CPS has: demographics, labour supply, earnings and occupational mobility, by the
 practice recommended for the PSID, not by copying the CPS rules. These are outlines: the detailed
 analysis, the open questions and the tickets belong to the start of each phase.
@@ -481,17 +481,28 @@ analysis, the open questions and the tickets belong to the start of each phase.
   decision has been checked for an option, the ones the user chose are in the settings, and with the shipped settings
   silver has the same values as before.
 
-## Phase draft: PSID labour supply
+## Phase EP-100. PSID labour supply
 
 - **Layer:** silver.
 - **Goal:** annual hours, weeks and employment of reference persons and spouses.
-- **Scope:** annual hours, weeks worked, usual hours a week, employment status, self-employment,
-  full-time and full-year flags; missing and imputed values flagged; the income year of each measure.
-- **To settle at the start:** the measure of hours when the questionnaire changes; how to treat the
-  years between the waves after 1997; whether the CPS weeks bridge becomes general (`BACKLOG.md`,
-  "Labour supply").
+- **Scope:** annual hours with the values the PSID assigned marked; weeks worked and usual hours a week from 1994;
+  full-time and full-year flags; employment status and self-employment at the interview; the income year of each measure.
+- **Practice:** follow the best or most typical practice of papers on the PSID; depart from it only where the
+  variables in the codebooks give a better measure, with the reason written down.
+- **Decisions:** D-165 to D-172.
 - **Done when:** each measure covers its waves or has a documented gap, and mean hours and employment by
   sex are reported per wave.
+
+## Phase draft: PSID weeks and weekly hours before 1994
+
+- **Layer:** silver.
+- **Goal:** `weeks_worked` and `usual_hours` for 1968–1993, from the raw answers (D-167).
+- **Scope:** the answers on weeks and weekly hours by branch of the questionnaire (working, unemployed, not in the labour
+  force) and by wave, with the brackets of 1968–1969; an option that takes annual hours as weeks times weekly hours plus
+  overtime and extra jobs instead of the PSID total (D-165).
+- **To settle at the start:** the names of the raw variables in 1985–1993; the treatment of missing answers, which the PSID
+  did not assign in these variables; whether main-job answers can be joined with the computed values from 1994.
+- **Done when:** both measures cover 1968–2023 or have a documented gap, and the option gives hours in every wave it covers.
 
 ## Phase draft: PSID earnings and wages
 
