@@ -22,12 +22,12 @@ After the work: **Done (YYYY-MM-DD):** what was done, assumptions, the hand muta
 ## Phase EP-100 — PSID labour supply
 
 Commit prefix: `EP-100`. Branch `EP-100-psid-labour-supply`. Decisions: D-165 (annual hours), D-166 (assigned hours), D-167 (weeks and weekly hours),
-D-168 (full-time), D-169 (employment status), D-170 (self-employment), D-171 (limits on hours), D-172 (check of the total); D-134, D-135 and D-138
+D-168 (full-time), D-169 (employment status), D-170 (self-employment), D-171 (limits on hours), D-172 and D-174 (check of the total), D-173 (for whom hours are counted), D-175 (spouses not asked); D-134, D-135 and D-138
 for the data. The user makes every commit. Tests are written by the agents (`TESTS=agent`).
 
 Every ticket: no PSID data is opened; tests use synthetic records only. No check or error prints a value or a count. Each ticket updates the
 methodology files it touches: `docs/methodology/psid-labour-supply.md`, `psid-panel.md` (options, checks) and `rule-index.md`.
-Order: 100.1 first, 100.4 after 100.2, 100.5 after 100.3, 100.6 last.
+Order: 100.1 first, 100.4 after 100.2, 100.5 after 100.3, 100.6, then 100.7.
 
 - [x] **100.0** *(S)* Recorded the decisions, the phase, its tickets and the methodology.
       Files: DECISIONS.md, implementation-plan.md, TICKETS.md, BACKLOG.md, docs/methodology/
@@ -125,3 +125,11 @@ Order: 100.1 first, 100.4 after 100.2, 100.5 after 100.3, 100.6 last.
       **Done (2027-01-02):** `labor.spouse_in_fu_checkpoint` and the rule for the zeros of annual hours and weeks; `_prov_usual_hours_missing` is true in the same case. The methodology also says where `hours_without_spouse` is expected, and that `full_time_year` is not comparable with the CPS in level.
       Assumptions: only code 5 changes a value; an empty or undocumented code keeps the zero and gives no warning. `test_panel.py`, `test_panel_job.py` and `test_variables.py` changed too, for the three new variables.
       Mutations (each made a test fail): zeros of hours kept; zeros of weeks kept; usual hours not flagged; the rule applied to reference persons; every code other than 1 treated as 5.
+
+- [x] **100.R** *(S)* Review fixes of phase EP-100.
+      Rules: the methodology says that `share_employed` covers reference persons only in 1968–1975, 1977 and 1978; a bound of a share taken from a run of the user is removed from it (D-138); a test fails if the variables of head and spouse are swapped in employment status, self-employment or the main-job indicator; the advice of `hours_without_spouse` says in which waves the warning is expected (D-175); `labor_supply.csv` gets `persons_with_status`; the pipeline passes its warnings as a dict from check to variables, with the same output.
+      Methodology: wording only, no rule changes
+      **Done (2027-01-02):** all of it. `_warnings` takes the dict of a wave, because the loop in `build_psid_panel` would pass the complexity limit.
+      Updated tests: `test_panel_config.py` (new test of head and spouse), `test_panel_report.py` (the new column), `test_messages.py` (reads the check names from the dict in `_build`).
+      Mutations (each made a test fail): the self-employment variables of 2009 swapped; `persons_with_status` counting all persons; a check renamed without its advice.
+      Deferred: `add_self_employment` does not read `wild_codes`; the one known wild code, 4 in 1997, is missing because it is not 1 to 3. Needed at the first wild code of 1 to 3.

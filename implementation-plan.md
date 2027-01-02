@@ -489,7 +489,7 @@ analysis, the open questions and the tickets belong to the start of each phase.
   full-time and full-year flags; employment status and self-employment at the interview; the income year of each measure.
 - **Practice:** follow the best or most typical practice of papers on the PSID; depart from it only where the
   variables in the codebooks give a better measure, with the reason written down.
-- **Decisions:** D-165 to D-172.
+- **Decisions:** D-165 to D-175.
 - **Done when:** each measure covers its waves or has a documented gap, and mean hours and employment by
   sex are reported per wave.
 

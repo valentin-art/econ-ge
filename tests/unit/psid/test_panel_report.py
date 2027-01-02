@@ -97,6 +97,7 @@ LABOR_COLUMNS = (
     "income_year",
     "sex",
     "persons",
+    "persons_with_status",
     "mean_hours",
     "mean_hours_workers",
     "share_worked",
@@ -357,11 +358,12 @@ def test_hours_and_employment_by_sex():
     assert result.columns == list(LABOR_COLUMNS)
     assert result.rows() == [
         # Sex 1. Hours 2000, 0, 1000, 3000: 6000 / 4; workers 6000 / 3; 3 of 4
-        # worked and 3 of 4 employed; 1 of 5 persons without hours.
+        # worked and 3 of 4 employed; 1 of 5 persons without hours and 4 of 5
+        # with a status.
         # Weighted, only the weights 1 and 3: 2000 / 4, 2000 / 1, 1 / 4, 1 / 4.
-        (1997, 1996, 1, 5, 1500, 2000, 0.75, 0.75, 0.2, 500, 2000, 0.25, 0.25),
+        (1997, 1996, 1, 5, 4, 1500, 2000, 0.75, 0.75, 0.2, 500, 2000, 0.25, 0.25),
         # Sex 2: no worker and no status give empty cells.
-        (1997, 1996, 2, 1, 0, None, 0, None, 0, 0, None, 0, None),
+        (1997, 1996, 2, 1, 0, 0, None, 0, None, 0, 0, None, 0, None),
     ]
 
 
@@ -369,7 +371,7 @@ def test_hours_and_employment_by_sex():
 def test_labor_without_a_weight_has_no_weighted_cells(weight):
     result = count_labor(labor_rows([(1, HEAD, 40, weight, 2000, 1, "reported")]))
 
-    assert result.row(0) == (1997, 1996, 1, 1, 2000, 2000, 1, 1, 0, *[None] * 4)
+    assert result.row(0) == (1997, 1996, 1, 1, 1, 2000, 2000, 1, 1, 0, *[None] * 4)
 
 
 def test_provenance_of_hours_of_the_same_persons():

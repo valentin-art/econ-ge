@@ -68,6 +68,8 @@ def count_labor(rows: pl.DataFrame) -> pl.DataFrame:
         .group_by("survey_year", "income_year", "sex")
         .agg(
             persons=pl.len(),
+            # The persons of `share_employed`: spouses of some waves have no status.
+            persons_with_status=pl.col("employment_status").count(),
             **plain,
             share_hours_missing=pl.col("_prov_annual_hours_missing").mean(),
             **long,

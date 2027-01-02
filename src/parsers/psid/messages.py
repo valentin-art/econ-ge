@@ -182,7 +182,8 @@ ADVICE: dict[str, Advice] = {
         "The family file has annual hours above 0 in this variable, the hours of the "
         "spouse, for a family in which no person is a spouse with a record of their "
         "own. These hours belong to nobody in silver.",
-        "Silver is written as usual. Compare the variable and the spouse codes under "
+        "Silver is written as usual. In 1994, 1995, 1996 and 1999 this is expected: "
+        "do nothing. In another wave compare the variable and the spouse codes under "
         f"roles in panel.yaml with the codebook. If they are right: {ISSUE}",
     ),
     "settings": Advice(

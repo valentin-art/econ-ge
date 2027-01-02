@@ -93,12 +93,9 @@ def build_psid_panel(
     waves = {}
     families = []
     for year in SURVEY_YEARS:
-        checkpoints: list[str] = []
-        labor_codes: list[str] = []
-        unmatched: list[str] = []
-        unowned: list[str] = []
+        warnings: dict[str, list[str]] = {}
         try:
-            waves[year], counts, checkpoints, labor_codes, unmatched, unowned = _build(
+            waves[year], counts, warnings = _build(
                 year, individual, bronze_dir, config, options, hashes
             )
             families.append(counts)
@@ -106,10 +103,7 @@ def build_psid_panel(
         except BaseException as error:
             line = _failure(str(year), error, explained)
         yield line, year in waves
-        yield from _warnings(year, "unknown_checkpoint", checkpoints, explained)
-        yield from _warnings(year, "unknown_labor_code", labor_codes, explained)
-        yield from _warnings(year, "hours_identity", unmatched, explained)
-        yield from _warnings(year, "hours_without_spouse", unowned, explained)
+        yield from _warnings(year, warnings, explained)
     if len(waves) < len(SURVEY_YEARS):
         yield NOT_WRITTEN, False
         return
@@ -173,28 +167,33 @@ def _build(
     config: PsidPanelConfig,
     options: PsidOptions,
     hashes: dict[str, str],
-) -> tuple[pl.DataFrame, pl.DataFrame, list[str], list[str], list[str], list[str]]:
-    """A wave's silver rows, its line on families, and the variables to warn of:
-    checkpoints, labor codes, hour totals, spouse hours without a spouse."""
+) -> tuple[pl.DataFrame, pl.DataFrame, dict[str, list[str]]]:
+    """A wave's silver rows, its line on families, and the variables to warn of by check."""
     name = config.waves.family_file[year]
     family = _read_bronze(bronze_dir, name, str(year), hashes)
     rows = build_wave(year, individual, family, config, options)
-    checkpoints = unknown_checkpoints(rows, family, year, config)
-    labor_codes = unknown_labor_codes(rows, family, year, config)
     min_share = options.labor.hours_match_share
-    unmatched = unmatched_hours_totals(rows, family, year, config, min_share)
     max_hours = options.labor.max_annual_hours
-    unowned = hours_without_spouse(rows, family, year, config, max_hours)
+    # The warnings are printed in this order.
+    warnings = {
+        "unknown_checkpoint": unknown_checkpoints(rows, family, year, config),
+        "unknown_labor_code": unknown_labor_codes(rows, family, year, config),
+        "hours_identity": unmatched_hours_totals(rows, family, year, config, min_share),
+        "hours_without_spouse": hours_without_spouse(
+            rows, family, year, config, max_hours
+        ),
+    }
     counts = count_families(rows, family, year, config)
-    return rows, counts, checkpoints, labor_codes, unmatched, unowned
+    return rows, counts, warnings
 
 
 def _warnings(
-    year: int, check: str, variables: list[str], explained: set[str]
+    year: int, warnings: dict[str, list[str]], explained: set[str]
 ) -> Iterator[tuple[str, bool]]:
-    for variable in variables:
-        warning = f"{year} {check} {variable} warning"
-        yield "\n".join([warning, *advice_lines(check, explained)]), True
+    for check, variables in warnings.items():
+        for variable in variables:
+            warning = f"{year} {check} {variable} warning"
+            yield "\n".join([warning, *advice_lines(check, explained)]), True
 
 
 def _repair(

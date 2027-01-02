@@ -422,6 +422,21 @@ def test_the_waves_of_the_questions_at_the_interview():
     )
 
 
+def test_the_head_variables_come_before_the_spouse_ones():
+    # Every family file has the section of the head before the one of the spouse.
+    labor = load_psid_panel(CONFIG).labor
+
+    for by_role in (
+        labor.employment_code,
+        labor.self_employment,
+        labor.current_main_job,
+    ):
+        for year, spouse in by_role.spouse.items():
+            head = by_role.reference_person[year]
+            assert head.rstrip("0123456789") == spouse.rstrip("0123456789"), year
+            assert int(head.lstrip("ERV")) < int(spouse.lstrip("ERV")), year
+
+
 def test_the_questions_at_the_interview_are_in_the_bronze_lists():
     bronze = load_psid_variables(BRONZE)
     config = load_psid_panel(CONFIG)

@@ -80,15 +80,18 @@ the options. `--config <name>` (default `psid`) is a folder `config/cleaning/psi
 research in `pipeline.yaml` (D-163, D-164), read by `src/config/psid_options.py`; every option is stated.
 It has its own small pipeline, schema and table of names and codes
 (`config/parsing/psid/panel.yaml`, shared by all PSID researches), shares no code path with the CPS, and writes nothing unless every
-wave passes; an unknown checkpoint code on education only adds a `warning` line (D-160). Repair of a
+wave passes. A check that only prints a `warning` line does not stop the write: an unknown code on
+education or labour supply (D-160), annual hours that disagree with their parts, spouse hours that
+belong to nobody (D-175); `docs/methodology/psid-panel.md` lists them. Repair of a
 person's values between waves belongs here, on all waves together before the write, not in gold
 (D-146): so far age, race and years of education, in `src/cleaning/psid_repair.py`. Rules:
 `docs/methodology/psid-panel.md`. Silver also holds sex, education, marital status and children of each
 wave, and age, race and years of education both as reported and repaired (D-148..D-160,
-`docs/methodology/psid-demographics.md`). The report has the shares by sex, age and
+`docs/methodology/psid-demographics.md`), and labour supply: annual hours, weeks, usual hours, full-time
+flags, employment status and self-employment (D-165..D-175, `src/cleaning/psid_labor.py`,
+`docs/methodology/psid-labour-supply.md`). The report has the shares by sex, age and
 education in `demographics.csv`, the repair statuses in `repairs.csv`, the zero years of education
-in `education_zeros.csv`, and hours and employment in `labor_supply.csv` and `labor_provenance.csv`
-(`docs/methodology/psid-labour-supply.md`).
+in `education_zeros.csv`, and hours and employment in `labor_supply.csv` and `labor_provenance.csv`.
 
 **One config per research (D-92, D-96, D-97).** `config/cleaning/<name>/` holds the extraction
 request (`extract.yaml`), the steps (`pipeline.yaml`), `source_profile.yaml` and the tables the
@@ -145,11 +148,11 @@ parsing — `docs/ipums_cps_parsing.md`, `docs/ipums_bronze_cli.md`; BEA silver 
 
 | Path | Role |
 |---|---|
-| `src/config/` | `settings.py` (`Settings`, env-driven infrastructure), `sources.py` (fixed source constants: tables, sample window, reference year), `parsing.py`, `psid_parsing.py` (the PSID variable list), `psid_panel.py` (PSID names, samples, roles and demographic variables by wave), `psid_options.py` (the options of a PSID research) |
+| `src/config/` | `settings.py` (`Settings`, env-driven infrastructure), `sources.py` (fixed source constants: tables, sample window, reference year), `parsing.py`, `psid_parsing.py` (the PSID variable list), `psid_panel.py` (PSID names, samples, roles, demographic and labour variables by wave), `psid_options.py` (the options of a PSID research) |
 | `src/extractors/` | download and cache raw data; `base.py`, `manifest.py`, one subpackage per source |
 | `src/parsers/` | raw → bronze per source; `cps/dictionary_lookup.py` resolves code meanings from saved dictionaries; `psid/messages.py` holds the text of the PSID jobs' failed checks and errors |
 | `src/schemas/` | bronze and silver column contracts |
-| `src/cleaning/` | CPS cleaning layer: `base.py` (`Step`, `Pipeline`, reports), `context.py` (`CleaningContext`), `steps/`, `custom_functions.py`, `functions/` (a research's own functions, D-95), `pre1976.py` (donor-based bridges), `wages.py` (annual wage from components, wage rates, rate topcode and bottom-code flags); `psid_panel.py`, `psid_demographics.py`, `psid_repair.py` and `psid_reports.py` are outside that layer: PSID person × wave rows from bronze, their demographics, the repair between waves and report shares |
+| `src/cleaning/` | CPS cleaning layer: `base.py` (`Step`, `Pipeline`, reports), `context.py` (`CleaningContext`), `steps/`, `custom_functions.py`, `functions/` (a research's own functions, D-95), `pre1976.py` (donor-based bridges), `wages.py` (annual wage from components, wage rates, rate topcode and bottom-code flags); `psid_panel.py`, `psid_demographics.py`, `psid_labor.py`, `psid_repair.py` and `psid_reports.py` are outside that layer: PSID person × wave rows from bronze, their demographics and labour supply, the repair between waves and report shares |
 | `src/harmonization/` | `cps_tables.py` only: transcribed constants, the transcription source for `config/cleaning/cps/*.yaml` (not `deflators/gdp_pce.yaml`, D-65); no cleaning logic (D-17) |
 | `src/transforms/bea/` | BEA capital services, rental prices, deflators, diagnostics |
 | `src/transforms/occupations/` | occupation code tables, Technical Paper 59 extraction, silver diagnostics, task, entry-requirement and distance measures with their checks |
