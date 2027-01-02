@@ -43,6 +43,8 @@ Ideas outside phases. They become a phase or a ticket when they are needed.
   does otherwise; `docs/methodology/bea-capital.md` describes it (EP-93).
 - **Unknown relation code in the PSID.** A relation code that no list in `panel.yaml` names silently gives the role `other` (EP-99).
   D-160 suggests a warning, but that needs the list of all valid codes per wave.
+- **Wild codes of PSID self-employment.** `add_self_employment` does not read `labor.wild_codes`. The one known wild code, 4 in 1997, is missing
+  anyway; a wild code of 1 to 3 would stay in silver (EP-100).
 
 ## Education
 
@@ -55,8 +57,7 @@ Ideas outside phases. They become a phase or a ticket when they are needed.
 - **Check the `AHRSWORKT` coding on real data.** Count `AHRSWORKT` by year; a spike of 99 and few 999 in 1964–67 would argue for aa_clean's 99 → 0 there (D-56).
 - **Check null hours inputs on real data.** Count pre-1976 rows not imputed for a null `full_time_self`/`nilf`/`AHRSWORKT` (branch `missing_input`, D-56).
 - **`impute_hours_cell_means` option.** Not built: equal to the regression without the NILF-men quirk except in empty cells (D-57).
-- **Weeks bridge shared with PSID.** The imputation of weeks from brackets reads CPS columns. Decide whether to
-  make it general when PSID enters (EP-93).
+- **PSID hours of the other family members.** Annual hours of adult children, parents and other relatives are in the individual file for the waves 1968–1993, by its labels (ER30013 to ER30823). To analyse in the phase "PSID weeks and weekly hours before 1994": how the literature treats these persons; in the codebook of each wave, what zero means, who was asked and how, and the accuracy codes; whether any source exists from 1994. Result: an option of `pipeline.yaml` for whom hours are counted (D-173).
 
 ## Wages
 

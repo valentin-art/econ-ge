@@ -37,6 +37,11 @@ def test_the_lowest_allowed_values(tmp_path):
         "race": {"own_answer": "latest", "latino_answer": "other"},
         "education": education,
         "family": {"first_year_partner": "other", "children_under_age": 1},
+        "labor": {
+            "max_annual_hours": 5840,
+            "full_time_hours": 1,
+            "hours_match_share": 0,
+        },
     }
 
     assert load(tmp_path, yaml.safe_dump(payload)).model_dump() == payload
@@ -62,6 +67,15 @@ def test_the_lowest_allowed_values(tmp_path):
         ("family", "children_under_age", 31),
         ("family", "children_under_age", "18"),
         ("age", "unknown_key", 1),
+        ("labor", "max_annual_hours", 5839),
+        ("labor", "max_annual_hours", 8761),
+        ("labor", "max_annual_hours", "8760"),
+        ("labor", "full_time_hours", 0),
+        ("labor", "full_time_hours", 5841),
+        ("labor", "full_time_hours", 1820.5),
+        ("labor", "hours_match_share", -0.01),
+        ("labor", "hours_match_share", 1.01),
+        ("labor", "hours_match_share", "0.95"),
     ],
 )
 def test_a_bad_option_names_the_key(tmp_path, group, key, value):
@@ -121,6 +135,9 @@ def test_filling_must_not_start_before_growth_ends(tmp_path):
         ("education", "zero_years"),
         ("family", "first_year_partner"),
         ("family", "children_under_age"),
+        ("labor", "max_annual_hours"),
+        ("labor", "full_time_hours"),
+        ("labor", "hours_match_share"),
     ],
 )
 def test_every_key_is_required(tmp_path, group, key):
@@ -138,7 +155,22 @@ def test_the_highest_age_limit_of_children(tmp_path):
     assert load(tmp_path, yaml.safe_dump(payload)).family.children_under_age == 30
 
 
-@pytest.mark.parametrize("group", ["race", "family"])
+def test_the_highest_full_time_limit(tmp_path):
+    payload = deepcopy(DEFAULT_OPTIONS)
+    payload["labor"]["full_time_hours"] = 5840
+
+    assert load(tmp_path, yaml.safe_dump(payload)).labor.full_time_hours == 5840
+
+
+@pytest.mark.parametrize("share", [0, 1])
+def test_the_ends_of_the_matching_share(tmp_path, share):
+    payload = deepcopy(DEFAULT_OPTIONS)
+    payload["labor"]["hours_match_share"] = share
+
+    assert load(tmp_path, yaml.safe_dump(payload)).labor.hours_match_share == share
+
+
+@pytest.mark.parametrize("group", ["race", "family", "labor"])
 def test_a_missing_group_is_named(tmp_path, group):
     payload = deepcopy(DEFAULT_OPTIONS)
     del payload[group]

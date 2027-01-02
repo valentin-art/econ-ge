@@ -55,3 +55,20 @@ family:
   # never are. With first_year_partner: other, such a partner below this age is counted too.
   # Allowed: a whole number, 1 to 30.
   children_under_age: 18
+
+labor:
+  # The most hours of work in a year that count as an answer. A higher total is left empty.
+  # 8760: the hours of a year. 5840: the highest total the PSID codebooks list from 1980; a
+  # lower limit than 8760 changes only 1968-1979.
+  # Allowed: a whole number, 5840 to 8760.
+  max_annual_hours: 8760
+  # Hours of work in a year from which a person counts as full-time for the whole year (column
+  # full_time_year). 1820 is 35 hours a week for 52 weeks. It changes only that column.
+  # Allowed: a whole number, 1 to 5840.
+  full_time_hours: 1820
+  # A check from 1994: weeks worked x usual weekly hours, plus overtime (and extra jobs to
+  # 2001), against the PSID's own annual total. If, in a wave, the share of reference persons or
+  # of spouses whose numbers agree is below this one, the job prints the warning
+  # hours_identity. It changes no data.
+  # Allowed: 0 to 1 (0.95 is 95 percent); 0 switches the warning off.
+  hours_match_share: 0.95

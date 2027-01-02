@@ -37,6 +37,9 @@ user can change (D-164). The names and codes of `panel.yaml` are shared: a varia
 | `education.zero_years` | whether a reference person or spouse whose only answer is "no schooling" gets 0 years | `own_answer`, `missing` | `own_answer` |
 | `family.first_year_partner` | the `role` of a partner in the first year, code 88 from 1983 ([Reference person and spouse](#reference-person-and-spouse)) | `spouse`, `other` | `spouse` |
 | `family.children_under_age` | below what repaired age a member counts in `children_in_family` ([Children](psid-demographics.md#marital-status-and-children)) | 1–30 | 18 |
+| `labor.max_annual_hours` | above what total annual hours are missing ([Annual hours](psid-labour-supply.md#annual-hours)) | 5,840–8,760 | 8,760 |
+| `labor.full_time_hours` | from what annual hours `full_time_year` is true ([Full-time and full-year](psid-labour-supply.md#full-time-and-full-year)) | 1–5,840 | 1,820 |
+| `labor.hours_match_share` | below what share of agreeing persons the job warns with `hours_identity` ([Weeks and weekly hours](psid-labour-supply.md#weeks-and-weekly-hours)); changes no data | 0–1, 0 is off | 0.95 |
 
 - Every option is required. The manifest of silver holds the values that were used, under `options`.
 - An option may change values, never columns, types or codes, so later steps work for every research. They take spouses from
@@ -150,6 +153,9 @@ Silver is written only if every wave passes; otherwise the earlier version stays
 | `schema` | a key or weight column is missing; a weight, or the relation of a person in the family unit, is missing; a weight is below 0; a repaired value is not valid | for a weight or the relation, download `IND2023ER` again; if the line comes back, or for another column, open an issue |
 | `written_file` | a file read back from the disk differs from what was written; the files can then be mixed, and no manifest is left | check the disk and the container, run again, and do not use silver before |
 | `unknown_checkpoint`, a warning | the question "new reference person" or "new spouse" has an empty code or one other than 1, 5 or, for a spouse, 0 | nothing; the education of these persons follows the rule for such codes ([Education](psid-demographics.md#education)) |
+| `unknown_labor_code`, a warning | a code of employment status, self-employment, the current main job or the accuracy of annual hours is empty or not in the codebook | nothing; the value made from it is missing, and annual hours stay with the status `unknown` or `assigned` ([PSID: labour supply](psid-labour-supply.md)) |
+| `hours_identity`, a warning | for too few reference persons or spouses of a wave the PSID total agrees with weeks × weekly hours plus overtime and extra jobs; the line names the variable of the total | compare the variables of the wave under `labor` in `panel.yaml` with the codebook; if they are right, open an issue |
+| `hours_without_spouse`, a warning | a family has annual hours of the spouse, but no person in it is a spouse with a record of their own; the line names the variable | nothing in 1994, 1995, 1996 and 1999, where it is expected (D-175); in another wave compare the variable and the spouse codes under `roles` in `panel.yaml` with the codebook; if they are right, open an issue |
 | `report_written`, a warning | a report could not be written in full, so its files can be from different runs; silver is complete | use the data; close the report files and run again; if the line comes back, open an issue |
 
 After a new download, `parse_psid_bronze` runs before this job. Under the first line of each check the job prints what happened and

@@ -164,6 +164,28 @@ ADVICE: dict[str, Advice] = {
         "has changed.",
         "Nothing. You can look up the variable in the codebook.",
     ),
+    "unknown_labor_code": Advice(
+        "A labor supply variable has a code that is not in the codebook, or is empty. "
+        "It is not read as a known answer, so a value made from it can be marked "
+        "unknown or left missing.",
+        "Nothing. You can look up the variable in the codebook.",
+    ),
+    "hours_identity": Advice(
+        "The annual hours that the PSID gives in this variable agree with weeks worked "
+        "times weekly hours, plus overtime (and extra jobs to 2001), for a smaller "
+        "share of persons than labor.hours_match_share in pipeline.yaml asks. A "
+        "variable in panel.yaml may be wrong.",
+        "Silver is written as usual. Compare the variables of this wave under labor in "
+        f"panel.yaml with the codebook. If they are right: {ISSUE}",
+    ),
+    "hours_without_spouse": Advice(
+        "The family file has annual hours above 0 in this variable, the hours of the "
+        "spouse, for a family in which no person is a spouse with a record of their "
+        "own. These hours belong to nobody in silver.",
+        "Silver is written as usual. In 1994, 1995, 1996 and 1999 this is expected: "
+        "do nothing. In another wave compare the variable and the spouse codes under "
+        f"roles in panel.yaml with the codebook. If they are right: {ISSUE}",
+    ),
     "settings": Advice(
         "A settings file has a mistake, shown above.",
         "Correct it and run this job again. pipeline.yaml is in config/cleaning/<name>/; "

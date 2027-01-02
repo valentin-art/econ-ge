@@ -32,6 +32,7 @@ PEOPLE_DEFAULTS = {
     "birth_year": 0,
     "sex": 2,
     "educ_code": 14,
+    "employment_code": 1,
     "_module_grade": 0,
     "_module_ged": 0,
     "_module_school_year": 0,
@@ -80,6 +81,23 @@ FAMILY_DEFAULTS = {
     "spouse_high_school": 0,
     "spouse_last_college": 0,
     "spouse_degree": 0,
+    "reference_person_annual_hours": 2000,
+    "spouse_annual_hours": 1000,
+    "reference_person_weeks": 52,
+    "spouse_weeks": 30,
+    "reference_person_weekly_hours": 40,
+    "spouse_weekly_hours": 20,
+    "reference_person_overtime": 0,
+    "spouse_overtime": 0,
+    "reference_person_extra_hours": 0,
+    "spouse_extra_hours": 0,
+    "reference_person_employment_code": 1,
+    "spouse_employment_code": 3,
+    "reference_person_self_employment": 1,
+    "spouse_self_employment": 3,
+    "reference_person_current_main_job": 1,
+    "spouse_current_main_job": 1,
+    "spouse_in_fu_checkpoint": 1,
 }
 
 
@@ -99,11 +117,23 @@ def family_variables(year: int) -> dict[str, str]:
     for role in ("reference_person", "spouse"):
         for by_role in (dates.high_school, dates.last_college, dates.degree):
             lists.append(getattr(by_role, role))
-    return {
+    hours = CONFIG.labor.annual_hours
+    lists += [hours.reference_person, hours.spouse]
+    labor = CONFIG.labor
+    for name in (labor.weeks, labor.weekly_hours, labor.overtime, labor.extra_hours):
+        lists += [name.reference_person, name.spouse]
+    for name in (labor.employment_code, labor.self_employment, labor.current_main_job):
+        lists += [name.reference_person, name.spouse]
+    lists.append(labor.spouse_in_fu_checkpoint)
+    variables = {
         name: years[year]
         for name, years in zip(FAMILY_DEFAULTS, lists, strict=True)
         if year in years
     }
+    for role, by_year in CONFIG.labor.accuracy:
+        for i, variable in enumerate(by_year.get(year, ())):
+            variables[f"{role}_accuracy_{i}"] = variable
+    return variables
 
 
 def families(year: int, *numbers, **codes) -> pl.DataFrame:
@@ -113,9 +143,13 @@ def families(year: int, *numbers, **codes) -> pl.DataFrame:
     number = CONFIG.waves.family_number[year]
     columns = {number: pl.Series(values, dtype=pl.Int64)}
     for name, variable in family_variables(year).items():
-        code = codes.get(name, FAMILY_DEFAULTS[name])
+        # The accuracy variables default to 0, not assigned.
+        code = codes.get(name, FAMILY_DEFAULTS.get(name, 0))
         per_family = code if isinstance(code, list) else [code] * len(values)
-        columns[variable] = pl.Series(per_family, dtype=pl.Int64)
+        # Weeks have a decimal in bronze in every wave but 2019.
+        decimal = name.endswith("_weeks") and year != 2019
+        dtype = pl.Float64 if decimal else pl.Int64
+        columns[variable] = pl.Series(per_family, dtype=dtype, strict=False)
     return pl.DataFrame(columns)
 
 
@@ -174,6 +208,29 @@ def test_one_row_of_a_wave(year):
         "marital_status": 1,
         "_prov_race3_missing": False,
         "_prov_marital_status_missing": False,
+        "annual_hours": 2000,
+        "_prov_annual_hours_missing": False,
+        # The accuracy codes are 0; no wave of 1993-2007 has them.
+        "_prov_annual_hours": "unknown" if year == 1997 else "reported",
+        # Of the waves of this test, 1997 on have weeks and usual hours.
+        "weeks_worked": 52.0 if year >= 1994 else None,
+        "_prov_weeks_worked_missing": False,
+        "usual_hours": 40.0 if year >= 1994 else None,
+        "_prov_usual_hours_missing": False,
+        "hours_scheme": {
+            1997: "psid_main_jobs",
+            2015: "psid_all_jobs",
+            2017: "psid_all_jobs",
+        }.get(year),
+        "full_time_year": True,  # 2000 hours, from 1820
+        "full_year": True if year >= 1994 else None,
+        "full_time": True if year >= 1994 else None,
+        "employment_code": 1,
+        "employment_status": 1,
+        "_prov_employment_status_missing": False,
+        "nilf": False,
+        "self_employment": 1,
+        "_prov_self_employment_missing": False,
     }
 
 
@@ -553,6 +610,23 @@ def test_a_panel_without_the_optional_person_variables():
         "_educ_value",
         "_educ_asked",
         "_educ_school_year",
+        "annual_hours",
+        "_prov_annual_hours_missing",
+        "_prov_annual_hours",
+        "weeks_worked",
+        "_prov_weeks_worked_missing",
+        "usual_hours",
+        "_prov_usual_hours_missing",
+        "hours_scheme",
+        "full_time_year",
+        "full_year",
+        "full_time",
+        "employment_code",
+        "employment_status",
+        "_prov_employment_status_missing",
+        "nilf",
+        "self_employment",
+        "_prov_self_employment_missing",
     ]
     assert result["sex"].to_list() == [None]
     assert result["_prov_sex_missing"].to_list() == [False]

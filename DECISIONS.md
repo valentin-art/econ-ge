@@ -1602,3 +1602,78 @@ but not the default. The age of filling is not below the age of growth: a child 
 the first year who is not a spouse counts as a child if below the age limit, because the definition stays "neither reference person
 nor spouse". A setting may change values, never columns, types or codes. What follows from how PSID asks or codes stays fixed. Amends
 D-142, D-148, D-149, D-151 to D-153, D-155, D-157 and D-158.
+
+## D-165. PSID annual hours are the total of the PSID
+
+2027-01-01 (EP-100). `annual_hours` is the total the PSID publishes for the reference person and the spouse in every wave, 1968–2023. Zero
+stays zero. A total above `labor.max_annual_hours` (default 8,760, the hours of a year; the
+codebooks since 1980 end at 5,840, so a limit of 5,840 changes only 1968–1979) or equal to a wild
+code named in the codebook is missing. Changes in what the total covers are documented, not corrected.
+Why: Heathcote, Perri and Violante (2010) and Guvenen (2009) use this total, and the validation study of Bound et al. (1989) finds little bias in it.
+The family files hold it in 1994–2003 too, so the separate hours files of the PSID are not needed. An option that rebuilds hours from weeks
+and weekly hours comes with the raw answers of 1968–1993 (D-167): from 1994 the PSID itself uses that formula.
+
+## D-166. Hours assigned by the PSID are kept and marked
+
+2027-01-01 (EP-100). `_prov_annual_hours` is `reported`, `assigned` or `unknown`; the last one covers 1993–2007, which have no accuracy code for
+the total. Papers differ: Heathcote et al. keep assigned hours, Bound et al. leave them out, and both stay possible in gold.
+Rejected: minor and major assignments, because the PSID draws that line only to 1992; missing values, because 1993–2007 cannot be told apart.
+
+## D-167. PSID weeks and weekly hours from 1994
+
+2027-01-01 (EP-100). `weeks_worked` and `usual_hours` are the values the PSID computed, which exist from 1994. `hours_scheme` marks that they cover
+the main jobs to 2001 and all jobs from 2003. The raw answers of 1968–1993 are a phase of their own: more than 200 variables in several branches of the
+questionnaire. The CPS bridge of weeks stays for the CPS only.
+
+## D-168. Full-time work in the PSID
+
+2027-01-01 (EP-100). `full_time_year` is at least `labor.full_time_hours` annual hours (default 1,820, as in the CNEF), in every wave.
+`full_time` (35 hours a week) and `full_year` (40 weeks) have the definitions of the CPS and exist from 1994.
+
+## D-169. PSID employment status in six codes
+
+2027-01-01 (EP-100). `employment_status` describes the date of the interview, in the six codes of 1968–1975, into which the eight codes since 1976
+fold. The delivered code stays beside it. From 1980 it is given to everyone in the family unit, before that to the reference person and,
+in 1976 and 1979, the spouse. Rejected: eight codes, which break the series at 1976; three groups, which lose the reason for not working.
+
+## D-170. PSID self-employment in three values
+
+2027-01-01 (EP-100). `self_employment` is someone else only, both, or self only, for the current main job at the interview. Where "both" belongs is
+decided in gold and in the earnings phase. Rejected: a yes/no column, which decides it for every table.
+
+## D-171. Limits on PSID hours belong to gold
+
+2027-01-01 (EP-100). Silver drops no one for too few or too many hours. The published limits are sample rules of wage analyses, and they differ: 260
+hours or more (Heathcote et al.), 520–5,110 (Guvenen), 520–5,200 (Kaplan 2012). Earnings without hours and hours without earnings are settled in the
+earnings phase, which has both. The years between the waves after 1997 are not filled; none of the papers read does it.
+
+## D-172. The PSID total is checked against its parts
+
+2027-01-01 (EP-100). From 1994 the codebooks give the formula of the total: weeks × weekly hours + overtime, and extra jobs to 2001. The job
+recomputes it and warns if fewer than 95 percent of the persons agree within the rounding of the parts. It is a check that the right variables
+were named, not a correction: the PSID total stays. Totals at the ceiling of 5,840 are left out, because the PSID cut them.
+Rejected: a check that stops the job, because the PSID may have edited single totals.
+
+## D-173. PSID hours for reference persons and spouses; other members later
+
+2027-01-01 (EP-100). Annual hours, weeks, weekly hours and self-employment are given to the reference person and the spouse only, as in D-165.
+The individual file also has annual hours of the other family members, but by its labels only in the waves 1968–1993. In the two waves read so far,
+1968 and 1973, zero also stands for "does not apply", the questions are shorter and missing answers were not assigned.
+The next phase, on weeks and weekly hours, reads the literature and the codebooks to find what can be used. For whom hours are counted
+then becomes an option of the dataset in `pipeline.yaml`, with reference persons and spouses as the default.
+
+## D-174. The share of `hours_identity` is an option
+
+2027-01-01 (EP-100). The share of persons whose hours must agree with the PSID total is the option `labor.hours_match_share`, 0.95 by default,
+from 0, which switches the warning off, to 1. No source gives this number, so the researcher sets it. It changes no data. The tolerance stays
+in the code, because it follows from the rounding of the parts: weeks to a tenth, in 2019 to a whole week, and weekly hours to a whole hour.
+Wild codes of overtime and extra jobs named in the codebooks are left out of the check. Amends D-172, which fixed the share at 95 percent.
+
+## D-175. A spouse the interview did not ask about has no hours, 1994–1996
+
+2027-01-02 (EP-100). In 1994–1996 the codebooks count different numbers of families with a wife by the interviewer's checkpoint G49 (ER3475,
+ER6476, ER8593) and by the couple status made after the interview; the two agree in the waves from 1997. If a family has a spouse with a record
+of their own but G49 is 5, no wife in the family unit, a zero in annual hours or weeks may mean "not asked", so it is missing with its flag.
+Values above zero stay. The opposite case, hours of a spouse in a family without one, also occurs in 1999: the files do not show whose hours
+these are, so nobody gets them, not even a partner of the first year (code 88), whose hours would then exist in these waves only. Rejected:
+keeping the zeros, which look like a year out of work. Amends D-165 and D-167.

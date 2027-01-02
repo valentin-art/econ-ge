@@ -573,6 +573,11 @@ def test_no_option_changes_columns_or_types():
                 "zero_years": "missing",
             },
             "family": {"first_year_partner": "other", "children_under_age": 30},
+            "labor": {
+                "max_annual_hours": 5840,
+                "full_time_hours": 1,
+                "hours_match_share": 0,
+            },
         }
     )
 

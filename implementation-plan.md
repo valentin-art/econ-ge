@@ -385,7 +385,7 @@ Drafts, in the order agreed with the user on 2026-12-23; each is one PR under th
 
 ## PSID phases (drafts)
 
-Ten small phases, in this order, before the GE model specification (D-133). They give the PSID
+Small phases, in this order, before the GE model specification (D-133). They give the PSID
 counterpart of what the CPS has: demographics, labour supply, earnings and occupational mobility, by the
 practice recommended for the PSID, not by copying the CPS rules. These are outlines: the detailed
 analysis, the open questions and the tickets belong to the start of each phase.
@@ -481,17 +481,56 @@ analysis, the open questions and the tickets belong to the start of each phase.
   decision has been checked for an option, the ones the user chose are in the settings, and with the shipped settings
   silver has the same values as before.
 
-## Phase draft: PSID labour supply
+## Phase EP-100. PSID labour supply
 
 - **Layer:** silver.
 - **Goal:** annual hours, weeks and employment of reference persons and spouses.
-- **Scope:** annual hours, weeks worked, usual hours a week, employment status, self-employment,
-  full-time and full-year flags; missing and imputed values flagged; the income year of each measure.
-- **To settle at the start:** the measure of hours when the questionnaire changes; how to treat the
-  years between the waves after 1997; whether the CPS weeks bridge becomes general (`BACKLOG.md`,
-  "Labour supply").
+- **Scope:** annual hours with the values the PSID assigned marked; weeks worked and usual hours a week from 1994;
+  full-time and full-year flags; employment status and self-employment at the interview; the income year of each measure.
+- **Practice:** follow the best or most typical practice of papers on the PSID; depart from it only where the
+  variables in the codebooks give a better measure, with the reason written down.
+- **Decisions:** D-165 to D-175.
 - **Done when:** each measure covers its waves or has a documented gap, and mean hours and employment by
   sex are reported per wave.
+
+## Phase draft: PSID weeks and weekly hours before 1994
+
+- **Layer:** silver.
+- **Goal:** `weeks_worked` and `usual_hours` for 1968–1993, from the raw answers (D-167).
+- **Scope:** the answers on weeks and weekly hours by branch of the questionnaire (working, unemployed, not in the labour
+  force) and by wave, with the brackets of 1968–1969; an option that takes annual hours as weeks times weekly hours plus
+  overtime and extra jobs instead of the PSID total (D-165).
+- **Also in scope:** annual hours of the other family members: first an analysis of the literature and the codebooks, then an option
+  in `pipeline.yaml` for whom hours are counted, by default reference persons and spouses (D-173; details in `BACKLOG.md`).
+- **To settle at the start:** the names of the raw variables in 1985–1993; the treatment of missing answers, which the PSID
+  did not assign in these variables; whether main-job answers can be joined with the computed values from 1994.
+- **Done when:** both measures cover 1968–2023 or have a documented gap, and the option gives hours in every wave it covers.
+
+## Phase draft: One interface and one code layout for BEA, CPS, IPUMS and PSID
+
+- **Layer:** configuration, jobs, extraction, parsing and pipelines. No change of the methodology.
+- **Goal:** a user who knows one dataset can set up and run the others. The code of each dataset has the same layers, with the same
+  borders, in the same places.
+- **Why before the earnings phase:** it brings deflators and top codes to the PSID, which the CPS already has in a format of its own.
+- **Today:** the CPS `pipeline.yaml` lists 49 steps with paths of Python functions; the PSID one has commented options; the BEA has constants in
+  `src/config/sources.py` and no file. The silver jobs are `clean_cps_silver`, `build_psid_panel` and `transform_bea_silver`. Only PSID jobs say
+  what to do after an error.
+- **Scope, interface:** one format of options for every dataset, with comments and allowed values; CPS steps that no researcher changes moved out
+  of the folder of a research; BEA constants in YAML; one naming and the same `--config` of the jobs; one form of error messages; shared
+  deflators; a common dictionary of silver columns.
+- **Scope, code:** the phase starts with a review by `architect` of the code of the four sources, layer by layer, which says for each
+  difference whether it can go, at what cost, or why it has to stay:
+  - `src/config/`: three PSID modules next to `context.py`, `parsing.py` and `sources.py` of the others;
+  - `src/extractors/`: none for the PSID, whose files are downloaded by hand. Can an extractor record what was downloaded (file, date,
+    checksum, release), as `ExtractionRecord` does for the others, so that extraction and parsing are separate again;
+  - `src/parsers/`: the PSID package also holds checks and user messages;
+  - `src/pipelines/`, `src/jobs/` and `src/schemas/`: names, division of work, manifests, and the place of the PSID rules in `src/cleaning/`.
+- **Stays different unless the review finds otherwise:** the cleaning logic (the CPS cleans each year alone, the PSID compares waves, the BEA computes
+  series); the PSID access rule, its root folder and messages without values (D-134, D-136); pandas in the BEA code.
+- **To settle at the start:** the differences to remove, after the review; whether old job names stay for a time; the size, which may need more than
+  one phase; the rule "no generic multi-source cleaning framework" in `ARCHITECTURE.md`.
+- **Done when:** every dataset is set up by an options file of the same format and run by jobs of the same form; the silver of the CPS and the BEA
+  is identical before and after, and the user confirms the same for the PSID; every difference that stays has its reason in `ARCHITECTURE.md`.
 
 ## Phase draft: PSID earnings and wages
 

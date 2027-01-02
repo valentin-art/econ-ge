@@ -113,6 +113,54 @@ class PsidSilverRow(pt.Model):
         description="Members below family.children_under_age but reference person "
         "and spouse; null outside",
     )
+    annual_hours: int | None = pt.Field(
+        dtype=pl.Int64,
+        ge=0,
+        le=8760,
+        description="Hours of work for money in income_year (D-165)",
+    )
+    weeks_worked: float | None = pt.Field(
+        dtype=pl.Float64, ge=0, le=52, description="Weeks worked in income_year"
+    )
+    usual_hours: float | None = pt.Field(
+        dtype=pl.Float64,
+        ge=1,
+        le=112,
+        description="Usual hours a week in income_year; null for no work",
+    )
+    hours_scheme: Literal["psid_main_jobs", "psid_all_jobs"] | None = pt.Field(
+        dtype=pl.String,
+        description="Jobs behind weeks_worked and usual_hours; null before 1994",
+    )
+    full_time_year: bool | None = pt.Field(
+        dtype=pl.Boolean,
+        description="annual_hours from labor.full_time_hours on (D-168)",
+    )
+    full_year: bool | None = pt.Field(
+        dtype=pl.Boolean, description="weeks_worked of 40 or more (D-168)"
+    )
+    full_time: bool | None = pt.Field(
+        dtype=pl.Boolean, description="usual_hours of 35 or more (D-168)"
+    )
+    employment_code: int | None = pt.Field(
+        dtype=pl.Int64, description="Employment status at the interview, as delivered"
+    )
+    employment_status: int | None = pt.Field(
+        dtype=pl.Int8,
+        ge=1,
+        le=6,
+        description="1 working or temporarily laid off, 2 unemployed, 3 retired or "
+        "disabled, 4 housewife, 5 student, 6 other (D-169)",
+    )
+    nilf: bool | None = pt.Field(
+        dtype=pl.Boolean, description="employment_status 3 to 6"
+    )
+    self_employment: int | None = pt.Field(
+        dtype=pl.Int8,
+        ge=1,
+        le=3,
+        description="1 someone else only, 2 both, 3 self only (D-170)",
+    )
 
 
 REQUIRED_COLUMNS = ("survey_year", "person_id", "weight_long", "weight_cross")
@@ -128,6 +176,11 @@ def _cross_column_breaches() -> dict[str, pl.Expr]:
         "role": pl.col("role").is_null() == in_fu,
         "sequence_number": pl.col("sequence_number").is_null() != (year == 1968),
         "weight_cross": pl.col("weight_cross").is_null() != (year < 1997),
+        # Here, as a model field cannot start with "_" (D-166).
+        "_prov_annual_hours": (
+            pl.col("_prov_annual_hours").is_null() != pl.col("annual_hours").is_null()
+        )
+        | ~pl.col("_prov_annual_hours").is_in(["reported", "assigned", "unknown"]),
     }
 
 

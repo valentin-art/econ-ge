@@ -45,6 +45,26 @@ DEMOGRAPHIC_COLUMNS = (
     "_educ_asked",
     "_educ_school_year",
 )
+# After the demographic ones.
+LABOR_COLUMNS = (
+    "annual_hours",
+    "_prov_annual_hours_missing",
+    "_prov_annual_hours",
+    "weeks_worked",
+    "_prov_weeks_worked_missing",
+    "usual_hours",
+    "_prov_usual_hours_missing",
+    "hours_scheme",
+    "full_time_year",
+    "full_year",
+    "full_time",
+    "employment_code",
+    "employment_status",
+    "_prov_employment_status_missing",
+    "nilf",
+    "self_employment",
+    "_prov_self_employment_missing",
+)
 # Added by the repair over all waves (D-146).
 REPAIRED_COLUMNS = (
     "birth_year",
@@ -124,6 +144,16 @@ class IndividualByWave(_ListsByWave):
     age: VariableByYear
     birth_year: VariableByYear
     educ_code: VariableByYear
+    employment_code: VariableByYear
+
+    @model_validator(mode="after")
+    def check_employment_waves(self) -> "IndividualByWave":
+        # Before 1980 the status is in the family file (D-169).
+        from_1980 = {y for y in SURVEY_YEARS if y >= 1980}
+        odd = sorted(set(self.employment_code) ^ from_1980)
+        if odd:
+            raise ValueError(f"employment_code: missing or extra waves {odd}")
+        return self
 
 
 class ReferencePersonByWave(_ListsByWave):
@@ -163,6 +193,123 @@ class RoleVariables(_Strict):
 class RoleWaves(_Strict):
     reference_person: tuple[int, ...]
     spouse: tuple[int, ...]
+
+
+Accuracy = dict[int, Annotated[tuple[str, ...], Field(min_length=1)]]
+
+
+class RoleAccuracy(_Strict):
+    reference_person: Accuracy
+    spouse: Accuracy
+
+
+class AccuracyBand(_Strict):
+    """The accuracy codes of an assigned value in the waves `first` to `last`."""
+
+    first: int
+    last: int
+    assigned: tuple[int, ...] = Field(min_length=1)
+
+
+class LaborRules(_Strict):
+    """Labor supply variables of the family file; annual hours for every wave (D-165)."""
+
+    annual_hours: RoleVariables
+    weeks: RoleVariables
+    weekly_hours: RoleVariables
+    # Parts of the PSID total, read only to check it (D-172).
+    overtime: RoleVariables
+    extra_hours: RoleVariables
+    employment_code: RoleVariables
+    self_employment: RoleVariables
+    current_main_job: RoleVariables
+    # Survey year -> whether the interviewer marked the wife as in the family unit (D-175).
+    spouse_in_fu_checkpoint: VariableByYear
+    # Wave -> variable -> the codes the codebook calls wild.
+    wild_codes: dict[int, dict[str, int | tuple[int, ...]]]
+    # Wave -> the accuracy variables of annual hours; none where no band is (D-166).
+    accuracy: RoleAccuracy
+    accuracy_codes: tuple[AccuracyBand, ...]
+
+    def assigned_codes(self, year: int) -> tuple[int, ...]:
+        """Empty in a wave without accuracy codes."""
+        bands = (b.assigned for b in self.accuracy_codes if b.first <= year <= b.last)
+        return next(bands, ())
+
+    def wild_values(self, year: int, variable: str) -> tuple[int, ...]:
+        codes = self.wild_codes.get(year, {}).get(variable, ())
+        return (codes,) if isinstance(codes, int) else codes
+
+    @model_validator(mode="after")
+    def check_labor(self) -> "LaborRules":
+        for role, by_year in self.annual_hours:
+            odd = sorted(set(by_year) ^ set(SURVEY_YEARS))
+            if odd:
+                raise ValueError(f"annual_hours {role}: missing or extra waves {odd}")
+        covered = {y for y in SURVEY_YEARS if self.assigned_codes(y)}
+        for role, by_year in self.accuracy:
+            odd = sorted(set(by_year) ^ covered)
+            if odd:
+                raise ValueError(f"accuracy {role}: missing or extra waves {odd}")
+        from_1994 = {y for y in SURVEY_YEARS if y >= 1994}
+        waves = {
+            "weeks": from_1994,
+            "weekly_hours": from_1994,
+            "overtime": from_1994,
+            "extra_hours": {y for y in from_1994 if y <= 2001},
+        }
+        for name, needed in waves.items():
+            for role, by_year in getattr(self, name):
+                odd = sorted(set(by_year) ^ needed)
+                if odd:
+                    raise ValueError(f"{name} {role}: missing or extra waves {odd}")
+        self._check_interview_waves()
+        by_role = (
+            self.annual_hours,
+            self.weeks,
+            self.weekly_hours,
+            self.overtime,
+            self.extra_hours,
+            self.employment_code,
+            self.self_employment,
+            self.current_main_job,
+        )
+        listed = [v for lists in by_role for _, y in lists for v in y.values()]
+        listed += [v for _, years in self.accuracy for vs in years.values() for v in vs]
+        listed += self.spouse_in_fu_checkpoint.values()
+        _check_unique("variables", listed)
+        for year, codes in self.wild_codes.items():
+            lists = (
+                *self.annual_hours,
+                *self.self_employment,
+                *self.overtime,
+                *self.extra_hours,
+            )
+            of_wave = {years.get(year) for _, years in lists}
+            stray = sorted(set(codes) - of_wave)
+            if stray:
+                raise ValueError(
+                    f"wild_codes {year}: not variables of the wave {stray}"
+                )
+        return self
+
+    def _check_interview_waves(self) -> None:
+        """The waves of the questions at the interview (D-169, D-170)."""
+        spouse = {1976, *(y for y in SURVEY_YEARS if y >= 1979)}
+        from_2003 = {y for y in SURVEY_YEARS if y >= 2003}
+        expected = {
+            "employment_code": (set(range(1968, 1980)), {1976, 1979}),
+            "self_employment": (set(SURVEY_YEARS), spouse),
+            "current_main_job": (from_2003, from_2003),
+        }
+        for name, waves in expected.items():
+            for (role, by_year), needed in zip(getattr(self, name), waves, strict=True):
+                odd = sorted(set(by_year) ^ needed)
+                if odd:
+                    raise ValueError(f"{name} {role}: missing or extra waves {odd}")
+        odd = sorted(set(self.spouse_in_fu_checkpoint) ^ {1994, 1995, 1996})
+        if odd:
+            raise ValueError(f"spouse_in_fu_checkpoint: missing or extra waves {odd}")
 
 
 class EducationModule(_Strict):
@@ -300,6 +447,7 @@ class PsidPanelConfig(_Strict):
     person: dict[str, Annotated[str, Field(min_length=1)]]
     education: EducationRules
     repair: RepairRules
+    labor: LaborRules
     samples: dict[Sample, tuple[int, int]] = Field(min_length=5)
     roles: tuple[RoleBand, ...]
 
@@ -311,7 +459,7 @@ class PsidPanelConfig(_Strict):
             raise ValueError(f"person: missing {missing}")
         # Such a name would silently overwrite a column of the panel (D-145).
         own = {*PANEL_COLUMNS, *WaveVariables.model_fields}
-        own |= {*DEMOGRAPHIC_COLUMNS, *REPAIRED_COLUMNS}
+        own |= {*DEMOGRAPHIC_COLUMNS, *LABOR_COLUMNS, *REPAIRED_COLUMNS}
         reserved = sorted(name for name in person if name.lower() in own)
         if reserved:
             raise ValueError(f"person: reserved names {reserved}")

@@ -14,13 +14,32 @@ from src.cleaning.psid_demographics import (
     add_race,
     add_sex,
 )
+from src.cleaning.psid_labor import (
+    add_annual_hours,
+    add_employment_status,
+    add_self_employment,
+    add_weeks_and_usual_hours,
+)
 from src.config.psid_options import PsidOptions
-from src.config.psid_panel import DEMOGRAPHIC_COLUMNS, PANEL_COLUMNS, PsidPanelConfig
+from src.config.psid_panel import (
+    DEMOGRAPHIC_COLUMNS,
+    LABOR_COLUMNS,
+    PANEL_COLUMNS,
+    PsidPanelConfig,
+)
 from src.parsers.psid.checks import PsidCheckError
 from src.schemas.silver.psid_silver import PsidSilverRow, validate_psid_silver
 
 _ROLES = ("reference_person", "spouse")
 _SCHOOL_DATES = ("high_school", "last_college", "degree")
+# Labor answers of the family file that a wave may lack.
+_LABOR_ANSWERS = (
+    "weeks",
+    "weekly_hours",
+    "employment_code",
+    "self_employment",
+    "current_main_job",
+)
 
 # First and last code of each status (D-141).
 _STATUS_BY_SEQUENCE_NUMBER = {
@@ -85,6 +104,7 @@ def _select_people(
         "birth_year",
         "sex",
         "educ_code",
+        "employment_code",
         "_module_grade",
         "_module_ged",
         "_module_school_year",
@@ -172,12 +192,36 @@ def _family_sources(year: int, config: PsidPanelConfig) -> dict[str, str]:
         "reference_person_ged": education.ged.reference_person,
         "spouse_ged": education.ged.spouse,
         "wife_interview": education.wife_interview,
+        "spouse_in_fu_checkpoint": config.labor.spouse_in_fu_checkpoint,
+        "reference_person_annual_hours": config.labor.annual_hours.reference_person,
+        "spouse_annual_hours": config.labor.annual_hours.spouse,
+        "reference_person_weeks": config.labor.weeks.reference_person,
+        "spouse_weeks": config.labor.weeks.spouse,
+        "reference_person_weekly_hours": config.labor.weekly_hours.reference_person,
+        "spouse_weekly_hours": config.labor.weekly_hours.spouse,
+        # Only joined to be checked; `unmatched_hours_totals` reads the family file.
+        "reference_person_overtime": config.labor.overtime.reference_person,
+        "spouse_overtime": config.labor.overtime.spouse,
+        "reference_person_extra_hours": config.labor.extra_hours.reference_person,
+        "spouse_extra_hours": config.labor.extra_hours.spouse,
+        "reference_person_employment_code": config.labor.employment_code.reference_person,
+        "spouse_employment_code": config.labor.employment_code.spouse,
+        "reference_person_self_employment": config.labor.self_employment.reference_person,
+        "spouse_self_employment": config.labor.self_employment.spouse,
+        "reference_person_current_main_job": (
+            config.labor.current_main_job.reference_person
+        ),
+        "spouse_current_main_job": config.labor.current_main_job.spouse,
     }
     for kind in _SCHOOL_DATES:
         by_role = getattr(education.school_dates, kind)
         by_wave[f"reference_person_{kind}"] = by_role.reference_person
         by_wave[f"spouse_{kind}"] = by_role.spouse
-    return {name: years[year] for name, years in by_wave.items() if year in years}
+    sources = {name: years[year] for name, years in by_wave.items() if year in years}
+    for role, by_year in config.labor.accuracy:
+        parts = enumerate(by_year.get(year, ()))
+        sources |= {f"{role}_accuracy_{i}": variable for i, variable in parts}
+    return sources
 
 
 def _join_family(
@@ -188,8 +232,12 @@ def _join_family(
     wave: str,
 ) -> pl.DataFrame:
     """The family codes beside each person, in the order of the persons."""
-    for variable in sources.values():
-        _check_input(family, variable, pl.Int64, wave)
+    for name, variable in sources.items():
+        dtype: type[pl.DataType] = pl.Int64
+        # Weeks have one decimal in every wave but 2019.
+        if name.endswith("_weeks") and family.schema.get(variable) == pl.Float64:
+            dtype = pl.Float64
+        _check_input(family, variable, dtype, wave)
     codes = family.select(
         pl.col(number).alias("family_id"),
         *(pl.col(variable).alias(name) for name, variable in sources.items()),
@@ -201,7 +249,9 @@ def _join_family(
         "reference_person_ged",
         "spouse_ged",
         "wife_interview",
+        "spouse_in_fu_checkpoint",
         *(f"{role}_{kind}" for role in _ROLES for kind in _SCHOOL_DATES),
+        *(f"{role}_{name}" for role in _ROLES for name in _LABOR_ANSWERS),
     )
     absent = [n for n in optional if n not in sources]
     codes = codes.with_columns(pl.lit(None, pl.Int64).alias(n) for n in absent)
@@ -253,9 +303,22 @@ def build_wave(
     latino_code = config.repair.latino_code(year)
     rows = add_race(rows, band.spouse_record, spouse_in_wave, latino_code)
     rows = add_marital_status(rows, year, band.spouse_first_year)
+    max_hours = options.labor.max_annual_hours
+    rows = add_annual_hours(rows, year, config.labor, band.spouse_record, max_hours)
+    rows = add_weeks_and_usual_hours(
+        rows, year, config.labor, band.spouse_record, options.labor.full_time_hours
+    )
+    rows = add_employment_status(rows, year, config.labor, band.spouse_record)
+    rows = add_self_employment(rows, year, config.labor, band.spouse_record)
     # `sex` is optional in `person`, but the output always has it.
     columns = dict.fromkeys(
-        (*PANEL_COLUMNS, *config.person, "sex", *DEMOGRAPHIC_COLUMNS)
+        (
+            *PANEL_COLUMNS,
+            *config.person,
+            "sex",
+            *DEMOGRAPHIC_COLUMNS,
+            *LABOR_COLUMNS,
+        )
     )
     rows = validate_psid_silver(rows.select(list(columns)), wave)
     _check_one_reference_person(rows, sources["relation_code"], wave)

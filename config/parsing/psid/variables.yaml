@@ -1,12 +1,21 @@
 # Bronze variables of each PSID file (D-136); `decimals` are read as Float64 (D-137).
 files:
-  FAM1968: {variables: [V2, V3, V181, V239]}
+  FAM1968:
+    {
+      variables: [
+        V2, V3, V181, V239,
+        # labor supply (D-165 to D-170)
+        V47, V53, V48, V54, V196, V198,
+      ],
+    }
   FAM1969:
     {
       variables: [
         V442, V801, V607,
         # education category: only checks the repair (D-150)
         V794,
+        # labor supply (D-165 to D-170)
+        V465, V475, V466, V476, V639, V641,
       ],
     }
   FAM1970:
@@ -15,6 +24,8 @@ files:
         V1102, V1490, V1365,
         # education category: only checks the repair (D-150)
         V1485,
+        # labor supply (D-165 to D-170)
+        V1138, V1148, V1139, V1149, V1278, V1280,
       ],
     }
   FAM1971:
@@ -23,6 +34,8 @@ files:
         V1802, V2202, V2072,
         # education category: only checks the repair (D-150)
         V2197,
+        # labor supply (D-165 to D-170)
+        V1839, V1849, V1840, V1850, V1983, V1986,
       ],
     }
   FAM1972:
@@ -31,6 +44,8 @@ files:
         V2402, V2828, V2670,
         # education category: only checks the repair (D-150)
         V2791,
+        # labor supply (D-165 to D-170)
+        V2439, V2449, V2440, V2450, V2581, V2584,
       ],
     }
   FAM1973:
@@ -39,6 +54,8 @@ files:
         V3002, V3300, V3181,
         # education category: only checks the repair (D-150)
         V3241, V3216,
+        # labor supply (D-165 to D-170)
+        V3027, V3035, V3028, V3036, V3114, V3117,
       ],
     }
   FAM1974:
@@ -47,14 +64,25 @@ files:
         V3402, V3720, V3598,
         # education category: only checks the repair (D-150)
         V3663, V3638,
+        # labor supply (D-165 to D-170)
+        V3423, V3431, V3424, V3432, V3528, V3532,
       ],
     }
-  FAM1975: {variables: [V3802, V4204, V4053]}
+  FAM1975:
+    {
+      variables: [
+        V3802, V4204, V4053,
+        # labor supply (D-165 to D-170)
+        V3823, V3831, V3824, V3832, V3967, V3970,
+      ],
+    }
   FAM1976:
     {
       variables: [
         V4302, V5096, V4603,
         V4658, V4694, V4755,
+        # labor supply (D-165 to D-170)
+        V4332, V4344, V4333, V4345, V4458, V4841, V4461, V4844,
       ],
     }
   FAM1977:
@@ -62,6 +90,8 @@ files:
       variables: [
         V5202, V5662, V5650,
         V5578, V5566,
+        # labor supply (D-165 to D-170)
+        V5232, V5244, V5233, V5245, V5373, V5376,
       ],
     }
   FAM1978:
@@ -69,6 +99,8 @@ files:
       variables: [
         V5702, V6209, V6197,
         V6127, V6115,
+        # labor supply (D-165 to D-170)
+        V5731, V5743, V5732, V5744, V5872, V5875,
       ],
     }
   FAM1979:
@@ -76,6 +108,8 @@ files:
       variables: [
         V6302, V6802, V6790,
         V6724, V6712,
+        # labor supply (D-165 to D-170)
+        V6336, V6348, V6337, V6349, V6492, V6591, V6493, V6592,
       ],
     }
   FAM1980:
@@ -83,6 +117,8 @@ files:
       variables: [
         V6902, V7447, V7435,
         V7357, V7345,
+        # labor supply (D-165 to D-170)
+        V6934, V6946, V6935, V6947, V7096, V7194,
       ],
     }
   FAM1981:
@@ -90,6 +126,8 @@ files:
       variables: [
         V7502, V8099, V8087,
         V8009, V7997,
+        # labor supply (D-165 to D-170)
+        V7530, V7540, V7531, V7541, V7707, V7880,
       ],
     }
   FAM1982:
@@ -97,6 +135,8 @@ files:
       variables: [
         V8202, V8723, V8711,
         V8633, V8621,
+        # labor supply (D-165 to D-170)
+        V8228, V8238, V8229, V8239, V8375, V8539,
       ],
     }
   FAM1983:
@@ -104,6 +144,8 @@ files:
       variables: [
         V8802, V9408, V9419,
         V9319, V9307,
+        # labor supply (D-165 to D-170)
+        V8830, V8840, V8831, V8841, V9006, V9189,
       ],
     }
   FAM1984:
@@ -111,6 +153,8 @@ files:
       variables: [
         V10002, V11055, V11065,
         V10966, V10954,
+        # labor supply (D-165 to D-170)
+        V10037, V10131, V10038, V10132, V10456, V10674,
       ],
     }
   FAM1985:
@@ -119,6 +163,8 @@ files:
         V11102, V11938, V12426, V12293, V11945, V12300,
         # school dates of the education repair
         V11947, V11958, V11963, V12302, V12313, V12318,
+        # labor supply (D-165 to D-170)
+        V11146, V11258, V11141, V11143, V11145, V11253, V11255, V11257, V11640, V12003,
       ],
     }
   FAM1986:
@@ -126,6 +172,8 @@ files:
       variables: [
         V12502, V13565, V13665, V13500,
         V13533, V13484, V13568, V13503,
+        # labor supply (D-165 to D-170)
+        V12545, V12657, V12540, V12542, V12544, V12652, V12654, V12656, V13049, V13228,
       ],
     }
   FAM1987:
@@ -133,6 +181,8 @@ files:
       variables: [
         V13702, V14612, V14712, V14547,
         V14580, V14531, V14615, V14550,
+        # labor supply (D-165 to D-170)
+        V13745, V13809, V13740, V13742, V13744, V13804, V13806, V13808, V14149, V14324,
       ],
     }
   FAM1988:
@@ -140,6 +190,8 @@ files:
       variables: [
         V14802, V16086, V16187, V16021,
         V16054, V16005, V16089, V16024,
+        # labor supply (D-165 to D-170)
+        V14835, V14865, V14830, V14832, V14834, V14860, V14862, V14864, V15157, V15459,
       ],
     }
   FAM1989:
@@ -147,6 +199,8 @@ files:
       variables: [
         V16302, V17483, V17565, V17418,
         V17451, V17402, V17486, V17421,
+        # labor supply (D-165 to D-170)
+        V16335, V16365, V16330, V16332, V16334, V16360, V16362, V16364, V16658, V16977,
       ],
     }
   FAM1990:
@@ -154,6 +208,8 @@ files:
       variables: [
         V17702, V18814, V18916, V18749,
         V18782, V18733, V18817, V18752,
+        # labor supply (D-165 to D-170)
+        V17744, V17774, V17739, V17741, V17743, V17769, V17771, V17773, V18096, V18398,
       ],
     }
   FAM1991:
@@ -161,6 +217,8 @@ files:
       variables: [
         V19002, V20114, V20216, V20049,
         V20082, V20033,
+        # labor supply (D-165 to D-170)
+        V19044, V19074, V19039, V19041, V19043, V19069, V19071, V19073, V19396, V19698,
       ],
     }
   FAM1992:
@@ -168,6 +226,8 @@ files:
       variables: [
         V20302, V21420, V21522, V21355,
         V21388, V21339,
+        # labor supply (D-165 to D-170)
+        V20344, V20374, V20339, V20341, V20343, V20369, V20371, V20373, V20696, V20998,
       ],
     }
   FAM1993:
@@ -175,6 +235,8 @@ files:
       variables: [
         V21602, V23276, V23336, V23212,
         V23245, V23196,
+        # labor supply (D-165 to D-170)
+        V21634, V21670, V22451, V22804,
       ],
     }
   FAM1994ER:
@@ -182,63 +244,105 @@ files:
       variables: [
         ER2002, ER3944, ER4159A, ER3883,
         ER3917, ER3863,
+        # labor supply (D-165 to D-170)
+        ER4096, ER4107, ER2074, ER2568, ER4092, ER4103, ER4093, ER4104, ER4094, ER4105,
+        ER4095, ER4106,
+        # whether the wife is in the family unit, G49 (D-175)
+        ER3475,
       ],
+      decimals: [ER4092, ER4103],
     }
   FAM1995ER:
     {
       variables: [
         ER5002, ER6814, ER6999A, ER6753,
         ER6787, ER6733,
+        # labor supply (D-165 to D-170)
+        ER6936, ER6947, ER5073, ER5567, ER6932, ER6943, ER6933, ER6944, ER6934, ER6945,
+        ER6935, ER6946,
+        # whether the wife is in the family unit, G49 (D-175)
+        ER6476,
       ],
+      decimals: [ER6932, ER6943],
     }
   FAM1996ER:
     {
       variables: [
         ER7002, ER9060, ER9250A, ER8999,
         ER9033, ER8979,
+        # labor supply (D-165 to D-170)
+        ER9187, ER9198, ER7169, ER7663, ER9183, ER9194, ER9184, ER9195, ER9185, ER9196,
+        ER9186, ER9197,
+        # whether the wife is in the family unit, G49 (D-175)
+        ER8593,
       ],
+      decimals: [ER9183, ER9194],
     }
   FAM1997ER:
     {
       variables: [
         ER10002, ER11848, ER12223A, ER11760,
         ER11812, ER11731,
+        # labor supply (D-165 to D-170)
+        ER12174, ER12185, ER10086, ER10568, ER12170, ER12181, ER12171, ER12182, ER12172,
+        ER12183, ER12173, ER12184,
       ],
+      decimals: [ER12170, ER12181],
     }
   FAM1999ER:
     {
       variables: [
         ER13002, ER15928, ER16423, ER15836,
         ER15890, ER15805,
+        # labor supply (D-165 to D-170)
+        ER16471, ER16482, ER13210, ER13722, ER16467, ER16478, ER16468, ER16479, ER16469,
+        ER16480, ER16470, ER16481,
       ],
+      decimals: [ER16467, ER16478],
     }
   FAM2001ER:
     {
       variables: [
         ER17002, ER19989, ER20369, ER19897,
         ER19951, ER19866,
+        # labor supply (D-165 to D-170)
+        ER20399, ER20410, ER17221, ER17791, ER20395, ER20406, ER20396, ER20407, ER20397,
+        ER20408, ER20398, ER20409,
       ],
+      decimals: [ER20395, ER20406],
     }
   FAM2003ER:
     {
       variables: [
         ER21002, ER23426, ER24150, ER23334,
         ER23388, ER23303,
+        # labor supply (D-165 to D-170)
+        ER24080, ER24091, ER21147, ER21397, ER21128, ER21378, ER24077, ER24088, ER24078,
+        ER24089, ER24079, ER24090,
       ],
+      decimals: [ER24077, ER24088],
     }
   FAM2005ER:
     {
       variables: [
         ER25002, ER27393, ER28049, ER27297,
         ER27352, ER27263,
+        # labor supply (D-165 to D-170)
+        ER27886, ER27897, ER25129, ER25387, ER25110, ER25368, ER27883, ER27894, ER27884,
+        ER27895, ER27885, ER27896,
       ],
+      decimals: [ER27883, ER27894],
     }
   FAM2007ER:
     {
       variables: [
         ER36002, ER40565, ER41039, ER40472,
         ER40527, ER40438,
+        # labor supply (D-165 to D-170)
+        ER40876, ER40887, ER36134, ER36392, ER36115, ER36373, ER40873, ER40884, ER40874,
+        ER40885, ER40875, ER40886,
       ],
+      decimals: [ER40873, ER40884],
     }
   FAM2009ER:
     {
@@ -246,21 +350,82 @@ files:
         ER42002, ER46543, ER46983, ER46449,
         # school dates of the education repair
         ER46554, ER46565, ER46570, ER46460, ER46471, ER46476,
+        # labor supply (D-165 to D-170)
+        ER46767, ER46788, ER46762, ER46764, ER46766, ER46783, ER46785, ER46787, ER42169,
+        ER42421, ER42150, ER42402, ER46761, ER46782, ER46763, ER46784, ER46765, ER46786,
       ],
+      decimals: [ER46761, ER46782],
     }
   FAM2011ER:
     {
       variables: [
         ER47302, ER51904, ER52407, ER51810,
         ER51865, ER51771,
+        # labor supply (D-165 to D-170)
+        ER52175, ER52196, ER52170, ER52172, ER52174, ER52191, ER52193, ER52195, ER47482,
+        ER47739, ER47462, ER47719, ER52169, ER52190, ER52171, ER52192, ER52173, ER52194,
+      ],
+      decimals: [ER52169, ER52190],
+    }
+  FAM2013ER:
+    {
+      variables: [
+        ER53002, ER57659, ER58225, ER57549,
+        # labor supply (D-165 to D-170)
+        ER57976, ER57997, ER57971, ER57973, ER57975, ER57992, ER57994, ER57996, ER53182,
+        ER53445, ER53162, ER53425, ER57970, ER57991, ER57972, ER57993, ER57974, ER57995,
+      ],
+      decimals: [ER57970, ER57991],
+    }
+  FAM2015ER:
+    {
+      variables: [
+        ER60002, ER64810, ER65461, ER64671,
+        # labor supply (D-165 to D-170)
+        ER65156, ER65177, ER65151, ER65153, ER65155, ER65172, ER65174, ER65176, ER60197,
+        ER60460, ER60177, ER60440, ER65150, ER65171, ER65152, ER65173, ER65154, ER65175,
+      ],
+      decimals: [ER65150, ER65171],
+    }
+  FAM2017ER:
+    {
+      variables: [
+        ER66002, ER70882, ER71540, ER70744,
+        # labor supply (D-165 to D-170)
+        ER71233, ER71254, ER71228, ER71230, ER71232, ER71249, ER71251, ER71253, ER66198,
+        ER66473, ER66178, ER66453, ER71227, ER71248, ER71229, ER71250, ER71231, ER71252,
+      ],
+      decimals: [ER71227, ER71248],
+    }
+  FAM2019ER:
+    {
+      variables: [
+        ER72002, ER76897, ER77601, ER76752,
+        # labor supply (D-165 to D-170)
+        ER77255, ER77276, ER77250, ER77252, ER77254, ER77271, ER77273, ER77275, ER72198,
+        ER72475, ER72178, ER72455, ER77249, ER77270, ER77251, ER77272, ER77253, ER77274,
       ],
     }
-  FAM2013ER: {variables: [ER53002, ER57659, ER58225, ER57549]}
-  FAM2015ER: {variables: [ER60002, ER64810, ER65461, ER64671]}
-  FAM2017ER: {variables: [ER66002, ER70882, ER71540, ER70744]}
-  FAM2019ER: {variables: [ER72002, ER76897, ER77601, ER76752]}
-  FAM2021ER: {variables: [ER78002, ER81144, ER81928, ER81017]}
-  FAM2023ER: {variables: [ER82002, ER85121, ER85782, ER84994]}
+  FAM2021ER:
+    {
+      variables: [
+        ER78002, ER81144, ER81928, ER81017,
+        # labor supply (D-165 to D-170)
+        ER81582, ER81603, ER81577, ER81579, ER81581, ER81598, ER81600, ER81602, ER78203,
+        ER78517, ER78181, ER78495, ER81576, ER81597, ER81578, ER81599, ER81580, ER81601,
+      ],
+      decimals: [ER81576, ER81597],
+    }
+  FAM2023ER:
+    {
+      variables: [
+        ER82002, ER85121, ER85782, ER84994,
+        # labor supply (D-165 to D-170)
+        ER85436, ER85457, ER85431, ER85433, ER85435, ER85452, ER85454, ER85456, ER82186,
+        ER82505, ER82164, ER82483, ER85430, ER85451, ER85432, ER85453, ER85434, ER85455,
+      ],
+      decimals: [ER85430, ER85451],
+    }
   IND2023ER:
     {
       variables: [
@@ -324,6 +489,11 @@ files:
         ER33227, ER33228,
         # 1995 module: last year in school
         ER33225,
+        # employment status, 1980-2023; 1979 is not used
+        ER30323, ER30353, ER30382, ER30411, ER30441, ER30474, ER30509, ER30545, ER30580,
+        ER30616, ER30653, ER30699, ER30744, ER30816, ER33111, ER33211, ER33311, ER33411,
+        ER33512, ER33612, ER33712, ER33813, ER33913, ER34016, ER34116, ER34216, ER34317,
+        ER34516, ER34716, ER34916, ER35116,
       ],
       decimals: [
         ER30019, ER30042, ER30066, ER30090, ER30116, ER30137, ER30159, ER30187,

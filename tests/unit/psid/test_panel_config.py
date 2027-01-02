@@ -299,6 +299,276 @@ def test_family_variables_are_in_the_bronze_lists():
             assert variable not in file.decimals, year
 
 
+def test_annual_hours_and_wild_codes():
+    labor = load_psid_panel(CONFIG).labor
+    head, spouse = labor.annual_hours.reference_person, labor.annual_hours.spouse
+
+    assert (head[1968], head[1993], head[2023]) == ("V47", "V21634", "ER85436")
+    assert (spouse[1968], spouse[1976], spouse[2023]) == ("V53", "V4344", "ER85457")
+    assert labor.wild_codes == {
+        1994: {"ER4107": 6730, "ER4095": 3120, "ER4105": 5200},
+        1996: {"ER9187": 7800, "ER9186": 3744},
+        1997: {"ER10086": 4},
+        1999: {"ER16470": 3380},
+        2001: {"ER20398": 3880},
+        2007: {"ER40875": (1339, 1428)},
+        2009: {"ER46765": 1560},
+    }
+    assert labor.wild_values(2007, "ER40875") == (1339, 1428)
+    assert labor.wild_values(2009, "ER46765") == (1560,)
+    assert labor.wild_values(2005, "ER27885") == ()
+
+
+def test_overtime_and_extra_hours_of_the_check():
+    labor = load_psid_panel(CONFIG).labor
+    head, spouse = labor.overtime.reference_person, labor.overtime.spouse
+
+    assert (head[1994], head[2023], spouse[2021]) == ("ER4094", "ER85434", "ER81601")
+    extra = labor.extra_hours
+    assert (extra.reference_person[1994], extra.spouse[2001]) == ("ER4095", "ER20409")
+    assert set(extra.spouse) == {1994, 1995, 1996, 1997, 1999, 2001}
+
+
+def test_overtime_and_extra_hours_are_in_the_bronze_lists():
+    bronze = load_psid_variables(BRONZE)
+    config = load_psid_panel(CONFIG)
+
+    for by_role in (config.labor.overtime, config.labor.extra_hours):
+        for _, by_year in by_role:
+            for year, variable in by_year.items():
+                file = bronze[config.waves.family_file[year]]
+                assert variable in file.variables, year
+                assert variable not in file.decimals, year
+
+
+@pytest.mark.skipif(not SETUP_DIR.is_dir(), reason="no local PSID setup files")
+def test_overtime_and_extra_hours_have_the_concept_of_their_labels():
+    config = load_psid_panel(CONFIG)
+    concepts = {"overtime": r"OVERTIME", "extra_hours": r"EXTRA JOB"}
+
+    for name, concept in concepts.items():
+        for role, by_year in getattr(config.labor, name):
+            for year, variable in by_year.items():
+                label = setup_labels(config.waves.family_file[year])[variable]
+                assert re.search(concept, label), (year, variable)
+                of_spouse = bool(re.search(r"WIFE|\bWF\b|SPOUSE|\bSP\b", label))
+                assert of_spouse == (role == "spouse"), (year, variable)
+
+
+def test_annual_hours_are_in_the_bronze_lists():
+    bronze = load_psid_variables(BRONZE)
+    config = load_psid_panel(CONFIG)
+
+    for _, by_year in config.labor.annual_hours:
+        for year, variable in by_year.items():
+            file = bronze[config.waves.family_file[year]]
+            assert variable in file.variables, year
+            assert variable not in file.decimals, year
+
+
+def test_weeks_and_weekly_hours_from_1994():
+    labor = load_psid_panel(CONFIG).labor
+    waves = {*range(1994, 1998), *range(1999, 2024, 2)}
+
+    for by_role in (labor.weeks, labor.weekly_hours):
+        for role, by_year in by_role:
+            assert set(by_year) == waves, role
+    assert (labor.weeks.reference_person[1994], labor.weeks.spouse[2023]) == (
+        "ER4092",
+        "ER85451",
+    )
+    hours = labor.weekly_hours
+    assert (hours.reference_person[2019], hours.spouse[2019]) == ("ER77251", "ER77272")
+
+
+def test_weeks_and_weekly_hours_are_in_the_bronze_lists():
+    bronze = load_psid_variables(BRONZE)
+    config = load_psid_panel(CONFIG)
+
+    for by_role, has_decimal in (
+        (config.labor.weeks, True),
+        (config.labor.weekly_hours, False),
+    ):
+        for _, by_year in by_role:
+            for year, variable in by_year.items():
+                file = bronze[config.waves.family_file[year]]
+                assert variable in file.variables, year
+                # The weeks of 2019 are whole.
+                decimal = has_decimal and year != 2019
+                assert (variable in file.decimals) == decimal, year
+
+
+def test_the_waves_of_the_questions_at_the_interview():
+    config = load_psid_panel(CONFIG)
+    labor = config.labor
+    status, worker = labor.employment_code, labor.self_employment
+    job = labor.current_main_job
+
+    assert set(status.reference_person) == set(range(1968, 1980))
+    assert status.spouse == {1976: "V4841", 1979: "V6591"}
+    assert (status.reference_person[1968], status.reference_person[1979]) == (
+        "V196",
+        "V6492",
+    )
+    assert (worker.reference_person[1968], worker.spouse[2023]) == ("V198", "ER82505")
+    assert sorted(worker.spouse)[:3] == [1976, 1979, 1980]
+    assert min(job.reference_person) == min(job.spouse) == 2003
+    assert (job.reference_person[2003], job.spouse[2023]) == ("ER21128", "ER82483")
+    individual = config.by_wave.individual.employment_code
+    assert (min(individual), individual[1980], individual[2023]) == (
+        1980,
+        "ER30323",
+        "ER35116",
+    )
+
+
+def test_the_head_variables_come_before_the_spouse_ones():
+    # Every family file has the section of the head before the one of the spouse.
+    labor = load_psid_panel(CONFIG).labor
+
+    for by_role in (
+        labor.employment_code,
+        labor.self_employment,
+        labor.current_main_job,
+    ):
+        for year, spouse in by_role.spouse.items():
+            head = by_role.reference_person[year]
+            assert head.rstrip("0123456789") == spouse.rstrip("0123456789"), year
+            assert int(head.lstrip("ERV")) < int(spouse.lstrip("ERV")), year
+
+
+def test_the_questions_at_the_interview_are_in_the_bronze_lists():
+    bronze = load_psid_variables(BRONZE)
+    config = load_psid_panel(CONFIG)
+    labor = config.labor
+
+    for by_role in (
+        labor.employment_code,
+        labor.self_employment,
+        labor.current_main_job,
+    ):
+        for _, by_year in by_role:
+            for year, variable in by_year.items():
+                file = bronze[config.waves.family_file[year]]
+                assert variable in file.variables, year
+                assert variable not in file.decimals, year
+    for variable in config.by_wave.individual.employment_code.values():
+        assert variable in bronze["IND2023ER"].variables
+
+
+def test_the_spouse_checkpoint_of_1994_to_1996_is_in_the_bronze_lists():
+    bronze = load_psid_variables(BRONZE)
+    config = load_psid_panel(CONFIG)
+    checkpoint = config.labor.spouse_in_fu_checkpoint
+
+    assert checkpoint == {1994: "ER3475", 1995: "ER6476", 1996: "ER8593"}
+    for year, variable in checkpoint.items():
+        file = bronze[config.waves.family_file[year]]
+        assert variable in file.variables, year
+        assert variable not in file.decimals, year
+
+
+@pytest.mark.skipif(not SETUP_DIR.is_dir(), reason="no local PSID setup files")
+def test_the_questions_at_the_interview_have_the_concept_of_their_labels():
+    config = load_psid_panel(CONFIG)
+    concepts = {
+        "employment_code": r"EMP|WORKING NOW",
+        "self_employment": r"SELF",
+        "current_main_job": r"MAIN JOB",
+    }
+
+    for name, concept in concepts.items():
+        for role, by_year in getattr(config.labor, name):
+            for year, variable in by_year.items():
+                label = setup_labels(config.waves.family_file[year])[variable]
+                assert re.search(concept, label), (year, variable, label)
+    individual = setup_labels("IND2023ER")
+    for year, variable in config.by_wave.individual.employment_code.items():
+        label = individual[variable]
+        assert re.search(rf"EMPL.*\b{year % 100:02d}$", label), (year, label)
+
+
+@pytest.mark.skipif(not SETUP_DIR.is_dir(), reason="no local PSID setup files")
+def test_weeks_and_weekly_hours_have_the_concept_of_their_labels():
+    config = load_psid_panel(CONFIG)
+    concepts = {"weeks": r"WEEKS|WKS", "weekly_hours": r"WEEKLY|WKLY"}
+
+    for name, concept in concepts.items():
+        for role, by_year in getattr(config.labor, name):
+            for year, variable in by_year.items():
+                label = setup_labels(config.waves.family_file[year])[variable]
+                assert re.search(concept, label), (year, variable)
+                of_spouse = bool(re.search(r"WIFE|\bWF\b|SPOUSE|\bSP\b", label))
+                assert of_spouse == (role == "spouse"), (year, variable)
+
+
+def test_accuracy_variables_and_codes():
+    labor = load_psid_panel(CONFIG).labor
+
+    for role, by_year in labor.accuracy:
+        counts = {year: len(names) for year, names in by_year.items()}
+        # The total to 1984, then its parts; nothing on the total 1993-2007.
+        assert counts == {
+            **dict.fromkeys(range(1968, 1985), 1),
+            **dict.fromkeys(range(1985, 1993), 3),
+            **dict.fromkeys(range(2009, 2024, 2), 3),
+        }, role
+    head, spouse = labor.accuracy.reference_person, labor.accuracy.spouse
+    assert (head[1968], spouse[1976]) == (("V48",), ("V4345",))
+    assert head[1985] == ("V11141", "V11143", "V11145")
+    assert spouse[2021] == ("ER81598", "ER81600", "ER81602")
+    codes = {y: labor.assigned_codes(y) for y in (1968, 1969, 1992, 1993, 2007, 2009)}
+    assert codes == {
+        1968: (1, 2, 5),
+        1969: (1, 2),
+        1992: (1, 2),
+        1993: (),
+        2007: (),
+        2009: (1, 2, 3, 4, 5),
+    }
+
+
+def test_accuracy_variables_are_in_the_bronze_lists():
+    bronze = load_psid_variables(BRONZE)
+    config = load_psid_panel(CONFIG)
+
+    for _, by_year in config.labor.accuracy:
+        for year, variables in by_year.items():
+            file = bronze[config.waves.family_file[year]]
+            assert set(variables) <= set(file.variables), year
+
+
+@pytest.mark.skipif(not SETUP_DIR.is_dir(), reason="no local PSID setup files")
+def test_accuracy_variables_have_accuracy_labels():
+    config = load_psid_panel(CONFIG)
+
+    for role, by_year in config.labor.accuracy:
+        for year, variables in by_year.items():
+            labels = setup_labels(config.waves.family_file[year])
+            for variable in variables:
+                label = labels[variable]
+                assert re.match(r"ACC", label), (year, variable)
+                of_spouse = bool(re.search(r"WIFE|\bWF\b|SPOUSE|\bSP\b", label))
+                assert of_spouse == (role == "spouse"), (year, variable)
+
+
+@pytest.mark.skipif(not SETUP_DIR.is_dir(), reason="no local PSID setup files")
+def test_annual_hours_have_the_concept_of_their_labels():
+    config = load_psid_panel(CONFIG)
+    hours = config.labor.annual_hours
+
+    for year, file in config.waves.family_file.items():
+        labels = setup_labels(file)
+        for variable, of_spouse in (
+            (hours.reference_person[year], False),
+            (hours.spouse[year], True),
+        ):
+            label = labels[variable]
+            assert re.search(r"HRS|HOURS", label), year
+            assert not re.search(r"^ACC|WEEKLY|OVERTIME|EXTRA JOB", label), year
+            assert bool(re.search(r"WIFE|\bWF\b|SPOUSE", label)) == of_spouse, year
+
+
 # The first mention of race, where the label says which.
 MENTION = r"( \(1 MEN\)| 1|-1ST MENTION|-MENTION 1)"
 
@@ -717,6 +987,138 @@ BROKEN = {
     "school date codes reversed": (
         lambda c: c["education"]["school_dates"]["codes"][2009].update(first=2010),
         "school date codes end before they start: 2010",
+    ),
+    "annual hours of a wave missing": (
+        lambda c: c["labor"]["annual_hours"]["spouse"].pop(1969),
+        "annual_hours spouse: missing or extra waves [1969]",
+    ),
+    "annual hours of no wave": (
+        lambda c: c["labor"]["annual_hours"]["reference_person"].update({1998: "X"}),
+        "annual_hours reference_person: missing or extra waves [1998]",
+    ),
+    "annual hours variable twice": (
+        lambda c: c["labor"]["annual_hours"]["spouse"].update({1968: "V47"}),
+        "duplicate variables: ['V47']",
+    ),
+    "wild code of another wave": (
+        lambda c: c["labor"]["wild_codes"].update({1995: {"ER4107": 6730}}),
+        "wild_codes 1995: not variables of the wave ['ER4107']",
+    ),
+    "status from 1980 in the family lists": (
+        lambda c: c["labor"]["employment_code"]["reference_person"].update(
+            {1980: "V7095"}
+        ),
+        "employment_code reference_person: missing or extra waves [1980]",
+    ),
+    "a spouse status wave missing": (
+        lambda c: c["labor"]["employment_code"]["spouse"].pop(1979),
+        "employment_code spouse: missing or extra waves [1979]",
+    ),
+    "a self employment wave missing": (
+        lambda c: c["labor"]["self_employment"]["reference_person"].pop(1968),
+        "self_employment reference_person: missing or extra waves [1968]",
+    ),
+    "a spouse self employment in 1977": (
+        lambda c: c["labor"]["self_employment"]["spouse"].update({1977: "X"}),
+        "self_employment spouse: missing or extra waves [1977]",
+    ),
+    "a main job before 2003": (
+        lambda c: c["labor"]["current_main_job"]["spouse"].update({2001: "X"}),
+        "current_main_job spouse: missing or extra waves [2001]",
+    ),
+    "a spouse checkpoint wave missing": (
+        lambda c: c["labor"]["spouse_in_fu_checkpoint"].pop(1995),
+        "spouse_in_fu_checkpoint: missing or extra waves [1995]",
+    ),
+    "a spouse checkpoint in 1997": (
+        lambda c: c["labor"]["spouse_in_fu_checkpoint"].update({1997: "X"}),
+        "spouse_in_fu_checkpoint: missing or extra waves [1997]",
+    ),
+    "a spouse checkpoint variable twice": (
+        lambda c: c["labor"]["spouse_in_fu_checkpoint"].update({1994: "ER4107"}),
+        "duplicate variables: ['ER4107']",
+    ),
+    "an individual status wave missing": (
+        lambda c: c["by_wave"]["individual"]["employment_code"].pop(2023),
+        "employment_code: missing or extra waves [2023]",
+    ),
+    "an individual status in 1979": (
+        lambda c: c["by_wave"]["individual"]["employment_code"].update(
+            {1979: "ER30293"}
+        ),
+        "employment_code: missing or extra waves [1979]",
+    ),
+    "a status variable twice": (
+        lambda c: c["labor"]["self_employment"]["spouse"].update({1976: "V4461"}),
+        "duplicate variables: ['V4461']",
+    ),
+    "hours column as person": (
+        lambda c: c["person"].update(annual_hours="X"),
+        reserved("annual_hours"),
+    ),
+    "hours flag as person": (
+        lambda c: c["person"].update(_prov_annual_hours_missing="X"),
+        reserved("_prov_annual_hours_missing"),
+    ),
+    "a person variable named as the status of the hours": (
+        lambda c: c["person"].update(_prov_annual_hours="X"),
+        reserved("_prov_annual_hours"),
+    ),
+    "an accuracy wave is missing": (
+        lambda c: c["labor"]["accuracy"]["spouse"].pop(1985),
+        "accuracy spouse: missing or extra waves [1985]",
+    ),
+    "accuracy variables in a wave without codes": (
+        lambda c: c["labor"]["accuracy"]["reference_person"].update({1993: ["X"]}),
+        "accuracy reference_person: missing or extra waves [1993]",
+    ),
+    "one variable as hours and as accuracy": (
+        lambda c: c["labor"]["accuracy"]["spouse"].update({1968: ["V47"]}),
+        "duplicate variables: ['V47']",
+    ),
+    "weeks of a wave missing": (
+        lambda c: c["labor"]["weeks"]["spouse"].pop(1994),
+        "weeks spouse: missing or extra waves [1994]",
+    ),
+    "weeks before 1994": (
+        lambda c: c["labor"]["weeks"]["reference_person"].update({1993: "X"}),
+        "weeks reference_person: missing or extra waves [1993]",
+    ),
+    "weekly hours of a wave missing": (
+        lambda c: c["labor"]["weekly_hours"]["reference_person"].pop(2023),
+        "weekly_hours reference_person: missing or extra waves [2023]",
+    ),
+    "weekly hours of no wave": (
+        lambda c: c["labor"]["weekly_hours"]["spouse"].update({1998: "X"}),
+        "weekly_hours spouse: missing or extra waves [1998]",
+    ),
+    "one variable as weeks and as weekly hours": (
+        lambda c: c["labor"]["weekly_hours"]["spouse"].update({1994: "ER4092"}),
+        "duplicate variables: ['ER4092']",
+    ),
+    "overtime of a wave missing": (
+        lambda c: c["labor"]["overtime"]["spouse"].pop(2023),
+        "overtime spouse: missing or extra waves [2023]",
+    ),
+    "extra hours of 2001 missing": (
+        lambda c: c["labor"]["extra_hours"]["spouse"].pop(2001),
+        "extra_hours spouse: missing or extra waves [2001]",
+    ),
+    "extra hours from 2003": (
+        lambda c: c["labor"]["extra_hours"]["reference_person"].update({2003: "X"}),
+        "extra_hours reference_person: missing or extra waves [2003]",
+    ),
+    "one variable as overtime and as extra hours": (
+        lambda c: c["labor"]["extra_hours"]["spouse"].update({1994: "ER4094"}),
+        "duplicate variables: ['ER4094']",
+    ),
+    "wild part code of another wave": (
+        lambda c: c["labor"]["wild_codes"].update({2009: {"ER40875": [1339, 1428]}}),
+        "wild_codes 2009: not variables of the wave ['ER40875']",
+    ),
+    "weeks column as person": (
+        lambda c: c["person"].update(weeks_worked="X"),
+        reserved("weeks_worked"),
     ),
     "education wave without a variable": (
         lambda c: c["education"]["first_or_changed"]["spouse"].append(1969),

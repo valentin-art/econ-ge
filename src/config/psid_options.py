@@ -55,6 +55,15 @@ class FamilyOptions(_Strict):
     children_under_age: int = Field(ge=1, le=30)
 
 
+class LaborOptions(_Strict):
+    # 5840 is the top of the codebooks since 1980, 8760 the hours of a year (D-165).
+    max_annual_hours: int = Field(ge=5840, le=8760)
+    # Annual hours from which `full_time_year` is true (D-168).
+    full_time_hours: int = Field(ge=1, le=5840)
+    # Share of persons whose hour parts give the PSID total, below which the job warns.
+    hours_match_share: float = Field(ge=0, le=1)
+
+
 class PsidOptions(_Strict):
     """No defaults: a research states every option."""
 
@@ -62,6 +71,7 @@ class PsidOptions(_Strict):
     race: RaceOptions
     education: EducationOptions
     family: FamilyOptions
+    labor: LaborOptions
 
 
 def load_psid_options(path: Path) -> PsidOptions:

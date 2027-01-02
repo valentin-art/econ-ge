@@ -52,6 +52,8 @@ def individual_frame() -> pl.DataFrame:
         columns[variable] = pl.Series([0], dtype=pl.Int64)
     for variable in CONFIG.by_wave.individual.educ_code.values():
         columns[variable] = pl.Series([12], dtype=pl.Int64)
+    for variable in CONFIG.by_wave.individual.employment_code.values():
+        columns[variable] = pl.Series([1], dtype=pl.Int64)
     education = CONFIG.education
     module = education.module
     for variable in (module.grade, module.ged, education.school_dates.module):
@@ -75,6 +77,27 @@ def family_frame(number: pl.Series) -> pl.DataFrame:
         education.ged.reference_person,
         education.ged.spouse,
         education.wife_interview,
+        CONFIG.labor.annual_hours.reference_person,
+        CONFIG.labor.annual_hours.spouse,
+        CONFIG.labor.weeks.reference_person,
+        CONFIG.labor.weeks.spouse,
+        CONFIG.labor.weekly_hours.reference_person,
+        CONFIG.labor.weekly_hours.spouse,
+        CONFIG.labor.employment_code.reference_person,
+        CONFIG.labor.employment_code.spouse,
+        CONFIG.labor.self_employment.reference_person,
+        CONFIG.labor.self_employment.spouse,
+        CONFIG.labor.current_main_job.reference_person,
+        CONFIG.labor.current_main_job.spouse,
+        CONFIG.labor.spouse_in_fu_checkpoint,
+        *(
+            {
+                (year, i): v
+                for year, parts in by_year.items()
+                for i, v in enumerate(parts)
+            }
+            for _, by_year in CONFIG.labor.accuracy
+        ),
         *(
             getattr(by_role, role)
             for by_role in (
@@ -86,8 +109,25 @@ def family_frame(number: pl.Series) -> pl.DataFrame:
         ),
     )
     one = pl.lit(1, pl.Int64)
-    return number.to_frame().with_columns(
+    frame = number.to_frame().with_columns(
         one.alias(variable) for years in lists for variable in years.values()
+    )
+    # Weeks have a decimal in bronze in every wave but 2019.
+    frame = frame.with_columns(
+        pl.col(variable).cast(pl.Float64)
+        for _, years in CONFIG.labor.weeks
+        for year, variable in years.items()
+        if year != 2019
+    )
+    # No hours on top of 1 week of 1 hour, so the total of 1 is matched.
+    added = (CONFIG.labor.overtime, CONFIG.labor.extra_hours)
+    zeros = [years for lists in added for _, years in lists]
+    # A family without a spouse has no spouse hours.
+    zeros.append(CONFIG.labor.annual_hours.spouse)
+    return frame.with_columns(
+        pl.lit(0, pl.Int64).alias(variable)
+        for years in zeros
+        for variable in years.values()
     )
 
 
@@ -166,6 +206,11 @@ def test_every_wave_is_written_with_a_manifest(
                 "zero_years": "own_answer",
             },
             "family": {"first_year_partner": "spouse", "children_under_age": 18},
+            "labor": {
+                "max_annual_hours": 8760,
+                "full_time_hours": 1820,
+                "hours_match_share": 0.95,
+            },
         },
         "output_sha256": {name: sha256(silver / name) for name in outputs},
     }
@@ -200,6 +245,67 @@ def test_a_second_warning_is_not_explained_again(psid_root, bronze):
     expected = DONE.replace("1999 pass\n", f"1999 pass\n{first}\n")
     expected = expected.replace("2001 pass\n", f"2001 pass\n{lines[2001]}\n")
     assert invoke() == (0, expected, "")
+
+
+def test_an_unknown_accuracy_code_warns_and_writes(psid_root, bronze):
+    path = family_path(bronze, 2009)
+    variable = CONFIG.labor.accuracy.reference_person[2009][1]
+    family = pl.read_parquet(path)
+    family.with_columns(pl.lit(7777, pl.Int64).alias(variable)).write_parquet(path)
+
+    warning = with_advice(
+        f"2009 unknown_labor_code {variable} warning", "unknown_labor_code"
+    )
+    expected = DONE.replace("2009 pass\n", f"2009 pass\n{warning}\n")
+
+    assert invoke() == (0, expected, "")
+    silver = pl.read_parquet(psid_root / "silver" / "psid" / "2009.parquet")
+    # The other two parts are coded 1, assigned, which decides.
+    assert silver["_prov_annual_hours"].to_list() == ["assigned"]
+
+
+def test_a_total_its_parts_do_not_give_warns_and_writes(psid_root, bronze):
+    path = family_path(bronze, 1999)
+    family = pl.read_parquet(path)
+    head = CONFIG.labor.annual_hours.reference_person[1999]
+    # The one head: 1 week x 1 hour, against a total of 4321.
+    family.with_columns(pl.lit(4321, pl.Int64).alias(head)).write_parquet(path)
+
+    warning = with_advice(f"1999 hours_identity {head} warning", "hours_identity")
+    expected = DONE.replace("1999 pass\n", f"1999 pass\n{warning}\n")
+
+    code, out, err = invoke()
+
+    assert (code, out, err) == (0, expected, "")
+    assert "4321" not in out
+    silver = pl.read_parquet(psid_root / "silver" / "psid" / "1999.parquet")
+    assert silver["annual_hours"].to_list() == [4321]
+
+
+@pytest.mark.parametrize(("limit", "warned"), [(8760, True), (5840, False)])
+def test_hours_without_a_spouse_warn_and_write(
+    psid_root, bronze, options_root, limit, warned
+):
+    options = options_root / "psid" / "pipeline.yaml"
+    text = options.read_text("utf-8")
+    assert "max_annual_hours: 8760" in text
+    options.write_text(
+        text.replace("max_annual_hours: 8760", f"max_annual_hours: {limit}"), "utf-8"
+    )
+    path = family_path(bronze, 1999)
+    variable = CONFIG.labor.annual_hours.spouse[1999]
+    # The one family of the wave has a reference person and no spouse.
+    family = pl.read_parquet(path)
+    family.with_columns(pl.lit(6543, pl.Int64).alias(variable)).write_parquet(path)
+
+    warning = with_advice(
+        f"1999 hours_without_spouse {variable} warning", "hours_without_spouse"
+    )
+    expected = DONE.replace("1999 pass\n", f"1999 pass\n{warning}\n")
+
+    assert invoke() == (0, expected if warned else DONE, "")
+    silver = pl.read_parquet(psid_root / "silver" / "psid" / "1999.parquet")
+    assert silver["annual_hours"].to_list() == [1]
 
 
 def test_two_runs_give_equal_files(psid_root, bronze):

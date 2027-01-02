@@ -14,20 +14,33 @@ OF_AN_ERROR = {"disk_access", "unexpected"}
 MARKER = "QZJXK"
 
 
+def _is_build(node: ast.AST) -> bool:
+    return isinstance(node, ast.FunctionDef) and node.name == "_build"
+
+
 def named_checks() -> list[ast.expr]:
-    """The expression that names the check, in every call over `src/`."""
+    """The expression that names the check, in every call over `src/`, and in the
+    keys of the warnings of a wave."""
     position = {"PsidCheckError": 1, "advice_lines": 0}
     found = []
     for path in SRC.rglob("*.py"):
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if path.name == "psid_panel_pipeline.py" and _is_build(node):
+                found.extend(
+                    key
+                    for table in ast.walk(node)
+                    if isinstance(table, ast.Dict)
+                    for key in table.keys
+                )
             if not isinstance(node, ast.Call):
                 continue
             name = getattr(node.func, "id", getattr(node.func, "attr", None))
             if name not in position:
                 continue
             check = node.args[position[name]]
-            # `failure_lines` passes on the check of the error it was given.
-            if path.name != "messages.py" or getattr(check, "id", None) != "check":
+            # `failure_lines` and `_warnings` pass on a check they were given.
+            passes_on = path.name in ("messages.py", "psid_panel_pipeline.py")
+            if not passes_on or getattr(check, "id", None) != "check":
                 found.append(check)
     return found
 
