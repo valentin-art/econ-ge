@@ -178,6 +178,13 @@ ADVICE: dict[str, Advice] = {
         "Silver is written as usual. Compare the variables of this wave under labor in "
         f"panel.yaml with the codebook. If they are right: {ISSUE}",
     ),
+    "hours_without_spouse": Advice(
+        "The family file has annual hours above 0 in this variable, the hours of the "
+        "spouse, for a family in which no person is a spouse with a record of their "
+        "own. These hours belong to nobody in silver.",
+        "Silver is written as usual. Compare the variable and the spouse codes under "
+        f"roles in panel.yaml with the codebook. If they are right: {ISSUE}",
+    ),
     "settings": Advice(
         "A settings file has a mistake, shown above.",
         "Correct it and run this job again. pipeline.yaml is in config/cleaning/<name>/; "

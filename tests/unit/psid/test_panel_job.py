@@ -120,10 +120,12 @@ def family_frame(number: pl.Series) -> pl.DataFrame:
     )
     # No hours on top of 1 week of 1 hour, so the total of 1 is matched.
     added = (CONFIG.labor.overtime, CONFIG.labor.extra_hours)
+    zeros = [years for lists in added for _, years in lists]
+    # A family without a spouse has no spouse hours.
+    zeros.append(CONFIG.labor.annual_hours.spouse)
     return frame.with_columns(
         pl.lit(0, pl.Int64).alias(variable)
-        for lists in added
-        for _, years in lists
+        for years in zeros
         for variable in years.values()
     )
 
@@ -277,6 +279,32 @@ def test_a_total_its_parts_do_not_give_warns_and_writes(psid_root, bronze):
     assert "4321" not in out
     silver = pl.read_parquet(psid_root / "silver" / "psid" / "1999.parquet")
     assert silver["annual_hours"].to_list() == [4321]
+
+
+@pytest.mark.parametrize(("limit", "warned"), [(8760, True), (5840, False)])
+def test_hours_without_a_spouse_warn_and_write(
+    psid_root, bronze, options_root, limit, warned
+):
+    options = options_root / "psid" / "pipeline.yaml"
+    text = options.read_text("utf-8")
+    assert "max_annual_hours: 8760" in text
+    options.write_text(
+        text.replace("max_annual_hours: 8760", f"max_annual_hours: {limit}"), "utf-8"
+    )
+    path = family_path(bronze, 1999)
+    variable = CONFIG.labor.annual_hours.spouse[1999]
+    # The one family of the wave has a reference person and no spouse.
+    family = pl.read_parquet(path)
+    family.with_columns(pl.lit(6543, pl.Int64).alias(variable)).write_parquet(path)
+
+    warning = with_advice(
+        f"1999 hours_without_spouse {variable} warning", "hours_without_spouse"
+    )
+    expected = DONE.replace("1999 pass\n", f"1999 pass\n{warning}\n")
+
+    assert invoke() == (0, expected if warned else DONE, "")
+    silver = pl.read_parquet(psid_root / "silver" / "psid" / "1999.parquet")
+    assert silver["annual_hours"].to_list() == [1]
 
 
 def test_two_runs_give_equal_files(psid_root, bronze):

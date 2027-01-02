@@ -7,6 +7,7 @@ _AGE_EDGES = (15, 24, 34, 44, 54, 64)
 _AGE_BANDS = ("0-15", "16-24", "25-34", "35-44", "45-54", "55-64", "65+")
 # The reports cover education at these ages only; silver has it at every age.
 _EDUC_AGES = (25, 64)
+_LABOR_AGES = (25, 64)
 
 
 def count_demographics(rows: pl.DataFrame) -> pl.DataFrame:
@@ -49,6 +50,49 @@ def count_education_zeros(rows: pl.DataFrame) -> pl.DataFrame:
         .agg(persons=pl.len())
         .sort("birth_decade", "sample")
     )
+
+
+def count_labor(rows: pl.DataFrame) -> pl.DataFrame:
+    """Hours and employment by sex, of one wave; `_long` is weighted by `weight_long`."""
+    hours = pl.col("annual_hours")
+    measures = {
+        "mean_hours": hours,
+        "mean_hours_workers": pl.when(hours > 0).then(hours),
+        "share_worked": hours > 0,
+        "share_employed": pl.col("employment_status") == 1,
+    }
+    plain = {name: value.mean() for name, value in measures.items()}
+    long = {f"{name}_long": _mean_long(value) for name, value in measures.items()}
+    return (
+        _labor_persons(rows)
+        .group_by("survey_year", "income_year", "sex")
+        .agg(
+            persons=pl.len(),
+            **plain,
+            share_hours_missing=pl.col("_prov_annual_hours_missing").mean(),
+            **long,
+        )
+        .sort("sex", nulls_last=True)
+    )
+
+
+def count_labor_provenance(rows: pl.DataFrame) -> pl.DataFrame:
+    """Status of `annual_hours` for the persons of `count_labor`, of one wave."""
+    return _statuses(_labor_persons(rows), "annual_hours")
+
+
+def _labor_persons(rows: pl.DataFrame) -> pl.DataFrame:
+    """Reference persons and spouses of the labor reports."""
+    paired = pl.col("role").is_in(["reference_person", "spouse"])
+    return _analysed(rows).filter(paired & pl.col("age").is_between(*_LABOR_AGES))
+
+
+def _mean_long(value: pl.Expr) -> pl.Expr:
+    """Null without a person who has both the value and a positive weight."""
+    weight = pl.col("weight_long")
+    held = value.is_not_null() & (weight > 0)
+    total = (value.cast(pl.Float64) * weight).filter(held).sum()
+    return pl.when(held.any()).then(total / weight.filter(held).sum())
 
 
 def _analysed(rows: pl.DataFrame) -> pl.DataFrame:

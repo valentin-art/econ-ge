@@ -86,8 +86,9 @@ person's values between waves belongs here, on all waves together before the wri
 `docs/methodology/psid-panel.md`. Silver also holds sex, education, marital status and children of each
 wave, and age, race and years of education both as reported and repaired (D-148..D-160,
 `docs/methodology/psid-demographics.md`). The report has the shares by sex, age and
-education in `demographics.csv`, the repair statuses in `repairs.csv` and the zero years of education
-in `education_zeros.csv`.
+education in `demographics.csv`, the repair statuses in `repairs.csv`, the zero years of education
+in `education_zeros.csv`, and hours and employment in `labor_supply.csv` and `labor_provenance.csv`
+(`docs/methodology/psid-labour-supply.md`).
 
 **One config per research (D-92, D-96, D-97).** `config/cleaning/<name>/` holds the extraction
 request (`extract.yaml`), the steps (`pipeline.yaml`), `source_profile.yaml` and the tables the

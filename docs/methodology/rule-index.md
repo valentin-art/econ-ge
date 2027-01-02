@@ -159,4 +159,5 @@ Step names are those of `config/cleaning/cps/pipeline.yaml` and `config/cleaning
 | `full_time_year`, `full_time`, `full_year` of the PSID | [Full-time and full-year](psid-labour-supply.md#full-time-and-full-year) | D-168 | `src/cleaning/psid_labor.py`, `config/cleaning/<name>/pipeline.yaml` |
 | `employment_status`, `nilf` of the PSID | [Employment status](psid-labour-supply.md#employment-status) | D-169 | `src/cleaning/psid_labor.py`, `config/parsing/psid/panel.yaml` |
 | `self_employment` of the PSID | [Self-employment](psid-labour-supply.md#self-employment) | D-170 | `src/cleaning/psid_labor.py`, `config/parsing/psid/panel.yaml` |
+| `labor_supply.csv`, `labor_provenance.csv`, `hours_without_spouse` | [Reports and the check of spouses](psid-labour-supply.md#reports-and-the-check-of-spouses) | D-142, D-165, D-166 | `src/cleaning/psid_reports.py`, `src/cleaning/psid_labor.py` |
 | Checks before silver is written | [Checks](psid-panel.md#checks) | D-141, D-142, D-143, D-145, D-160, D-161, D-162 | `src/cleaning/psid_panel.py`, `src/parsers/psid/messages.py`, `src/pipelines/psid_panel_pipeline.py` |

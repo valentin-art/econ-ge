@@ -100,7 +100,7 @@ Order: 100.1 first, 100.4 after 100.2, 100.5 after 100.3, 100.6 last.
       Assumptions: `wild_codes` takes one code or a list and now names the wild codes of overtime and extra jobs too. The spouse overtime code 1920 of 2005 is called legitimate in the codebook and is counted. In 2019 weeks are whole, so the tolerance has 0.5 × weekly hours there. Persons with 0 weeks and a positive total are checked.
       Mutations (each made a test fail): extra jobs not added; the tolerance without 1, or with 0.05 in 2019; wild codes of parts counted; the option ignored; a warning exactly at the share.
 
-- [ ] **100.6** *(S, ~70 lines)* Labour supply reports.
+- [x] **100.6** *(S, ~70 lines)* Labour supply reports.
       Files: `src/cleaning/psid_reports.py`, `src/cleaning/psid_labor.py`, `src/pipelines/psid_panel_pipeline.py`, `src/parsers/psid/messages.py`, `test_reports.py`, `test_pipeline.py`, `notebooks/psid/ep100_labor_supply.ipynb`.
       Rules:
       - `labor_supply.csv`: one line per wave and sex: reference persons and spouses aged 25–64, in the family unit and the sample for analysis (`_analysed`). Columns `survey_year`, `income_year`, `sex`, `persons`, `mean_hours`, `mean_hours_workers` (hours above 0), `share_worked`, `share_employed` (status 1), `share_hours_missing`, and `_long` versions of the means and the first two shares, weighted by `weight_long`. Each mean and share leaves out nulls of its own variable.
@@ -109,3 +109,6 @@ Order: 100.1 first, 100.4 after 100.2, 100.5 after 100.3, 100.6 last.
 
       Tests: means by hand; an empty group and a wave without status give empty cells, not 0; nothing printed but the check line.
       Methodology: unchanged
+      **Done (2027-01-02):** both reports, the warning with its advice, and the phase notebook (local, gitignored). All cells of the notebook ran on synthetic data only; the charts were not looked at.
+      Assumptions: a spouse without a record counts in `persons` but not in `share_hours_missing`, and is `missing` in `labor_provenance.csv`. `hours_without_spouse` looks at every record of the family file, also of families with no person in the individual file. The tests are in `test_labor.py`, `test_panel_job.py` and `test_panel_report.py`; the synthetic families of `test_panel_job.py` now have spouse hours 0.
+      Mutations (each made a test fail): ages 16–64; any role kept; no filter of the sample; workers with 0 hours; `_long` unweighted; no guard for an empty weighted group; zero weights kept; weights of null values kept; `share_hours_missing` always 0; the warning at 0 hours, above the limit or for wild codes; any spouse as owner of the hours; a fixed limit of 8,760; the warning not passed on; the provenance file renamed.

@@ -82,3 +82,16 @@ most recent job of people who do not work, so it counts only if the main job is 
 reference persons in 1997 is a wild code and is missing. Who was asked changes between waves; this is not corrected. In 1984, for
 example, retired, disabled, housekeeping and student persons who worked more than 10 hours a week were asked too. The code 0 is null without the
 flag; 8, 9 and codes not in the codebook are null with it.
+
+## Reports and the check of spouses
+
+Both reports cover reference persons and spouses aged 25–64 in the family unit and in the sample for analysis.
+
+- `labor_supply.csv`, by wave and sex: mean hours of all and of those with hours above 0, the share with hours above 0, the share employed
+  (status 1), and the share whose hours are missing. The columns with `_long` are weighted by `weight_long`. Each mean and share leaves out the
+  persons without a value. A spouse without a record of their own has no source for hours, so they count in `persons` but not as missing.
+- `labor_provenance.csv`, by wave: the share of each status of `annual_hours`. Here `missing` is every person without hours, also a spouse
+  without a record of their own.
+
+The job warns with `hours_without_spouse` if a family has spouse hours above 0, within the limit and not a wild code, but no person who is a
+spouse with a record of their own. Those hours belong to nobody in silver.

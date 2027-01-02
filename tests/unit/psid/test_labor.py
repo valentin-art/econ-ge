@@ -3,7 +3,11 @@
 import polars as pl
 import pytest
 
-from src.cleaning.psid_labor import unknown_labor_codes, unmatched_hours_totals
+from src.cleaning.psid_labor import (
+    hours_without_spouse,
+    unknown_labor_codes,
+    unmatched_hours_totals,
+)
 from src.cleaning.psid_panel import build_wave
 from src.config.psid_options import PsidOptions
 from src.config.psid_panel import SURVEY_YEARS
@@ -819,3 +823,66 @@ def test_a_spouse_without_a_record_of_their_own_is_not_checked():
 
     assert unmatched(1999, [MATCHED], bad, relation=88) == []
     assert unmatched(1999, [MATCHED], bad) == totals(1999, "spouse")
+
+
+def unowned(year: int, code: int, *people: dict, max_hours: int = 8760) -> list[str]:
+    """The warning of a family whose spouse variable holds `code`."""
+    head = {"relation_code": 1 if year < 1983 else 10}
+    family = families(year, **{SPOUSE_HOURS: code})
+    rows = build_wave(year, bronze(year, head, *people), family, CONFIG, OPTIONS)
+    return hours_without_spouse(rows, family, year, CONFIG, max_hours)
+
+
+@pytest.mark.parametrize(
+    ("year", "code", "max_hours", "warned"),
+    [
+        (1975, 0, 8760, False),
+        (1975, 1, 8760, True),
+        (1975, 8760, 8760, True),
+        (1975, 8761, 8760, False),
+        (1975, 9999, 8760, False),
+        (1975, 5840, 5840, True),
+        (1975, 5841, 5840, False),
+        (1994, 6730, 8760, False),  # wild for spouses in 1994
+        (1995, 6730, 8760, True),
+        (1996, 7800, 8760, True),  # wild for reference persons only
+    ],
+)
+def test_the_borders_of_hours_without_a_spouse(year, code, max_hours, warned):
+    variable = CONFIG.labor.annual_hours.spouse[year]
+
+    assert unowned(year, code, max_hours=max_hours) == [variable] * warned
+
+
+@pytest.mark.parametrize(
+    ("year", "relation", "sequence", "warned"),
+    [
+        (1975, 2, 2, False),
+        (1975, 9, 2, True),  # a spouse without a record
+        (2017, 20, 2, False),
+        (2017, 22, 2, False),
+        (2017, 88, 2, True),
+        (2017, 92, 2, True),
+        (2017, 20, 71, True),  # moved out of the family unit
+    ],
+)
+def test_only_a_spouse_with_a_record_owns_the_hours(year, relation, sequence, warned):
+    spouse = {"relation_code": relation, "ER30002": 2, "sequence_number": sequence}
+    variable = CONFIG.labor.annual_hours.spouse[year]
+
+    assert unowned(year, 1000, spouse) == [variable] * warned
+
+
+def test_a_spouse_of_another_family_does_not_own_the_hours():
+    family = families(1999, 500, 600, **{SPOUSE_HOURS: [0, 1000]})
+    people = bronze(
+        1999,
+        {"relation_code": 10},
+        {"relation_code": 20, "ER30002": 2, "sequence_number": 2},
+        {"relation_code": 10, "ER30002": 3, "family_id": 600},
+    )
+    rows = build_wave(1999, people, family, CONFIG, OPTIONS)
+
+    warned = hours_without_spouse(rows, family, 1999, CONFIG, 8760)
+
+    assert warned == [CONFIG.labor.annual_hours.spouse[1999]]

@@ -10,12 +10,18 @@ import polars as pl
 import yaml
 
 from src.cleaning.psid_demographics import unknown_checkpoints
-from src.cleaning.psid_labor import unknown_labor_codes, unmatched_hours_totals
+from src.cleaning.psid_labor import (
+    hours_without_spouse,
+    unknown_labor_codes,
+    unmatched_hours_totals,
+)
 from src.cleaning.psid_panel import build_wave, count_families, count_persons
 from src.cleaning.psid_repair import repair_panel
 from src.cleaning.psid_reports import (
     count_demographics,
     count_education_zeros,
+    count_labor,
+    count_labor_provenance,
     count_repairs,
 )
 from src.config.psid_options import PsidOptions, load_psid_options
@@ -90,8 +96,9 @@ def build_psid_panel(
         checkpoints: list[str] = []
         labor_codes: list[str] = []
         unmatched: list[str] = []
+        unowned: list[str] = []
         try:
-            waves[year], counts, checkpoints, labor_codes, unmatched = _build(
+            waves[year], counts, checkpoints, labor_codes, unmatched, unowned = _build(
                 year, individual, bronze_dir, config, options, hashes
             )
             families.append(counts)
@@ -102,6 +109,7 @@ def build_psid_panel(
         yield from _warnings(year, "unknown_checkpoint", checkpoints, explained)
         yield from _warnings(year, "unknown_labor_code", labor_codes, explained)
         yield from _warnings(year, "hours_identity", unmatched, explained)
+        yield from _warnings(year, "hours_without_spouse", unowned, explained)
     if len(waves) < len(SURVEY_YEARS):
         yield NOT_WRITTEN, False
         return
@@ -165,9 +173,9 @@ def _build(
     config: PsidPanelConfig,
     options: PsidOptions,
     hashes: dict[str, str],
-) -> tuple[pl.DataFrame, pl.DataFrame, list[str], list[str], list[str]]:
-    """A wave's silver rows, its line on families, and the checkpoints, labor
-    variables and hour totals to warn of."""
+) -> tuple[pl.DataFrame, pl.DataFrame, list[str], list[str], list[str], list[str]]:
+    """A wave's silver rows, its line on families, and the variables to warn of:
+    checkpoints, labor codes, hour totals, spouse hours without a spouse."""
     name = config.waves.family_file[year]
     family = _read_bronze(bronze_dir, name, str(year), hashes)
     rows = build_wave(year, individual, family, config, options)
@@ -175,8 +183,10 @@ def _build(
     labor_codes = unknown_labor_codes(rows, family, year, config)
     min_share = options.labor.hours_match_share
     unmatched = unmatched_hours_totals(rows, family, year, config, min_share)
+    max_hours = options.labor.max_annual_hours
+    unowned = hours_without_spouse(rows, family, year, config, max_hours)
     counts = count_families(rows, family, year, config)
-    return rows, counts, checkpoints, labor_codes, unmatched
+    return rows, counts, checkpoints, labor_codes, unmatched, unowned
 
 
 def _warnings(
@@ -210,6 +220,10 @@ def _write_report(
         "demographics.csv": pl.concat(count_demographics(rows) for rows in waves),
         "repairs.csv": pl.concat(count_repairs(rows) for rows in waves),
         "education_zeros.csv": count_education_zeros(pl.concat(waves)),
+        "labor_supply.csv": pl.concat(count_labor(rows) for rows in waves),
+        "labor_provenance.csv": pl.concat(
+            count_labor_provenance(rows) for rows in waves
+        ),
     }
     for name, table in tables.items():
         temporary = reports_dir / f"{name}.tmp"

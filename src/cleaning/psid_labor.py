@@ -242,6 +242,26 @@ def unmatched_hours_totals(
     return found
 
 
+def hours_without_spouse(
+    rows: pl.DataFrame,
+    family: pl.DataFrame,
+    year: int,
+    config: PsidPanelConfig,
+    max_hours: int,
+) -> list[str]:
+    """The spouse's annual hours, if a family without such a spouse has them (D-151)."""
+    variable = config.labor.annual_hours.spouse[year]
+    record = config.role_band(year).spouse_record
+    owned = rows.filter(is_spouse_with_record(record))["family_id"]
+    hours = pl.col(variable)
+    left = family.filter(
+        ~pl.col(config.waves.family_number[year]).is_in(owned.implode()),
+        hours.is_between(1, max_hours),
+        ~hours.is_in(config.labor.wild_values(year, variable)),
+    )
+    return [variable] if left.height else []
+
+
 def unknown_labor_codes(
     rows: pl.DataFrame, family: pl.DataFrame, year: int, config: PsidPanelConfig
 ) -> list[str]:

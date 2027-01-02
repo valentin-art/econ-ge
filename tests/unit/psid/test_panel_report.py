@@ -7,7 +7,12 @@ import pytest
 from click.testing import CliRunner
 
 from src.cleaning.psid_panel import count_families
-from src.cleaning.psid_reports import count_education_zeros, count_repairs
+from src.cleaning.psid_reports import (
+    count_education_zeros,
+    count_labor,
+    count_labor_provenance,
+    count_repairs,
+)
 from src.config.psid_panel import load_psid_panel
 from src.jobs.build_psid_panel import main
 from src.pipelines import psid_panel_pipeline
@@ -87,6 +92,23 @@ REPAIRS = (
 )
 
 
+LABOR_COLUMNS = (
+    "survey_year",
+    "income_year",
+    "sex",
+    "persons",
+    "mean_hours",
+    "mean_hours_workers",
+    "share_worked",
+    "share_employed",
+    "share_hours_missing",
+    "mean_hours_long",
+    "mean_hours_workers_long",
+    "share_worked_long",
+    "share_employed_long",
+)
+
+
 def individual_frame() -> pl.DataFrame:
     """The same people in both waves."""
     er30001, family_id, sequence, relation, long, cross = zip(*PEOPLE, strict=True)
@@ -148,6 +170,8 @@ def test_report_of_persons_and_families(psid_root, bronze):
     assert sorted(path.name for path in reports.iterdir()) == [
         "demographics.csv",
         "education_zeros.csv",
+        "labor_provenance.csv",
+        "labor_supply.csv",
         "panel.csv",
         "panel_families.csv",
         "repairs.csv",
@@ -158,6 +182,17 @@ def test_report_of_persons_and_families(psid_root, bronze):
     assert (reports / "panel_families.csv").read_text("utf-8") == FAMILY_LINES
     assert (reports / "demographics.csv").read_text("utf-8") == DEMOGRAPHICS
     assert (reports / "repairs.csv").read_text("utf-8") == REPAIRS
+    supply = (reports / "labor_supply.csv").read_text("utf-8").splitlines()
+    assert supply[0] == ",".join(LABOR_COLUMNS)
+    # Reference person, spouse and partner of interview 500; the immigrant from 1997.
+    assert [line.split(",")[:4] for line in supply[1:]] == [
+        ["1996", "1995", "2", "3"],
+        ["1997", "1996", "1", "1"],
+        ["1997", "1996", "2", "3"],
+    ]
+    provenance = (reports / "labor_provenance.csv").read_text("utf-8")
+    assert provenance.startswith("survey_year,variable,status,persons,share\n")
+    assert "1996,annual_hours," in provenance
 
 
 def test_person_of_the_family_unit_is_never_without_a_record():
@@ -276,3 +311,72 @@ def test_interrupt_during_the_report_is_not_a_warning(bronze, monkeypatch):
 
     assert (code, err) == (1, "\nAborted!\n")
     assert "report" not in out
+
+
+def labor_rows(records: list[tuple]) -> pl.DataFrame:
+    """(sex, role, age, weight_long, annual_hours, employment_status, provenance)."""
+    names = ["sex", "role", "age", "weight_long", "annual_hours", "employment_status"]
+    schema = {name: pl.Int64 for name in names} | {
+        "role": pl.String,
+        "weight_long": pl.Float64,
+        "_prov_annual_hours": pl.String,
+    }
+    rows = pl.DataFrame(records, schema=schema, orient="row")
+    return rows.with_columns(
+        survey_year=pl.lit(1997),
+        income_year=pl.lit(1996),
+        fu_status=pl.lit("in_fu"),
+        sample=pl.lit("src"),
+        _prov_annual_hours_missing=pl.col("annual_hours").is_null(),
+    )
+
+
+HEAD, SPOUSE = "reference_person", "spouse"
+LABOR_ROWS = [
+    (1, HEAD, 25, 1.0, 2000, 1, "reported"),
+    (1, SPOUSE, 64, 3.0, 0, 4, "reported"),
+    (1, HEAD, 40, 0.0, 1000, 1, "assigned"),
+    (1, HEAD, 40, None, 3000, 1, "reported"),
+    (1, HEAD, 40, 2.0, None, None, None),
+    (2, SPOUSE, 40, 1.0, 0, None, "reported"),
+    # Left out: both ages and another role.
+    (1, HEAD, 24, 1.0, 5000, 2, "unknown"),
+    (1, HEAD, 65, 1.0, 5000, 2, "unknown"),
+    (1, "other", 40, 1.0, 5000, 2, "unknown"),
+]
+
+
+def test_hours_and_employment_by_sex():
+    rows = labor_rows(LABOR_ROWS)
+    # Left out too: not in the family unit, and a sample without weights.
+    outside = rows.head(1).with_columns(fu_status=pl.lit("moved_out"))
+    latino = rows.head(1).with_columns(sample=pl.lit("latino"))
+
+    result = count_labor(pl.concat([rows, outside, latino]))
+
+    assert result.columns == list(LABOR_COLUMNS)
+    assert result.rows() == [
+        # Sex 1. Hours 2000, 0, 1000, 3000: 6000 / 4; workers 6000 / 3; 3 of 4
+        # worked and 3 of 4 employed; 1 of 5 persons without hours.
+        # Weighted, only the weights 1 and 3: 2000 / 4, 2000 / 1, 1 / 4, 1 / 4.
+        (1997, 1996, 1, 5, 1500, 2000, 0.75, 0.75, 0.2, 500, 2000, 0.25, 0.25),
+        # Sex 2: no worker and no status give empty cells.
+        (1997, 1996, 2, 1, 0, None, 0, None, 0, 0, None, 0, None),
+    ]
+
+
+@pytest.mark.parametrize("weight", [0.0, None])
+def test_labor_without_a_weight_has_no_weighted_cells(weight):
+    result = count_labor(labor_rows([(1, HEAD, 40, weight, 2000, 1, "reported")]))
+
+    assert result.row(0) == (1997, 1996, 1, 1, 2000, 2000, 1, 1, 0, *[None] * 4)
+
+
+def test_provenance_of_hours_of_the_same_persons():
+    result = count_labor_provenance(labor_rows(LABOR_ROWS))
+
+    assert result.rows() == [
+        (1997, "annual_hours", "assigned", 1, 1 / 6),
+        (1997, "annual_hours", "reported", 4, 4 / 6),
+        (1997, "annual_hours", "missing", 1, 1 / 6),
+    ]
