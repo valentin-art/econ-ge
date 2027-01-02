@@ -30,6 +30,9 @@ The changes are not corrected.
   Code 0 is `reported`; codes 1 and 2 are `assigned`, also 5 in 1968 (an estimate the PSID calls not accurate) and 3 to 5 from 2009. An empty
   or other code makes the total `unknown`, unless another part is assigned, and the job warns with `unknown_labor_code`.
 - **No one is dropped** for few or many hours. The published limits, from 260 or 520 to 5,110 or 5,200, are sample rules for gold (D-171).
+- **A spouse the interview did not ask about, 1994–1996 (D-175):** if the interviewer's checkpoint G49 says that no wife is in the family unit
+  (code 5), but the family has a spouse with a record of their own, 0 hours and 0 weeks are missing with their flags, and so are the usual
+  hours. Values above 0 stay. From 1997 the codebooks count the same number of wives by both, so there is no such rule.
 
 ## Weeks and weekly hours
 
@@ -54,6 +57,10 @@ From 1994 the job checks that weeks × weekly hours + overtime, and extra jobs t
 | `full_year` | `weeks_worked` of at least 40 | from 1994 |
 
 Each is null where its source is null (D-168).
+
+Do not compare the level of `full_time_year` with the CPS. PSID hours are of actual work, without vacation and sickness; CPS weeks count paid
+vacation and sick leave as work. A person with 37.5 hours a week and four weeks of vacation has 1,800 hours in the PSID, below the limit, and
+1,950 in the CPS.
 
 ## Employment status
 
@@ -89,9 +96,13 @@ Both reports cover reference persons and spouses aged 25–64 in the family unit
 
 - `labor_supply.csv`, by wave and sex: mean hours of all and of those with hours above 0, the share with hours above 0, the share employed
   (status 1), and the share whose hours are missing. The columns with `_long` are weighted by `weight_long`. Each mean and share leaves out the
-  persons without a value. A spouse without a record of their own has no source for hours, so they count in `persons` but not as missing.
+  persons without a value. In 1968–1975, 1977 and 1978 spouses have no employment status, so `share_employed` covers reference persons only:
+  do not compare the women of these waves with the others. `persons_with_status` gives the number of persons with a status. A spouse without a
+  record of their own has no source for hours, so they count in `persons` but not as missing.
 - `labor_provenance.csv`, by wave: the share of each status of `annual_hours`. Here `missing` is every person without hours, also a spouse
   without a record of their own.
 
 The job warns with `hours_without_spouse` if a family has spouse hours above 0, within the limit and not a wild code, but no person who is a
 spouse with a record of their own. Those hours belong to nobody in silver.
+The warning is expected in 1994, 1995, 1996 and 1999: some of these families have a partner of the first year (code 88), others no spouse at all.
+The files do not show whose hours these are (D-175). In any other wave, check the variable and the spouse codes.

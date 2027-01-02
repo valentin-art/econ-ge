@@ -886,3 +886,90 @@ def test_a_spouse_of_another_family_does_not_own_the_hours():
     warned = hours_without_spouse(rows, family, 1999, CONFIG, 8760)
 
     assert warned == [CONFIG.labor.annual_hours.spouse[1999]]
+
+
+# D-175: checkpoint G49 of 1994-1996, 1 = wife in the family unit, 5 = all others.
+def checked(year: int, checkpoint: int, relation: int = 20, **codes) -> dict:
+    """The row of a spouse or, with `relation` 10, the reference person."""
+    role = "reference_person" if relation == 10 else "spouse"
+    named = {f"{role}_{name}": code for name, code in codes.items()}
+    named["spouse_in_fu_checkpoint"] = checkpoint
+    person = {"relation_code": relation}
+    return build(year, person, options=OPTIONS, **named).to_dicts()[0]
+
+
+NO_WORK = {"annual_hours": 0, "weeks": 0, "weekly_hours": 0}
+
+
+@pytest.mark.parametrize("year", [1994, 1995, 1996])
+def test_a_spouse_not_marked_in_the_family_unit_has_no_zeros(year):
+    row = checked(year, 5, **NO_WORK)
+
+    for name in ("annual_hours", "weeks_worked", "usual_hours"):
+        assert row[name] is None, name
+        assert row[f"_prov_{name}_missing"] is True, name
+    assert row["_prov_annual_hours"] is None
+    assert row["full_time_year"] is None
+    assert row["full_year"] is None
+
+
+@pytest.mark.parametrize(
+    ("year", "checkpoint"),
+    # 0 is the wild code of ER8593.
+    [(1994, 1), (1995, 1), (1996, 1), (1996, 0)],
+)
+def test_another_checkpoint_code_keeps_the_zeros(year, checkpoint):
+    row = checked(year, checkpoint, **NO_WORK)
+
+    assert (row["annual_hours"], row["weeks_worked"]) == (0, 0)
+    assert row["_prov_annual_hours"] is not None
+    assert row["full_time_year"] is False
+    assert row["full_year"] is False
+    for name in ("annual_hours", "weeks_worked", "usual_hours"):
+        assert row[f"_prov_{name}_missing"] is False, name
+
+
+@pytest.mark.parametrize("checkpoint", [1, 5])
+def test_values_above_zero_do_not_depend_on_the_checkpoint(checkpoint):
+    row = checked(1995, checkpoint, annual_hours=1, weeks=1, weekly_hours=1)
+
+    assert (row["annual_hours"], row["weeks_worked"], row["usual_hours"]) == (1, 1, 1)
+    assert row["_prov_annual_hours"] is not None
+    for name in ("annual_hours", "weeks_worked", "usual_hours"):
+        assert row[f"_prov_{name}_missing"] is False, name
+
+
+def test_the_reference_person_keeps_the_zeros():
+    row = checked(1995, 5, relation=10, **NO_WORK)
+
+    assert (row["annual_hours"], row["weeks_worked"]) == (0, 0)
+    assert row["_prov_usual_hours_missing"] is False
+
+
+def test_a_cohabitor_of_the_first_year_has_no_source_at_checkpoint_5():
+    row = checked(1995, 5, relation=88, **NO_WORK)
+
+    assert (row["annual_hours"], row["weeks_worked"]) == (None, None)
+    for name in ("annual_hours", "weeks_worked", "usual_hours"):
+        assert row[f"_prov_{name}_missing"] is False, name
+
+
+def test_the_checkpoint_of_1997_is_not_read():
+    # The wave lists none, so a code given for it does not reach the rows.
+    row = checked(1997, 5, **NO_WORK)
+
+    assert (row["annual_hours"], row["weeks_worked"]) == (0, 0)
+
+
+def test_the_checkpoint_is_joined_from_bronze_and_does_not_reach_silver():
+    rows = build(
+        1996,
+        {"relation_code": 10},
+        {"relation_code": 20, "ER30002": 2, "sequence_number": 2},
+        options=OPTIONS,
+        **{HOURS: 0, SPOUSE_HOURS: 0, "spouse_in_fu_checkpoint": 5},
+    )
+
+    assert rows["annual_hours"].to_list() == [0, None]
+    assert "spouse_in_fu_checkpoint" not in rows.columns
+    assert "ER8593" not in rows.columns

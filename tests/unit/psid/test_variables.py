@@ -61,7 +61,7 @@ def test_files_and_counts():
     files = load_psid_variables(CONFIG)
 
     assert list(files) == [*FAMILY_FILES, "IND2023ER"]
-    assert sum(len(files[name].variables) for name in FAMILY_FILES) == 685
+    assert sum(len(files[name].variables) for name in FAMILY_FILES) == 688
     assert len(files["IND2023ER"].variables) == 345
 
 

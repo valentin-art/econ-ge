@@ -7,6 +7,7 @@ no value; false for a person without a source.
 are false in a wave without the variable; 0 usual hours are not missing (D-167).
 `_prov_employment_status_missing` (D-169) and `_prov_self_employment_missing` (D-170)
 are true where a person with the variable has a code that gives no value, 0 excepted.
+0 hours or weeks of a spouse at checkpoint 5 are missing, and so flagged (D-175).
 """
 
 from collections.abc import Sequence
@@ -19,6 +20,11 @@ from src.config.psid_panel import LaborRules, PsidPanelConfig
 # From 1976 the list has eight codes; before it, the six of `employment_status` (D-169).
 _STATUS_FROM_1976 = {1: 1, 2: 1, 3: 2, 4: 3, 5: 3, 6: 4, 7: 5, 8: 6}
 _MAIN_JOB_CODES = (0, 1, 2, 3)
+
+
+def _not_asked(spouse: pl.Expr) -> pl.Expr:
+    """Spouses the checkpoint puts outside the family unit: their 0 may be unasked."""
+    return spouse & pl.col("spouse_in_fu_checkpoint").eq_missing(5)
 
 
 def add_annual_hours(
@@ -59,6 +65,7 @@ def add_annual_hours(
         .then(hours("spouse"))
         .cast(pl.Int64)
     )
+    value = pl.when(_not_asked(spouse) & (value == 0)).then(None).otherwise(value)
     how = pl.when(head).then(status("reference_person")).otherwise(status("spouse"))
     return people.with_columns(
         annual_hours=value,
@@ -90,7 +97,10 @@ def add_weeks_and_usual_hours(
         )
 
     weeks, hours = code("weeks"), code("weekly_hours")
-    weeks_worked = pl.when(weeks.is_between(0, 52)).then(weeks)
+    unasked = _not_asked(spouse)
+    weeks_worked = pl.when(weeks.is_between(0, 52) & ~(unasked & (weeks == 0))).then(
+        weeks
+    )
     # 0 is no work, and gives no usual hours, as in the CPS.
     usual_hours = pl.when(hours.is_between(1, 112)).then(hours)
     # From 2003 the PSID asks about all jobs, before about the main ones.
@@ -99,7 +109,9 @@ def add_weeks_and_usual_hours(
         weeks_worked=weeks_worked,
         _prov_weeks_worked_missing=source & weeks_worked.is_null(),
         usual_hours=usual_hours,
-        _prov_usual_hours_missing=source & usual_hours.is_null() & hours.ne_missing(0),
+        _prov_usual_hours_missing=source
+        & usual_hours.is_null()
+        & (hours.ne_missing(0) | unasked),
         hours_scheme=pl.when(source).then(pl.lit(scheme, pl.String)),
     )
     return rows.with_columns(

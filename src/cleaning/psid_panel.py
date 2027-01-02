@@ -192,6 +192,7 @@ def _family_sources(year: int, config: PsidPanelConfig) -> dict[str, str]:
         "reference_person_ged": education.ged.reference_person,
         "spouse_ged": education.ged.spouse,
         "wife_interview": education.wife_interview,
+        "spouse_in_fu_checkpoint": config.labor.spouse_in_fu_checkpoint,
         "reference_person_annual_hours": config.labor.annual_hours.reference_person,
         "spouse_annual_hours": config.labor.annual_hours.spouse,
         "reference_person_weeks": config.labor.weeks.reference_person,
@@ -248,6 +249,7 @@ def _join_family(
         "reference_person_ged",
         "spouse_ged",
         "wife_interview",
+        "spouse_in_fu_checkpoint",
         *(f"{role}_{kind}" for role in _ROLES for kind in _SCHOOL_DATES),
         *(f"{role}_{name}" for role in _ROLES for name in _LABOR_ANSWERS),
     )

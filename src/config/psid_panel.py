@@ -223,6 +223,8 @@ class LaborRules(_Strict):
     employment_code: RoleVariables
     self_employment: RoleVariables
     current_main_job: RoleVariables
+    # Survey year -> whether the interviewer marked the wife as in the family unit (D-175).
+    spouse_in_fu_checkpoint: VariableByYear
     # Wave -> variable -> the codes the codebook calls wild.
     wild_codes: dict[int, dict[str, int | tuple[int, ...]]]
     # Wave -> the accuracy variables of annual hours; none where no band is (D-166).
@@ -274,6 +276,7 @@ class LaborRules(_Strict):
         )
         listed = [v for lists in by_role for _, y in lists for v in y.values()]
         listed += [v for _, years in self.accuracy for vs in years.values() for v in vs]
+        listed += self.spouse_in_fu_checkpoint.values()
         _check_unique("variables", listed)
         for year, codes in self.wild_codes.items():
             lists = (
@@ -304,6 +307,9 @@ class LaborRules(_Strict):
                 odd = sorted(set(by_year) ^ needed)
                 if odd:
                     raise ValueError(f"{name} {role}: missing or extra waves {odd}")
+        odd = sorted(set(self.spouse_in_fu_checkpoint) ^ {1994, 1995, 1996})
+        if odd:
+            raise ValueError(f"spouse_in_fu_checkpoint: missing or extra waves {odd}")
 
 
 class EducationModule(_Strict):

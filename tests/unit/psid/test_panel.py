@@ -97,6 +97,7 @@ FAMILY_DEFAULTS = {
     "spouse_self_employment": 3,
     "reference_person_current_main_job": 1,
     "spouse_current_main_job": 1,
+    "spouse_in_fu_checkpoint": 1,
 }
 
 
@@ -123,6 +124,7 @@ def family_variables(year: int) -> dict[str, str]:
         lists += [name.reference_person, name.spouse]
     for name in (labor.employment_code, labor.self_employment, labor.current_main_job):
         lists += [name.reference_person, name.spouse]
+    lists.append(labor.spouse_in_fu_checkpoint)
     variables = {
         name: years[year]
         for name, years in zip(FAMILY_DEFAULTS, lists, strict=True)

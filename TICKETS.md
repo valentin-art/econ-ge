@@ -112,3 +112,16 @@ Order: 100.1 first, 100.4 after 100.2, 100.5 after 100.3, 100.6 last.
       **Done (2027-01-02):** both reports, the warning with its advice, and the phase notebook (local, gitignored). All cells of the notebook ran on synthetic data only; the charts were not looked at.
       Assumptions: a spouse without a record counts in `persons` but not in `share_hours_missing`, and is `missing` in `labor_provenance.csv`. `hours_without_spouse` looks at every record of the family file, also of families with no person in the individual file. The tests are in `test_labor.py`, `test_panel_job.py` and `test_panel_report.py`; the synthetic families of `test_panel_job.py` now have spouse hours 0.
       Mutations (each made a test fail): ages 16–64; any role kept; no filter of the sample; workers with 0 hours; `_long` unweighted; no guard for an empty weighted group; zero weights kept; weights of null values kept; `share_hours_missing` always 0; the warning at 0 hours, above the limit or for wild codes; any spouse as owner of the hours; a fixed limit of 8,760; the warning not passed on; the provenance file renamed.
+
+- [x] **100.7** *(S, ~40 lines)* Spouses the interview did not ask about, 1994–1996.
+      Files: `variables.yaml`, `panel.yaml`, `src/config/psid_panel.py`, `src/cleaning/psid_labor.py`, `src/cleaning/psid_panel.py`, `test_labor.py`, `test_panel_config.py`.
+      Rules:
+      - Bronze gets ER3475 (1994), ER6476 (1995), ER8593 (1996), the checkpoint G49; `panel.yaml` names them by wave under `labor`.
+      - A spouse with a record (codes 20, 22) in a family with G49 = 5: 0 in `annual_hours` and in `weeks_worked` is null, with `_prov_annual_hours_missing` and `_prov_weeks_worked_missing` true (D-175). Values above 0 stay; `full_time_year` and `full_year` follow.
+      - Reference persons, other waves and G49 = 1 are unchanged, also the wild code 0 of 1996.
+
+      Tests: G49 5 and 1, hours 0 and above 0, each of the three waves, 1997 without the variable, the reference person of the same family, code 88.
+      Methodology: updated: `panel.yaml`, `variables.yaml` (D-175)
+      **Done (2027-01-02):** `labor.spouse_in_fu_checkpoint` and the rule for the zeros of annual hours and weeks; `_prov_usual_hours_missing` is true in the same case. The methodology also says where `hours_without_spouse` is expected, and that `full_time_year` is not comparable with the CPS in level.
+      Assumptions: only code 5 changes a value; an empty or undocumented code keeps the zero and gives no warning. `test_panel.py`, `test_panel_job.py` and `test_variables.py` changed too, for the three new variables.
+      Mutations (each made a test fail): zeros of hours kept; zeros of weeks kept; usual hours not flagged; the rule applied to reference persons; every code other than 1 treated as 5.

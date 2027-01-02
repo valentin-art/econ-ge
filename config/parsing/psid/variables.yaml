@@ -247,6 +247,8 @@ files:
         # labor supply (D-165 to D-170)
         ER4096, ER4107, ER2074, ER2568, ER4092, ER4103, ER4093, ER4104, ER4094, ER4105,
         ER4095, ER4106,
+        # whether the wife is in the family unit, G49 (D-175)
+        ER3475,
       ],
       decimals: [ER4092, ER4103],
     }
@@ -258,6 +260,8 @@ files:
         # labor supply (D-165 to D-170)
         ER6936, ER6947, ER5073, ER5567, ER6932, ER6943, ER6933, ER6944, ER6934, ER6945,
         ER6935, ER6946,
+        # whether the wife is in the family unit, G49 (D-175)
+        ER6476,
       ],
       decimals: [ER6932, ER6943],
     }
@@ -269,6 +273,8 @@ files:
         # labor supply (D-165 to D-170)
         ER9187, ER9198, ER7169, ER7663, ER9183, ER9194, ER9184, ER9195, ER9185, ER9196,
         ER9186, ER9197,
+        # whether the wife is in the family unit, G49 (D-175)
+        ER8593,
       ],
       decimals: [ER9183, ER9194],
     }

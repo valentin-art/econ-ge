@@ -1029,6 +1029,9 @@ labor:
       2019: ER72455
       2021: ER78495
       2023: ER82483
+  # The interviewer's checkpoint G49, 5 where the wife is not in the family unit: her 0 hours
+  # and weeks may not have been asked (D-175).
+  spouse_in_fu_checkpoint: {1994: ER3475, 1995: ER6476, 1996: ER8593}
   # Codes the codebook calls wild; they are missing.
   wild_codes:
     1994: {ER4107: 6730, ER4095: 3120, ER4105: 5200}

@@ -441,6 +441,18 @@ def test_the_questions_at_the_interview_are_in_the_bronze_lists():
         assert variable in bronze["IND2023ER"].variables
 
 
+def test_the_spouse_checkpoint_of_1994_to_1996_is_in_the_bronze_lists():
+    bronze = load_psid_variables(BRONZE)
+    config = load_psid_panel(CONFIG)
+    checkpoint = config.labor.spouse_in_fu_checkpoint
+
+    assert checkpoint == {1994: "ER3475", 1995: "ER6476", 1996: "ER8593"}
+    for year, variable in checkpoint.items():
+        file = bronze[config.waves.family_file[year]]
+        assert variable in file.variables, year
+        assert variable not in file.decimals, year
+
+
 @pytest.mark.skipif(not SETUP_DIR.is_dir(), reason="no local PSID setup files")
 def test_the_questions_at_the_interview_have_the_concept_of_their_labels():
     config = load_psid_panel(CONFIG)
@@ -998,6 +1010,18 @@ BROKEN = {
     "a main job before 2003": (
         lambda c: c["labor"]["current_main_job"]["spouse"].update({2001: "X"}),
         "current_main_job spouse: missing or extra waves [2001]",
+    ),
+    "a spouse checkpoint wave missing": (
+        lambda c: c["labor"]["spouse_in_fu_checkpoint"].pop(1995),
+        "spouse_in_fu_checkpoint: missing or extra waves [1995]",
+    ),
+    "a spouse checkpoint in 1997": (
+        lambda c: c["labor"]["spouse_in_fu_checkpoint"].update({1997: "X"}),
+        "spouse_in_fu_checkpoint: missing or extra waves [1997]",
+    ),
+    "a spouse checkpoint variable twice": (
+        lambda c: c["labor"]["spouse_in_fu_checkpoint"].update({1994: "ER4107"}),
+        "duplicate variables: ['ER4107']",
     ),
     "an individual status wave missing": (
         lambda c: c["by_wave"]["individual"]["employment_code"].pop(2023),

@@ -89,6 +89,7 @@ def family_frame(number: pl.Series) -> pl.DataFrame:
         CONFIG.labor.self_employment.spouse,
         CONFIG.labor.current_main_job.reference_person,
         CONFIG.labor.current_main_job.spouse,
+        CONFIG.labor.spouse_in_fu_checkpoint,
         *(
             {
                 (year, i): v

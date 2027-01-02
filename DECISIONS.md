@@ -1668,3 +1668,12 @@ then becomes an option of the dataset in `pipeline.yaml`, with reference persons
 from 0, which switches the warning off, to 1. No source gives this number, so the researcher sets it. It changes no data. The tolerance stays
 in the code, because it follows from the rounding of the parts: weeks to a tenth, in 2019 to a whole week, and weekly hours to a whole hour.
 Wild codes of overtime and extra jobs named in the codebooks are left out of the check. Amends D-172, which fixed the share at 95 percent.
+
+## D-175. A spouse the interview did not ask about has no hours, 1994–1996
+
+2027-01-02 (EP-100). In 1994–1996 the codebooks count different numbers of families with a wife by the interviewer's checkpoint G49 (ER3475,
+ER6476, ER8593) and by the couple status made after the interview; the two agree in the waves from 1997. If a family has a spouse with a record
+of their own but G49 is 5, no wife in the family unit, a zero in annual hours or weeks may mean "not asked", so it is missing with its flag.
+Values above zero stay. The opposite case, hours of a spouse in a family without one, also occurs in 1999: the files do not show whose hours
+these are, so nobody gets them, not even a partner of the first year (code 88), whose hours would then exist in these waves only. Rejected:
+keeping the zeros, which look like a year out of work. Amends D-165 and D-167.
