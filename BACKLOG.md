@@ -43,6 +43,8 @@ Ideas outside phases. They become a phase or a ticket when they are needed.
   does otherwise; `docs/methodology/bea-capital.md` describes it (EP-93).
 - **Unknown relation code in the PSID.** A relation code that no list in `panel.yaml` names silently gives the role `other` (EP-99).
   D-160 suggests a warning, but that needs the list of all valid codes per wave.
+- **Wild codes of PSID self-employment.** `add_self_employment` does not read `labor.wild_codes`. The one known wild code, 4 in 1997, is missing
+  anyway; a wild code of 1 to 3 would stay in silver (EP-100).
 
 ## Education
 
